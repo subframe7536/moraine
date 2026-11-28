@@ -56,14 +56,23 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
     openDelay: () => props.openDelay ?? 600,
     closeDelay: () => props.closeDelay ?? 300,
     enabled: () => !props.disabled,
-    setOpen: (open) => popper.setOpen(open),
+    setOpen: (open) => {
+      if (open) {
+        setOpenedByTrigger(true)
+      }
+      popper.setOpen(open)
+    },
   })
   const [instantMotion, setInstantMotion] = createSignal(false)
-  const [openedByTrigger, setOpenedByTrigger] = createSignal(false)
-  const [inlinePoint, setInlinePoint] = createSignal<Coords>()
+  // Both reset whenever the card closes; a delayed trigger request marks the open it causes.
+  const [openedByTrigger, setOpenedByTrigger] = createSignal<boolean>(
+    (previous) => popper.isOpen() && (previous ?? false),
+  )
+  const [inlinePoint, setInlinePoint] = createSignal<Coords | undefined>((previous) =>
+    popper.isOpen() ? previous : undefined,
+  )
   const [activeValue, setActiveValue] = createSignal<string>()
   let ignoreNextFocusAfterWindowBlur = false
-  let triggerOpenPending = false
 
   function scheduleOpen(fromFocus = false): void {
     if (fromFocus && ignoreNextFocusAfterWindowBlur) {
@@ -85,13 +94,11 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
       return
     }
 
-    triggerOpenPending = true
     setInstantMotion(fromFocus)
     hoverDelay.scheduleOpen()
   }
 
   function scheduleClose(): void {
-    triggerOpenPending = false
     setInstantMotion(false)
     parent?.scheduleClose()
     hoverDelay.scheduleClose()
@@ -101,20 +108,6 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
     parent?.cancelClose()
     hoverDelay.cancelClose()
   }
-
-  createEffect(popper.isOpen, (open) => {
-    if (open) {
-      if (triggerOpenPending) {
-        setOpenedByTrigger(true)
-      }
-      triggerOpenPending = false
-      return
-    }
-
-    triggerOpenPending = false
-    setOpenedByTrigger(false)
-    setInlinePoint(undefined)
-  })
 
   createEffect(
     () => Boolean(props.disabled),
