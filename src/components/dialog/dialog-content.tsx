@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, merge, omit } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, merge, omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
@@ -95,10 +95,7 @@ export function DialogContent<T extends ValidComponent = 'div'>(
   const registration = createDialogContentRegistration()
   const overlayScroll = () => variants.scrollable && isOverlay() && !variants.fullscreen
 
-  createEffect(overlayScroll, (scrollable) => {
-    family.setOverlayScroll(scrollable)
-    return () => family.setOverlayScroll(false)
-  })
+  onSettled(() => family.registerOverlayScroll(overlayScroll))
 
   const ariaLabel = () => (rest as { 'aria-label'?: string })['aria-label']
   const ariaLabelledBy = () =>

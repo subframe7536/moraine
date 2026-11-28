@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
@@ -58,7 +59,15 @@ export function BaseDialog(props: BaseDialogProps): JSX.Element {
   })
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const [contentElement, setContentElement] = createSignal<HTMLDivElement | undefined>()
-  const [overlayScroll, setOverlayScroll] = createSignal(false)
+  // Parts that scroll inside the overlay register an accessor, so their state flows without a relay.
+  const [overlayScrollSources, setOverlayScrollSources] = createSignal<
+    ReadonlyArray<Accessor<boolean>>
+  >([])
+  const overlayScroll = () => overlayScrollSources().some((source) => source())
+  const registerOverlayScroll = (source: Accessor<boolean>): VoidFunction => {
+    setOverlayScrollSources((sources) => [...sources, source])
+    return () => setOverlayScrollSources((sources) => sources.filter((entry) => entry !== source))
+  }
   let hadOpenContent = false
   const presence = createTransitionPresence({
     open,
@@ -343,7 +352,7 @@ export function BaseDialog(props: BaseDialogProps): JSX.Element {
     setTriggerElement,
     contentElement,
     setContentElement,
-    setOverlayScroll,
+    registerOverlayScroll,
     isModal,
     mount: () => props.mount,
   }

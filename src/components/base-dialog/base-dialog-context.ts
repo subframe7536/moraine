@@ -14,7 +14,8 @@ export interface BaseDialogContext {
   setTriggerElement: (element: HTMLElement | undefined) => void
   contentElement: Accessor<HTMLDivElement | undefined>
   setContentElement: (element: HTMLDivElement | undefined) => void
-  setOverlayScroll: (enabled: boolean) => void
+  /** Registers whether a part scrolls inside the overlay; returns the release. */
+  registerOverlayScroll: (scrollable: Accessor<boolean>) => VoidFunction
   isModal: Accessor<boolean>
   mount: Accessor<Element | ShadowRoot | undefined>
   transition: Accessor<boolean>

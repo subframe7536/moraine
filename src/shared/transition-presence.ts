@@ -104,10 +104,12 @@ function getChangedAnimationEntries(
 export function createTransitionPresence(
   options: CreateTransitionPresenceOptions,
 ): TransitionPresenceState {
-  // Opening makes the content present immediately; closing keeps it present until `endExit`
-  // clears it once the exit animations settle.
+  // Whether any `registerElement` registration is live; nothing can hold an exit without one.
+  const [hasRegistrations, setHasRegistrations] = createSignal(false)
+  // Opening makes the content present immediately; closing keeps it present while registered
+  // elements exist, until `endExit` clears it once their exit animations settle.
   const [present, setPresent] = createSignal<boolean>(
-    (previous) => options.open() || (previous ?? false),
+    (previous) => options.open() || ((previous ?? false) && hasRegistrations()),
   )
   const dataAttrs = {
     get 'data-closed'() {
@@ -257,12 +259,14 @@ export function createTransitionPresence(
     retainElement(element)
     registrations.set(registrationId, element)
     setRevision((current) => current + 1)
+    setHasRegistrations(true)
     return registrationId
   }
 
   const removeRegistration = (registrationId: number): void => {
     const element = registrations.get(registrationId)
     registrations.delete(registrationId)
+    setHasRegistrations(registrations.size > 0)
 
     if (element) {
       releaseElement(element)
@@ -291,14 +295,6 @@ export function createTransitionPresence(
       }
 
       if (!isPresent || exitFinished) {
-        return
-      }
-
-      if (currentElements.length === 0) {
-        endExit()
-        if (!disposed) {
-          options.onExitComplete?.()
-        }
         return
       }
 
@@ -364,6 +360,18 @@ export function createTransitionPresence(
       }
     },
   )
+
+  // An exit with no registered element ends through `present` itself rather than `endExit`.
+  createEffect(present, (isPresent, wasPresent) => {
+    if (!wasPresent || isPresent || exitFinished) {
+      return
+    }
+    exitFinished = true
+    clearPendingAnimations()
+    if (!disposed) {
+      untrack(() => options.onExitComplete?.())
+    }
+  })
 
   return {
     dataAttrs,

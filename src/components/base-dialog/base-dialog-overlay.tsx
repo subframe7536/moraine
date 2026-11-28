@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit } from 'solid-js'
+import { createEffect, createSignal, omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 
@@ -51,13 +51,8 @@ export function BaseDialogOverlay(props: BaseDialogT.OverlayProps): JSX.Element 
     return context.presence.registerElement(node)
   })
 
-  createEffect(
-    () => Boolean(props.scrollable),
-    (scrollable) => {
-      context.setOverlayScroll(scrollable)
-      return () => context.setOverlayScroll(false)
-    },
-  )
+  const scrollable = () => Boolean(props.scrollable)
+  onSettled(() => context.registerOverlayScroll(scrollable))
 
   return (
     <div data-slot="base-dialog-overlay" {...overlaySlot} {...rest} ref={[setElement, props.ref]}>
