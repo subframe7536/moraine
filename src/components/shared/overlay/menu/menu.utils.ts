@@ -364,9 +364,13 @@ export function focusElement(element: HTMLElement | undefined): void {
 
 export function useOverlayMenuLayerState(
   subtreeBranches?: Set<HTMLElement>,
+  placement?: Accessor<Placement>,
 ): OverlayMenuLayerState {
   const [contentElement, setContentElement] = createSignal<HTMLDivElement | undefined>(undefined)
-  const [currentPlacement, setCurrentPlacement] = createSignal<Placement>('bottom-start')
+  // Follows the requested placement and holds the flipped placement until the request changes.
+  const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
+    () => placement?.() ?? 'bottom-start',
+  )
   const [highlightedItemId, setHighlightedItemId] = createSignal<string | undefined>(undefined)
   let previousHighlightedId: string | undefined
   const highlightedMap = createProjection<Record<string, boolean>>((draft) => {

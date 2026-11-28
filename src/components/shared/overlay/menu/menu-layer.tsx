@@ -40,7 +40,9 @@ export function OverlayMenuLayer<TItem extends OverlayMenuItem = OverlayMenuItem
 ): JSX.Element {
   const cn = useCn()
   const subtreeBranches = new Set<HTMLElement>()
-  const layer = useOverlayMenuLayerState(subtreeBranches)
+  const resolvedPlacement = () =>
+    resolveFloatingPlacement(props.placement ?? 'bottom', props.align ?? 'start')
+  const layer = useOverlayMenuLayerState(subtreeBranches, resolvedPlacement)
   const resolveSlot = (slot: keyof OverlayMenuSharedSlots) => props.slotBinding(slot)
   const slotName = (slot: string) => dataSlotName(props.owner, slot)
   function slotWithData(
@@ -60,8 +62,6 @@ export function OverlayMenuLayer<TItem extends OverlayMenuItem = OverlayMenuItem
     )
     return binding
   }
-  const resolvedPlacement = () =>
-    resolveFloatingPlacement(props.placement ?? 'bottom', props.align ?? 'start')
   const [positionerElement, setPositionerElement] = createSignal<HTMLDivElement | undefined>(
     undefined,
   )
@@ -81,10 +81,6 @@ export function OverlayMenuLayer<TItem extends OverlayMenuItem = OverlayMenuItem
       unregisterBranch()
     }
   }
-
-  createEffect(resolvedPlacement, (placement) => {
-    layer.setCurrentPlacement(placement)
-  })
 
   useFloatingPosition({
     contentElement: layer.contentElement,
