@@ -7,7 +7,7 @@ import type { FeedbackCloseReason } from '../shared/overlay/feedback/feedback.ty
 import { createCloseResult } from '../shared/overlay/feedback/handle'
 import { createHostRegistry } from '../shared/overlay/feedback/host-registry'
 import type { FeedbackHost, HostRegistry } from '../shared/overlay/feedback/host-registry'
-import { mergeDefined, pickDefined } from '../shared/overlay/feedback/merge-defined'
+import { assignDefined, mergeDefined, pickDefined } from '../shared/overlay/feedback/merge-defined'
 
 import type { ToastT } from './toast.types'
 export interface ToastHostDefaults {
@@ -173,7 +173,7 @@ export function createToastStore(): ToastStore {
       if (!item || item.closed) {
         return
       }
-      item.options = mergeDefined(item.options, options)
+      assignDefined(item.options, options)
       item.bump = (item.bump ?? 0) + 1
       const session = sessions.get(id)
       if (session && options.onClose) {
