@@ -183,7 +183,11 @@ export function Tabs(props: TabsProps): JSX.Element {
   // DOM removal resets activeElement before owner cleanup runs, so the focused
   // trigger is captured on focus instead.
   let lastFocusedTrigger: HTMLButtonElement | undefined
-  const [pendingRecoveryKey, setPendingRecoveryKey] = createSignal<string | undefined | null>(null)
+  // A focus recovery request waits until its trigger mounts; `done` retires it without a write.
+  const [focusRecovery, setFocusRecovery] = createSignal<{
+    key: string | undefined
+    done: boolean
+  }>()
   const effectiveHighlighted = createMemo<string | undefined>(() => {
     const focused = highlightedKey()
 
@@ -299,23 +303,27 @@ export function Tabs(props: TabsProps): JSX.Element {
   )
 
   function recoverFocus(recoveryKey: string | undefined): void {
-    setPendingRecoveryKey(recoveryKey)
+    setFocusRecovery({ key: recoveryKey, done: false })
   }
 
   createEffect(
     () => {
-      const key = pendingRecoveryKey()
-      return [key, key === null || key === undefined ? undefined : triggers[key]] as const
+      const request = focusRecovery()
+      if (!request || request.done) {
+        return undefined
+      }
+      return [request, request.key === undefined ? undefined : triggers[request.key]] as const
     },
-    ([recoveryKey, recoveryTrigger]) => {
-      if (recoveryKey === null) {
+    (entry) => {
+      if (!entry) {
         return
       }
+      const [request, recoveryTrigger] = entry
       const trigger = lastFocusedTrigger?.isConnected ? lastFocusedTrigger : recoveryTrigger
-      if (recoveryKey !== undefined && trigger === undefined) {
+      if (request.key !== undefined && trigger === undefined) {
         return
       }
-      setPendingRecoveryKey(null)
+      request.done = true
       const ownerDocument = trigger?.ownerDocument ?? listRef()?.ownerDocument
       if (ownerDocument !== undefined && ownerDocument.activeElement === ownerDocument.body) {
         trigger?.focus()
