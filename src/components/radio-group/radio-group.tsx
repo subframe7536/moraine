@@ -406,10 +406,12 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
           </legend>
         </Show>
 
-        <For each={normalizedItems()}>
+        <For each={normalizedItems()} keyed={(item) => item.id}>
           {(item) => {
-            const disabled = createMemo(() => item.disabled || field.disabled())
-            const selected = createMemo(() => isSelected(item))
+            // The row is keyed by `id`, so it is fixed for this row's lifetime.
+            const itemId = untrack(() => item().id)
+            const disabled = createMemo(() => item().disabled || field.disabled())
+            const selected = createMemo(() => isSelected(item()))
             const itemSlot = slotWith('item', {
               data: radioGroupDataAttributes.item({
                 checked: selected,
@@ -435,8 +437,8 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
               // have registered its new input, so only delete this item's own.
               const shouldRestoreFocus =
                 input !== undefined && getActiveElement(input.ownerDocument) === input
-              if (inputRefs.get(item.id) === input) {
-                inputRefs.delete(item.id)
+              if (inputRefs.get(itemId) === input) {
+                inputRefs.delete(itemId)
               }
 
               if (shouldRestoreFocus) {
@@ -449,20 +451,20 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
             })
 
             return (
-              <ItemTag id={item.id} data-slot="radio-group-item" {...itemSlot}>
+              <ItemTag id={item().id} data-slot="radio-group-item" {...itemSlot}>
                 <div data-slot="radio-group-container" {...containerSlot}>
                   <HiddenInput
                     ref={[
                       (element) => {
                         input = element
                       },
-                      (element) => inputRefs.set(item.id, element),
+                      (element) => inputRefs.set(itemId, element),
                     ]}
-                    id={item.inputId}
+                    id={item().inputId}
                     type="radio"
                     name={field.name()}
                     form={merged.form}
-                    value={item.value}
+                    value={item().value}
                     checked={selected()}
                     required={field.required()}
                     disabled={disabled()}
@@ -470,25 +472,25 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
                     aria-required={field.required() ? 'true' : undefined}
                     aria-disabled={disabled() ? 'true' : undefined}
                     aria-readonly={field.readOnly() ? 'true' : undefined}
-                    aria-labelledby={item.label ? item.labelId : undefined}
+                    aria-labelledby={item().label ? item().labelId : undefined}
                     aria-describedby={
-                      [item.descriptionId, field.ariaAttrs()['aria-describedby']]
+                      [item().descriptionId, field.ariaAttrs()['aria-describedby']]
                         .filter(Boolean)
                         .join(' ') || undefined
                     }
-                    tabindex={isTabbable(item) ? 0 : -1}
+                    tabindex={isTabbable(item()) ? 0 : -1}
                     class={PEER_CLASS}
                     data-slot="radio-group-input"
                     onChange={(event) => {
                       event.stopPropagation()
-                      onChange(item.value)
+                      onChange(item().value)
                     }}
                     onKeyDown={(event) => {
-                      onItemKeyDown(event, item)
+                      onItemKeyDown(event, item())
                     }}
-                    onKeyUp={(event) => onItemKeyUp(event, item)}
+                    onKeyUp={(event) => onItemKeyUp(event, item())}
                     onBlur={() => {
-                      if (pressedSpaceItemId === item.id) {
+                      if (pressedSpaceItemId === itemId) {
                         pressedSpaceItemId = undefined
                       }
                     }}
@@ -501,35 +503,35 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
                   </div>
                 </div>
 
-                <Show when={item.label || item.description}>
+                <Show when={item().label || item().description}>
                   <div data-slot="radio-group-wrapper" {...wrapperSlot}>
-                    <Show when={item.label}>
+                    <Show when={item().label}>
                       <Show
                         when={variants.variant === 'list'}
                         fallback={
-                          <p id={item.labelId} data-slot="radio-group-label" {...labelSlot}>
-                            {item.label}
+                          <p id={item().labelId} data-slot="radio-group-label" {...labelSlot}>
+                            {item().label}
                           </p>
                         }
                       >
                         <label
-                          id={item.labelId}
-                          for={item.inputId}
+                          id={item().labelId}
+                          for={item().inputId}
                           data-slot="radio-group-label"
                           {...labelSlot}
                         >
-                          {item.label}
+                          {item().label}
                         </label>
                       </Show>
                     </Show>
 
-                    <Show when={item.description}>
+                    <Show when={item().description}>
                       <p
-                        id={item.descriptionId}
+                        id={item().descriptionId}
                         data-slot="radio-group-description"
                         {...descriptionSlot}
                       >
-                        {item.description}
+                        {item().description}
                       </p>
                     </Show>
                   </div>

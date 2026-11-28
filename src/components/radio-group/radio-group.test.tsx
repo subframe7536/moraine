@@ -34,6 +34,23 @@ describe('radioGroup', () => {
     expect(group.getAttribute('aria-describedby')).toContain(description.id)
   })
 
+  it('keeps item elements when items are replaced with equivalent objects', () => {
+    const [items, setItems] = createSignal([
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ])
+    const screen = render(() => <RadioGroup items={items()} />)
+    const first = screen.getByRole('radio', { name: 'A' })
+
+    setItems([
+      { value: 'a', label: 'A2' },
+      { value: 'b', label: 'B' },
+    ])
+    flush()
+
+    expect(screen.getByRole('radio', { name: 'A2' })).toBe(first)
+  })
+
   it('names the radiogroup by its legend', () => {
     const screen = render(() => (
       <RadioGroup legend="Visibility" items={['Public', 'Private']} required />
