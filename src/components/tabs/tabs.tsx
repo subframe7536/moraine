@@ -1,5 +1,15 @@
 import type { JSX } from '@solidjs/web'
-import { DEV, For, Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import {
+  DEV,
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  createStore,
+  omit,
+  untrack,
+} from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
@@ -166,8 +176,9 @@ export function Tabs(props: TabsProps): JSX.Element {
   })
   const selectedValue = createMemo(() => selectedItem()?.value)
   const selectedKey = createMemo(() => selectedItem()?.instanceKey)
-  const triggerRefs = new Map<string, HTMLButtonElement>()
-  const [triggerVersion, setTriggerVersion] = createSignal(0)
+  // Registered trigger elements by item key. Reads in memos and effect computes track a key's
+  // registration, so no manual invalidation is needed when a trigger mounts or unmounts.
+  const [triggers, setTriggers] = createStore<Record<string, HTMLButtonElement | undefined>>({})
   const [highlightedKey, setHighlightedKey] = createSignal<string | undefined>()
   // DOM removal resets activeElement before owner cleanup runs, so the focused
   // trigger is captured on focus instead.
@@ -200,7 +211,7 @@ export function Tabs(props: TabsProps): JSX.Element {
     getDirection: () => resolveDirection(untrack(listRef), direction()),
     focusValue: (key) => {
       setHighlightedKey(key)
-      triggerRefs.get(key)?.focus()
+      triggers[key]?.focus()
     },
     onSelect: (key) => {
       const item = normalizedItems().find((candidate) => candidate.instanceKey === key)
@@ -229,8 +240,14 @@ export function Tabs(props: TabsProps): JSX.Element {
     merged.onValueChange?.(nextValue)
   }
 
+  const selectedTrigger = createMemo(() => {
+    const key = selectedKey()
+    return key === undefined ? undefined : triggers[key]
+  })
+
   function computeIndicatorStyle(
     currentKey: ReturnType<typeof selectedKey>,
+    currentTrigger: HTMLButtonElement | undefined,
     orientation: typeof merged.orientation,
     listElement: HTMLDivElement | undefined,
   ): void {
@@ -243,9 +260,7 @@ export function Tabs(props: TabsProps): JSX.Element {
       return
     }
 
-    const selectedTrigger = triggerRefs.get(currentKey)
-
-    if (!selectedTrigger) {
+    if (!currentTrigger) {
       return
     }
 
@@ -256,20 +271,20 @@ export function Tabs(props: TabsProps): JSX.Element {
     }
 
     if (orientation === 'vertical') {
-      nextStyle.transform = `translateY(${selectedTrigger.offsetTop}px)`
-      nextStyle.height = `${selectedTrigger.offsetHeight}px`
+      nextStyle.transform = `translateY(${currentTrigger.offsetTop}px)`
+      nextStyle.height = `${currentTrigger.offsetHeight}px`
     } else {
       const direction = listElement ? getComputedStyle(listElement).direction : 'ltr'
       const offset =
         direction === 'rtl'
           ? -1 *
-            (((selectedTrigger.offsetParent as HTMLElement | null)?.offsetWidth ?? 0) -
-              selectedTrigger.offsetWidth -
-              selectedTrigger.offsetLeft)
-          : selectedTrigger.offsetLeft
+            (((currentTrigger.offsetParent as HTMLElement | null)?.offsetWidth ?? 0) -
+              currentTrigger.offsetWidth -
+              currentTrigger.offsetLeft)
+          : currentTrigger.offsetLeft
 
       nextStyle.transform = `translateX(${offset}px)`
-      nextStyle.width = `${selectedTrigger.offsetWidth}px`
+      nextStyle.width = `${currentTrigger.offsetWidth}px`
     }
 
     setIndicatorStyle(nextStyle)
@@ -277,9 +292,9 @@ export function Tabs(props: TabsProps): JSX.Element {
 
   createEffect(
     () =>
-      [normalizedItems(), selectedKey(), merged.orientation, triggerVersion(), listRef()] as const,
-    ([, key, orientation, , listElement]) => {
-      computeIndicatorStyle(key, orientation, listElement)
+      [normalizedItems(), selectedKey(), selectedTrigger(), merged.orientation, listRef()] as const,
+    ([, key, trigger, orientation, listElement]) => {
+      computeIndicatorStyle(key, trigger, orientation, listElement)
     },
   )
 
@@ -288,16 +303,15 @@ export function Tabs(props: TabsProps): JSX.Element {
   }
 
   createEffect(
-    () => [pendingRecoveryKey(), triggerVersion()] as const,
-    ([recoveryKey]) => {
+    () => {
+      const key = pendingRecoveryKey()
+      return [key, key === null || key === undefined ? undefined : triggers[key]] as const
+    },
+    ([recoveryKey, recoveryTrigger]) => {
       if (recoveryKey === null) {
         return
       }
-      const trigger = lastFocusedTrigger?.isConnected
-        ? lastFocusedTrigger
-        : recoveryKey === undefined
-          ? undefined
-          : triggerRefs.get(recoveryKey)
+      const trigger = lastFocusedTrigger?.isConnected ? lastFocusedTrigger : recoveryTrigger
       if (recoveryKey !== undefined && trigger === undefined) {
         return
       }
@@ -321,12 +335,11 @@ export function Tabs(props: TabsProps): JSX.Element {
   const observedResizeTargets = createMemo(
     () => {
       const currentKey = selectedKey()
-      const selectedTrigger = currentKey === undefined ? undefined : triggerRefs.get(currentKey)
-      triggerVersion()
-      if (!selectedTrigger || !normalizedItems().some((item) => item.instanceKey === currentKey)) {
+      const trigger = selectedTrigger()
+      if (!trigger || !normalizedItems().some((item) => item.instanceKey === currentKey)) {
         return undefined
       }
-      return { selectedTrigger, listElement: listRef() }
+      return { selectedTrigger: trigger, listElement: listRef() }
     },
     {
       equals: (prev, next) =>
@@ -344,6 +357,7 @@ export function Tabs(props: TabsProps): JSX.Element {
       // Observer callbacks run unowned; settle the measured style write.
       computeIndicatorStyle(
         untrack(selectedKey),
+        selectedTrigger,
         untrack(() => merged.orientation),
         untrack(listRef),
       )
@@ -393,17 +407,19 @@ export function Tabs(props: TabsProps): JSX.Element {
                 if (!element) {
                   return
                 }
-                triggerRefs.set(key, element)
-                setTriggerVersion((v) => v + 1)
+                setTriggers((draft) => {
+                  draft[key] = element
+                })
 
                 return () => {
                   const wasFocused =
                     element.ownerDocument.activeElement === element ||
                     lastFocusedTrigger === element
-                  if (triggerRefs.get(key) === element) {
-                    triggerRefs.delete(key)
-                    setTriggerVersion((v) => v + 1)
-                  }
+                  setTriggers((draft) => {
+                    if (draft[key] === element) {
+                      delete draft[key]
+                    }
+                  })
 
                   if (wasFocused) {
                     recoverFocus(untrack(effectiveHighlighted))
