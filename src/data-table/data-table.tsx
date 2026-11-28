@@ -168,14 +168,22 @@ export function DataTable<TData extends RowData = RowData>(
     () => new Map(leafColumns().map((column, index) => [column.id, index + 1])),
   )
   // Pinned columns stay rendered around the virtualized center columns.
-  const columnLayout = createMemo((): TableVirtualColumnLayout => {
-    const start = table().getStartTotalSize()
-    return {
-      scrollMargin: start,
-      scrollPaddingStart: start,
-      scrollPaddingEnd: table().getEndTotalSize(),
-    }
-  })
+  const columnLayout = createMemo(
+    (): TableVirtualColumnLayout => {
+      const start = table().getStartTotalSize()
+      return {
+        scrollMargin: start,
+        scrollPaddingStart: start,
+        scrollPaddingEnd: table().getEndTotalSize(),
+      }
+    },
+    {
+      equals: (prev, next) =>
+        prev.scrollMargin === next.scrollMargin &&
+        prev.scrollPaddingStart === next.scrollPaddingStart &&
+        prev.scrollPaddingEnd === next.scrollPaddingEnd,
+    },
+  )
   // Virtual tables show every row in one scroll, so they read the rows before pagination.
   // Otherwise `pagination` would still slice the rows while its toolbar is hidden.
   const rows = (): Array<DataTableT.Row<TData>> =>
