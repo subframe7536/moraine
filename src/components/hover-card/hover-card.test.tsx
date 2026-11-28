@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
+import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
 import { finishExitMotion } from '../../test-util/overlay-test'
@@ -266,6 +267,34 @@ describe('hoverCard', () => {
     fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('does not treat a refused hover request as the origin of a later external open', async () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(false)
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <HoverCard open={open()} openDelay={50} closeDelay={50} onOpenChange={onOpenChange}>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+    const trigger = screen.getByText('Trigger')
+
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    await vi.advanceTimersByTimeAsync(50)
+    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
+    await vi.advanceTimersByTimeAsync(50)
+    onOpenChange.mockClear()
+
+    setOpen(true)
+    flush()
+    const content = document.body.querySelector<HTMLElement>(contentSelector)!
+    fireEvent.pointerEnter(content, { pointerType: 'mouse' })
+    fireEvent.pointerLeave(content, { pointerType: 'mouse' })
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   it('does not fire onOpenChange again when re-hovering while open', async () => {

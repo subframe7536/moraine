@@ -57,14 +57,13 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
     closeDelay: () => props.closeDelay ?? 300,
     enabled: () => !props.disabled,
     setOpen: (open) => {
-      if (open) {
-        setOpenedByTrigger(true)
-      }
+      setOpenedByTrigger(open)
       popper.setOpen(open)
     },
   })
   const [instantMotion, setInstantMotion] = createSignal(false)
-  // Both reset whenever the card closes; a delayed trigger request marks the open it causes.
+  // Both reset whenever the card closes. Delayed hover requests mark whether the next open came
+  // from the trigger, so a request a controlled parent refused does not outlive its close request.
   const [openedByTrigger, setOpenedByTrigger] = createSignal<boolean>(
     (previous) => popper.isOpen() && (previous ?? false),
   )
