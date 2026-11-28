@@ -12,14 +12,19 @@ export function renderFieldFixture(): string {
   ))
 }
 
+// An accessor, like the client test's signal, keeps `Show` reactive on both sides.
+const isVisible = () => true
+
 export function renderConditionalFieldFixture(): string {
-  return renderToString(() => (
-    <Field label="Value">
-      <Show when={true}>
-        <span data-testid="conditional-child">Visible</span>
-      </Show>
-    </Field>
-  ))
+  return renderToString(() => {
+    return (
+      <Field label="Value">
+        <Show when={isVisible()}>
+          <span data-testid="conditional-child">Visible</span>
+        </Show>
+      </Field>
+    )
+  })
 }
 
 export function renderFieldRenderPropFixture(): string {

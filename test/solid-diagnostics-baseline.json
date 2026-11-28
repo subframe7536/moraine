@@ -1,5 +1,5 @@
 {
-  "total": 1,
+  "total": 7,
   "tracked": {
     "STRICT_READ_UNTRACKED": 0,
     "REACTIVE_WRITE_IN_OWNED_SCOPE": 0,
@@ -7,6 +7,6 @@
     "UNCOMMITTED_INPUT_OVERWRITTEN": 0
   },
   "all": {
-    "SERVER_WRITE": 1
+    "REACTIVITY_HALTED": 7
   }
 }
