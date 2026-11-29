@@ -147,7 +147,8 @@ export interface ToastStore {
 }
 
 // Public mutators are called from unowned contexts (timers, promises, event
-// handlers); `settle` commits their staged writes like a Solid 1 `batch`.
+// handlers); `add`, `update`, `close`, `remove`, and the handle methods run inside `flush` so
+// their staged writes commit together.
 
 export function createToastStore(): ToastStore {
   const registry = createHostRegistry<ToastHost>('Toast')
