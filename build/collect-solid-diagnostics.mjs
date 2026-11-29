@@ -63,10 +63,22 @@ const summary = {
 process.stdout.write('\nSolid 2.0 Diagnostic Summary:\n')
 process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`)
 
+const baselinePath = path.resolve('test/solid-diagnostics-baseline.json')
+let exceeded = []
+
 if (shouldWrite) {
-  const baselinePath = path.resolve('test/solid-diagnostics-baseline.json')
   fs.writeFileSync(baselinePath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
   process.stdout.write(`\nWrote baseline to ${baselinePath}\n`)
+} else {
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
+  exceeded = Object.entries(allCounts)
+    .filter(([code, count]) => count > (baseline.all[code] ?? 0))
+    .map(([code, count]) => `${code}: ${count} (baseline ${baseline.all[code] ?? 0})`)
+  if (exceeded.length > 0) {
+    console.error(
+      `\nDiagnostics exceed the baseline in ${baselinePath}:\n  ${exceeded.join('\n  ')}`,
+    )
+  }
 }
 
 if (result.status !== 0) {
@@ -74,4 +86,4 @@ if (result.status !== 0) {
   console.error(tail)
 }
 
-process.exit(result.status ?? 1)
+process.exit(result.status === 0 && exceeded.length > 0 ? 1 : (result.status ?? 1))
