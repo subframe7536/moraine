@@ -17,6 +17,7 @@ import { createTreeState } from './tree-state'
 import type { TreeState } from './tree-state'
 import { treeRecipe } from './tree.recipe'
 import type { TreeT } from './tree.types'
+
 function TreeRoot<T>(props: TreeT.Props<T> & { state: TreeState<T> }): JSX.Element {
   const rest = omit(
     props,

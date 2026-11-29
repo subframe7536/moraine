@@ -1,6 +1,5 @@
 import packageMetadata from '../../../../package.json' with { type: 'json' }
 import { Badge, Button, Icon } from '../../../../src'
-import { createMediaQuery } from '../../../../src/utils'
 import { DOCS_FOCUS_RING_OFFSET_CLASS } from '../../../shared/docs-focus.recipe'
 
 import { ComponentRadar } from './component-radar'
@@ -9,8 +8,6 @@ export { ComponentRadar } from './component-radar'
 export { StylingShowcase } from './styling-showcase'
 
 export function LandingPage() {
-  const isDesktop = createMediaQuery('(min-width: 640px)')
-
   return (
     <div class="mx-auto px-4 max-w-6xl lg:px-8 sm:px-6">
       <section
@@ -39,15 +36,10 @@ export function LandingPage() {
         </p>
 
         <div class="mt-7 flex flex-wrap gap-2.5 items-center justify-center sm:gap-3">
-          <Button
-            as="a"
-            size={isDesktop() ? 'xl' : 'md'}
-            href="/docs/getting-started"
-            trailing="icon-arrow-right"
-          >
+          <Button as="a" size="lg" href="/docs/getting-started" trailing="icon-arrow-right">
             Start Building
           </Button>
-          <Button as="a" size={isDesktop() ? 'xl' : 'md'} href="/components" variant="outline">
+          <Button as="a" size="lg" href="/components" variant="outline">
             Explore Components
           </Button>
         </div>

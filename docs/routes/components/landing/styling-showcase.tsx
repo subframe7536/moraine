@@ -178,7 +178,7 @@ const REVIEWERS = [
 const TOAST_HOST_ID = 'landing-preview'
 
 export function StylingShowcase() {
-  const isDesktop = createMediaQuery('(min-width: 768px)')
+  const isDesktop = createMediaQuery('(min-width: 768px)', true)
 
   const defaultPreset = PRESETS[0]
   if (!defaultPreset) {
@@ -197,8 +197,6 @@ export function StylingShowcase() {
   const [slotOverride, setSlotOverride] = createSignal(false)
   const [inspectSlots, setInspectSlots] = createSignal(false)
 
-  const [desktopScene, setDesktopScene] = createSignal('workspace')
-  const [mobileScene, setMobileScene] = createSignal('controls')
   const [projectName, setProjectName] = createSignal('moraine-app')
   const [framework, setFramework] = createSignal<string | null>('vite-solid')
   const [envFilter, setEnvFilter] = createSignal<string | null>('all')
@@ -697,7 +695,7 @@ export function StylingShowcase() {
     )
   }
 
-  function OverlaysMobilePanel() {
+  function OverlaysPanel() {
     return (
       <Card size={density()} classes={slotOverrideCardClasses()}>
         <Card.Header>
@@ -922,80 +920,43 @@ export function StylingShowcase() {
             '[&_[data-slot]]:outline-1 [&_[data-slot]]:outline-primary/60 [&_[data-slot]]:outline [&_[data-slot]]:outline-dashed',
         )}
       >
-        <Show
-          when={isDesktop()}
-          fallback={
-            <Tabs
-              size="sm"
-              value={mobileScene()}
-              onValueChange={setMobileScene}
-              items={[
-                {
-                  value: 'controls',
-                  label: 'Controls',
-                  content: () => (
-                    <div class="pt-4">
-                      <ControlsPanel />
-                    </div>
-                  ),
-                },
-                {
-                  value: 'data',
-                  label: 'Data',
-                  content: () => (
-                    <div class="pt-4">
-                      <DataPanel />
-                    </div>
-                  ),
-                },
-                {
-                  value: 'overlays',
-                  label: 'Overlays',
-                  content: () => (
-                    <div class="pt-4">
-                      <OverlaysMobilePanel />
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          }
-        >
-          <div class="mb-5">
-            <Tabs
-              size="sm"
-              value={desktopScene()}
-              onValueChange={setDesktopScene}
-              items={[
-                { value: 'workspace', label: 'Workspace' },
-                { value: 'data', label: 'Data & Status' },
-                { value: 'forms', label: 'Controls & Overlays' },
-              ]}
-            />
-          </div>
-
-          <Show when={desktopScene() === 'workspace'}>
-            <div class="gap-4 grid lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.25fr)_minmax(0,1fr)] md:grid-cols-2">
-              <ExplorerPanel />
-              <DataPanel />
-              <ControlsPanel />
-            </div>
-          </Show>
-
-          <Show when={desktopScene() === 'data'}>
-            <div class="gap-4 grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
-              <DataPanel />
-              <ExplorerPanel />
-            </div>
-          </Show>
-
-          <Show when={desktopScene() === 'forms'}>
-            <div class="gap-4 grid md:grid-cols-2">
-              <ControlsPanel />
-              <OverlaysMobilePanel />
-            </div>
-          </Show>
-        </Show>
+        <Tabs
+          size="sm"
+          defaultValue="workspace"
+          items={[
+            {
+              value: 'workspace',
+              label: 'Workspace',
+              content: () => (
+                <div class="pt-4 gap-4 grid sm:pt-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.25fr)_minmax(0,1fr)] md:grid-cols-2">
+                  <ExplorerPanel />
+                  <DataPanel />
+                  <ControlsPanel />
+                </div>
+              ),
+            },
+            {
+              value: 'data',
+              label: 'Data & Status',
+              content: () => (
+                <div class="pt-4 gap-4 grid sm:pt-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+                  <DataPanel />
+                  <ExplorerPanel />
+                </div>
+              ),
+            },
+            {
+              value: 'forms',
+              label: 'Controls & Overlays',
+              content: () => (
+                <div class="pt-4 gap-4 grid sm:pt-5 md:grid-cols-2">
+                  <ControlsPanel />
+                  <OverlaysPanel />
+                </div>
+              ),
+            },
+          ]}
+        />
       </div>
     </section>
   )

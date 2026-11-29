@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
+import { dynamic } from '@solidjs/web'
 import type { MDXComponents } from 'solid-file-router/mdx'
 import type { Component, ComponentProps } from 'solid-js'
-import { Show, createComponent } from 'solid-js'
 
 import { Kbd, cn } from '../../../../src'
 
@@ -41,11 +41,8 @@ export const DOCS_MDX_COMPONENTS: MDXComponents = {
   HooksIndex,
 
   Preview(props: MdxProps) {
-    return (
-      <Show when={props.component as Component | undefined}>
-        {(PreviewComponent) => createComponent(PreviewComponent(), {})}
-      </Show>
-    )
+    const PreviewComponent = dynamic(() => props.component as Component | undefined)
+    return <PreviewComponent />
   },
 
   CodeTabs,

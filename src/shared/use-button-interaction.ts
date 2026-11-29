@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
-import { createEffect, merge } from 'solid-js'
+import { createEffect, createSignal, merge } from 'solid-js'
 
 import { isNativeButtonElement, isNativeButtonTag } from './native-button'
 import type { ValidComponent } from './types'
@@ -52,7 +52,9 @@ export function useButtonInteraction(
   // default so SSR emits it; component-rendered native buttons get the same
   // default injected post-mount below.
   const isCustomTag = () => typeof options.tag() !== 'string'
-  const resolvedElement = () => (isCustomTag() ? options.element?.() : undefined)
+  // The root's ref fires while the attributes below are applied, so deriving them from that
+  // write would re-run the applying effect. Read the element once it is attached instead.
+  const [resolvedElement, setResolvedElement] = createSignal<HTMLElement>()
 
   // Custom component roots resolve native button semantics from their mounted DOM element.
   // Set `type` post-mount instead of spreading `type: undefined` onto custom components.
@@ -66,6 +68,7 @@ export function useButtonInteraction(
         return
       }
       const [element, type] = entry
+      setResolvedElement(element)
       if (element && isNativeButtonElement(element, type)) {
         element.setAttribute(
           'type',
