@@ -181,7 +181,7 @@
           "name": "itemProps",
           "optional": true,
           "type": "(state: BaseSelectT.ItemRenderProps<NormalizedItem<TItem>>) => ElementProps<HTMLDivElement> | undefined",
-          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabIndex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned.",
+          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned.",
           "examples": [
             "import { Select } from 'moraine'\n\n<Select\n  items={['Apple', 'Pear']}\n  itemProps={(state) => ({ 'data-testid': `option-${state.item.value}` })}\n/>"
           ]
@@ -215,7 +215,7 @@
           "name": "listboxProps",
           "optional": true,
           "type": "ElementProps<HTMLDivElement>",
-          "description": "Extra attributes spread on the listbox `div` inside the popup, such as `aria-label`, `data-*`\nor an `onScroll` handler (calling `event.preventDefault()` there skips `onBottomReached`).\n`id` and `tabIndex` stay component-owned."
+          "description": "Extra attributes spread on the listbox `div` inside the popup, such as `aria-label`, `data-*`\nor an `onScroll` handler (calling `event.preventDefault()` there skips `onBottomReached`).\n`id` and `tabindex` stay component-owned."
         },
         {
           "name": "loading",
