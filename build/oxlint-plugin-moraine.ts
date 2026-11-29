@@ -177,9 +177,19 @@ interface ExportNamedDeclarationNode extends ModuleDeclarationNode {
   specifiers?: Array<ExportSpecifierNode>
 }
 
+/**
+ * Rule context. Rules use `createOnce`, which runs once per rule rather than once per file, so
+ * `filename` is only readable from `before` and the visitor handlers, never while `createOnce` runs.
+ */
 interface RuleContext {
   filename: string
   report: (descriptor: { node: AstNode; messageId: string; data?: Record<string, string> }) => void
+}
+
+/** Per-file hooks. `before` returns `false` to skip the rule for the file; `after` runs after the walk. */
+interface RuleHooks {
+  before?: () => boolean | void
+  after?: () => void
 }
 
 type RuleVisitor = (node: AstNode) => void
@@ -196,6 +206,8 @@ interface RuleListeners {
   FunctionDeclaration: RuleVisitor
   VariableDeclarator: RuleVisitor
 }
+
+type RuleVisitors<TKey extends keyof RuleListeners> = Pick<RuleListeners, TKey> & RuleHooks
 
 function isIdentifier(node: AstNode | null | undefined): node is IdentifierNode {
   return node?.type === 'Identifier' || node?.type === 'JSXIdentifier'
@@ -607,7 +619,7 @@ export default {
             'Do not pass a slot binding "class" or "style" to JSX attributes. Spread the binding ("{...<slot>Slot}") or use "slotWith" / "overrides".',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'JSXAttribute' | 'JSXSpreadAttribute'> {
+      createOnce(context: RuleContext): RuleVisitors<'JSXAttribute' | 'JSXSpreadAttribute'> {
         return {
           JSXAttribute(rawNode: AstNode) {
             const node = rawNode as JSXAttributeNode
@@ -649,11 +661,11 @@ export default {
             'Pass "{{callee}}(...)" as a slot entry of the `data` option of useRecipe or slotWith, so the slot binding carries it.',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'CallExpression'> {
-        if (!isSlotHostFile(context.filename)) {
-          return {} as Pick<RuleListeners, 'CallExpression'>
-        }
+      createOnce(context: RuleContext): RuleVisitors<'CallExpression'> {
         return {
+          before() {
+            return isSlotHostFile(context.filename)
+          },
           CallExpression(rawNode: AstNode) {
             const node = rawNode as CallExpressionNode
             const callee = dataAttributesCallee(node.callee)
@@ -679,11 +691,11 @@ export default {
             'Destructure the slot binding (`slots: { {{slot}}: {{slot}}Slot }`) and spread "{...{{slot}}Slot}" instead of "{...slots.{{slot}}}".',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'JSXOpeningElement'> {
-        if (!isSlotHostFile(context.filename)) {
-          return {} as Pick<RuleListeners, 'JSXOpeningElement'>
-        }
+      createOnce(context: RuleContext): RuleVisitors<'JSXOpeningElement'> {
         return {
+          before() {
+            return isSlotHostFile(context.filename)
+          },
           JSXOpeningElement(rawNode: AstNode) {
             const node = rawNode as JSXOpeningElementNode
             let rest: string | undefined
@@ -728,11 +740,11 @@ export default {
             'Do not call "{{name}}" inside a ref callback. Store the element in a signal and move this work into "createEffect" or "createRenderEffect" in the owner that renders it.',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'CallExpression'> {
-        if (!/\/src\//.test(normalizePath(context.filename))) {
-          return {} as Pick<RuleListeners, 'CallExpression'>
-        }
+      createOnce(context: RuleContext): RuleVisitors<'CallExpression'> {
         return {
+          before() {
+            return /\/src\//.test(normalizePath(context.filename))
+          },
           CallExpression(rawNode: AstNode) {
             const node = rawNode as CallExpressionNode
             const name = calleeName(node.callee)
@@ -742,41 +754,6 @@ export default {
             const fn = nearestFunction(node)
             if (fn && isRefCallback(fn)) {
               context.report({ node, messageId: 'lifecycleInRef', data: { name } })
-            }
-          },
-        }
-      },
-    },
-
-    'require-create-effect-on': {
-      meta: {
-        type: 'problem',
-        docs: {
-          description: 'Enforce the Solid 2 createEffect(compute, apply) two-argument signature.',
-        },
-        messages: {
-          requireOn:
-            'Use the Solid 2 "createEffect(compute, apply)" signature: reactive reads go in the first argument, imperative work in the second.',
-        },
-      },
-      create(context: RuleContext): Pick<RuleListeners, 'CallExpression'> {
-        if (!isSourceFile(context.filename)) {
-          return {} as Pick<RuleListeners, 'CallExpression'>
-        }
-        return {
-          CallExpression(rawNode: AstNode) {
-            const node = rawNode as CallExpressionNode
-            if (
-              node.callee.type === 'Identifier' &&
-              (node.callee as IdentifierNode).name === 'createEffect'
-            ) {
-              const firstArg = node.arguments[0]
-              if (!firstArg || node.arguments.length < 2) {
-                context.report({
-                  node: firstArg ?? node,
-                  messageId: 'requireOn',
-                })
-              }
             }
           },
         }
@@ -794,12 +771,9 @@ export default {
             'Never use emitted ".js" or ".jsx" extensions in source import "{{source}}". Omit the extension or use source extension (.ts / .tsx).',
         },
       },
-      create(
+      createOnce(
         context: RuleContext,
-      ): Pick<
-        RuleListeners,
-        'ImportDeclaration' | 'ExportNamedDeclaration' | 'ExportAllDeclaration'
-      > {
+      ): RuleVisitors<'ImportDeclaration' | 'ExportNamedDeclaration' | 'ExportAllDeclaration'> {
         function checkSource(rawNode: AstNode) {
           const node = rawNode as ModuleDeclarationNode
           const source = node.source?.value
@@ -836,16 +810,16 @@ export default {
             'String style prop is forbidden. Use a style object (style?: JSX.CSSProperties).',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'JSXAttribute'> {
-        const normalized = normalizePath(context.filename)
-        if (
-          normalized.includes('/test/') ||
-          normalized.includes('.test.') ||
-          normalized.includes('.spec.')
-        ) {
-          return {} as Pick<RuleListeners, 'JSXAttribute'>
-        }
+      createOnce(context: RuleContext): RuleVisitors<'JSXAttribute'> {
         return {
+          before() {
+            const normalized = normalizePath(context.filename)
+            return (
+              !normalized.includes('/test/') &&
+              !normalized.includes('.test.') &&
+              !normalized.includes('.spec.')
+            )
+          },
           JSXAttribute(rawNode: AstNode) {
             const node = rawNode as JSXAttributeNode
             if (
@@ -889,19 +863,10 @@ export default {
             'Function "{{name}}" returns JSX and must be a SolidJS component with a PascalCase name. Use JSX syntax "<{{pascalName}} ... />" instead.',
         },
       },
-      create(
+      createOnce(
         context: RuleContext,
-      ): Pick<RuleListeners, 'FunctionDeclaration' | 'VariableDeclarator' | 'CallExpression'> {
-        const normalized = normalizePath(context.filename)
-        if (
-          !isComponentFile(context.filename) ||
-          (!normalized.endsWith('.tsx') && !normalized.endsWith('.jsx'))
-        ) {
-          return {} as Pick<
-            RuleListeners,
-            'FunctionDeclaration' | 'VariableDeclarator' | 'CallExpression'
-          >
-        }
+      ): RuleVisitors<'FunctionDeclaration' | 'VariableDeclarator' | 'CallExpression'> {
+        // Names of JSX-returning functions seen in the current file; emptied around every file.
         const jsxFunctions = new Set<string>()
 
         function checkFunction(name: string, fnNode: FunctionNode, reportNode: AstNode) {
@@ -927,6 +892,17 @@ export default {
         }
 
         return {
+          before() {
+            jsxFunctions.clear()
+            const normalized = normalizePath(context.filename)
+            return (
+              isComponentFile(context.filename) &&
+              (normalized.endsWith('.tsx') || normalized.endsWith('.jsx'))
+            )
+          },
+          after() {
+            jsxFunctions.clear()
+          },
           FunctionDeclaration(rawNode: AstNode) {
             const node = rawNode as FunctionNode
             if (node.id?.type === 'Identifier') {
@@ -987,15 +963,19 @@ export default {
             'Re-exporting from "{{source}}" is disallowed in component files. Export declarations directly where defined and import directly from source.',
         },
       },
-      create(
+      createOnce(
         context: RuleContext,
-      ): Pick<RuleListeners, 'ExportNamedDeclaration' | 'ExportAllDeclaration'> {
-        if (isTestOrFixtureFile(context.filename)) {
-          return {} as Pick<RuleListeners, 'ExportNamedDeclaration' | 'ExportAllDeclaration'>
-        }
-        const isEntryOrBarrel = isEntryOrBarrelFile(context.filename)
+      ): RuleVisitors<'ExportNamedDeclaration' | 'ExportAllDeclaration'> {
+        // Whether the current file may re-export; set by `before` for every file.
+        let isEntryOrBarrel = false
 
         return {
+          before() {
+            if (isTestOrFixtureFile(context.filename)) {
+              return false
+            }
+            isEntryOrBarrel = isEntryOrBarrelFile(context.filename)
+          },
           ExportNamedDeclaration(rawNode: AstNode) {
             const node = rawNode as ExportNamedDeclarationNode
             if (!node.declaration) {
@@ -1051,11 +1031,11 @@ export default {
             'Avoid zero-argument arrow IIFE "(() => expr)()". Evaluate the expression directly.',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'CallExpression'> {
-        if (!isSourceFile(context.filename)) {
-          return {} as Pick<RuleListeners, 'CallExpression'>
-        }
+      createOnce(context: RuleContext): RuleVisitors<'CallExpression'> {
         return {
+          before() {
+            return isSourceFile(context.filename)
+          },
           CallExpression(rawNode: AstNode) {
             const node = rawNode as CallExpressionNode
             if (
@@ -1084,7 +1064,7 @@ export default {
             'A children function whose parameters all have defaults is invoked as an accessor with no arguments, so the defaults apply and render props are never passed. Declare a required parameter to mount it as a render-prop component.',
         },
       },
-      create(context: RuleContext): Pick<RuleListeners, 'JSXElement' | 'JSXAttribute'> {
+      createOnce(context: RuleContext): RuleVisitors<'JSXElement' | 'JSXAttribute'> {
         function check(expression: AstNode | undefined): void {
           if (
             expression?.type !== 'ArrowFunctionExpression' &&

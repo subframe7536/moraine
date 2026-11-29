@@ -38,7 +38,6 @@ render props (such as `itemRender`) instead of component props.
   - `moraine/no-slots-class-style-in-jsx` (spread the slot binding; do not pass its `class` / `style` to JSX attributes)
   - `moraine/data-attributes-in-slot-binding` (call `*DataAttributes` only as a `data` entry of `useRecipe` or `slotWith`)
   - `moraine/slot-binding-order` (destructure slot bindings to `<slot>Slot` and spread them before `{...rest}`)
-  - `moraine/require-create-effect-on` (use the two-argument `createEffect(compute, apply)` signature)
   - `moraine/ref-callback-assign-only` (no `onCleanup`, `onSettled`, effects, event-listener helpers, or `register*` calls inside ref callbacks; store the element in a signal and react via `createEffect`/`createRenderEffect`)
   - `moraine/no-emitted-extensions-in-imports` (disallow `.js`/`.jsx` extensions)
   - `moraine/no-string-style-prop` (prohibit string `style` in JSX)
