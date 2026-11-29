@@ -74,7 +74,7 @@ function TreeItemGroup(props: { item: TreeT.ItemInstance<unknown> }): JSX.Elemen
     visualExpanded()
     return count === undefined ? 0 : untrack(transition) ? count + 1 : count
   })
-  const [settledToggles, setSettledToggles] = createSignal(untrack(toggles))
+  const [settledToggles, setSettledToggles] = createSignal(0)
   const animating = () => allowHeightMotion() && toggles() !== settledToggles()
   const finish = () => setSettledToggles(untrack(toggles))
   let contentElement: HTMLElement | undefined
@@ -320,21 +320,7 @@ export function TreeItem(props: TreeT.ItemProps): JSX.Element {
         }
         aria-disabled={props.item.disabled ? 'true' : undefined}
         aria-busy={props.item.loading ? 'true' : undefined}
-        ref={[
-          setItemElement,
-          (element: HTMLElement) => {
-            const ref = untrack(() => row()?.ref)
-            if (typeof ref === 'function') {
-              ref(element)
-            }
-          },
-          (element: HTMLLIElement) => {
-            const ref = untrack(() => props.ref)
-            if (typeof ref === 'function') {
-              ref(element)
-            }
-          },
-        ]}
+        ref={[setItemElement, row()?.ref, props.ref]}
         onClick={(event: MouseEvent) => {
           if (
             !callHandler(event, props.onClick).defaultPrevented &&

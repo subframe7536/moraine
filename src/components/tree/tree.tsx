@@ -42,6 +42,7 @@ function TreeRoot<T>(props: TreeT.Props<T> & { state: TreeState<T> }): JSX.Eleme
     slots: { root: rootSlot },
     variants,
   } = useRecipe(treeRecipe, props)
+  // `createTree` binds one state to `Tree`, so it is fixed for the component's lifetime.
   const state = untrack(() => props.state)
   const [scrollElement, setScrollElement] = createSignal<HTMLElement>()
 

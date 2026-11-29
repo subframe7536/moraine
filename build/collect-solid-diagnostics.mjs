@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
+// `REACTIVITY_HALTED` is expected in `all`: tests that assert a component throws (Slider bounds,
+// context used outside its provider) halt the reactive system on purpose. Every code below stays at 0.
 const TRACKED_CODES = [
   'STRICT_READ_UNTRACKED',
   'REACTIVE_WRITE_IN_OWNED_SCOPE',

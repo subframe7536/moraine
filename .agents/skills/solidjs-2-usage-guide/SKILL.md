@@ -60,6 +60,8 @@ forwarded prop. Moraine's own prop names stay camelCase (`readOnly`, `autoFocus`
   for internal state (Moraine uses it only in `data-table/solid-table.ts`).
 - No reactive read at the top of a component body. Read in JSX, a memo, an effect compute, a handler, or
   hand a hook an accessor (`useThing(() => props.id)`). Seed local state with `createSignal(() => props.x)`.
+  Exception: a `default*` prop (or a handle the owning root creates once) is read once with
+  `untrack` at the top of the body, because seeding must not follow later changes; comment why.
 - `untrack` is for a deliberate snapshot the author has decided must not become a dependency: for
   example an imperative `focus()`/`dispatchEvent`/measure on a ref inside an effect apply. If the value
   should re-run the effect, read it in the compute. Never use `untrack` to clear `STRICT_READ_UNTRACKED`,

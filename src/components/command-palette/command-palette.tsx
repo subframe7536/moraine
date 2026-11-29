@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import {
+  untrack,
   DEV,
   For,
   Show,
@@ -9,7 +10,6 @@ import {
   onFlush,
   onSettled,
   omit,
-  untrack,
   createProjection,
 } from 'solid-js'
 
@@ -704,16 +704,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
           merged.virtualizer ? visibleItemPositionByKey().get(itemProps.item.key) : undefined
         }
         aria-setsize={merged.virtualizer ? visibleItems().length : undefined}
-        ref={[
-          (element) => {
-            const attrs = untrack(itemAttributes)
-            const ref = attrs?.ref
-            if (typeof ref === 'function') {
-              ref(element)
-            }
-          },
-          (element) => itemProps.virtualProps?.ref?.(element),
-        ]}
+        ref={[itemAttributes()?.ref, itemProps.virtualProps?.ref]}
         {...itemSlot}
         onPointerMove={(event) => {
           callHandler(event, itemAttributes()?.onPointerMove)
@@ -762,14 +753,6 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
         </Show>
       </div>
     )
-  }
-
-  function handleListboxRef(element: HTMLDivElement): void {
-    setListboxElement(element)
-    const ref = untrack(() => merged.listboxProps?.ref)
-    if (typeof ref === 'function') {
-      ref(element)
-    }
   }
 
   const listboxSlot = slotWith('listbox', {
@@ -832,20 +815,16 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     )
   }
 
-  const footerRender = createLazyMemo(() => merged.footerRender)
+  // `List` takes a single ref callback rather than an array, so compose with the caller's ref here.
+  function handleListboxRef(element: HTMLDivElement): void {
+    setListboxElement(element)
+    const ref = untrack(() => merged.listboxProps?.ref)
+    if (typeof ref === 'function') {
+      ref(element)
+    }
+  }
 
-  const forwardInputPropsRef = (el: HTMLInputElement): void => {
-    const ref = untrack(() => merged.inputProps?.ref)
-    if (typeof ref === 'function') {
-      ref(el)
-    }
-  }
-  const forwardInputRef = (el: HTMLInputElement): void => {
-    const ref = untrack(() => Reflect.get(props, 'inputRef'))
-    if (typeof ref === 'function') {
-      ref(el)
-    }
-  }
+  const footerRender = createLazyMemo(() => merged.footerRender)
 
   return (
     <div data-slot="command-palette" {...rootSlot} {...rest} ref={props.ref}>
@@ -859,7 +838,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
 
         <input
           {...merged.inputProps}
-          ref={[setInputElement, forwardInputPropsRef, forwardInputRef]}
+          ref={[setInputElement, merged.inputProps?.ref, props.inputRef]}
           data-slot="command-palette-input"
           {...inputSlot}
           role="combobox"

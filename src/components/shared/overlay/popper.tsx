@@ -179,6 +179,7 @@ export function PopperTrigger<T extends ValidComponent = 'button'>(
 ): JSX.Element {
   const refKey = 'ref' as keyof (PopperTriggerProps<T> & { context: PopperTriggerState })
   const rest = omit(props, 'context', 'as', 'disabled', 'ariaRelation', 'toggleOnClick', refKey)
+  // The owning root creates this handle once; it never changes for the part's lifetime.
   const context = untrack(() => props.context)
   const tag = () => props.as ?? 'button'
   const root = createPolymorphicRoot({
@@ -243,6 +244,7 @@ export function PopperContent(
 ): JSX.Element {
   const cn = useCn()
   const direction = useLocale().dir
+  // The owning root creates this handle once; it never changes for the part's lifetime.
   const context = untrack(() => props.context)
   const options = mergeDefinedProps(
     {
