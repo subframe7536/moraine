@@ -4,7 +4,7 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 
 import { useNavigationMenuContext } from './navigation-menu-context'
-import { navigationMenuDataAttributes, navigationMenuRecipe } from './navigation-menu.recipe'
+import { navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuT } from './navigation-menu.types'
 /**
  * Top-level list of `NavigationMenu.Item` entries, rendered as a `ul`. Place it directly inside
@@ -13,6 +13,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
+
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -30,7 +31,7 @@ export function NavigationMenuList(props: NavigationMenuT.ListProps): JSX.Elemen
     slots: { list: listSlot },
   } = useRecipe(navigationMenuRecipe, props, {
     slot: 'list',
-    data: { list: navigationMenuDataAttributes.list({ orientation: context.orientation }) },
+    data: { list: { orientation: context.orientation } },
     context: () => ({
       variants: { orientation: context.orientation() },
       classes: context.options.classes,

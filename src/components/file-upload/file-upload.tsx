@@ -18,7 +18,7 @@ import { createFilePreviews } from './create-file-previews'
 import { createFileSelection } from './create-file-selection'
 import { FileUploadItem } from './file-upload-item'
 import { defaultFileUploadMessages } from './file-upload.messages'
-import { fileUploadDataAttributes, fileUploadRecipe } from './file-upload.recipe'
+import { fileUploadRecipe } from './file-upload.recipe'
 import type { FileUploadProps, FileUploadT } from './file-upload.types'
 function isSameFileValue(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -37,6 +37,7 @@ function isSameFileValue(a: unknown, b: unknown): boolean {
  * @example
  * ```tsx
  * import { FileUpload } from 'moraine'
+
  *
  * <FileUpload
  *   multiple
@@ -115,16 +116,16 @@ export function FileUpload<TMultiple extends boolean = false>(
     variants,
   } = useRecipe(fileUploadRecipe, props, {
     data: {
-      root: fileUploadDataAttributes.root(() => ({
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-        invalid,
-      })),
-      control: fileUploadDataAttributes.control(() => ({
+      root: {
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+        invalid: () => invalid(),
+      },
+      control: {
         dragging: () => (dropzone() ? dragging() : undefined),
-        invalid,
-      })),
+        invalid: () => invalid(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })

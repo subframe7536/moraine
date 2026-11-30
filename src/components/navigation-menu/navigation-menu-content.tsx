@@ -23,7 +23,7 @@ import { mergePopperElementProps } from '../shared/overlay/popper'
 import { scrollIntoViewWithin } from '../shared/overlay/scroll-into-view'
 
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
-import { navigationMenuDataAttributes, navigationMenuRecipe } from './navigation-menu.recipe'
+import { navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuT } from './navigation-menu.types'
 /**
  * Panel of links that opens when the sibling `NavigationMenu.Trigger` of the same
@@ -34,6 +34,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
+
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -66,11 +67,11 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
     slot: 'content',
     varsSlot: 'content',
     data: {
-      content: navigationMenuDataAttributes.content(() => ({
-        expanded: displayed,
+      content: {
+        expanded: () => displayed(),
         closed: () => !displayed(),
-        orientation: context.orientation,
-      })),
+        orientation: () => context.orientation(),
+      },
     },
     context: () => ({
       variants: { orientation: context.orientation() },

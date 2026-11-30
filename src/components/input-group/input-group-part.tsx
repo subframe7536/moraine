@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
 
 import { useInputGroupContext } from './input-group-context'
-import { inputGroupDataAttributes, inputGroupRecipe } from './input-group.recipe'
+import { inputGroupRecipe } from './input-group.recipe'
 import type { InputGroupT } from './input-group.types'
 export function createInputGroupPart(part: 'leading' | 'trailing') {
   return function InputGroupPart<T extends ValidComponent = 'div'>(
@@ -24,10 +24,10 @@ export function createInputGroupPart(part: 'leading' | 'trailing') {
     } = useRecipe(inputGroupRecipe, props, {
       slot: part,
       data: {
-        [part]: inputGroupDataAttributes[part](() => ({
+        [part]: {
           orientation: () => group.orientation,
           compact: (): boolean | undefined => variants.compact,
-        })),
+        },
       },
       context: () => ({
         variants: {
@@ -59,6 +59,7 @@ export function createInputGroupPart(part: 'leading' | 'trailing') {
  * @example
  * ```tsx
  * import { Icon, Input, InputGroup } from 'moraine'
+
  *
  * <InputGroup>
  *   <InputGroup.Leading compact>
@@ -81,6 +82,7 @@ export const InputGroupLeading: <T extends ValidComponent = 'div'>(
  * @example
  * ```tsx
  * import { Button, Input, InputGroup } from 'moraine'
+
  *
  * <InputGroup>
  *   <Input aria-label="Website" placeholder="example.com" />

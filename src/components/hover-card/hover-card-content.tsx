@@ -8,7 +8,7 @@ import { parseFloatingPlacement } from '../shared/overlay/placement'
 import { PopperContent, mergePopperElementProps } from '../shared/overlay/popper'
 
 import { useHoverCardContext } from './hover-card-context'
-import { hoverCardContentDataAttributes, hoverCardRecipe } from './hover-card.recipe'
+import { hoverCardRecipe } from './hover-card.recipe'
 import type { HoverCardT } from './hover-card.types'
 /**
  * Floating `div` shown next to the trigger while a `HoverCard` is open; place it inside
@@ -19,6 +19,7 @@ import type { HoverCardT } from './hover-card.types'
  * @example
  * ```tsx
  * import { HoverCard } from 'moraine'
+
  *
  * <HoverCard>
  *   <HoverCard.Trigger href="/u/alex" value="alex">
@@ -76,11 +77,11 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
         const child = resolvePropsChildren(props as { children?: JSX.Element })
         const content = createMemo(() => renderWithProps(child(), { value: behavior.activeValue }))
         const contentSlot = slotWith('content', {
-          data: hoverCardContentDataAttributes({
+          data: {
             side: () => parseFloatingPlacement(context.currentPlacement()).side,
             align: () => parseFloatingPlacement(context.currentPlacement()).align,
             instantMotion: behavior.instantMotion,
-          }),
+          },
         })
         return (
           <div

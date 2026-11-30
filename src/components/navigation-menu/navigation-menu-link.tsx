@@ -7,11 +7,7 @@ import { renderWithProps } from '../../shared/render-with-props'
 import { mergePopperElementProps } from '../shared/overlay/popper'
 
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
-import {
-  navigationMenuControlData,
-  navigationMenuDataAttributes,
-  navigationMenuRecipe,
-} from './navigation-menu.recipe'
+import { navigationMenuControlData, navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuT } from './navigation-menu.types'
 /**
  * Navigation destination, rendered as an `a`. Place it inside `NavigationMenu.Content` or
@@ -22,6 +18,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
+
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -53,7 +50,10 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
   } = useRecipe(navigationMenuRecipe, props, {
     slot: 'link',
     data: {
-      link: navigationMenuDataAttributes.link(() => ({ active: () => props.active, disabled })),
+      link: {
+        active: () => props.active,
+        disabled: () => disabled(),
+      },
     },
     context: () => ({ classes: context.options.classes, styles: context.options.styles }),
   })

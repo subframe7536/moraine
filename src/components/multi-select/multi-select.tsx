@@ -35,11 +35,7 @@ import {
 import { createTagsField } from '../shared/form/select/tags-field'
 
 import { defaultMultiSelectMessages } from './multi-select.messages'
-import {
-  MULTI_SELECT_PLACEHOLDER_CLASS,
-  multiSelectDataAttributes,
-  multiSelectRecipe,
-} from './multi-select.recipe'
+import { MULTI_SELECT_PLACEHOLDER_CLASS, multiSelectRecipe } from './multi-select.recipe'
 import type { MultiSelectProps, MultiSelectT } from './multi-select.types'
 /**
  * Collection-backed multiple selection that shows the selected items as tags, with optional
@@ -52,7 +48,9 @@ import type { MultiSelectProps, MultiSelectT } from './multi-select.types'
  * @example
  * ```tsx
  * import { createSignal, For, omit } from 'solid-js'
+
  * import { Field, MultiSelect } from 'moraine'
+
  *
  * const [skills, setSkills] = createSignal<string[]>(['design'])
  *
@@ -95,13 +93,13 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
   } = useRecipe(multiSelectRecipe, props, {
     slot: 'control',
     data: {
-      trigger: multiSelectDataAttributes.trigger({
+      trigger: {
         closed: undefined,
         disabled: undefined,
         expanded: undefined,
         invalid: undefined,
         loading: () => props.loading,
-      }),
+      },
     },
     context: () => ({ variants: { size: field?.size } }),
   })
@@ -383,7 +381,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     }
 
     const controlSlot = slotWith('control', {
-      data: multiSelectDataAttributes.control({
+      data: {
         closed: undefined,
         disabled: undefined,
         editable,
@@ -392,10 +390,10 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
         readonly: undefined,
         required: undefined,
         tags: () => tags.tags().length > 0,
-      }),
+      },
     })
     const inputSlot = slotWith('input', {
-      data: multiSelectDataAttributes.input({ duplicate: isDuplicate }),
+      data: { duplicate: isDuplicate },
     })
 
     const controlPress = useControlPress({

@@ -6,7 +6,7 @@ import { createId } from '../../shared/utils'
 
 import { NavigationMenuItemProvider, useNavigationMenuContext } from './navigation-menu-context'
 import type { NavigationMenuItemContextValue } from './navigation-menu-context'
-import { navigationMenuDataAttributes, navigationMenuRecipe } from './navigation-menu.recipe'
+import { navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuT } from './navigation-menu.types'
 /**
  * One entry of a `NavigationMenu.List`, rendered as an `li`. It holds either a
@@ -17,6 +17,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
+
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -38,10 +39,10 @@ export function NavigationMenuItem(props: NavigationMenuT.ItemProps): JSX.Elemen
   } = useRecipe(navigationMenuRecipe, props, {
     slot: 'item',
     data: {
-      item: navigationMenuDataAttributes.item(() => ({
-        disabled: item.disabled,
+      item: {
+        disabled: () => item.disabled(),
         expanded: () => context.open() && context.activeItem() === item,
-      })),
+      },
     },
     context: () => ({ classes: context.options.classes, styles: context.options.styles }),
   })

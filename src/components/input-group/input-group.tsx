@@ -10,7 +10,7 @@ import { containsComposed, isNode } from '../shared/overlay/dom'
 
 import { InputGroupProvider } from './input-group-context'
 import { InputGroupLeading, InputGroupTrailing } from './input-group-part'
-import { inputGroupDataAttributes, inputGroupRecipe } from './input-group.recipe'
+import { inputGroupRecipe } from './input-group.recipe'
 import type { InputGroupProps } from './input-group.types'
 /**
  * Shared frame that gives one `Input` or `Textarea` and its `InputGroup.Leading` and
@@ -22,6 +22,7 @@ import type { InputGroupProps } from './input-group.types'
  * @example
  * ```tsx
  * import { Field, Input, InputGroup } from 'moraine'
+
  *
  * <Field label="Website">
  *   <InputGroup>
@@ -51,10 +52,10 @@ export function InputGroup(props: InputGroupProps): JSX.Element {
     variants,
   } = useRecipe(inputGroupRecipe, props, {
     data: {
-      root: inputGroupDataAttributes.root(() => ({
+      root: {
         inputGroup: true,
         orientation: (): Orientation | undefined => variants.orientation,
-      })),
+      },
     },
     context: () => ({ variants: { size: field?.size } }),
   })

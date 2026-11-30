@@ -10,7 +10,7 @@ import { mergeFieldAriaAttributes } from '../shared/form/field-aria'
 import { useFormReset } from '../shared/form/use-form-reset'
 import { useTextControlValue } from '../shared/form/use-text-control-value'
 
-import { inputDataAttributes, inputRecipe } from './input.recipe'
+import { inputRecipe } from './input.recipe'
 import type { InputProps, InputT } from './input.types'
 /**
  * Native single-line text input with value modifiers and `Field` integration. Use `Textarea` for
@@ -21,7 +21,9 @@ import type { InputProps, InputT } from './input.types'
  * @example
  * ```tsx
  * import { createSignal, merge, omit } from 'solid-js'
+
  * import { Field, Input } from 'moraine'
+
  *
  * const [query, setQuery] = createSignal('')
  *
@@ -68,12 +70,12 @@ export function Input<TModifiers extends InputModifiers | undefined = InputModif
     slots: { root: rootSlot },
   } = useRecipe(inputRecipe, props, {
     data: {
-      root: inputDataAttributes.root(() => ({
-        invalid: field.invalid,
-        disabled: field.disabled,
-        required: field.required,
-        readonly: field.readOnly,
-      })),
+      root: {
+        invalid: () => field.invalid(),
+        disabled: () => field.disabled(),
+        required: () => field.required(),
+        readonly: () => field.readOnly(),
+      },
     },
     context: () => ({
       variants: {

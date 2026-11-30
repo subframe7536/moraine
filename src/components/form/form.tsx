@@ -17,7 +17,7 @@ import { scheduleFormReset } from '../shared/form/form-reset-scheduler'
 
 import { useFormischFieldBinding } from './form-field-binding'
 import { defaultFormMessages } from './form.messages'
-import { formDataAttributes, formRecipe } from './form.recipe'
+import { formRecipe } from './form.recipe'
 import type { FormProps, FormT } from './form.types'
 interface InternalFormProps<TSchema extends Schema> extends FormProps<TSchema> {
   of: FormT.Store<TSchema>
@@ -48,7 +48,7 @@ function FormRoot<TSchema extends Schema>(props: InternalFormProps<TSchema>): JS
   const {
     slots: { root: rootSlot },
   } = useRecipe(formRecipe, props, {
-    data: { root: formDataAttributes.root({ submitting: () => props.of.isSubmitting }) },
+    data: { root: { submitting: () => props.of.isSubmitting } },
   })
   const messages = useMessages('form', defaultFormMessages, () => props.translations)
 
@@ -93,6 +93,7 @@ function FormRoot<TSchema extends Schema>(props: InternalFormProps<TSchema>): JS
  * @example
  * ```tsx
  * import { Button, createForm, Input } from 'moraine'
+
  * import * as v from 'valibot'
  *
  * const form = createForm({
