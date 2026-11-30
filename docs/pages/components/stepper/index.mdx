@@ -51,9 +51,9 @@ The indicator, label, and description share one trigger; separators appear only 
 
 ## Usage
 
-Use Stepper to show progress through a fixed sequence of steps. Decide how far users may jump ahead
-with `navigation`. Use [Tabs](/components/tabs) for peer panels that are not a
-sequence. Use [Pagination](/components/pagination) for a result set with a known page count.
+Use Stepper to show progress through a fixed sequence of steps. Use [Tabs](/components/tabs) for
+peer panels that are not a sequence. Use [Pagination](/components/pagination) for a result set with
+a known page count.
 
 ```tsx
 import { Stepper } from 'moraine'
@@ -61,54 +61,60 @@ import { Stepper } from 'moraine'
 export function Example() {
   return (
     <Stepper
+      defaultValue="details"
       items={[
-        { value: 'details', label: 'Details' },
-        { value: 'review', label: 'Review' },
+        { value: 'details', label: 'Details', content: () => <p>Enter project details.</p> },
+        { value: 'review', label: 'Review', content: () => <p>Confirm and submit.</p> },
       ]}
     />
   )
 }
 ```
 
-### Navigation modes
+### Steps and panels
 
-`navigation` (default `'none'`) controls which steps users can activate from their triggers:
+Step triggers and panels use tab semantics (`tablist`, `tab`, `tabpanel`). Every step before the
+active one is marked completed, based on item order.
 
-- `none` enables only the active step, so the flow moves through your own controls.
-- `linear` enables completed steps and the next step, so later steps stay locked until earlier ones
-  are reached.
-- `free` enables every enabled step.
+- `item.value`: must be unique across all steps; a step that repeats an earlier value renders
+  disabled and logs a development warning.
+- `item.label` and `item.description`: name and describe the step trigger.
+- `item.icon`: replaces the step number inside the indicator.
+- `item.content`: static JSX or a component receiving `{ value, index }`. Only the active step's
+  panel renders, and a step without `content` has no panel. Prefer a component, so inactive panels
+  are never built.
 
-`onValueChange` fires only when the user activates a different step from a trigger, so in practice
-only in `linear` and `free`. It does not fire for programmatic `value` changes. To drive the flow
-from your own Previous and Next buttons, control `value` and update it in those handlers. Set
-`disabled` on the Stepper to block every trigger.
+### Controlled value
+
+Use `defaultValue` for an uncontrolled initial step, or `value` with `onValueChange` to own the
+step. Without a matching enabled value, the first enabled step is active. `onValueChange` fires
+only when the user activates a different step from a trigger; it does not fire for programmatic
+`value` changes. To move through the flow from your own Back and Next buttons, control `value` and
+update it in those handlers.
 
 ```tsx
 <Stepper items={STEPS} value={step()} onValueChange={setStep} navigation="linear" />
 ```
 
-### Panels and orientation
+### Navigation
 
-Step triggers and panels use tab semantics (`tablist`, `tab`, `tabpanel`). Stepper marks every step
-before the active one as completed, based on item order. Vertical `orientation` changes the layout
-and the arrow keys that move between steps.
+`navigation` (default `'none'`) controls which steps users can activate from their triggers. Steps
+it locks render disabled and are skipped by the arrow keys.
 
-- `item.value`: must be unique across all steps; a step that repeats an earlier value renders
-  disabled and logs a development warning.
-- `item.content`: accepts static JSX or a component receiving `{ value, index }`. Only the active
-  step's panel renders, and a step without `content` has no panel.
-- `item.icon`: replaces the step number inside the indicator.
+- `none` enables only the active step, so only your own controls change the step.
+- `linear` enables completed steps and the next step, so later steps stay locked until earlier ones
+  are reached.
+- `free` enables every step that is not `disabled`.
+
+Set `disabled` on the Stepper to block every trigger.
+
+### Orientation
+
+`orientation="vertical"` stacks the steps in a column, places the active panel beside them, and
+switches arrow-key navigation to <kbd>ArrowUp</kbd> and <kbd>ArrowDown</kbd>.
 
 ```tsx
-<Stepper
-  defaultValue="details"
-  orientation="vertical"
-  items={[
-    { value: 'details', label: 'Project details', content: () => <ProjectForm /> },
-    { value: 'target', label: 'Deploy target', content: () => <TargetForm /> },
-  ]}
-/>
+<Stepper orientation="vertical" items={STEPS} defaultValue="repository" />
 ```
 
 ### Keyboard interaction
@@ -127,26 +133,29 @@ you set `loop`.
 
 ## Examples
 
-### Linear
+### Default
 
-Advance sequentially through steps using external controls.
+With the default `navigation="none"`, the stepper only reflects progress: steps before
+`defaultValue` show as completed, and only the active panel renders.
 
-<Preview path="./linear-usage" />
+<Preview path="./default-usage" />
 
-### Panels
+### Controlled
 
-Attach content to each step so only the active panel is shown.
+Own the step with `value` and `onValueChange`, and move through the flow with Back and Next
+buttons. `navigation="linear"` also lets users return to completed steps from the triggers.
 
-<Preview path="./panels-usage" />
+<Preview path="./controlled-usage" />
 
-### Non-linear
+### Vertical
 
-Control the active step externally and allow jumping to any step.
+`orientation="vertical"` places the active panel beside the steps. Each panel here is a component
+that advances the controlled value.
 
-<Preview path="./controlled-non-linear" />
+<Preview path="./vertical-usage" />
 
-### Navigation modes
+### Navigation
 
-Switch between `navigation` modes to control which steps users can click directly.
+Switch `navigation` to compare which triggers users can activate directly.
 
 <Preview path="./navigation-modes" />

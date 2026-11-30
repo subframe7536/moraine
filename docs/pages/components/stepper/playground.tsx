@@ -61,6 +61,16 @@ export default function StepperPlayground() {
         },
         {
           kind: 'select',
+          prop: 'orientation',
+          label: 'Orientation',
+          defaultValue: 'horizontal',
+          options: [
+            { label: 'Horizontal', value: 'horizontal' },
+            { label: 'Vertical', value: 'vertical' },
+          ],
+        },
+        {
+          kind: 'select',
           prop: 'navigation',
           label: 'Navigation',
           defaultValue: 'free',
@@ -79,6 +89,7 @@ export default function StepperPlayground() {
             items={ONBOARDING_STEPS}
             defaultValue="account"
             size={props.size}
+            orientation={props.orientation}
             navigation={props.navigation}
           />
         </div>
