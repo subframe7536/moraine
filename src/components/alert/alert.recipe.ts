@@ -1,94 +1,90 @@
 import { defineRecipe } from '../../theme/recipe'
 import { FOCUS_VISIBLE_RING_CLASS, TONE_CLASS } from '../../theme/recipe-common.recipe'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { createDataAttributes } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { AlertRecipeVariant, AlertStyleSlot } from './alert.style-types'
-export const alertDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes(
-    'close',
-    'closed',
-    'expanded',
-    'full-width',
-    'has-description',
-    'tone',
-  ),
-} satisfies DataAttributeContract<keyof AlertStyleSlot>
-
-export const alertRecipe = /* @__PURE__ */ defineRecipe<AlertStyleSlot, AlertRecipeVariant>(
-  'alert',
+export type AlertDataAttributes = DefineDataAttributes<
+  keyof AlertStyleSlot,
   {
-    base: {
-      root: 'border flex gap-2 w-full items-start data-closed:(pointer-events-none animate-mo-exit exit-opacity-0 exit-scale-95) motion-reduce:animate-none',
-      icon: 'text-base flex shrink-0 size-5 items-center justify-center',
-      content: 'flex flex-1 flex-col min-w-0',
-      title: 'text-sm leading-5',
-      description: 'text-sm text-muted-foreground leading-normal',
-      actions: 'flex shrink-0 gap-2 items-center',
-      close: `text-muted-foreground rounded-sm inline-flex shrink-0 size-6 cursor-pointer transition-colors items-center justify-center hover:text-foreground ${FOCUS_VISIBLE_RING_CLASS}`,
+    root: 'close' | 'closed' | 'expanded' | 'full-width' | 'has-description' | 'tone'
+  }
+>
+
+export const alertRecipe = /* @__PURE__ */ defineRecipe<
+  AlertStyleSlot,
+  AlertRecipeVariant,
+  AlertDataAttributes
+>('alert', {
+  base: {
+    root: 'border flex gap-2 w-full items-start data-closed:(pointer-events-none animate-mo-exit exit-opacity-0 exit-scale-95) motion-reduce:animate-none',
+    icon: 'text-base flex shrink-0 size-5 items-center justify-center',
+    content: 'flex flex-1 flex-col min-w-0',
+    title: 'text-sm leading-5',
+    description: 'text-sm text-muted-foreground leading-normal',
+    actions: 'flex shrink-0 gap-2 items-center',
+    close: `text-muted-foreground rounded-sm inline-flex shrink-0 size-6 cursor-pointer transition-colors items-center justify-center hover:text-foreground ${FOCUS_VISIBLE_RING_CLASS}`,
+  },
+  defaultVariants: {
+    tone: 'default',
+    variant: 'subtle',
+    fullWidth: false,
+  },
+  variants: {
+    tone: {
+      default: TONE_CLASS.primary,
+      info: {
+        ...TONE_CLASS.info,
+        icon: 'text-info',
+      },
+      success: {
+        ...TONE_CLASS.success,
+        icon: 'text-success',
+      },
+      warning: {
+        ...TONE_CLASS.warning,
+        icon: 'text-warning',
+      },
+      danger: {
+        ...TONE_CLASS.danger,
+        icon: 'text-danger',
+      },
     },
-    defaultVariants: {
-      tone: 'default',
-      variant: 'subtle',
-      fullWidth: false,
+    variant: {
+      subtle: {
+        root: 'text-tone border-tone-border bg-tone-soft',
+      },
+      soft: {
+        root: 'text-tone border-transparent bg-tone-soft',
+      },
+      outline: {
+        root: 'text-foreground border-tone-border bg-background',
+      },
+      solid: {
+        root: 'text-tone-foreground border-transparent bg-tone',
+        title: 'text-tone-foreground',
+        description: 'text-tone-foreground opacity-85',
+        icon: 'text-tone-foreground',
+        actions: 'text-tone-foreground',
+        close: 'text-tone-foreground hover:text-tone-foreground',
+      },
     },
-    variants: {
-      tone: {
-        default: TONE_CLASS.primary,
-        info: {
-          ...TONE_CLASS.info,
-          icon: 'text-info',
-        },
-        success: {
-          ...TONE_CLASS.success,
-          icon: 'text-success',
-        },
-        warning: {
-          ...TONE_CLASS.warning,
-          icon: 'text-warning',
-        },
-        danger: {
-          ...TONE_CLASS.danger,
-          icon: 'text-danger',
-        },
+    fullWidth: {
+      true: {
+        root: 'border-x-0 rounded-none',
       },
-      variant: {
-        subtle: {
-          root: 'text-tone border-tone-border bg-tone-soft',
-        },
-        soft: {
-          root: 'text-tone border-transparent bg-tone-soft',
-        },
-        outline: {
-          root: 'text-foreground border-tone-border bg-background',
-        },
-        solid: {
-          root: 'text-tone-foreground border-transparent bg-tone',
-          title: 'text-tone-foreground',
-          description: 'text-tone-foreground opacity-85',
-          icon: 'text-tone-foreground',
-          actions: 'text-tone-foreground',
-          close: 'text-tone-foreground hover:text-tone-foreground',
-        },
+      false: {
+        root: 'rounded-lg',
       },
-      fullWidth: {
-        true: {
-          root: 'border-x-0 rounded-none',
-        },
-        false: {
-          root: 'rounded-lg',
-        },
+    },
+    hasDescription: {
+      true: {
+        root: 'p-4',
+        title: 'font-bold',
+        description: 'mt-1',
       },
-      hasDescription: {
-        true: {
-          root: 'p-4',
-          title: 'font-bold',
-          description: 'mt-1',
-        },
-        false: {
-          root: 'px-4 py-3',
-        },
+      false: {
+        root: 'px-4 py-3',
       },
     },
   },
-)
+})

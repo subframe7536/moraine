@@ -1,26 +1,29 @@
 import { defineRecipe } from '../../theme/recipe'
 import { JOINED_COLUMN_CLASS, JOINED_ROW_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { checkboxDataAttributes } from '../checkbox/checkbox.recipe'
+import type { DefineDataAttributes } from '../../theme/style-contract'
+import type { CheckboxDataAttributes } from '../checkbox/checkbox.recipe'
 
 import type {
   CheckboxGroupStyleSlot,
   CheckboxGroupStyleVariants,
 } from './checkbox-group.style-types'
 
-export const checkboxGroupDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('disabled', 'invalid', 'readonly', 'required'),
-  item: checkboxDataAttributes.root,
-  control: checkboxDataAttributes.control,
-  indicator: checkboxDataAttributes.indicator,
-  label: checkboxDataAttributes.label,
-  legend: checkboxDataAttributes.label,
-} satisfies DataAttributeContract<keyof CheckboxGroupStyleSlot>
+export type CheckboxGroupDataAttributes = DefineDataAttributes<
+  keyof CheckboxGroupStyleSlot,
+  {
+    root: 'disabled' | 'invalid' | 'readonly' | 'required'
+    item: CheckboxDataAttributes['root']
+    control: CheckboxDataAttributes['control']
+    indicator: CheckboxDataAttributes['indicator']
+    label: CheckboxDataAttributes['label']
+    legend: CheckboxDataAttributes['label']
+  }
+>
 
 export const checkboxGroupRecipe = /* @__PURE__ */ defineRecipe<
   CheckboxGroupStyleSlot,
-  CheckboxGroupStyleVariants
+  CheckboxGroupStyleVariants,
+  CheckboxGroupDataAttributes
 >('checkboxGroup', {
   base: {
     root: 'relative',

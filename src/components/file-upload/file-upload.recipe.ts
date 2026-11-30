@@ -4,20 +4,23 @@ import {
   DATA_INVALID_CLASS,
   FOCUS_VISIBLE_CLASS,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { FileUploadStyleSlot, FileUploadStyleVariants } from './file-upload.style-types'
 export const FILE_UPLOAD_PREVIEW_IMAGE_CLASS = 'size-full object-cover'
 
-export const fileUploadDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('disabled', 'invalid', 'readonly', 'required'),
-  control: /* @__PURE__ */ createDataAttributes('dragging', 'invalid'),
-} satisfies DataAttributeContract<keyof FileUploadStyleSlot>
+export type FileUploadDataAttributes = DefineDataAttributes<
+  keyof FileUploadStyleSlot,
+  {
+    root: 'disabled' | 'invalid' | 'readonly' | 'required'
+    control: 'dragging' | 'invalid'
+  }
+>
 
 export const fileUploadRecipe = /* @__PURE__ */ defineRecipe<
   FileUploadStyleSlot,
-  FileUploadStyleVariants
+  FileUploadStyleVariants,
+  FileUploadDataAttributes
 >('fileUpload', {
   base: {
     root: 'flex flex-col min-w-0 relative data-disabled:(opacity-64 pointer-events-none)',

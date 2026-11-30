@@ -4,25 +4,28 @@ import {
   FOCUS_VISIBLE_RING_CLASS,
   HIGHLIGHTED_MUTED_TEXT_CLASS,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type {
   CommandPaletteStyleSlot,
   CommandPaletteStyleVariants,
 } from './command-palette.style-types'
 
-export const commandPaletteDataAttributes = {
-  item: /* @__PURE__ */ createDataAttributes('disabled', 'highlighted'),
-  itemLeading: /* @__PURE__ */ createDataAttributes('highlighted'),
-  itemDescription: /* @__PURE__ */ createDataAttributes('highlighted'),
-  itemTrailing: /* @__PURE__ */ createDataAttributes('highlighted'),
-  inputLeading: /* @__PURE__ */ createDataAttributes('loading'),
-} satisfies DataAttributeContract<keyof CommandPaletteStyleSlot>
+export type CommandPaletteDataAttributes = DefineDataAttributes<
+  keyof CommandPaletteStyleSlot,
+  {
+    item: 'disabled' | 'highlighted'
+    itemLeading: 'highlighted'
+    itemDescription: 'highlighted'
+    itemTrailing: 'highlighted'
+    inputLeading: 'loading'
+  }
+>
 
 export const commandPaletteRecipe = /* @__PURE__ */ defineRecipe<
   CommandPaletteStyleSlot,
-  CommandPaletteStyleVariants
+  CommandPaletteStyleVariants,
+  CommandPaletteDataAttributes
 >('commandPalette', {
   base: {
     root: 'text-popover-foreground border border-border rounded-lg bg-popover flex flex-col min-h-0 shadow-overlay overflow-hidden',

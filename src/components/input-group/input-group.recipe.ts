@@ -4,15 +4,17 @@ import {
   PEER_INVALID_CLASS,
   INPUT_VARIANT,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { InputGroupStyleSlot, InputGroupRecipeVariant } from './input-group.style-types'
-export const inputGroupDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('input-group', 'orientation'),
-  leading: /* @__PURE__ */ createDataAttributes('compact', 'orientation'),
-  trailing: /* @__PURE__ */ createDataAttributes('compact', 'orientation'),
-} satisfies DataAttributeContract<keyof InputGroupStyleSlot>
+export type InputGroupDataAttributes = DefineDataAttributes<
+  keyof InputGroupStyleSlot,
+  {
+    root: 'input-group' | 'orientation'
+    leading: 'compact' | 'orientation'
+    trailing: 'compact' | 'orientation'
+  }
+>
 
 function addon(className: string) {
   return { leading: className, trailing: className }
@@ -20,7 +22,8 @@ function addon(className: string) {
 
 export const inputGroupRecipe = /* @__PURE__ */ defineRecipe<
   InputGroupStyleSlot,
-  InputGroupRecipeVariant
+  InputGroupRecipeVariant,
+  InputGroupDataAttributes
 >('inputGroup', {
   base: {
     root: 'flex flex-wrap w-full cursor-text transition-[color,background-color] items-center relative',

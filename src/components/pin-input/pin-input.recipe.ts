@@ -5,34 +5,21 @@ import {
   FOCUS_INVALID_CLASS,
   INPUT_VARIANT,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { PinInputStyleSlot, PinInputStyleVariants } from './pin-input.style-types'
-export const pinInputDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes(
-    'disabled',
-    'invalid',
-    'readonly',
-    'required',
-    'complete',
-    'filled',
-    'focused',
-  ),
-  input: /* @__PURE__ */ createDataAttributes(
-    'disabled',
-    'invalid',
-    'readonly',
-    'required',
-    'complete',
-    'filled',
-    'focused',
-  ),
-} satisfies DataAttributeContract<keyof PinInputStyleSlot>
+export type PinInputDataAttributes = DefineDataAttributes<
+  keyof PinInputStyleSlot,
+  {
+    root: 'disabled' | 'invalid' | 'readonly' | 'required' | 'complete' | 'filled' | 'focused'
+    input: 'disabled' | 'invalid' | 'readonly' | 'required' | 'complete' | 'filled' | 'focused'
+  }
+>
 
 export const pinInputRecipe = /* @__PURE__ */ defineRecipe<
   PinInputStyleSlot,
-  PinInputStyleVariants
+  PinInputStyleVariants,
+  PinInputDataAttributes
 >('pinInput', {
   base: {
     root: 'inline-flex gap-1.5 items-center relative',

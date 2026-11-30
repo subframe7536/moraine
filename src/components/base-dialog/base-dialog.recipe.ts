@@ -1,17 +1,14 @@
 import { defineRecipe } from '../../theme/recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { BaseDialogStyleSlot } from './base-dialog.style-types'
-export const baseDialogDataAttributes = {
-  overlay: /* @__PURE__ */ createDataAttributes(
-    'closed',
-    'expanded',
-    'overlay-scroll',
-    'transition',
-  ),
-  content: /* @__PURE__ */ createDataAttributes('closed', 'expanded', 'transition'),
-} satisfies DataAttributeContract<keyof BaseDialogStyleSlot>
+export type BaseDialogDataAttributes = DefineDataAttributes<
+  keyof BaseDialogStyleSlot,
+  {
+    overlay: 'closed' | 'expanded' | 'overlay-scroll' | 'transition'
+    content: 'closed' | 'expanded' | 'transition'
+  }
+>
 
 /** Default backdrop classes for modal overlays. */
 export const BASE_DIALOG_OVERLAY_CLASS =
@@ -28,7 +25,11 @@ export const BASE_DIALOG_CONTENT_CENTERED_CLASS = 'm-auto h-fit inset-0 fixed'
 
 export const BASE_DIALOG_CONTENT_DEFAULT_CLASS = `${BASE_DIALOG_CONTENT_FRAME_CLASS}  ${BASE_DIALOG_CONTENT_CENTERED_CLASS} max-h-[calc(100dvh-2rem)] overflow-hidden sm:max-h-[calc(100dvh-4rem)]`
 
-export const baseDialogRecipe = /* @__PURE__ */ defineRecipe<BaseDialogStyleSlot>('baseDialog', {
+export const baseDialogRecipe = /* @__PURE__ */ defineRecipe<
+  BaseDialogStyleSlot,
+  never,
+  BaseDialogDataAttributes
+>('baseDialog', {
   base: {
     overlay: `${BASE_DIALOG_OVERLAY_CLASS} data-overlay-scroll:(p-4 overflow-y-auto)`,
     content: `${BASE_DIALOG_CONTENT_CLASS}  ${BASE_DIALOG_CONTENT_DEFAULT_CLASS}`,

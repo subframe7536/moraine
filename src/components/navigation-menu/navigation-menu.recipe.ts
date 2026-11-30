@@ -4,8 +4,7 @@ import {
   FOCUS_VISIBLE_RING_CLASS,
   VISUALLY_HIDDEN_CLASS,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 import { POPPER_CONTENT_MAX_SIZE_CLASS } from '../shared/overlay/popper.recipe'
 
 import type {
@@ -24,19 +23,23 @@ export const NAVIGATION_MENU_FOCUS_GUARD_ATTR = 'data-moraine-navigation-menu-fo
 export const navigationMenuControlData = { [NAVIGATION_MENU_CONTROL_ATTR]: '' } as const
 export const navigationMenuFocusGuardData = { [NAVIGATION_MENU_FOCUS_GUARD_ATTR]: '' } as const
 
-export const navigationMenuDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('disabled', 'orientation'),
-  list: /* @__PURE__ */ createDataAttributes('orientation'),
-  item: /* @__PURE__ */ createDataAttributes('disabled', 'expanded'),
-  trigger: /* @__PURE__ */ createDataAttributes('disabled', 'expanded'),
-  triggerIcon: /* @__PURE__ */ createDataAttributes('expanded'),
-  content: /* @__PURE__ */ createDataAttributes('expanded', 'closed', 'orientation'),
-  link: /* @__PURE__ */ createDataAttributes('active', 'disabled'),
-} satisfies DataAttributeContract<keyof NavigationMenuStyleSlot>
+export type NavigationMenuDataAttributes = DefineDataAttributes<
+  keyof NavigationMenuStyleSlot,
+  {
+    root: 'disabled' | 'orientation'
+    list: 'orientation'
+    item: 'disabled' | 'expanded'
+    trigger: 'disabled' | 'expanded'
+    triggerIcon: 'expanded'
+    content: 'expanded' | 'closed' | 'orientation'
+    link: 'active' | 'disabled'
+  }
+>
 
 export const navigationMenuRecipe = /* @__PURE__ */ defineRecipe<
   NavigationMenuStyleSlot,
-  NavigationMenuStyleVariants
+  NavigationMenuStyleVariants,
+  NavigationMenuDataAttributes
 >('navigationMenu', {
   base: {
     root: 'max-w-max relative',

@@ -5,32 +5,32 @@ import {
   DISABLED_CLASS,
   FOCUS_VISIBLE_CLASS,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { CheckboxStyleSlot, CheckboxStyleVariants } from './checkbox.style-types'
-export const checkboxDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes(
-    'checked',
-    'disabled',
-    'indeterminate',
-    'invalid',
-    'readonly',
-    'required',
-    'unchecked',
-  ),
-  control: /* @__PURE__ */ createDataAttributes(
-    'checked',
-    'disabled',
-    'indeterminate',
-    'invalid',
-    'readonly',
-    'required',
-    'unchecked',
-  ),
-  indicator: /* @__PURE__ */ createDataAttributes('checked', 'disabled', 'indeterminate'),
-  label: /* @__PURE__ */ createDataAttributes('required'),
-} satisfies DataAttributeContract<keyof CheckboxStyleSlot>
+export type CheckboxDataAttributes = DefineDataAttributes<
+  keyof CheckboxStyleSlot,
+  {
+    root:
+      | 'checked'
+      | 'disabled'
+      | 'indeterminate'
+      | 'invalid'
+      | 'readonly'
+      | 'required'
+      | 'unchecked'
+    control:
+      | 'checked'
+      | 'disabled'
+      | 'indeterminate'
+      | 'invalid'
+      | 'readonly'
+      | 'required'
+      | 'unchecked'
+    indicator: 'checked' | 'disabled' | 'indeterminate'
+    label: 'required'
+  }
+>
 
 /**
  * Checkbox control styling, shared with bound checkbox controls (e.g. `tree.ItemCheckbox`).
@@ -55,7 +55,8 @@ export const CHECKBOX_ICON_CLASS = 'shrink-0 size-full'
 
 export const checkboxRecipe = /* @__PURE__ */ defineRecipe<
   CheckboxStyleSlot,
-  CheckboxStyleVariants
+  CheckboxStyleVariants,
+  CheckboxDataAttributes
 >('checkbox', {
   base: {
     root: 'flex items-start relative',
