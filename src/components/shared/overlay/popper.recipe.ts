@@ -1,5 +1,4 @@
-import { createDataAttributes } from '../../../theme/style-contract'
-import type { DataAttributeContract } from '../../../theme/style-contract'
+import type { DefineDataAttributes } from '../../../theme/style-contract'
 export const POPPER_CONTENT_MAX_HEIGHT_CLASS = 'max-h-(--mo-popper-content-available-height)'
 export const POPPER_CONTENT_MAX_WIDTH_CLASS = 'max-w-(--mo-popper-content-available-width)'
 export const POPPER_CONTENT_MAX_SIZE_CLASS = `${POPPER_CONTENT_MAX_HEIGHT_CLASS}  ${POPPER_CONTENT_MAX_WIDTH_CLASS}`
@@ -12,7 +11,10 @@ export const POPPER_SIDE_CLASS = `${POPPER_SIDE_Y_CLASS}  ${POPPER_SIDE_X_CLASS}
 
 type PopperDataSlot = 'trigger' | 'content'
 
-export const popperDataAttributes = {
-  trigger: /* @__PURE__ */ createDataAttributes('closed', 'disabled', 'expanded'),
-  content: /* @__PURE__ */ createDataAttributes('closed', 'expanded'),
-} satisfies DataAttributeContract<PopperDataSlot>
+export type PopperDataAttributes = DefineDataAttributes<
+  PopperDataSlot,
+  {
+    trigger: 'closed' | 'disabled' | 'expanded'
+    content: 'closed' | 'expanded'
+  }
+>

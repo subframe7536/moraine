@@ -11,8 +11,7 @@ import {
   TEXT_SIZE_VARIANT,
   SELECT_TRIGGER_FOCUS_CLASS,
 } from '../../../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../../../theme/style-contract'
-import type { DataAttributeContract } from '../../../../theme/style-contract'
+import type { DefineDataAttributes } from '../../../../theme/style-contract'
 
 import type { SelectItemStyleSlot } from './style-types'
 export const FIELD_CONTROL_CLASS = `text-foreground outline-none rounded-md flex gap-1.5 w-full transition-[color,background-color,border-color,box-shadow] items-center relative ${EDITABLE_FOCUS_WITHIN_CLASS}  ${EDITABLE_FOCUS_WITHIN_INVALID_CLASS}  ${DATA_INVALID_CLASS}  ${DATA_DISABLED_CLASS}  ${DARK_EDITABLE_FOCUS_WITHIN_INVALID_CLASS}  ${DARK_DATA_INVALID_CLASS}`
@@ -39,9 +38,12 @@ export const SELECT_CLEAR_ACTION_CLASS = `${SELECT_FIELD_ACTION_CLASS} select-no
 export const TAG_FIELD_CONTROL_CLASS = `${FIELD_CONTROL_CLASS} data-tags:ps-1`
 export const TAG_FIELD_INPUT_CLASS = `${FIELD_INPUT_CLASS} py-0.5 min-w-12 data-duplicate:text-danger-ink`
 
-export const selectItemDataAttributes = {
-  itemDescription: /* @__PURE__ */ createDataAttributes('highlighted'),
-} satisfies DataAttributeContract<keyof SelectItemStyleSlot>
+export type SelectItemDataAttributes = DefineDataAttributes<
+  keyof SelectItemStyleSlot,
+  {
+    itemDescription: 'highlighted'
+  }
+>
 
 export const SELECT_FAMILY_SLOTS = {
   control: FIELD_CONTROL_CLASS,

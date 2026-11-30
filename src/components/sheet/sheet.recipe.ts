@@ -1,67 +1,66 @@
 import { defineRecipe } from '../../theme/recipe'
 import { OVERLAY_CLOSE_BUTTON_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import {
-  BASE_DIALOG_OVERLAY_CLASS,
-  baseDialogDataAttributes,
-} from '../base-dialog/base-dialog.recipe'
-import {
-  OVERLAY_TRIGGER_CLASS,
-  overlayTriggerDataAttributes,
-} from '../shared/overlay/trigger.recipe'
+import type { DefineDataAttributes } from '../../theme/style-contract'
+import { BASE_DIALOG_OVERLAY_CLASS } from '../base-dialog/base-dialog.recipe'
+import type { BaseDialogDataAttributes } from '../base-dialog/base-dialog.recipe'
+import { OVERLAY_TRIGGER_CLASS } from '../shared/overlay/trigger.recipe'
+import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 
 import type { SheetStyleSlot, SheetStyleVariants } from './sheet.style-types'
-export const sheetDataAttributes = {
-  trigger: overlayTriggerDataAttributes,
-  overlay: baseDialogDataAttributes.overlay,
-  content: baseDialogDataAttributes.content,
-  body: /* @__PURE__ */ createDataAttributes('header'),
-} satisfies DataAttributeContract<keyof SheetStyleSlot>
-
-export const sheetRecipe = /* @__PURE__ */ defineRecipe<SheetStyleSlot, SheetStyleVariants>(
-  'sheet',
+export type SheetDataAttributes = DefineDataAttributes<
+  keyof SheetStyleSlot,
   {
-    base: {
-      trigger: OVERLAY_TRIGGER_CLASS,
-      '--sheet-keyboard-inset': '0px',
-      content:
-        'text-sm text-popover-foreground pb-(--sheet-keyboard-inset) outline-none bg-popover flex flex-col gap-4 max-h-full min-h-0 min-w-0 shadow-overlay fixed z-floating bg-clip-padding data-transition:data-closed:(animate-mo-exit exit-opacity-0) data-transition:data-expanded:(animate-mo-enter enter-opacity-0) data-transition:motion-reduce:animate-none',
-      overlay: BASE_DIALOG_OVERLAY_CLASS,
-      header: 'p-4 gap-0.5 grid auto-rows-min min-w-0',
-      title: 'text-foreground font-medium',
-      description: 'text-sm text-muted-foreground',
-      contentClose: `right-4 top-4 absolute ${OVERLAY_CLOSE_BUTTON_CLASS}`,
-      body: 'flex-1 overflow-auto data-header:(px-4 pb-4 pt-0)',
-      footer: 'mt-auto p-4 flex flex-col gap-2',
+    trigger: OverlayTriggerDataAttributes
+    overlay: BaseDialogDataAttributes['overlay']
+    content: BaseDialogDataAttributes['content']
+    body: 'header'
+  }
+>
+
+export const sheetRecipe = /* @__PURE__ */ defineRecipe<
+  SheetStyleSlot,
+  SheetStyleVariants,
+  SheetDataAttributes
+>('sheet', {
+  base: {
+    trigger: OVERLAY_TRIGGER_CLASS,
+    '--sheet-keyboard-inset': '0px',
+    content:
+      'text-sm text-popover-foreground pb-(--sheet-keyboard-inset) outline-none bg-popover flex flex-col gap-4 max-h-full min-h-0 min-w-0 shadow-overlay fixed z-floating bg-clip-padding data-transition:data-closed:(animate-mo-exit exit-opacity-0) data-transition:data-expanded:(animate-mo-enter enter-opacity-0) data-transition:motion-reduce:animate-none',
+    overlay: BASE_DIALOG_OVERLAY_CLASS,
+    header: 'p-4 gap-0.5 grid auto-rows-min min-w-0',
+    title: 'text-foreground font-medium',
+    description: 'text-sm text-muted-foreground',
+    contentClose: `right-4 top-4 absolute ${OVERLAY_CLOSE_BUTTON_CLASS}`,
+    body: 'flex-1 overflow-auto data-header:(px-4 pb-4 pt-0)',
+    footer: 'mt-auto p-4 flex flex-col gap-2',
+  },
+  defaultVariants: {
+    inset: false,
+    side: 'right',
+  },
+  variants: {
+    inset: {
+      true: { content: 'sm:(m-4 border border-border rounded-2xl)' },
+      false: { content: 'rounded-none' },
     },
-    defaultVariants: {
-      inset: false,
-      side: 'right',
-    },
-    variants: {
-      inset: {
-        true: { content: 'sm:(m-4 border border-border rounded-2xl)' },
-        false: { content: 'rounded-none' },
+    side: {
+      bottom: {
+        content:
+          'border-t border-border h-auto inset-x-0 bottom-0 enter-translate-y-10 exit-translate-y-10',
       },
-      side: {
-        bottom: {
-          content:
-            'border-t border-border h-auto inset-x-0 bottom-0 enter-translate-y-10 exit-translate-y-10',
-        },
-        left: {
-          content:
-            'border-r border-border h-full w-3/4 inset-y-0 left-0 sm:max-w-sm -enter-translate-x-10 -exit-translate-x-10',
-        },
-        right: {
-          content:
-            'border-l border-border h-full w-3/4 inset-y-0 right-0 enter-translate-x-10 exit-translate-x-10 sm:max-w-sm',
-        },
-        top: {
-          content:
-            'border-b border-border h-auto inset-x-0 top-0 -enter-translate-y-10 -exit-translate-y-10',
-        },
+      left: {
+        content:
+          'border-r border-border h-full w-3/4 inset-y-0 left-0 sm:max-w-sm -enter-translate-x-10 -exit-translate-x-10',
+      },
+      right: {
+        content:
+          'border-l border-border h-full w-3/4 inset-y-0 right-0 enter-translate-x-10 exit-translate-x-10 sm:max-w-sm',
+      },
+      top: {
+        content:
+          'border-b border-border h-auto inset-x-0 top-0 -enter-translate-y-10 -exit-translate-y-10',
       },
     },
   },
-)
+})

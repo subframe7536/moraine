@@ -2,8 +2,7 @@ import type { JSX } from '@solidjs/web'
 
 import { defineRecipe } from '../../theme/recipe'
 import { FOCUS_VISIBLE_RING_CLASS, SCROLLBAR_NONE_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { ScrollAreaStyleSlot, ScrollAreaStyleVariants } from './scroll-area.style-types'
 /** Minimum thumb length in px, so very long content keeps a draggable thumb. */
@@ -32,25 +31,28 @@ export const SCROLL_AREA_SHADOW_STYLE: JSX.CSSProperties = {
   'mask-image': 'var(--scroll-area-shadow-y), var(--scroll-area-shadow-x)',
 }
 
-export const scrollAreaDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes(
-    'orientation',
-    'overflow-x',
-    'overflow-y',
-    'overflow-x-start',
-    'overflow-x-end',
-    'overflow-y-start',
-    'overflow-y-end',
-    'scrolling',
-    'hovering',
-  ),
-  scrollbar: /* @__PURE__ */ createDataAttributes('orientation', 'visible', 'dragging', 'corner'),
-  corner: /* @__PURE__ */ createDataAttributes('visible'),
-} satisfies DataAttributeContract<keyof ScrollAreaStyleSlot>
+export type ScrollAreaDataAttributes = DefineDataAttributes<
+  keyof ScrollAreaStyleSlot,
+  {
+    root:
+      | 'orientation'
+      | 'overflow-x'
+      | 'overflow-y'
+      | 'overflow-x-start'
+      | 'overflow-x-end'
+      | 'overflow-y-start'
+      | 'overflow-y-end'
+      | 'scrolling'
+      | 'hovering'
+    scrollbar: 'orientation' | 'visible' | 'dragging' | 'corner'
+    corner: 'visible'
+  }
+>
 
 export const scrollAreaRecipe = /* @__PURE__ */ defineRecipe<
   ScrollAreaStyleSlot,
-  ScrollAreaStyleVariants
+  ScrollAreaStyleVariants,
+  ScrollAreaDataAttributes
 >('scrollArea', {
   base: {
     root: 'flex flex-col min-h-0 min-w-0 relative',
