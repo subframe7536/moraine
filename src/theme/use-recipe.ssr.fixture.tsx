@@ -5,8 +5,9 @@ import { MoraineProvider } from '../provider/moraine-provider'
 
 import { defineTheme } from './create-theme'
 import { defineRecipe } from './recipe'
-import { createDataAttributes } from './style-contract'
+import type { DefineDataAttributes } from './style-contract'
 import { useRecipe } from './use-recipe'
+
 type Slots = { root: string; label: string }
 type Variants = { size: 'sm' | 'lg' }
 
@@ -56,21 +57,30 @@ export function renderUseRecipeFixture(): string {
   return renderToString(() => <UseRecipeSsrFixture />)
 }
 
-const states = /* @__PURE__ */ createDataAttributes('expanded', 'disabled')
-const bareRecipe = /* @__PURE__ */ defineRecipe<Slots>('useRecipeSsrBare', {
-  base: { root: '', label: 'base-label' },
-})
+type BareDataAttributes = DefineDataAttributes<
+  keyof Slots,
+  {
+    root: 'expanded' | 'disabled'
+    label: 'expanded' | 'disabled'
+  }
+>
+const bareRecipe = /* @__PURE__ */ defineRecipe<Slots, never, BareDataAttributes>(
+  'useRecipeSsrBare',
+  {
+    base: { root: '', label: 'base-label' },
+  },
+)
 
 function UseRecipeDataSsrFixture() {
   const { slots, slotWith } = useRecipe(
     bareRecipe,
     {},
-    { data: { root: states(() => ({ expanded: () => isOpen, disabled: false })) } },
+    { data: { root: { expanded: () => isOpen, disabled: false } } },
   )
   const isOpen = true
   return (
     <div {...slots.root}>
-      <span {...slotWith('label', { data: states({ expanded: false, disabled: true }) })} />
+      <span {...slotWith('label', { data: { expanded: false, disabled: true } })} />
     </div>
   )
 }

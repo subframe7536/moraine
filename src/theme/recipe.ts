@@ -1,6 +1,7 @@
 import type { ClassValue } from 'cn'
 
 import { getThemeRecipeLayers } from './create-theme'
+import type { DataAttributeContract } from './style-contract'
 import type { MoraineTheme } from './types'
 export type RecipeSlot<S extends object> = Extract<keyof S, string>
 
@@ -52,20 +53,23 @@ export interface RecipeLayerConfig<S extends object, V> {
 declare const RECIPE_TYPES: unique symbol
 
 /** Readonly component recipe definition. Construction is internal to Moraine. */
-export interface RecipeDefinition<S extends object = object, V = unknown> {
+export interface RecipeDefinition<S extends object = object, V = unknown, D = unknown> {
   readonly key: string
   readonly config: RecipeConfig<S, V>
-  readonly [RECIPE_TYPES]?: { slots: S; variants: V }
+  readonly [RECIPE_TYPES]?: { slots: S; variants: V; data: D }
 }
 
 export type RecipeSlots<T> = T extends RecipeDefinition<infer S> ? S : never
 export type RecipeVariants<T> = T extends RecipeDefinition<object, infer V> ? V : never
+export type RecipeDataAttributes<T> =
+  T extends RecipeDefinition<object, unknown, infer D> ? D : never
 
 /** Internal builder for statically declared component recipes. Does no work at module load. */
-export function defineRecipe<S extends object, V = never>(
-  key: string,
-  config: RecipeConfig<S, V>,
-): RecipeDefinition<S, V> {
+export function defineRecipe<
+  S extends object,
+  V = never,
+  D extends DataAttributeContract<RecipeSlot<S>> = never,
+>(key: string, config: RecipeConfig<S, V>): RecipeDefinition<S, V, D> {
   return { key, config }
 }
 

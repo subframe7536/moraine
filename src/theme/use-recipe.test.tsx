@@ -9,7 +9,8 @@ import { MoraineProvider } from '../provider/moraine-provider'
 
 import { defineTheme } from './create-theme'
 import { defineRecipe } from './recipe'
-import { createDataAttributes } from './style-contract'
+import type { RecipeSlots, RecipeVariants } from './recipe'
+import type { DefineDataAttributes } from './style-contract'
 import type { MoraineTheme } from './types'
 import { useRecipe } from './use-recipe'
 // Hoisted by Vitest above the imports; records every default-merger result.
@@ -437,17 +438,27 @@ it('slotWith accepts accessors and reacts to dynamic style updates', () => {
 })
 
 describe('data option', () => {
-  const states = createDataAttributes('expanded', 'disabled')
+  type DataButtonSlots = RecipeSlots<typeof buttonRecipe>
+  type DataButtonVariants = RecipeVariants<typeof buttonRecipe>
+  type DataButtonDataAttributes = DefineDataAttributes<
+    keyof DataButtonSlots,
+    { root: 'expanded' | 'disabled' }
+  >
+  const dataButtonRecipe = defineRecipe<
+    DataButtonSlots,
+    DataButtonVariants,
+    DataButtonDataAttributes
+  >('button', buttonRecipe.config)
 
   it('slot bindings carry reactive data attributes', () => {
     const [expanded, setExpanded] = createSignal(false)
 
     function Fixture(props: { 'data-disabled'?: string }) {
       const { slots } = useRecipe(
-        buttonRecipe,
+        dataButtonRecipe,
         {},
         // State defined after the call is read lazily through the accessor.
-        { data: { root: states(() => ({ expanded: isExpanded, disabled: false })) } },
+        { data: { root: { expanded: () => isExpanded(), disabled: false } } },
       )
       const isExpanded = () => expanded()
       return <button {...slots.root} {...props} />
@@ -465,9 +476,9 @@ describe('data option', () => {
   it('caller attributes spread after the binding overload data attributes', () => {
     function Fixture() {
       const { slots } = useRecipe(
-        buttonRecipe,
+        dataButtonRecipe,
         {},
-        { data: { root: states(() => ({ expanded: true, disabled: false })) } },
+        { data: { root: { expanded: true, disabled: false } } },
       )
       return <button {...slots.root} {...{ 'data-expanded': 'caller' }} />
     }
@@ -478,18 +489,16 @@ describe('data option', () => {
 
   it('slotWith adds item data after the parent slot data', () => {
     const [active, setActive] = createSignal(false)
-    const parentStates = createDataAttributes('disabled')
-    const itemStates = createDataAttributes('expanded')
 
     function Fixture() {
       const { slotWith } = useRecipe(
-        buttonRecipe,
+        dataButtonRecipe,
         {},
-        { data: { root: parentStates({ disabled: true }) } },
+        { data: { root: { disabled: true, expanded: false } } },
       )
       const item = slotWith('root', {
         own: () => ({ class: 'item' }),
-        data: itemStates({ expanded: active }),
+        data: { expanded: active },
       })
       return <button {...item} />
     }
