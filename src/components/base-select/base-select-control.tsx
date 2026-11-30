@@ -5,7 +5,7 @@ import { useRecipe } from '../../provider'
 import { publishElement } from '../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
-import { baseSelectDataAttributes, baseSelectRecipe } from './base-select.recipe'
+import { baseSelectRecipe } from './base-select.recipe'
 import type { BaseSelectT } from './base-select.types'
 /**
  * Optional layout container inside `BaseSelect` that also serves as the floating anchor for
@@ -16,6 +16,7 @@ import type { BaseSelectT } from './base-select.types'
  * @example
  * ```tsx
  * import { BaseSelect } from 'moraine'
+
  *
  * <BaseSelect items={[{ label: 'Option A', value: 'a' }]}>
  *   <BaseSelect.Control>
@@ -37,14 +38,14 @@ export function BaseSelectControl(props: BaseSelectT.ControlProps): JSX.Element 
   } = useRecipe(baseSelectRecipe, props, {
     slot: 'control',
     data: {
-      control: baseSelectDataAttributes.control({
+      control: {
         disabled: state.disabled,
         readonly: state.readOnly,
         required: state.required,
         invalid: state.invalid,
         expanded: state.open,
         closed: () => !state.open(),
-      }),
+      },
     },
     context: state.recipeContext,
   })

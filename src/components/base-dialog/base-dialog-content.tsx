@@ -9,7 +9,7 @@ import { resolvePropsChildren } from '../../shared/utils'
 
 import { createBaseDialogContentBinding } from './base-dialog-content-binding'
 import { useBaseDialogContext } from './base-dialog-context'
-import { baseDialogDataAttributes, baseDialogRecipe } from './base-dialog.recipe'
+import { baseDialogRecipe } from './base-dialog.recipe'
 import type { BaseDialogT } from './base-dialog.types'
 /**
  * Surface of a `BaseDialog` that holds the modal's content and carries the `dialog` role. Place it
@@ -20,6 +20,7 @@ import type { BaseDialogT } from './base-dialog.types'
  * @example
  * ```tsx
  * import { Button, BaseDialog } from 'moraine'
+
  *
  * <BaseDialog>
  *   <BaseDialog.Trigger as={Button}>Open</BaseDialog.Trigger>
@@ -55,11 +56,11 @@ export function BaseDialogContent<T extends ValidComponent = 'div'>(
   } = useRecipe(baseDialogRecipe, local, {
     slot: 'content',
     data: {
-      content: baseDialogDataAttributes.content({
+      content: {
         expanded: context.open,
         closed: () => !context.open(),
         transition: context.transition,
-      }),
+      },
     },
     context: () => context.slotOverrides,
   })

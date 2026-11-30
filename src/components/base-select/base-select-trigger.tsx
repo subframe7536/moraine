@@ -11,7 +11,7 @@ import { useButtonInteraction } from '../../shared/use-button-interaction'
 import { callHandler, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
-import { baseSelectDataAttributes, baseSelectRecipe } from './base-select.recipe'
+import { baseSelectRecipe } from './base-select.recipe'
 import type { BaseSelectT } from './base-select.types'
 /**
  * Primary focus owner and activator of the surrounding `BaseSelect`: it opens and closes the
@@ -23,6 +23,7 @@ import type { BaseSelectT } from './base-select.types'
  * @example
  * ```tsx
  * import { BaseSelect } from 'moraine'
+
  *
  * <BaseSelect items={[{ label: 'Option A', value: 'a' }]}>
  *   <BaseSelect.Control>
@@ -68,12 +69,12 @@ export function BaseSelectTrigger<
   } = useRecipe(baseSelectRecipe, typedProps, {
     slot: 'trigger',
     data: {
-      trigger: baseSelectDataAttributes.trigger({
+      trigger: {
         invalid: state.invalid,
         expanded: state.open,
         closed: () => !state.open(),
         disabled: () => Boolean(state.disabled() || typedProps.disabled),
-      }),
+      },
     },
     context: state.recipeContext,
   })

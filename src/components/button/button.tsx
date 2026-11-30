@@ -13,7 +13,7 @@ import { resolvePropsChildren } from '../../shared/utils'
 import { useButtonGroupContext } from '../button-group/button-group-context'
 import { Icon } from '../icon'
 
-import { BUTTON_LOADING_ICON_CLASS, buttonDataAttributes, buttonRecipe } from './button.recipe'
+import { BUTTON_LOADING_ICON_CLASS, buttonRecipe } from './button.recipe'
 import type { ButtonProps } from './button.types'
 /**
  * Button for commands and explicit navigation, with optional leading and trailing icons and a
@@ -25,6 +25,7 @@ import type { ButtonProps } from './button.types'
  * @example
  * ```tsx
  * import { Button } from 'moraine'
+
  *
  * <Button
  *   leading="i-lucide:save"
@@ -100,10 +101,10 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
     slots: { root: rootSlot, leading: leadingSlot, label: labelSlot, trailing: trailingSlot },
   } = useRecipe(buttonRecipe, local, {
     data: {
-      root: buttonDataAttributes.root({
+      root: {
         loading: isLoading,
         disabled: () => local.disabled,
-      }),
+      },
     },
     context: () => ({ variants: group ?? undefined }),
     own: {

@@ -8,11 +8,7 @@ import { useFieldContext } from '../field/field-context'
 import { Slider } from '../slider'
 import type { SliderT } from '../slider'
 
-import {
-  BOLD_SLIDER_FILL_ROW_CLASS,
-  boldSliderDataAttributes,
-  boldSliderRecipe,
-} from './bold-slider.recipe'
+import { BOLD_SLIDER_FILL_ROW_CLASS, boldSliderRecipe } from './bold-slider.recipe'
 import type { BoldSliderProps } from './bold-slider.types'
 function countDecimals(value: number): number {
   const text = String(value)
@@ -34,7 +30,9 @@ function countDecimals(value: number): number {
  * @example
  * ```tsx
  * import { createSignal, omit } from 'solid-js'
+
  * import { BoldSlider } from 'moraine'
+
  *
  * const [opacity, setOpacity] = createSignal(80)
  *
@@ -147,10 +145,10 @@ export function BoldSlider(props: BoldSliderProps): JSX.Element {
 
     function Texts(textProps: { fill?: boolean }): JSX.Element {
       const labelSlot = slotWith('label', {
-        data: boldSliderDataAttributes.label({ fill: () => textProps.fill }),
+        data: { fill: () => textProps.fill },
       })
       const valueSlot = slotWith('value', {
-        data: boldSliderDataAttributes.value({ fill: () => textProps.fill }),
+        data: { fill: () => textProps.fill },
       })
       // Each text layer owns its label instance; a JSX node cannot be inserted twice.
       const label = createMemo(() => props.label)

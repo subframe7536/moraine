@@ -10,7 +10,7 @@ import { callHandler } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { defaultBreadcrumbMessages } from './breadcrumb.messages'
-import { breadcrumbDataAttributes, breadcrumbRecipe } from './breadcrumb.recipe'
+import { breadcrumbRecipe } from './breadcrumb.recipe'
 import type { BreadcrumbProps } from './breadcrumb.types'
 /**
  * Breadcrumb navigation trail with separator icons and optional wrapping, showing where a
@@ -21,6 +21,7 @@ import type { BreadcrumbProps } from './breadcrumb.types'
  * @example
  * ```tsx
  * import { Breadcrumb } from 'moraine'
+
  *
  * <Breadcrumb
  *   items={[
@@ -59,7 +60,7 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
     },
     slotWith,
   } = useRecipe(breadcrumbRecipe, props, {
-    data: { page: breadcrumbDataAttributes.page({ current: true }) },
+    data: { page: { current: true } },
   })
   const messages = useMessages('breadcrumb', defaultBreadcrumbMessages, () => props.translations)
 
@@ -93,7 +94,7 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
             const label = createMemo(() => item.label)
             const hasLabel = () => hasContent(label())
             const linkSlot = slotWith('link', {
-              data: breadcrumbDataAttributes.link({ disabled: isDisabledLink }),
+              data: { disabled: isDisabledLink },
             })
             const ItemTag = dynamic(() => (isInteractive() ? 'a' : 'span'))
 

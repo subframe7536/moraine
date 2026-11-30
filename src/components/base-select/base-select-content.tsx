@@ -10,11 +10,7 @@ import { resolveFloatingPlacement } from '../shared/overlay/placement'
 import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
 
 import { useSelectContext } from './base-select-context'
-import {
-  BASE_SELECT_POSITIONER_CLASS,
-  baseSelectDataAttributes,
-  baseSelectRecipe,
-} from './base-select.recipe'
+import { BASE_SELECT_POSITIONER_CLASS, baseSelectRecipe } from './base-select.recipe'
 import type { BaseSelectT } from './base-select.types'
 /**
  * Floating popup panel of `BaseSelect`. It mounts in a portal only while the select is open, is
@@ -25,6 +21,7 @@ import type { BaseSelectT } from './base-select.types'
  * @example
  * ```tsx
  * import { BaseSelect } from 'moraine'
+
  *
  * <BaseSelect items={[{ label: 'Option A', value: 'a' }]}>
  *   <BaseSelect.Trigger>Choose an option</BaseSelect.Trigger>
@@ -44,11 +41,11 @@ export function BaseSelectContent(props: BaseSelectT.ContentProps): JSX.Element 
   } = useRecipe(baseSelectRecipe, props, {
     slot: 'content',
     data: {
-      content: baseSelectDataAttributes.content(() => ({
-        expanded: state.open,
+      content: {
+        expanded: () => state.open(),
         closed: () => !state.open(),
-        side,
-      })),
+        side: () => side(),
+      },
     },
     context: state.recipeContext,
   })

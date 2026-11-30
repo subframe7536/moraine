@@ -6,7 +6,7 @@ import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
-import { baseSelectDataAttributes, baseSelectRecipe } from './base-select.recipe'
+import { baseSelectRecipe } from './base-select.recipe'
 import type { BaseSelectT } from './base-select.types'
 /**
  * Selectable option (`role="option"`) of `BaseSelect`. Pass the collection entry through `item`;
@@ -17,6 +17,7 @@ import type { BaseSelectT } from './base-select.types'
  * @example
  * ```tsx
  * import { BaseSelect } from 'moraine'
+
  *
  * <BaseSelect items={[{ label: 'Option A', value: 'a' }]}>
  *   <BaseSelect.Trigger>Choose an option</BaseSelect.Trigger>
@@ -51,11 +52,11 @@ export function BaseSelectItem<T extends BaseSelectT.Item>(
   } = useRecipe(baseSelectRecipe, props, {
     slot: 'item',
     data: {
-      item: baseSelectDataAttributes.item(() => ({
-        selected,
-        highlighted,
-        disabled,
-      })),
+      item: {
+        selected: () => selected(),
+        highlighted: () => highlighted(),
+        disabled: () => disabled(),
+      },
     },
     context: state.recipeContext,
   })

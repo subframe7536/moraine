@@ -13,7 +13,7 @@ import { Icon } from '../icon'
 import type { IconT } from '../icon'
 
 import { defaultAlertMessages } from './alert.messages'
-import { alertDataAttributes, alertRecipe } from './alert.recipe'
+import { alertRecipe } from './alert.recipe'
 import type { AlertT } from './alert.types'
 const ALERT_TONE_ICONS: Record<string, IconT.Name> = {
   info: 'icon-info',
@@ -31,6 +31,7 @@ const ALERT_TONE_ICONS: Record<string, IconT.Name> = {
  * @example
  * ```tsx
  * import { Alert } from 'moraine'
+
  *
  * <Alert
  *   tone="warning"
@@ -113,14 +114,14 @@ export function Alert<T extends ValidComponent = 'div'>(props: AlertT.Props<T>):
     },
   } = useRecipe(alertRecipe, local, {
     data: {
-      root: alertDataAttributes.root(() => ({
-        close: hasClose(),
-        closed: presence.dataAttrs['data-closed'] !== undefined,
-        expanded: presence.dataAttrs['data-expanded'] !== undefined,
-        fullWidth: isFullWidth(),
-        hasDescription: hasDescription(),
-        tone: resolvedTone(),
-      })),
+      root: {
+        close: () => hasClose(),
+        closed: () => presence.dataAttrs['data-closed'] !== undefined,
+        expanded: () => presence.dataAttrs['data-expanded'] !== undefined,
+        fullWidth: () => isFullWidth(),
+        hasDescription: () => hasDescription(),
+        tone: () => resolvedTone(),
+      },
     },
     context: () => ({
       variants: {

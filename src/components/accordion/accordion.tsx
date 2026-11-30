@@ -12,7 +12,7 @@ import { renderWithProps } from '../../shared/render-with-props'
 import { createId, mergeDefinedProps } from '../../shared/utils'
 import { Icon } from '../icon'
 
-import { accordionDataAttributes, accordionRecipe } from './accordion.recipe'
+import { accordionRecipe } from './accordion.recipe'
 import type { AccordionStyleSlot } from './accordion.style-types'
 import type { AccordionProps } from './accordion.types'
 function AccordionItemPanel(props: {
@@ -30,10 +30,10 @@ function AccordionItemPanel(props: {
     {
       varsSlot: 'content',
       data: {
-        content: accordionDataAttributes.content(() => ({
-          closed: props.disclosure.closed,
-          expanded: props.disclosure.open,
-        })),
+        content: {
+          closed: () => props.disclosure.closed(),
+          expanded: () => props.disclosure.open(),
+        },
       },
       context: () => props.slotOverrides,
       own: {
@@ -88,7 +88,9 @@ function AccordionItemPanel(props: {
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { Accordion } from 'moraine'
+
  *
  * const [open, setOpen] = createSignal<string[]>(['shipping'])
  *
@@ -134,7 +136,11 @@ export function Accordion(props: AccordionProps): JSX.Element {
     },
     slotWith,
   } = useRecipe(accordionRecipe, props, {
-    data: { root: accordionDataAttributes.root(() => ({ disabled: () => merged.disabled })) },
+    data: {
+      root: {
+        disabled: () => merged.disabled,
+      },
+    },
   })
 
   const merged = mergeDefinedProps(
@@ -314,13 +320,13 @@ export function Accordion(props: AccordionProps): JSX.Element {
           }
           const itemSlot = slotWith('item', {
             own: () => ({ class: item.class }),
-            data: accordionDataAttributes.item(itemState),
+            data: itemState,
           })
           const triggerSlot = slotWith('trigger', {
-            data: accordionDataAttributes.trigger(itemState),
+            data: itemState,
           })
           const trailingSlot = slotWith('trailing', {
-            data: accordionDataAttributes.trailing({ expanded }),
+            data: { expanded },
           })
 
           const triggerId = () => `${rootId()}-${itemIdSegment()}-trigger`

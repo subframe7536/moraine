@@ -4,7 +4,7 @@ import { Show, createEffect, createMemo, createSignal, onSettled, untrack, omit 
 import { useRecipe } from '../../provider'
 import { Icon } from '../icon'
 
-import { AVATAR_BADGE_ICON_CLASS, avatarDataAttributes, avatarRecipe } from './avatar.recipe'
+import { AVATAR_BADGE_ICON_CLASS, avatarRecipe } from './avatar.recipe'
 import type { AvatarProps, AvatarT } from './avatar.types'
 function resolveFallbackText(text: string | undefined, alt: string | undefined): string {
   const preferredText = text?.trim()
@@ -34,6 +34,7 @@ function resolveFallbackText(text: string | undefined, alt: string | undefined):
  * @example
  * ```tsx
  * import { Avatar } from 'moraine'
+
  *
  * <Avatar
  *   src="/alex.png"
@@ -70,9 +71,15 @@ export function Avatar(props: AvatarProps): JSX.Element {
     },
   } = useRecipe(avatarRecipe, props, {
     data: {
-      root: avatarDataAttributes.root(() => ({ status })),
-      image: avatarDataAttributes.image(() => ({ status })),
-      fallback: avatarDataAttributes.fallback(() => ({ status })),
+      root: {
+        status: () => status(),
+      },
+      image: {
+        status: () => status(),
+      },
+      fallback: {
+        status: () => status(),
+      },
     },
   })
 

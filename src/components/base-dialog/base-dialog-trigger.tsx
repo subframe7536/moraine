@@ -5,8 +5,9 @@ import { onSettled, omit } from 'solid-js'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
+import { toDataAttributes } from '../../theme/style-contract'
 import { validateOverlayTrigger } from '../shared/overlay/trigger'
-import { overlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
+import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 
 import { useBaseDialogContext } from './base-dialog-context'
 import type { BaseDialogT } from './base-dialog.types'
@@ -81,7 +82,7 @@ export function BaseDialogTrigger<T extends ValidComponent = 'button'>(
       }
       aria-expanded={context.open() ? 'true' : 'false'}
       // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- The trigger has no recipe slot to carry its data.
-      {...overlayTriggerDataAttributes({
+      {...toDataAttributes<OverlayTriggerDataAttributes>({
         expanded: context.open,
         closed: () => !context.open(),
         disabled,

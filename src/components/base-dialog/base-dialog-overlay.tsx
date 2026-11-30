@@ -4,7 +4,7 @@ import { createEffect, createSignal, omit, onSettled } from 'solid-js'
 import { useRecipe } from '../../provider'
 
 import { useBaseDialogContext } from './base-dialog-context'
-import { baseDialogDataAttributes, baseDialogRecipe } from './base-dialog.recipe'
+import { baseDialogRecipe } from './base-dialog.recipe'
 import type { BaseDialogT } from './base-dialog.types'
 /**
  * Backdrop layer of a `BaseDialog`. Place it inside `BaseDialog.Portal` before `BaseDialog.Content`; omit it when
@@ -14,6 +14,7 @@ import type { BaseDialogT } from './base-dialog.types'
  * @example
  * ```tsx
  * import { Button, BaseDialog } from 'moraine'
+
  *
  * <BaseDialog>
  *   <BaseDialog.Trigger as={Button}>Open</BaseDialog.Trigger>
@@ -33,12 +34,12 @@ export function BaseDialogOverlay(props: BaseDialogT.OverlayProps): JSX.Element 
   } = useRecipe(baseDialogRecipe, props, {
     slot: 'overlay',
     data: {
-      overlay: baseDialogDataAttributes.overlay({
+      overlay: {
         overlayScroll: () => props.scrollable,
         expanded: context.open,
         closed: () => !context.open(),
         transition: context.transition,
-      }),
+      },
     },
     context: () => context.slotOverrides,
   })
