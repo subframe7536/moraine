@@ -5,7 +5,6 @@ import { omit } from 'solid-js'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
-import { sidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
 /**
  * Controls placed over the end of the first row of the enclosing `Sidebar.MenuItem`, such as a
@@ -16,6 +15,7 @@ import type { SidebarT } from './sidebar.types'
  * @example
  * ```tsx
  * import { Button, Sidebar } from 'moraine'
+
  *
  * <Sidebar>
  *   <Sidebar.Panel>
@@ -39,7 +39,7 @@ export function SidebarMenuAction<T extends ValidComponent = 'div'>(
   const rest = omit(props as SidebarT.MenuActionProps, 'as', 'class', 'style')
   const { slotWith } = useSidebarStyles('menuAction', local)
   const menuActionSlot = slotWith('menuAction', {
-    data: sidebarDataAttributes.menuAction({ mobile: context.mobile }),
+    data: { mobile: context.mobile },
   })
   const Root = dynamic<ValidComponent>(() => local.as ?? 'div')
   return <Root data-slot="sidebar-menu-action" {...menuActionSlot} {...rest} />

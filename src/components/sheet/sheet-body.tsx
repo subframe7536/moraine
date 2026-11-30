@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSheetContent, useSheetContext } from './sheet-context'
-import { sheetDataAttributes, sheetRecipe } from './sheet.recipe'
+import { sheetRecipe } from './sheet.recipe'
 import type { SheetT } from './sheet.types'
 /**
  * Main region of `Sheet.Content`, placed between the header and footer. Scrolls when its content
@@ -15,6 +15,7 @@ import type { SheetT } from './sheet.types'
  * @example
  * ```tsx
  * import { Button, Sheet } from 'moraine'
+
  *
  * <Sheet>
  *   <Sheet.Trigger as={Button}>Open</Sheet.Trigger>
@@ -34,7 +35,7 @@ export function SheetBody<T extends ValidComponent = 'div'>(
     slots: { body: bodySlot },
   } = useRecipe(sheetRecipe, props, {
     slot: 'body',
-    data: { body: sheetDataAttributes.body({ header: content.hasHeader }) },
+    data: { body: { header: content.hasHeader } },
     context: () => ({ variants: content.variants, ...sheet.slotOverrides }),
   })
   const Root = dynamic<ValidComponent>(() => props.as ?? 'div')

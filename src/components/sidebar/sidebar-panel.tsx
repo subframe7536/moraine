@@ -9,7 +9,6 @@ import { Drawer } from '../drawer'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
 import { defaultSidebarMessages } from './sidebar.messages'
-import { sidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
 /**
  * Container for the sidebar's regions. Renders an `aside` inline on desktop and moves the same
@@ -19,6 +18,7 @@ import type { SidebarT } from './sidebar.types'
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
+
  *
  * <Sidebar>
  *   <Sidebar.Panel aria-label="Main navigation">
@@ -73,14 +73,14 @@ export function SidebarPanel<T extends ValidComponent = 'aside'>(
       return publishElement(context.panelElement, context.setPanelElement)(node)
     })
     const panelSlot = slotWith('panel', {
-      data: sidebarDataAttributes.panel({
+      data: {
         closed,
         expanded: () => !closed(),
         mobile: () => contentProps.mobile,
         resizing: context.resizing,
         side: () => context.side,
         variant: () => context.variant,
-      }),
+      },
     })
     return (
       <Root

@@ -22,7 +22,7 @@ import { SheetDescription } from './sheet-description'
 import { SheetShorthandHeader } from './sheet-header'
 import { SheetTitle } from './sheet-title'
 import { defaultSheetMessages } from './sheet.messages'
-import { sheetDataAttributes, sheetRecipe } from './sheet.recipe'
+import { sheetRecipe } from './sheet.recipe'
 import type { SheetT } from './sheet.types'
 /**
  * Portaled surface of the surrounding `Sheet`, rendered with `role="dialog"` together with its
@@ -33,6 +33,7 @@ import type { SheetT } from './sheet.types'
  * @example
  * ```tsx
  * import { Button, Sheet } from 'moraine'
+
  *
  * <Sheet>
  *   <Sheet.Trigger as={Button}>Open</Sheet.Trigger>
@@ -73,17 +74,17 @@ export function SheetContent<T extends ValidComponent = 'div'>(
   } = useRecipe(sheetRecipe, local, {
     slot: 'content',
     data: {
-      content: sheetDataAttributes.content({
+      content: {
         closed: () => !family.open(),
         expanded: family.open,
         transition: family.transition,
-      }),
-      overlay: sheetDataAttributes.overlay({
+      },
+      overlay: {
         overlayScroll: undefined,
         expanded: family.open,
         closed: () => !family.open(),
         transition: family.transition,
-      }),
+      },
     },
     context: () => ({ variants: { side: sheet.side, inset: sheet.inset }, ...sheet.slotOverrides }),
     own: { content: () => ({ style: { '--sheet-keyboard-inset': `${keyboardInset()}px` } }) },

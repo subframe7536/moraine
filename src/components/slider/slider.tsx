@@ -12,7 +12,7 @@ import { useFormReset } from '../shared/form/use-form-reset'
 
 import { createSlider } from './hook'
 import { defaultSliderMessages } from './slider.messages'
-import { sliderDataAttributes, sliderRecipe } from './slider.recipe'
+import { sliderRecipe } from './slider.recipe'
 import type { SliderProps, SliderT } from './slider.types'
 /**
  * Range slider for choosing a number or range by moving one or more thumbs; a number `value` gives
@@ -24,7 +24,9 @@ import type { SliderProps, SliderT } from './slider.types'
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { Field, Slider } from 'moraine'
+
  *
  * const [volume, setVolume] = createSignal(50)
  *
@@ -79,19 +81,19 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     slotWith,
   } = useRecipe(sliderRecipe, props, {
     data: {
-      root: sliderDataAttributes.root(() => ({
-        dragging: slider.dragging,
-        disabled: field.disabled,
-        invalid: field.invalid,
-        readonly: field.readOnly,
-        required: field.required,
+      root: {
+        dragging: () => slider.dragging(),
+        disabled: () => field.disabled(),
+        invalid: () => field.invalid(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
         reversed: () => merged.reversed,
-        multiple: isMultiple,
+        multiple: () => isMultiple(),
         // The slider owns drags on its own axis, so a swipe-to-dismiss drawer
         // arbitrates touches that start on it like a native scroller.
         swipeIgnore: () => (merged.orientation === 'vertical' ? 'y' : 'x'),
-      })),
-      range: sliderDataAttributes.range(() => ({
+      },
+      range: {
         empty: () => {
           const values = slider.currentValues()
           if (values.length !== 1) {
@@ -100,9 +102,9 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
           const val = values[0]
           return val !== undefined && slider.getValuePercent(val) === 0
         },
-        multiple: isMultiple,
+        multiple: () => isMultiple(),
         reversed: () => merged.reversed,
-      })),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
     enforced: { range: () => ({ style: slider.rangeStyle() }) },
@@ -240,9 +242,9 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
             {(markerIndex) => {
               const markerSlot = slotWith('marker', {
                 enforced: () => ({ style: slider.getMarkerStyle(markerIndex) }),
-                data: sliderDataAttributes.marker({
+                data: {
                   active: () => slider.isMarkerInRange(markerIndex),
-                }),
+                },
               })
 
               return <div data-slot="slider-marker" {...markerSlot} />
@@ -262,7 +264,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                 bottom: slider.thumbStyles()[thumbIndex]?.bottom,
               },
             }),
-            data: sliderDataAttributes.thumb({
+            data: {
               reversed: () => merged.reversed,
               dragging: () => slider.dragging() && slider.activeThumbIndexState() === thumbIndex,
               focusVisible: () => slider.focusVisibleThumbIndex() === thumbIndex,
@@ -270,7 +272,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
               invalid: field.invalid,
               readonly: field.readOnly,
               required: field.required,
-            }),
+            },
           })
 
           return (

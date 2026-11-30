@@ -25,7 +25,7 @@ import { SidebarMenuSubTrigger } from './sidebar-menu-sub-trigger'
 import { SidebarPanel } from './sidebar-panel'
 import { SidebarRail } from './sidebar-rail'
 import { SidebarTrigger } from './sidebar-trigger'
-import { sidebarDataAttributes, sidebarRecipe } from './sidebar.recipe'
+import { sidebarRecipe } from './sidebar.recipe'
 import type { SidebarProps, SidebarT } from './sidebar.types'
 const SIDEBAR_DEFAULT_BREAKPOINT = 768
 
@@ -41,6 +41,7 @@ const SIDEBAR_DEFAULT_BREAKPOINT = 768
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
+
  *
  * <Sidebar>
  *   <Sidebar.Panel>
@@ -96,12 +97,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     variants,
   } = useRecipe(sidebarRecipe, props, {
     data: {
-      root: sidebarDataAttributes.root(() => ({
-        mobile,
+      root: {
+        mobile: () => mobile(),
         side: () => context.side,
         splitterRoot: true,
         variant: () => context.variant,
-      })),
+      },
     },
     own: {
       root: () => ({

@@ -11,7 +11,6 @@ import { createSplitterHandle } from '../shared/splitter'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
 import { defaultSidebarMessages } from './sidebar.messages'
-import { sidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
 const KEYBOARD_STEP = 16
 const KEYBOARD_STEP_SHIFT = 1
@@ -49,6 +48,7 @@ interface RailDragSession {
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
+
  *
  * <Sidebar defaultWidth={280} minWidth={200} maxWidth={400}>
  *   <Sidebar.Panel>
@@ -233,10 +233,10 @@ export function SidebarRail<T extends ValidComponent = 'button'>(
 
   const { slotWith } = useSidebarStyles('rail', local)
   const railSlot = slotWith('rail', {
-    data: sidebarDataAttributes.rail({
+    data: {
       closed: () => !context.open(),
       dragging: bindings.dragging,
-    }),
+    },
   })
 
   function onClick(): void {

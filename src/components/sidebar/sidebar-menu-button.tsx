@@ -10,7 +10,6 @@ import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
-import { sidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
 function shouldCloseOnSelect(
   event: MouseEvent,
@@ -45,6 +44,7 @@ function shouldCloseOnSelect(
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
+
  *
  * <Sidebar>
  *   <Sidebar.Panel>
@@ -98,11 +98,11 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
 
   const disabled = () => Boolean(local.disabled)
   const menuButtonSlot = slotWith('menuButton', {
-    data: sidebarDataAttributes.menuButton({
+    data: {
       active: () => Boolean(local.active),
       disabled,
       mobile: context.mobile,
-    }),
+    },
   })
 
   const root = createPolymorphicRoot({

@@ -5,9 +5,10 @@ import { omit } from 'solid-js'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
+import { toDataAttributes } from '../../theme/style-contract'
 
 import { useSidebarContext } from './sidebar-context'
-import { sidebarDataAttributes } from './sidebar.recipe'
+import type { SidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
 /**
  * Button that toggles the surrounding `Sidebar` between expanded and collapsed, or opens and closes
@@ -54,7 +55,7 @@ export function SidebarTrigger<T extends ValidComponent = 'button'>(
   const binding = root.bind(interactionProps)
   // The trigger has no recipe slot, so its state stays a separate bag.
   // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- no recipe slot binding on this host
-  const triggerData = sidebarDataAttributes.trigger({
+  const triggerData = toDataAttributes<SidebarDataAttributes['trigger']>({
     open: context.open,
     closed: () => !context.open(),
     disabled,

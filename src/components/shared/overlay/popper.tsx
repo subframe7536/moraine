@@ -21,12 +21,13 @@ import {
   publishElement,
 } from '../../../shared/utils'
 import { dataSlotName } from '../../../theme/data-slot'
+import { toDataAttributes } from '../../../theme/style-contract'
 
 import { useFloatingPosition, usePositionerZIndex } from './floating'
 import { focusTrigger, resolveFocusTarget } from './focus'
 import { useOverlayInteraction } from './interaction'
 import { resolveFloatingPlacement } from './placement'
-import { popperDataAttributes } from './popper.recipe'
+import type { PopperDataAttributes } from './popper.recipe'
 import type {
   PopperProps,
   PopperContentAttributes,
@@ -206,7 +207,7 @@ export function PopperTrigger<T extends ValidComponent = 'button'>(
   const rootBinding = root.bind(interaction)
   // The trigger has no recipe slot: callers style it through `rest`, so the state stays a separate bag.
   // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- no recipe slot binding on this host
-  const triggerData = popperDataAttributes.trigger({
+  const triggerData = toDataAttributes<PopperDataAttributes['trigger']>({
     closed: () => !context.isOpen(),
     disabled,
     expanded: context.isOpen,
@@ -466,7 +467,7 @@ export function PopperContent(
     contentProps,
     Object.getOwnPropertyDescriptors(
       // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- contentProps is a render-prop bag, not a recipe slot binding
-      popperDataAttributes.content({
+      toDataAttributes<PopperDataAttributes['content']>({
         closed: () => !context.isOpen(),
         expanded: context.isOpen,
       }),
