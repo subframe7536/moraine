@@ -35,6 +35,8 @@ export function Markdown(input: RenderExampleMarkdownPageInput) {
   return (
     <article class="text-foreground px-5 flex gap-8 min-h-screen w-full items-start sm:px-8">
       <div class="mx-auto flex-1 max-w-4xl min-w-0 w-full">
+        <CompactOnThisPage entries={onThisPageEntries()} />
+
         <DocsPageHeader
           title={info()?.title ?? ''}
           description={info()?.description ?? ''}
@@ -44,8 +46,6 @@ export function Markdown(input: RenderExampleMarkdownPageInput) {
           sourcePath={input.sourcePath}
           upstreamHref={input.upstreamHref}
         />
-
-        <CompactOnThisPage entries={onThisPageEntries()} />
 
         <div class="mb-24 mt-8 min-w-0 w-full">
           <ComponentDocContext

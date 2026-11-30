@@ -27,11 +27,13 @@ export function CompactOnThisPage(props: { entries: Array<OnThisPageEntry> }) {
     <Show when={props.entries.length > 0}>
       <div
         ref={setBar}
-        class="mt-6 border-y border-border/60 bg-background top-0 sticky z-sticky xl:hidden"
+        // Bleeds into the article padding so the bar spans the page while its text stays on the
+        // content edge.
+        class="px-5 border-b border-border/60 bg-background shadow-surface top-0 sticky z-sticky -mx-5 sm:(px-8 -mx-8) xl:hidden"
       >
         <Drawer open={open()} onOpenChange={setOpen}>
           <Drawer.Trigger
-            class={`text-sm px-2 py-2.5 flex gap-2 w-full transition-colors items-center hover:text-foreground ${DOCS_FOCUS_RING_CLASS}`}
+            class={`text-sm py-2.5 flex gap-2 w-full transition-colors items-center hover:text-foreground ${DOCS_FOCUS_RING_CLASS}`}
           >
             <span class="text-start flex flex-1 min-w-0 whitespace-pre overflow-hidden">
               <span class="text-muted-foreground shrink-0">
