@@ -11,7 +11,7 @@ import {
   useResizablePanelContext,
 } from './resizable-context'
 import type { ResizableItem, ResizablePanelRegistration } from './resizable-context'
-import { resizableDataAttributes, resizableRecipe } from './resizable.recipe'
+import { resizableRecipe } from './resizable.recipe'
 import type { ResizableT } from './resizable.types'
 /**
  * Imperative panel API. Only valid inside `Resizable.Panel` content; throws
@@ -30,6 +30,7 @@ export function useResizablePanel(): ResizableT.PanelContext {
  * @example
  * ```tsx
  * import { Resizable } from 'moraine'
+
  *
  * <Resizable defaultValue={{ inspector: 32, viewport: 68 }}>
  *   <Resizable.Panel id="inspector" min={25} max={45}>
@@ -108,12 +109,12 @@ export function ResizablePanel(props: ResizableT.PanelProps): JSX.Element {
     context: () => ({ variants: { orientation: ctx.orientation() }, ...ctx.slotOverrides }),
     enforced: { panel: () => ({ style: flexStyle() }) },
     data: {
-      panel: resizableDataAttributes.panel({
+      panel: {
         collapsed,
         expanded,
         resizing: ctx.resizing,
         transitioning: () => ctx.panelTransitioning(registration),
-      }),
+      },
     },
   })
 

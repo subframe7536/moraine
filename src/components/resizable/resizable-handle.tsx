@@ -14,7 +14,7 @@ import type {
   ResizableItem,
   ResizablePanelRegistration,
 } from './resizable-context'
-import { resizableDataAttributes, resizableRecipe } from './resizable.recipe'
+import { resizableRecipe } from './resizable.recipe'
 import type { ResizableT } from './resizable.types'
 function callHandleEvent<E extends Event>(
   event: E,
@@ -36,6 +36,7 @@ function callHandleEvent<E extends Event>(
  * @example
  * ```tsx
  * import { Resizable } from 'moraine'
+
  *
  * <Resizable defaultValue={{ nav: 25, main: 75 }}>
  *   <Resizable.Panel id="nav" collapsible min={15}>
@@ -191,25 +192,25 @@ export function ResizableHandle(props: ResizableT.HandleProps): JSX.Element {
     slot: 'handle',
     context: () => ({ variants: { orientation: ctx.orientation() }, ...ctx.slotOverrides }),
     data: {
-      handle: resizableDataAttributes.handle({
+      handle: {
         active: bindings.active,
         cross: bindings.crossHovered,
         dragging: bindings.dragging,
-      }),
+      },
     },
   })
 
   const startIntersectionSlot = slotWith('intersection', {
-    data: resizableDataAttributes.intersection({
+    data: {
       splitterStartTarget: true,
       splitterEndTarget: undefined,
-    }),
+    },
   })
   const endIntersectionSlot = slotWith('intersection', {
-    data: resizableDataAttributes.intersection({
+    data: {
       splitterStartTarget: undefined,
       splitterEndTarget: true,
-    }),
+    },
   })
 
   return (

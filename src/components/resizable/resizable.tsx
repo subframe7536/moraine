@@ -38,7 +38,7 @@ import type {
 } from './resizable-context'
 import { ResizableHandle } from './resizable-handle'
 import { ResizablePanel, useResizablePanel } from './resizable-panel'
-import { resizableDataAttributes, resizableRecipe } from './resizable.recipe'
+import { resizableRecipe } from './resizable.recipe'
 import type { ResizableProps, ResizableT } from './resizable.types'
 const DEFAULT_STEP = 10
 
@@ -217,6 +217,7 @@ function resolveThresholdedSizes(
  * @example
  * ```tsx
  * import { Resizable } from 'moraine'
+
  *
  * <div class="h-64 w-full">
  *   <Resizable defaultValue={{ sidebar: 30, content: 70 }}>
@@ -254,7 +255,7 @@ export function Resizable(props: ResizableProps): JSX.Element {
     slots: { root: rootSlot },
     variants,
   } = useRecipe(resizableRecipe, props, {
-    data: { root: resizableDataAttributes.root({ splitterRoot: true }) },
+    data: { root: { splitterRoot: true } },
   })
 
   const orientation = (): ResizableOrientation => variants.orientation ?? 'horizontal'

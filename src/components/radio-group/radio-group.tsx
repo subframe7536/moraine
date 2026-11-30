@@ -24,7 +24,7 @@ import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
 import { containsComposed, getActiveElement, isNode } from '../shared/overlay/dom'
 
-import { radioGroupDataAttributes, radioGroupRecipe } from './radio-group.recipe'
+import { radioGroupRecipe } from './radio-group.recipe'
 import type { RadioGroupProps } from './radio-group.types'
 interface NormalizedRadioGroupItem {
   id: string
@@ -48,7 +48,9 @@ interface NormalizedRadioGroupItem {
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { Field, RadioGroup } from 'moraine'
+
  *
  * const [visibility, setVisibility] = createSignal('public')
  *
@@ -108,19 +110,21 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
     variants,
   } = useRecipe(radioGroupRecipe, props, {
     data: {
-      root: radioGroupDataAttributes.root(() => ({
-        invalid: field.invalid,
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-      })),
-      fieldset: radioGroupDataAttributes.root(() => ({
-        invalid: field.invalid,
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-      })),
-      legend: radioGroupDataAttributes.legend(() => ({ required: field.required })),
+      root: {
+        invalid: () => field.invalid(),
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+      },
+      fieldset: {
+        invalid: () => field.invalid(),
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+      },
+      legend: {
+        required: () => field.required(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
@@ -413,22 +417,22 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
             const disabled = createMemo(() => item().disabled || field.disabled())
             const selected = createMemo(() => isSelected(item()))
             const itemSlot = slotWith('item', {
-              data: radioGroupDataAttributes.item({
+              data: {
                 checked: selected,
                 disabled,
-              }),
+              },
             })
             const controlSlot = slotWith('control', {
-              data: radioGroupDataAttributes.control({
+              data: {
                 checked: selected,
                 invalid: field.invalid,
                 disabled,
                 readonly: field.readOnly,
                 required: field.required,
-              }),
+              },
             })
             const indicatorSlot = slotWith('indicator', {
-              data: radioGroupDataAttributes.indicator({ checked: selected }),
+              data: { checked: selected },
             })
 
             let input: HTMLInputElement | undefined

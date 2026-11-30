@@ -19,7 +19,6 @@ import {
   SCROLL_AREA_SCROLLBAR_CLASS,
   SCROLL_AREA_SHADOW_STYLE,
   SCROLL_AREA_THUMB_MIN_SIZE,
-  scrollAreaDataAttributes,
   scrollAreaRecipe,
 } from './scroll-area.recipe'
 import type { ScrollAreaProps, ScrollAreaT } from './scroll-area.types'
@@ -98,7 +97,9 @@ function createReleaseDelay(delay: () => number) {
  * @example
  * ```tsx
  * import { For, omit } from 'solid-js'
+
  * import { ScrollArea } from 'moraine'
+
  *
  * <ScrollArea class="h-48 w-full" role="region" aria-label="Recent activity">
  *   <For each={Array.from({ length: 12 }, (_, index) => index + 1)}>
@@ -150,18 +151,20 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
     slotWith,
   } = useRecipe(scrollAreaRecipe, props, {
     data: {
-      root: scrollAreaDataAttributes.root(() => ({
-        orientation: orientation(),
-        overflowX: axisMetrics('x').extent > 0,
-        overflowY: axisMetrics('y').extent > 0,
-        overflowXStart: overflow().x.start,
-        overflowXEnd: overflow().x.end,
-        overflowYStart: overflow().y.start,
-        overflowYEnd: overflow().y.end,
-        scrolling: scrolling.active(),
-        hovering: hovering.active(),
-      })),
-      corner: scrollAreaDataAttributes.corner(() => ({ visible: cornerVisible() })),
+      root: {
+        orientation: () => orientation(),
+        overflowX: () => axisMetrics('x').extent > 0,
+        overflowY: () => axisMetrics('y').extent > 0,
+        overflowXStart: () => overflow().x.start,
+        overflowXEnd: () => overflow().x.end,
+        overflowYStart: () => overflow().y.start,
+        overflowYEnd: () => overflow().y.end,
+        scrolling: () => scrolling.active(),
+        hovering: () => hovering.active(),
+      },
+      corner: {
+        visible: () => cornerVisible(),
+      },
     },
     own: {
       viewport: () => (fade() ? { style: SCROLL_AREA_SHADOW_STYLE } : undefined),
@@ -326,12 +329,12 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
         <For each={axes()}>
           {(axis) => {
             const scrollbarSlot = slotWith('scrollbar', {
-              data: scrollAreaDataAttributes.scrollbar({
+              data: {
                 orientation: axis === 'y' ? 'vertical' : 'horizontal',
                 visible: () => scrollbarVisible(axis),
                 dragging: () => dragging() === axis,
                 corner: cornerVisible,
-              }),
+              },
               own: () => ({
                 class: SCROLL_AREA_SCROLLBAR_CLASS[axis][scrollbarWidth()],
               }),
