@@ -16,7 +16,6 @@ import {
   TREE_GUIDES_CLASS,
   TREE_LIST_CLASS,
   TREE_ROW_PADDING_STYLE,
-  treeDataAttributes,
   treeRecipe,
 } from './tree.recipe'
 import type { TreeT } from './tree.types'
@@ -103,12 +102,12 @@ function TreeItemGroup(props: { item: TreeT.ItemInstance<unknown> }): JSX.Elemen
     {},
     {
       data: {
-        content: treeDataAttributes.content({
+        content: {
           closed: () => !visualExpanded(),
           expanded: visualExpanded,
           transition: allowHeightMotion,
           transitioning: animating,
-        }),
+        },
       },
       context: () => ({ variants: context.variants, ...context.slotOverrides }),
       own: {
@@ -194,6 +193,7 @@ export function TreeItemList(props: {
  * @example
  * ```tsx
  * import { createTree } from 'moraine'
+
  *
  * const tree = createTree<string>({ items: () => ['Docs', 'Src'], getKey: (name) => name })
  *
@@ -243,7 +243,7 @@ export function TreeItem(props: TreeT.ItemProps): JSX.Element {
   } = useRecipe(treeRecipe, props, {
     slot: 'item',
     data: {
-      item: treeDataAttributes.item({
+      item: {
         checked: () => props.item.checkedState === 'checked',
         disabled: () => props.item.disabled,
         expanded: () => props.item.expanded,
@@ -251,13 +251,13 @@ export function TreeItem(props: TreeT.ItemProps): JSX.Element {
         leaf: () => props.item.leaf,
         loading: () => props.item.loading,
         selected: () => props.item.selected,
-      }),
-      row: treeDataAttributes.row({
+      },
+      row: {
         disabled: () => props.item.disabled,
         expanded: () => props.item.expanded,
         leaf: () => props.item.leaf,
         selected: () => props.item.selected,
-      }),
+      },
     },
     context: () => ({ variants: context.variants, ...context.slotOverrides }),
     own: {

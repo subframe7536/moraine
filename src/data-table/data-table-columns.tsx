@@ -15,7 +15,6 @@ import {
   DATA_TABLE_RADIO_INDICATOR_CLASS,
   DATA_TABLE_RADIO_WRAPPER_CLASS,
   DATA_TABLE_UTILITY_COLUMN_CLASS,
-  dataTableDataAttributes,
 } from './data-table.recipe'
 /** Reserved id of the generated selection column. */
 export const SELECT_COLUMN_ID = 'select'
@@ -134,7 +133,7 @@ export function buildExpandColumn<TData extends RowData = RowData>(): ColumnDef<
       const canExpand = () => props.row.getCanExpand()
       const isExpanded = () => props.row.getIsExpanded()
       const expandButtonSlot = ctx.slotWith('expandButton', {
-        data: dataTableDataAttributes.expandButton({ expanded: isExpanded }),
+        data: { expanded: isExpanded },
       })
 
       return (

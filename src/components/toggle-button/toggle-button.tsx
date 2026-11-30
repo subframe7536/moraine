@@ -6,10 +6,12 @@ import { createControllableValue } from '../../shared/controllable-value'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
+import { toDataAttributes } from '../../theme/style-contract'
 import { Button } from '../button'
 import { useButtonGroupContext } from '../button-group/button-group-context'
 
-import { toggleButtonDataAttributes, toggleButtonRecipe } from './toggle-button.recipe'
+import { toggleButtonRecipe } from './toggle-button.recipe'
+import type { ToggleButtonDataAttributes } from './toggle-button.recipe'
 import type { ToggleButtonProps, ToggleButtonT } from './toggle-button.types'
 /**
  * Toggle button with independently configurable off and on variants (`variant` and
@@ -121,7 +123,7 @@ export function ToggleButton<T extends ValidComponent = 'button'>(
     <Button
       data-slot="toggle-button"
       // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- Button renders the host; presentation is forwarded through overrides, so there is no slot binding to carry data.
-      {...toggleButtonDataAttributes.root({ pressed })}
+      {...toDataAttributes<ToggleButtonDataAttributes['root']>({ pressed })}
       {...(rest as Record<string, unknown>)}
       as={local.as as ValidComponent}
       aria-pressed={pressed() ? 'true' : 'false'}

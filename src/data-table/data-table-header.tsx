@@ -12,13 +12,10 @@ import { useDataTableContext } from './data-table-context'
 import type { DataTableFeatures } from './data-table-features'
 import { DATA_TABLE_PIN_SIDES, createHeaderPin, pinnedHeaderGroups } from './data-table-layout'
 import type { DataTablePinSide } from './data-table-layout'
-import {
-  DATA_TABLE_HEAD_INNER_CLASS,
-  DATA_TABLE_HEAD_LABEL_CLASS,
-  dataTableDataAttributes,
-} from './data-table.recipe'
+import { DATA_TABLE_HEAD_INNER_CLASS, DATA_TABLE_HEAD_LABEL_CLASS } from './data-table.recipe'
 import type { DataTableT } from './data-table.types'
 import { FlexRender } from './flex-render'
+
 const SORT_ICONS = {
   asc: 'icon-arrow-up',
   desc: 'icon-arrow-down',
@@ -128,10 +125,10 @@ function DataTableHeadCell<TData extends RowData>(props: {
     () => props.header.getSize(),
     'header',
     {
-      data: dataTableDataAttributes.head({
+      data: {
         pinned: pin.side,
         pinnedEdge: () => pin.edge() && pin.side(),
-      }),
+      },
     },
   )
   // `headProps` runs once per head cell (and re-runs if `props.headProps` changes), so it can
@@ -148,7 +145,7 @@ function DataTableHeadCell<TData extends RowData>(props: {
   )
   const mergedExtra = merge(() => extraProps() ?? {})
   const sortIconSlot = ctx.slotWith('sortIcon', {
-    data: dataTableDataAttributes.sortIcon({ sorted: () => column().getIsSorted() }),
+    data: { sorted: () => column().getIsSorted() },
   })
 
   return (
@@ -266,9 +263,9 @@ function DataTableResizer<TData extends RowData>(props: {
   })
   const resizerSlot = ctx.slotWith('resizer', {
     own: () => ({ style: resizerOffset(props.table, props.header) }),
-    data: dataTableDataAttributes.resizer({
+    data: {
       resizing: () => column().getIsResizing(),
-    }),
+    },
   })
 
   return (

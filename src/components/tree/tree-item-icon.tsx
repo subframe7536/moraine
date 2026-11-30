@@ -5,7 +5,7 @@ import { useRecipe } from '../../provider'
 import { Icon } from '../icon'
 
 import { requireTreeItemContext, useTreeContext } from './tree-context'
-import { treeDataAttributes, treeRecipe } from './tree.recipe'
+import { treeRecipe } from './tree.recipe'
 import type { TreeT } from './tree.types'
 /**
  * Prefix icon of the surrounding `tree.Item`, for custom `itemRender` content. The default item
@@ -14,6 +14,7 @@ import type { TreeT } from './tree.types'
  * @example
  * ```tsx
  * import { createTree } from 'moraine'
+
  *
  * const tree = createTree<string>({ items: () => ['Docs', 'Src'], getKey: (name) => name })
  *
@@ -37,10 +38,10 @@ export function TreeItemIcon(props: TreeT.ItemIconProps): JSX.Element {
   } = useRecipe(treeRecipe, props, {
     slot: 'icon',
     data: {
-      icon: treeDataAttributes.icon({
+      icon: {
         expanded: () => itemContext.item.expanded,
         leaf: () => itemContext.item.leaf,
-      }),
+      },
     },
     context: () => ({ variants: context.variants, ...context.slotOverrides }),
   })

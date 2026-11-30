@@ -11,7 +11,6 @@ import { useTooltipContext } from './tooltip-context'
 import {
   TOOLTIP_INSTANT_POSITIONER_CLASS,
   TOOLTIP_POSITIONER_CLASS,
-  tooltipContentDataAttributes,
   tooltipRecipe,
 } from './tooltip.recipe'
 import type { TooltipT } from './tooltip.types'
@@ -24,6 +23,7 @@ import type { TooltipT } from './tooltip.types'
  * @example
  * ```tsx
  * import { Button, Tooltip } from 'moraine'
+
  *
  * <Tooltip kbdVariant="outline">
  *   <Tooltip.Trigger as={Button}>Save</Tooltip.Trigger>
@@ -78,11 +78,11 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
         const text = resolvePropsChildren(props)
         const kbds = () => props.kbds
         const contentSlot = slotWith('content', {
-          data: tooltipContentDataAttributes({
+          data: {
             side: () => parseFloatingPlacement(context.currentPlacement()).side,
             align: () => parseFloatingPlacement(context.currentPlacement()).align,
             instantMotion: behavior.instantMotion,
-          }),
+          },
         })
         return (
           <div

@@ -7,14 +7,14 @@ import { useRecipe } from '../provider'
 import type { SlotOverrides } from '../provider'
 import type { DisclosureState } from '../shared/disclosure-state'
 import { createDisclosureState } from '../shared/disclosure-state'
+import { toDataAttributes } from '../theme/style-contract'
 
 import {
   DATA_TABLE_EXPANDED_BODY_CLASS,
   DATA_TABLE_EXPANDED_WRAPPER_CLASS,
-  dataTableDataAttributes,
-  dataTableExpandedWrapperDataAttributes,
   dataTableRecipe,
 } from './data-table.recipe'
+import type { DataTableExpandedWrapperDataAttributes } from './data-table.recipe'
 import type { DataTableT } from './data-table.types'
 export function createDataTableRowDisclosure(open: () => boolean): DisclosureState {
   return createDisclosureState({
@@ -40,14 +40,14 @@ export function DataTableExpandedRow<TData extends RowData>(props: {
     {
       varsSlot: 'expandedCell',
       data: {
-        expandedRow: dataTableDataAttributes.expandedRow(() => ({
-          expanded: props.disclosure.open,
-          closed: props.disclosure.closed,
-        })),
-        expandedCell: dataTableDataAttributes.expandedCell(() => ({
-          expanded: props.disclosure.open,
-          closed: props.disclosure.closed,
-        })),
+        expandedRow: {
+          expanded: () => props.disclosure.open(),
+          closed: () => props.disclosure.closed(),
+        },
+        expandedCell: {
+          expanded: () => props.disclosure.open(),
+          closed: () => props.disclosure.closed(),
+        },
       },
       context: () => props.slotOverrides,
       own: {
@@ -100,7 +100,7 @@ export function DataTableExpandedRow<TData extends RowData>(props: {
                     props.initiallyExpanded && props.disclosure.initialOpen() ? 'auto' : undefined,
                 }}
                 // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- The wrapper is a private host with a static class constant and no recipe slot.
-                {...dataTableExpandedWrapperDataAttributes({
+                {...toDataAttributes<DataTableExpandedWrapperDataAttributes>({
                   expanded: props.disclosure.open,
                   closed: props.disclosure.closed,
                   transition: true,

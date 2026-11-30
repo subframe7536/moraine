@@ -12,10 +12,10 @@ import {
   DATA_TABLE_CLICKABLE_ROW_CLASS,
   DATA_TABLE_COLUMN_SPACER_CLASS,
   DATA_TABLE_TREE_ROW_STYLE,
-  dataTableDataAttributes,
 } from './data-table.recipe'
 import type { DataTableT } from './data-table.types'
 import { FlexRender } from './flex-render'
+
 export type DataTableRowProps<TData extends RowData> = Pick<
   DataTableT.Base<TData>,
   'rowProps' | 'onRowClick' | 'onRowDoubleClick' | 'expandedRowRender'
@@ -66,11 +66,11 @@ export function DataTableRow<TData extends RowData>(props: DataTableRowProps<TDa
       () => cell().column.getSize(),
       'body',
       {
-        data: dataTableDataAttributes.cell({
+        data: {
           pinned: pin.side,
           pinnedEdge: () => pin.edge() && pin.side(),
           tree: () => depth() > 0 && cell().column.id === ctx.treeColumnId(),
-        }),
+        },
       },
     )
     return (
@@ -124,11 +124,11 @@ export function DataTableRow<TData extends RowData>(props: DataTableRowProps<TDa
           ? { '--mo-data-table-depth': depth(), ...DATA_TABLE_TREE_ROW_STYLE }
           : undefined,
     }),
-    data: dataTableDataAttributes.row({
+    data: {
       selected: isSelected,
       expanded: showsDetail,
       empty: false,
-    }),
+    },
   })
 
   // Selection is presentation only: `aria-selected` is not valid on rows of a static table.

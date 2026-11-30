@@ -9,7 +9,7 @@ import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { requireTreeItemContext, useTreeContext } from './tree-context'
-import { TREE_TRIGGER_ICON_CLASS, treeDataAttributes, treeRecipe } from './tree.recipe'
+import { TREE_TRIGGER_ICON_CLASS, treeRecipe } from './tree.recipe'
 import type { TreeT } from './tree.types'
 /**
  * Expand chevron of the surrounding `tree.Item`; clicking it toggles the branch. It is hidden from
@@ -20,6 +20,7 @@ import type { TreeT } from './tree.types'
  * @example
  * ```tsx
  * import { createTree } from 'moraine'
+
  *
  * const tree = createTree<string>({ items: () => ['Docs', 'Src'], getKey: (name) => name })
  *
@@ -63,11 +64,11 @@ export function TreeItemTrigger<T extends ValidComponent = 'span'>(
   } = useRecipe(treeRecipe, local, {
     slot: 'trigger',
     data: {
-      trigger: treeDataAttributes.trigger({
+      trigger: {
         expanded: () => itemContext.item.expanded,
         leaf: () => itemContext.item.leaf,
         loading: () => itemContext.item.loading,
-      }),
+      },
     },
     context: () => ({ variants: context.variants, ...context.slotOverrides }),
   })
