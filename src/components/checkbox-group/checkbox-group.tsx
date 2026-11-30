@@ -19,7 +19,7 @@ import { useFormField, useFieldContext } from '../field/field-context'
 import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
 
-import { checkboxGroupDataAttributes, checkboxGroupRecipe } from './checkbox-group.recipe'
+import { checkboxGroupRecipe } from './checkbox-group.recipe'
 import type { CheckboxGroupProps, CheckboxGroupT } from './checkbox-group.types'
 interface NormalizedCheckboxGroupItem {
   value: string
@@ -89,7 +89,9 @@ function normalizeCheckboxGroupItem(
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { CheckboxGroup } from 'moraine'
+
  *
  * const [channels, setChannels] = createSignal<string[]>(['email'])
  *
@@ -138,13 +140,15 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     overrides,
   } = useRecipe(checkboxGroupRecipe, props, {
     data: {
-      root: checkboxGroupDataAttributes.root(() => ({
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-        invalid: field.invalid,
-      })),
-      legend: checkboxGroupDataAttributes.legend(() => ({ required: field.required })),
+      root: {
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+        invalid: () => field.invalid(),
+      },
+      legend: {
+        required: () => field.required(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })

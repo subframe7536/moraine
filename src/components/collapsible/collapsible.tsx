@@ -10,7 +10,7 @@ import { CollapsibleContent } from './collapsible-content'
 import type { CollapsibleContext } from './collapsible-context'
 import { CollapsibleProvider } from './collapsible-context'
 import { CollapsibleTrigger } from './collapsible-trigger'
-import { collapsibleDataAttributes, collapsibleRecipe } from './collapsible.recipe'
+import { collapsibleRecipe } from './collapsible.recipe'
 import type { CollapsibleProps } from './collapsible.types'
 /**
  * Single disclosure whose `Collapsible.Trigger` and `Collapsible.Content` belong to the surrounding
@@ -21,7 +21,9 @@ import type { CollapsibleProps } from './collapsible.types'
  * @example
  * ```tsx
  * import { createSignal, omit } from 'solid-js'
+
  * import { Collapsible } from 'moraine'
+
  *
  * const [open, setOpen] = createSignal(false)
  *
@@ -69,10 +71,10 @@ export function Collapsible(props: CollapsibleProps): JSX.Element {
     slots: { root: rootSlot },
   } = useRecipe(collapsibleRecipe, props, {
     data: {
-      root: collapsibleDataAttributes.root({
+      root: {
         expanded: disclosure.open,
         closed: disclosure.closed,
-      }),
+      },
     },
     own: {
       root: () => ({

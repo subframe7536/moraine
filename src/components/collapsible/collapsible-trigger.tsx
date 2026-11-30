@@ -9,7 +9,7 @@ import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
 
 import { useCollapsibleContext } from './collapsible-context'
-import { collapsibleDataAttributes, collapsibleRecipe } from './collapsible.recipe'
+import { collapsibleRecipe } from './collapsible.recipe'
 import type { CollapsibleT } from './collapsible.types'
 /**
  * Button inside `Collapsible` that toggles its content and exposes `aria-expanded` and
@@ -20,6 +20,7 @@ import type { CollapsibleT } from './collapsible.types'
  * @example
  * ```tsx
  * import { Collapsible } from 'moraine'
+
  *
  * <Collapsible>
  *   <Collapsible.Trigger>Details</Collapsible.Trigger>
@@ -42,11 +43,11 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
   } = useRecipe(collapsibleRecipe, local, {
     slot: 'trigger',
     data: {
-      trigger: collapsibleDataAttributes.trigger(() => ({
-        expanded: disclosure.open,
-        closed: disclosure.closed,
-        disabled,
-      })),
+      trigger: {
+        expanded: () => disclosure.open(),
+        closed: () => disclosure.closed(),
+        disabled: () => disabled(),
+      },
     },
     context: () => context.slotOverrides,
   })

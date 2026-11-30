@@ -30,7 +30,7 @@ import { createCompositionState } from '../shared/overlay/composition'
 import { resolveDirection } from '../shared/overlay/direction'
 
 import { defaultCommandPaletteMessages } from './command-palette.messages'
-import { commandPaletteDataAttributes, commandPaletteRecipe } from './command-palette.recipe'
+import { commandPaletteRecipe } from './command-palette.recipe'
 import type { CommandPaletteProps, CommandPaletteT } from './command-palette.types'
 interface NormalizedItem<TItem extends CommandPaletteT.Item = CommandPaletteT.Item> {
   key: string
@@ -151,6 +151,7 @@ function createNormalizedGroups<TItem extends CommandPaletteT.Item>(
  * @example
  * ```tsx
  * import { CommandPalette } from 'moraine'
+
  *
  * <CommandPalette
  *   placeholder="Find a page..."
@@ -230,9 +231,9 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     slotWith,
   } = useRecipe(commandPaletteRecipe, props, {
     data: {
-      inputLeading: commandPaletteDataAttributes.inputLeading(() => ({
+      inputLeading: {
         loading: () => merged.loading,
-      })),
+      },
     },
   })
 
@@ -550,9 +551,9 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     item: NormalizedItem<TItem>
   }): JSX.Element {
     const itemDescriptionSlot = slotWith('itemDescription', {
-      data: commandPaletteDataAttributes.itemDescription({
+      data: {
         highlighted: () => itemProps.highlighted,
-      }),
+      },
     })
 
     return (
@@ -569,14 +570,14 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     context: CommandPaletteT.ItemRenderProps<TItem>
   }): JSX.Element {
     const itemLeadingSlot = slotWith('itemLeading', {
-      data: commandPaletteDataAttributes.itemLeading({
+      data: {
         highlighted: () => itemProps.context.highlighted,
-      }),
+      },
     })
     const itemTrailingSlot = slotWith('itemTrailing', {
-      data: commandPaletteDataAttributes.itemTrailing({
+      data: {
         highlighted: () => itemProps.context.highlighted,
-      }),
+      },
     })
     const leadingRender = createLazyMemo(() => itemProps.item.item.leadingRender)
     const trailingRender = createLazyMemo(() => itemProps.item.item.trailingRender)
@@ -684,10 +685,10 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
         class: itemProps.virtualProps?.class,
         style: itemProps.virtualProps?.style,
       }),
-      data: commandPaletteDataAttributes.item({
+      data: {
         disabled: () => itemProps.item.disabled,
         highlighted: () => isActive(itemProps.item.key),
-      }),
+      },
     })
 
     return (

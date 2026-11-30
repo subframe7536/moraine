@@ -4,14 +4,11 @@ import { createEffect, createSignal, Show, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
+import { toDataAttributes } from '../../theme/style-contract'
 
 import { useCollapsibleContext } from './collapsible-context'
-import {
-  COLLAPSIBLE_CONTENT_WRAPPER_CLASS,
-  collapsibleDataAttributes,
-  collapsibleRecipe,
-  collapsibleWrapperDataAttributes,
-} from './collapsible.recipe'
+import { COLLAPSIBLE_CONTENT_WRAPPER_CLASS, collapsibleRecipe } from './collapsible.recipe'
+import type { CollapsibleWrapperDataAttributes } from './collapsible.recipe'
 import type { CollapsibleT } from './collapsible.types'
 /**
  * Panel inside `Collapsible` holding the expandable content, labelled by the trigger. Place it
@@ -44,10 +41,10 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
   } = useRecipe(collapsibleRecipe, local, {
     slot: 'content',
     data: {
-      content: collapsibleDataAttributes.content({
+      content: {
         expanded: disclosure.open,
         closed: disclosure.closed,
-      }),
+      },
     },
     context: () => context.slotOverrides,
   })
@@ -76,7 +73,7 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
       aria-hidden={disclosure.ariaHidden()}
       data-slot="collapsible-content-wrapper"
       // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- the private wrapper is not a recipe slot; it uses COLLAPSIBLE_CONTENT_WRAPPER_CLASS
-      {...collapsibleWrapperDataAttributes({
+      {...toDataAttributes<CollapsibleWrapperDataAttributes>({
         transition: disclosure.transition,
         expanded: disclosure.open,
         closed: disclosure.closed,

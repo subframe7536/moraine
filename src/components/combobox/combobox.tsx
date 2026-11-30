@@ -28,7 +28,7 @@ import {
 import { useComboboxSearch } from '../shared/form/select/search'
 
 import { defaultComboboxMessages } from './combobox.messages'
-import { comboboxDataAttributes, comboboxRecipe } from './combobox.recipe'
+import { comboboxRecipe } from './combobox.recipe'
 import type { ComboboxProps, ComboboxT } from './combobox.types'
 /**
  * Single collection selection with an editable query input. Items may be strings or
@@ -41,7 +41,9 @@ import type { ComboboxProps, ComboboxT } from './combobox.types'
  * @example
  * ```tsx
  * import { createSignal, omit } from 'solid-js'
+
  * import { Combobox, Field } from 'moraine'
+
  *
  * const [fruit, setFruit] = createSignal<string | null>(null)
  *
@@ -81,7 +83,7 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
   } = useRecipe(comboboxRecipe, props, {
     slot: 'control',
     data: {
-      control: comboboxDataAttributes.control({
+      control: {
         closed: undefined,
         disabled: undefined,
         editable: true,
@@ -89,8 +91,8 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
         invalid: undefined,
         readonly: undefined,
         required: undefined,
-      }),
-      trigger: comboboxDataAttributes.trigger({ loading: () => props.loading }),
+      },
+      trigger: { loading: () => props.loading },
     },
     context: () => ({ variants: { size: field?.size } }),
   })

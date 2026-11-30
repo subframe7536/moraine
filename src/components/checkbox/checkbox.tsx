@@ -13,7 +13,7 @@ import { isInteractiveTarget } from '../shared/form/is-interactive-target'
 import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 
-import { CHECKBOX_ICON_CLASS, checkboxDataAttributes, checkboxRecipe } from './checkbox.recipe'
+import { CHECKBOX_ICON_CLASS, checkboxRecipe } from './checkbox.recipe'
 import type { CheckboxProps } from './checkbox.types'
 /**
  * Single checkbox control for an independent boolean or mapped choice, with optional `label` and
@@ -25,7 +25,9 @@ import type { CheckboxProps } from './checkbox.types'
  * @example
  * ```tsx
  * import { createSignal, merge, omit } from 'solid-js'
+
  * import { Checkbox } from 'moraine'
+
  *
  * const [subscribed, setSubscribed] = createSignal(false)
  *
@@ -99,30 +101,32 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
     variants,
   } = useRecipe(checkboxRecipe, props, {
     data: {
-      root: checkboxDataAttributes.root(() => ({
-        checked: resolvedChecked,
+      root: {
+        checked: () => resolvedChecked(),
         unchecked: () => !resolvedChecked() && !indeterminate(),
-        indeterminate,
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-        invalid: field.invalid,
-      })),
-      control: checkboxDataAttributes.control(() => ({
-        checked: resolvedChecked,
+        indeterminate: () => indeterminate(),
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+        invalid: () => field.invalid(),
+      },
+      control: {
+        checked: () => resolvedChecked(),
         unchecked: () => !resolvedChecked() && !indeterminate(),
-        disabled: field.disabled,
-        indeterminate,
-        readonly: field.readOnly,
-        required: field.required,
-        invalid: field.invalid,
-      })),
-      indicator: checkboxDataAttributes.indicator(() => ({
-        checked: resolvedChecked,
-        disabled: field.disabled,
-        indeterminate,
-      })),
-      label: checkboxDataAttributes.label(() => ({ required: field.required })),
+        disabled: () => field.disabled(),
+        indeterminate: () => indeterminate(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+        invalid: () => field.invalid(),
+      },
+      indicator: {
+        checked: () => resolvedChecked(),
+        disabled: () => field.disabled(),
+        indeterminate: () => indeterminate(),
+      },
+      label: {
+        required: () => field.required(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
     enforced: {
