@@ -516,6 +516,8 @@ async function convertPageMarkdown(
 
   const frontmatter = readFrontmatterData(source.slice(0, 4096), context.sourcePath)
   output = output.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
+  // The Playground is docs-only UI, so its section heading goes with it.
+  output = output.replace(/^## Playground[ \t]*\r?\n/m, '')
   output = normalizeInternalLinks(output, context.siteUrl, context.routes)
   const header = `# ${frontmatter.title}\n\n> ${frontmatter.description}\n`
   const body = output.trim()

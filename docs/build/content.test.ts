@@ -17,7 +17,7 @@ const execFileAsync = promisify(execFile)
 const PAGES_ROOT = path.resolve(__dirname, '../pages/components')
 const PROJECT_ROOT = path.resolve(__dirname, '../..')
 const CACHE_DIR = path.resolve(__dirname, '../node_modules/.cache/moraine/usage-check')
-const ALLOWED_HEADINGS = new Set(['Usage', 'Anatomy', 'Examples'])
+const ALLOWED_HEADINGS = new Set(['Playground', 'Usage', 'Anatomy', 'Examples'])
 
 function componentPages(): Array<string> {
   return collectMarkdownFiles(PAGES_ROOT).filter(
@@ -168,7 +168,9 @@ it('component pages follow the shared content and anatomy contract', async () =>
     if (!labels.includes('Examples')) {
       failures.push(`${name}: missing Examples`)
     }
-    const ordered = ['Anatomy', 'Usage', 'Examples'].filter((section) => labels.includes(section))
+    const ordered = ['Playground', 'Anatomy', 'Usage', 'Examples'].filter((section) =>
+      labels.includes(section),
+    )
     if (
       ordered.some((section, index) => {
         const previous = ordered[index - 1]
@@ -190,6 +192,8 @@ it('component pages follow the shared content and anatomy contract', async () =>
     const firstSectionIndex = anatomyIndex >= 0 ? anatomyIndex : usageIndex
     if (playgroundIndex < 0) {
       failures.push(`${name}: missing Playground`)
+    } else if (labels[0] !== 'Playground' || !/^## Playground\n\n<Playground \/>$/m.test(source)) {
+      failures.push(`${name}: Playground needs a leading \`## Playground\` heading`)
     } else if (firstSectionIndex >= 0 && playgroundIndex > firstSectionIndex) {
       failures.push(`${name}: Playground follows ${anatomyIndex >= 0 ? 'Anatomy' : 'Usage'}`)
     }
