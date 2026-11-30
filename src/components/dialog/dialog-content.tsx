@@ -20,7 +20,7 @@ import { DialogDescription } from './dialog-description'
 import { DialogShorthandHeader } from './dialog-header'
 import { DialogTitle } from './dialog-title'
 import { defaultDialogMessages } from './dialog.messages'
-import { dialogDataAttributes, dialogRecipe } from './dialog.recipe'
+import { dialogRecipe } from './dialog.recipe'
 import type { DialogT } from './dialog.types'
 /**
  * Portaled surface of a `Dialog` that renders the overlay, the dialog panel, and a corner close
@@ -33,6 +33,7 @@ import type { DialogT } from './dialog.types'
  * @example
  * ```tsx
  * import { Button, Dialog } from 'moraine'
+
  *
  * <Dialog>
  *   <Dialog.Trigger as={Button}>Open</Dialog.Trigger>
@@ -75,17 +76,17 @@ export function DialogContent<T extends ValidComponent = 'div'>(
   } = useRecipe(dialogRecipe, local, {
     slot: 'content',
     data: {
-      content: dialogDataAttributes.content({
+      content: {
         expanded: family.open,
         closed: () => !family.open(),
         transition: family.transition,
-      }),
-      overlay: dialogDataAttributes.overlay(() => ({
-        overlayScroll,
-        expanded: family.open,
+      },
+      overlay: {
+        overlayScroll: () => overlayScroll(),
+        expanded: () => family.open(),
         closed: () => !family.open(),
-        transition: family.transition,
-      })),
+        transition: () => family.transition(),
+      },
     },
     context: () => ({
       variants: { fullscreen: dialog.fullscreen, scrollable: dialog.scrollable },
@@ -93,7 +94,7 @@ export function DialogContent<T extends ValidComponent = 'div'>(
     }),
   })
   const registration = createDialogContentRegistration()
-  const overlayScroll = () => variants.scrollable && isOverlay() && !variants.fullscreen
+  const overlayScroll = (): boolean => variants.scrollable && isOverlay() && !variants.fullscreen
 
   onSettled(() => family.registerOverlayScroll(overlayScroll))
 

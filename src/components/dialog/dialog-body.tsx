@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDialogContent, useDialogContext } from './dialog-context'
-import { dialogDataAttributes, dialogRecipe } from './dialog.recipe'
+import { dialogRecipe } from './dialog.recipe'
 import type { DialogT } from './dialog.types'
 /**
  * Main content region of a `Dialog`. Place it inside `Dialog.Content`, between the header and
@@ -15,6 +15,7 @@ import type { DialogT } from './dialog.types'
  * @example
  * ```tsx
  * import { Button, Dialog } from 'moraine'
+
  *
  * <Dialog>
  *   <Dialog.Trigger as={Button}>Open</Dialog.Trigger>
@@ -35,11 +36,11 @@ export function DialogBody<T extends ValidComponent = 'div'>(
   } = useRecipe(dialogRecipe, props, {
     slot: 'body',
     data: {
-      body: dialogDataAttributes.body({
+      body: {
         header: content.hasHeader,
         footer: content.hasFooter,
         scroll: () => !content.overlayScroll(),
-      }),
+      },
     },
     context: () => ({ variants: content.variants, ...dialog.slotOverrides }),
   })

@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDrawerContent, useDrawerContext } from './drawer-context'
-import { drawerDataAttributes, drawerRecipe } from './drawer.recipe'
+import { drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
 function createDrawerHeader(headerKind: 'explicit' | 'shorthand') {
   return function DrawerHeader<T extends ValidComponent = 'div'>(
@@ -20,7 +20,7 @@ function createDrawerHeader(headerKind: 'explicit' | 'shorthand') {
       slots: { header: headerSlot },
     } = useRecipe(drawerRecipe, props, {
       slot: 'header',
-      data: { header: drawerDataAttributes.header({ body: content.hasBody }) },
+      data: { header: { body: content.hasBody } },
       context: () => ({ variants: content.variants, ...drawer.slotOverrides }),
     })
     const Root = dynamic<ValidComponent>(() => props.as ?? 'div')
@@ -36,6 +36,7 @@ function createDrawerHeader(headerKind: 'explicit' | 'shorthand') {
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
+
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>

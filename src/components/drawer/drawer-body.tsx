@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDrawerContent, useDrawerContext } from './drawer-context'
-import { drawerDataAttributes, drawerRecipe } from './drawer.recipe'
+import { drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
 /**
  * Main region of `Drawer.Content`, placed between the header and footer. Scrolls once the content
@@ -16,6 +16,7 @@ import type { DrawerT } from './drawer.types'
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
+
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>
@@ -37,10 +38,10 @@ export function DrawerBody<T extends ValidComponent = 'div'>(
   } = useRecipe(drawerRecipe, props, {
     slot: 'body',
     data: {
-      body: drawerDataAttributes.body({
+      body: {
         header: content.hasHeader,
         footer: content.hasFooter,
-      }),
+      },
     },
     context: () => ({ variants: content.variants, ...drawer.slotOverrides }),
   })

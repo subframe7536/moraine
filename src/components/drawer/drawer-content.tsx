@@ -23,7 +23,7 @@ import { DrawerShorthandHeader } from './drawer-header'
 import { createDrawerSwipe } from './drawer-swipe'
 import { DrawerTitle } from './drawer-title'
 import { defaultDrawerMessages } from './drawer.messages'
-import { DRAWER_MOTION, drawerDataAttributes, drawerRecipe } from './drawer.recipe'
+import { DRAWER_MOTION, drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
 /**
  * Portaled surface of the surrounding `Drawer`, rendered with `role="dialog"` together with its
@@ -35,6 +35,7 @@ import type { DrawerT } from './drawer.types'
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
+
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>
@@ -80,7 +81,7 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
   } = useRecipe(drawerRecipe, local, {
     slot: 'content',
     data: {
-      content: drawerDataAttributes.content({
+      content: {
         closed: () => !family.open(),
         expanded: family.open,
         swiping: () => swipe.swiping(),
@@ -88,13 +89,13 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
         nestedSwiping: drawer.nested.swiping,
         handle: () => hasHandle(),
         transition: family.transition,
-      }),
-      overlay: drawerDataAttributes.overlay({
+      },
+      overlay: {
         closed: () => !family.open(),
         expanded: family.open,
         swiping: () => swipe.swiping(),
         transition: family.transition,
-      }),
+      },
     },
     context: () => ({ variants: { side: drawer.side }, ...drawer.slotOverrides }),
     own: {

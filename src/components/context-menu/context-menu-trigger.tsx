@@ -12,11 +12,7 @@ import {
 } from '../shared/overlay/trigger'
 
 import { useContextMenuContext } from './context-menu-context'
-import {
-  CONTEXT_MENU_TRIGGER_CLASS,
-  contextMenuDataAttributes,
-  contextMenuRecipe,
-} from './context-menu.recipe'
+import { CONTEXT_MENU_TRIGGER_CLASS, contextMenuRecipe } from './context-menu.recipe'
 import type { ContextMenuT } from './context-menu.types'
 /**
  * Surface that opens the surrounding `ContextMenu` from a context-menu gesture, the keyboard
@@ -26,6 +22,7 @@ import type { ContextMenuT } from './context-menu.types'
  * @example
  * ```tsx
  * import { ContextMenu } from 'moraine'
+
  *
  * <ContextMenu>
  *   <ContextMenu.Trigger class="flex h-32 items-center justify-center">
@@ -46,11 +43,11 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
   } = useRecipe(contextMenuRecipe, props, {
     slot: 'trigger',
     data: {
-      trigger: contextMenuDataAttributes.trigger(() => ({
+      trigger: {
         closed: () => !context.isOpen(),
-        disabled,
-        expanded: context.isOpen,
-      })),
+        disabled: () => disabled(),
+        expanded: () => context.isOpen(),
+      },
     },
     context: () => context.slotOverrides,
     own: { trigger: () => ({ class: CONTEXT_MENU_TRIGGER_CLASS }) },

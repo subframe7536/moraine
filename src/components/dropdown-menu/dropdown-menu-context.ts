@@ -2,9 +2,10 @@ import { createSignal, merge } from 'solid-js'
 
 import { createContextProvider } from '../../shared/create-context-provider'
 import { createId } from '../../shared/utils'
+import { toDataAttributes } from '../../theme/style-contract'
 import { createOverlayMenuOpen } from '../shared/overlay/menu'
 
-import { dropdownMenuDataAttributes } from './dropdown-menu.recipe'
+import type { DropdownMenuDataAttributes } from './dropdown-menu.recipe'
 import type { DropdownMenuProps } from './dropdown-menu.types'
 export function createDropdownMenu(props: DropdownMenuProps) {
   const resolvedId = createId(() => props.id, 'dropdownmenu')
@@ -19,7 +20,7 @@ export function createDropdownMenu(props: DropdownMenuProps) {
     })
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement>()
 
-  const triggerDataAttrs = dropdownMenuDataAttributes.trigger({
+  const triggerDataAttrs = toDataAttributes<DropdownMenuDataAttributes['trigger']>({
     closed: () => !isOpen(),
     disabled: () => props.disabled,
     expanded: isOpen,

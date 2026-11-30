@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDrawerContent, useDrawerContext } from './drawer-context'
-import { drawerDataAttributes, drawerRecipe } from './drawer.recipe'
+import { drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
 /**
  * Action area at the end of `Drawer.Content`, below `Drawer.Body`, typically holding buttons such
@@ -15,6 +15,7 @@ import type { DrawerT } from './drawer.types'
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
+
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>
@@ -38,7 +39,7 @@ export function DrawerFooter<T extends ValidComponent = 'div'>(
     slots: { footer: footerSlot },
   } = useRecipe(drawerRecipe, props, {
     slot: 'footer',
-    data: { footer: drawerDataAttributes.footer({ body: content.hasBody }) },
+    data: { footer: { body: content.hasBody } },
     context: () => ({ variants: content.variants, ...drawer.slotOverrides }),
   })
   const Root = dynamic<ValidComponent>(() => props.as ?? 'div')

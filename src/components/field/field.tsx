@@ -9,7 +9,7 @@ import { createId } from '../../shared/utils'
 
 import type { FieldBinding, FieldContextOptions, FieldPath } from './field-context'
 import { FieldProvider } from './field-context'
-import { fieldDataAttributes, fieldRecipe } from './field.recipe'
+import { fieldRecipe } from './field.recipe'
 import type { FieldProps } from './field.types'
 /**
  * Layout and accessibility wrapper that associates a control with its label, description, help,
@@ -20,6 +20,7 @@ import type { FieldProps } from './field.types'
  * @example
  * ```tsx
  * import { Field, Input } from 'moraine'
+
  *
  * <Field label="Email" description="We never share it." help="Use your work address.">
  *   <Input name="email" type="email" />
@@ -82,8 +83,8 @@ export function Field<T extends ValidComponent = 'div'>(
     variants,
   } = useRecipe(fieldRecipe, props, {
     data: {
-      label: fieldDataAttributes.label({ required: isRequired }),
-      container: fieldDataAttributes.container({ hasText }),
+      label: { required: isRequired },
+      container: { hasText },
     },
     context: () => ({
       variants: {

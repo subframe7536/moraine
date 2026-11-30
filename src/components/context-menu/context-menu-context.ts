@@ -4,13 +4,14 @@ import { createContextProvider } from '../../shared/create-context-provider'
 import { attachEventListenerMap } from '../../shared/event-listener'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import { createId, mergeDefinedProps } from '../../shared/utils'
+import { toDataAttributes } from '../../theme/style-contract'
 import { containsComposed, isElement, isNode, isPointerEvent } from '../shared/overlay/dom'
 import { createOverlayMenuOpen } from '../shared/overlay/menu'
 import type { OverlayMenuFocusStrategy } from '../shared/overlay/menu'
 import type { OverlayTriggerBinding } from '../shared/overlay/trigger'
 import { getContextMenuTriggerAccessibility } from '../shared/overlay/trigger'
 
-import { contextMenuDataAttributes } from './context-menu.recipe'
+import type { ContextMenuDataAttributes } from './context-menu.recipe'
 import type { ContextMenuProps } from './context-menu.types'
 const CONTEXT_MENU_LONG_PRESS_DELAY = 700
 const CONTEXT_MENU_LONG_PRESS_MOVE_TOLERANCE = 10
@@ -444,7 +445,7 @@ export function createContextMenu(props: ContextMenuProps) {
     },
   )
 
-  const triggerDataAttrs = contextMenuDataAttributes.trigger({
+  const triggerDataAttrs = toDataAttributes<ContextMenuDataAttributes['trigger']>({
     closed: () => !open(),
     disabled: () => merged.disabled,
     expanded: open,

@@ -14,10 +14,11 @@ import { useButtonGroupContext } from '../button-group/button-group-context'
 import { Icon } from '../icon'
 
 import { defaultCopyButtonMessages } from './copy-button.messages'
-import { copyButtonDataAttributes, copyButtonRecipe } from './copy-button.recipe'
+import { copyButtonRecipe } from './copy-button.recipe'
 import type { CopyButtonStyleVariants } from './copy-button.style-types'
 import type { CopyButtonProps, CopyButtonT } from './copy-button.types'
 import { createCopy } from './create-copy'
+
 /** Message used as the default `aria-label` of an icon-only button in each copy status. */
 const STATUS_MESSAGE_KEYS = {
   idle: 'copy',
@@ -35,6 +36,7 @@ const STATUS_MESSAGE_KEYS = {
  * @example
  * ```tsx
  * import { CopyButton } from 'moraine'
+
  *
  * <CopyButton value="npm i moraine">Copy install command</CopyButton>
  * ```
@@ -152,13 +154,13 @@ export function CopyButton<T extends ValidComponent = 'button'>(
     slots: { root: rootSlot, icon: iconSlot, label: labelSlot },
   } = useRecipe(copyButtonRecipe, recipeProps, {
     data: {
-      root: copyButtonDataAttributes.root(() => ({
-        copied: clipboard.isCopied,
+      root: {
+        copied: () => clipboard.isCopied(),
         disabled: () => local.disabled,
-      })),
-      icon: copyButtonDataAttributes.icon(() => ({
-        copied: clipboard.isCopied,
-      })),
+      },
+      icon: {
+        copied: () => clipboard.isCopied(),
+      },
     },
     context: () => ({
       variants: {
