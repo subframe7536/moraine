@@ -10,7 +10,7 @@ import { mergeFieldAriaAttributes } from '../shared/form/field-aria'
 import { useFormReset } from '../shared/form/use-form-reset'
 import { useTextControlValue } from '../shared/form/use-text-control-value'
 
-import { textareaDataAttributes, textareaRecipe } from './textarea.recipe'
+import { textareaRecipe } from './textarea.recipe'
 import type { TextareaProps, TextareaT } from './textarea.types'
 // --- Autosize helpers ---
 function getVerticalPadding(styles: CSSStyleDeclaration): number {
@@ -37,7 +37,9 @@ function calculateNeededRows(el: HTMLTextAreaElement, padding: number, lineHeigh
  * @example
  * ```tsx
  * import { createSignal, merge, omit } from 'solid-js'
+
  * import { Field, Textarea } from 'moraine'
+
  *
  * const [message, setMessage] = createSignal('')
  *
@@ -94,13 +96,13 @@ export function Textarea<
     slots: { root: rootSlot },
   } = useRecipe(textareaRecipe, props, {
     data: {
-      root: textareaDataAttributes.root(() => ({
-        invalid: field.invalid,
-        disabled: field.disabled,
-        required: field.required,
-        readonly: field.readOnly,
+      root: {
+        invalid: () => field.invalid(),
+        disabled: () => field.disabled(),
+        required: () => field.required(),
+        readonly: () => field.readOnly(),
         autoresize: () => merged.autoResize,
-      })),
+      },
     },
     context: () => ({
       variants: {

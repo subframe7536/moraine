@@ -18,7 +18,7 @@ import type { ToastHostDefaults, ToastRecord, ToastStore } from './toast-store'
 import { createToastSwipe, TOAST_SWIPE_EXIT_MS } from './toast-swipe'
 import { createToastTimer } from './toast-timer'
 import { defaultToastMessages } from './toast.messages'
-import { toastDataAttributes, toastRecipe, TOAST_PROGRESS_CLASS } from './toast.recipe'
+import { toastRecipe, TOAST_PROGRESS_CLASS } from './toast.recipe'
 import type { ToastT } from './toast.types'
 /** Matches recipe `duration-400`. Swipe-out uses `duration-200`. */
 const TOAST_EXIT_MS = 400
@@ -278,16 +278,16 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     {
       slot: 'item',
       data: {
-        item: toastDataAttributes.item(() => ({
-          front: isFront,
+        item: {
+          front: () => isFront(),
           behind: () => !isFront(),
           expanded: () => props.expanded,
           limited: () => !isVisible(),
-          bump: timer.isBumping,
-          swiping: swipe.swiping,
-          swipeOut: swipe.swipeOut,
-          closed: removed,
-        })),
+          bump: () => timer.isBumping(),
+          swiping: () => swipe.swiping(),
+          swipeOut: () => swipe.swipeOut(),
+          closed: () => removed(),
+        },
       },
       enforced: {
         item: () => {

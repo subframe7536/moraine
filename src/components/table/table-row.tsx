@@ -2,7 +2,6 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useTablePart } from './table-part'
-import { tableDataAttributes } from './table.recipe'
 import type { TableT } from './table.types'
 /**
  * Row of the surrounding `Table`; renders a `tr`. Place it inside `Table.Header`, `Table.Body`,
@@ -13,6 +12,7 @@ import type { TableT } from './table.types'
  * @example
  * ```tsx
  * import { Table } from 'moraine'
+
  *
  * <Table>
  *   <Table.Body>
@@ -27,7 +27,7 @@ import type { TableT } from './table.types'
 export function TableRow(props: TableT.RowProps): JSX.Element {
   const rest = omit(props, 'selected', 'class', 'style')
   const { row: rowSlot } = useTablePart('row', props, {
-    data: tableDataAttributes.row({ selected: () => props.selected }),
+    data: { selected: () => props.selected },
   })
 
   // Selection is presentation only: `aria-selected` is not valid on rows of a static table.

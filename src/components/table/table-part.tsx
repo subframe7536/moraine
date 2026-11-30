@@ -6,10 +6,11 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import type { SlotValue, UseRecipeResult } from '../../provider'
 import type { ValidComponent } from '../../shared/types'
-import type { DataAttributeBag } from '../../theme/style-contract'
+import type { DataAttributeState } from '../../theme/style-contract'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
 
 import { useTableContext } from './table-context'
+import type { TableDataAttributes } from './table.recipe'
 import { tableRecipe } from './table.recipe'
 import type { TableStyleSlot } from './table.style-types'
 export type TablePartSlot = Exclude<keyof TableStyleSlot, 'root' | 'container'>
@@ -20,10 +21,13 @@ interface TablePartProps {
 }
 
 /** Resolves a table part slot with the root's variants and slot overrides. */
-export function useTablePart(
-  slot: TablePartSlot,
+export function useTablePart<S extends TablePartSlot>(
+  slot: S,
   props: TablePartProps,
-  options: { own?: () => SlotValue; data?: DataAttributeBag } = {},
+  options: {
+    own?: () => SlotValue
+    data?: S extends keyof TableDataAttributes ? DataAttributeState<TableDataAttributes[S]> : never
+  } = {},
 ): UseRecipeResult<typeof tableRecipe>['slots'] {
   const context = useTableContext()
   const { slots } = useRecipe(tableRecipe, props, {

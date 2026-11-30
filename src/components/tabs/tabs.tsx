@@ -20,7 +20,7 @@ import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
 import { Icon } from '../icon'
 import { resolveDirection } from '../shared/overlay/direction'
 
-import { tabsDataAttributes, tabsRecipe } from './tabs.recipe'
+import { tabsRecipe } from './tabs.recipe'
 import type { TabsProps, TabsT } from './tabs.types'
 interface NormalizedTabItem extends TabsT.Item {
   instanceKey: string
@@ -38,7 +38,9 @@ interface NormalizedTabItem extends TabsT.Item {
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { Tabs } from 'moraine'
+
  *
  * const [tab, setTab] = createSignal('account')
  *
@@ -87,10 +89,10 @@ export function Tabs(props: TabsProps): JSX.Element {
     variants,
   } = useRecipe(tabsRecipe, props, {
     data: {
-      root: tabsDataAttributes.root(() => ({
+      root: {
         disabled: (): boolean | undefined => merged.disabled,
-      })),
-      content: tabsDataAttributes.content({ selected: true }),
+      },
+      content: { selected: true },
     },
     enforced: { indicator: () => ({ style: indicatorStyle() }) },
   })
@@ -400,11 +402,11 @@ export function Tabs(props: TabsProps): JSX.Element {
             const selected = createMemo(() => selectedKey() === item.instanceKey)
             const highlighted = createMemo(() => effectiveHighlighted() === item.instanceKey)
             const triggerSlot = slotWith('trigger', {
-              data: tabsDataAttributes.trigger({
+              data: {
                 selected,
                 highlighted,
                 disabled: () => Boolean(merged.disabled || item.disabled),
-              }),
+              },
             })
             const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
 

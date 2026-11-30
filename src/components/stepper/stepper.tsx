@@ -12,7 +12,7 @@ import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
 import { Icon } from '../icon/index'
 import { resolveDirection } from '../shared/overlay/direction'
 
-import { stepperDataAttributes, stepperRecipe } from './stepper.recipe'
+import { stepperRecipe } from './stepper.recipe'
 import type { StepperProps, StepperT } from './stepper.types'
 type StepperState = 'inactive' | 'active' | 'completed'
 
@@ -34,7 +34,9 @@ interface NormalizedStepperItem {
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { Button, Stepper } from 'moraine'
+
  *
  * const [step, setStep] = createSignal('account')
  *
@@ -86,7 +88,7 @@ export function Stepper(props: StepperProps): JSX.Element {
     variants,
     slotWith,
   } = useRecipe(stepperRecipe, props, {
-    data: { content: stepperDataAttributes.content({ selected: true }) },
+    data: { content: { selected: true } },
   })
   const direction = useLocale().dir
   const merged = mergeDefinedProps(
@@ -250,20 +252,20 @@ export function Stepper(props: StepperProps): JSX.Element {
             const panelMounted = createMemo(() => selected() && selectedContent() !== undefined)
             const itemSlot = slotWith('item', {
               own: () => ({ class: entry.item.class }),
-              data: stepperDataAttributes.item({ state, disabled }),
+              data: { state, disabled },
             })
             const triggerSlot = slotWith('trigger', {
-              data: stepperDataAttributes.trigger({
+              data: {
                 selected,
                 state,
                 clickable: () => merged.navigation !== 'none',
-              }),
+              },
             })
             const indicatorSlot = slotWith('indicator', {
-              data: stepperDataAttributes.indicator({ state }),
+              data: { state },
             })
             const separatorSlot = slotWith('separator', {
-              data: stepperDataAttributes.separator({ state, disabled }),
+              data: { state, disabled },
             })
             const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
             createEffect(

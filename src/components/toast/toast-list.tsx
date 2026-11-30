@@ -8,7 +8,7 @@ import type { OverlayAlign } from '../../theme/style-types'
 import { ToastItem } from './toast-item'
 import { resolveToastOptions } from './toast-store'
 import type { ToastHostDefaults, ToastRecord, ToastStore } from './toast-store'
-import { toastDataAttributes, toastRecipe } from './toast.recipe'
+import { toastRecipe } from './toast.recipe'
 import type { ToastT } from './toast.types'
 const TOAST_FALLBACK_HEIGHT = 58
 
@@ -117,7 +117,11 @@ export function ToastList(props: ToastListProps): JSX.Element {
     {},
     {
       varsSlot: 'list',
-      data: { list: toastDataAttributes.list(() => ({ expanded: layoutExpanded })) },
+      data: {
+        list: {
+          expanded: () => layoutExpanded(),
+        },
+      },
       context: () => ({
         variants: position(),
         classes: props.host.classes,

@@ -15,7 +15,7 @@ import { Icon } from '../icon'
 import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 
-import { switchDataAttributes, switchRecipe } from './switch.recipe'
+import { switchRecipe } from './switch.recipe'
 import type { SwitchProps } from './switch.types'
 /**
  * On/off toggle with switch semantics, an optional `label` and `description`, and icon and loading
@@ -27,7 +27,9 @@ import type { SwitchProps } from './switch.types'
  * @example
  * ```tsx
  * import { createSignal, merge, omit } from 'solid-js'
+
  * import { Switch } from 'moraine'
+
  *
  * const [enabled, setEnabled] = createSignal(false)
  *
@@ -92,33 +94,35 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     },
   } = useRecipe(switchRecipe, local, {
     data: {
-      root: switchDataAttributes.root(() => ({
-        checked,
+      root: {
+        checked: () => checked(),
         unchecked: () => !checked(),
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-        invalid: field.invalid,
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+        invalid: () => field.invalid(),
         loading: () => merged.loading,
-      })),
-      track: switchDataAttributes.track(() => ({
-        checked,
+      },
+      track: {
+        checked: () => checked(),
         unchecked: () => !checked(),
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        invalid: field.invalid,
-      })),
-      thumb: switchDataAttributes.thumb(() => ({
-        checked,
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        invalid: () => field.invalid(),
+      },
+      thumb: {
+        checked: () => checked(),
         unchecked: () => !checked(),
-        disabled: field.disabled,
-      })),
-      icon: switchDataAttributes.icon(() => ({
+        disabled: () => field.disabled(),
+      },
+      icon: {
         checked: () => !merged.loading && checked(),
         unchecked: () => !merged.loading && !checked(),
         loading: () => merged.loading,
-      })),
-      label: switchDataAttributes.label(() => ({ required: field.required })),
+      },
+      label: {
+        required: () => field.required(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
