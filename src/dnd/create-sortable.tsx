@@ -6,7 +6,7 @@ import type { FlowComponent } from 'solid-js'
 import { createEffect, createSignal, onCleanup, untrack } from 'solid-js'
 
 import { createContextProvider } from '../shared/create-context-provider'
-import { createDataAttributes } from '../theme/style-contract'
+import { toDataAttributes } from '../theme/style-contract'
 
 import type {
   Sortable,
@@ -103,7 +103,7 @@ interface ItemData extends Record<string, unknown> {
 
 const DEFAULT_POSITIONS: ReadonlyArray<SortableDropPosition> = ['before', 'after']
 
-const itemDataAttributes = /* @__PURE__ */ createDataAttributes('dragging', 'drop-position')
+type SortableItemDataAttributes = 'dragging' | 'drop-position'
 
 /** Picks a drop position from where the source sits along the target, from 0 (start) to 1 (end). */
 function pickPosition(
@@ -385,7 +385,10 @@ export function createSortable(options: SortableOptions = {}): Sortable {
       const current = state()
       return current?.targetId === input.id() ? current.position : undefined
     }
-    const attributes = itemDataAttributes({ dragging, dropPosition }) as SortableItemAttributes
+    const attributes = toDataAttributes<SortableItemDataAttributes>({
+      dragging,
+      dropPosition,
+    }) as SortableItemAttributes
     if (isServer) {
       return { ref: noop, handleRef: noop, targetRef: noop, dragging, dropPosition, attributes }
     }

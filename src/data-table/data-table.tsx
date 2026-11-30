@@ -38,7 +38,6 @@ import { defaultDataTableMessages } from './data-table.messages'
 import {
   DATA_TABLE_LOADING_ICON_CLASS,
   DATA_TABLE_SCROLL_CLASS,
-  dataTableDataAttributes,
   dataTableRecipe,
 } from './data-table.recipe'
 import type { DataTableT } from './data-table.types'
@@ -63,6 +62,7 @@ type VirtualConflict = keyof typeof VIRTUAL_CONFLICT_WARNINGS
  * @example
  * ```tsx
  * import { createDataTable } from 'moraine/data-table'
+
  * import type { DataTableT } from 'moraine/data-table'
  *
  * interface User {
@@ -266,7 +266,7 @@ export function DataTable<TData extends RowData = RowData>(
 
   const rootSlot = slotWith('root', { own: () => ({ style: layout.tableStyle() }) })
   const emptyRowSlot = slotWith('row', {
-    data: dataTableDataAttributes.row({ selected: false, expanded: false, empty: true }),
+    data: { selected: false, expanded: false, empty: true },
   })
 
   return (
@@ -290,7 +290,7 @@ export function DataTable<TData extends RowData = RowData>(
           slotWith(slot, {
             own: () => layout.cellClass(column(), section),
             enforced: () => layout.cellStyle(column(), pin, size),
-            data: options?.data,
+            data: options?.data as never,
           }),
         sectionSlot: (section) =>
           slotWith(section, { enforced: () => ({ style: layout.sectionStyle(section) }) }),
