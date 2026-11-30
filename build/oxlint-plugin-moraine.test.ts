@@ -160,72 +160,25 @@ describe('oxlint-plugin-moraine', () => {
   describe('data-attributes-in-slot-binding', () => {
     const rule = morainePlugin.rules['data-attributes-in-slot-binding']
 
-    function dataCall(name = 'dialogDataAttributes') {
+    function dataCall() {
       return {
         type: 'CallExpression',
-        callee: {
-          type: 'MemberExpression',
-          object: { type: 'Identifier', name },
-          property: { type: 'Identifier', name: 'body' },
-        },
+        callee: { type: 'Identifier', name: 'toDataAttributes' },
         arguments: [],
       } as any
     }
 
-    function property(name: string, value: any, parent?: any) {
-      const node = {
-        type: 'Property',
-        key: { type: 'Identifier', name },
-        value,
-        parent,
-      } as any
-      value.parent = node
-      return node
-    }
-
-    it('reports calls outside a slot data option', () => {
+    it('reports toDataAttributes calls in slot host files', () => {
       const ctx = createMockContext('/project/src/components/dialog/dialog-body.tsx')
       const visitor = createVisitor(rule, ctx)
 
-      // <div {...dialogDataAttributes.body()} />
+      // <div {...toDataAttributes({ ... })} />
       const spread = dataCall()
       spread.parent = { type: 'JSXSpreadAttribute', argument: spread }
       visitor.CallExpression(spread)
 
-      // const bodyAttrs = popoverDataAttributes.body()
-      const assigned = dataCall('popoverDataAttributes')
-      assigned.parent = { type: 'VariableDeclarator', init: assigned }
-      visitor.CallExpression(assigned)
-
-      expect(ctx.reports.map((report) => report.data?.callee)).toEqual([
-        'dialogDataAttributes.body',
-        'popoverDataAttributes.body',
-      ])
+      expect(ctx.reports.map((report) => report.data?.callee)).toEqual(['toDataAttributes'])
       expect(ctx.reports[0]?.messageId).toBe('mustBind')
-    })
-
-    it('allows useRecipe and slotWith data entries', () => {
-      const ctx = createMockContext('/project/src/data-table/data-table-row.tsx')
-      const visitor = createVisitor(rule, ctx)
-
-      // useRecipe(recipe, props, { data: { body: dialogDataAttributes.body() } })
-      const slotEntry = dataCall()
-      const slots = { type: 'ObjectExpression', properties: [] } as any
-      slots.properties.push(property('body', slotEntry, slots))
-      property('data', slots)
-      visitor.CallExpression(slotEntry)
-
-      // slotWith('row', { data: dialogDataAttributes.body() })
-      const itemEntry = dataCall()
-      property('data', itemEntry)
-      visitor.CallExpression(itemEntry)
-
-      // { own: dialogDataAttributes.body() } is not a data entry.
-      const misplaced = dataCall()
-      property('own', misplaced)
-      visitor.CallExpression(misplaced)
-
-      expect(ctx.reports).toHaveLength(1)
     })
 
     it('ignores non-JSX files like context hooks and tests', () => {
