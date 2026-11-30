@@ -18,6 +18,7 @@ export function OnThisPage(props: { entries: Array<OnThisPageEntry>; class?: str
   const [positions, setPositions] = createSignal(new Map<string, [number, number]>())
   const [listHeight, setListHeight] = createSignal(0)
   const [loaded, setLoaded] = createSignal(false)
+  const [scrollRoot, setScrollRoot] = createSignal<HTMLElement>()
   let loadedFrame: number | undefined
 
   onCleanup(() => {
@@ -25,10 +26,28 @@ export function OnThisPage(props: { entries: Array<OnThisPageEntry>; class?: str
       cancelAnimationFrame(loadedFrame)
     }
   })
+
+  // The page tree is built detached and attached later (after hydration or a client navigation
+  // commits), so the scroll root and the heading targets resolve only once the nav is connected.
+  createEffect(nav, (element) => {
+    if (!element) {
+      return
+    }
+    let frame = 0
+    const resolve = () => {
+      if (element.isConnected) {
+        setScrollRoot(element.closest<HTMLElement>('[data-slot="sidebar-inset"]') ?? undefined)
+      } else {
+        frame = requestAnimationFrame(resolve)
+      }
+    }
+    resolve()
+    return () => cancelAnimationFrame(frame)
+  })
   const { activeIds, primaryActiveId } = useTableOfContents(
     () => props.entries,
     () => location.hash || (typeof window === 'undefined' ? '' : window.location.hash),
-    () => nav()?.closest<HTMLElement>('[data-slot="sidebar-inset"]') ?? undefined,
+    scrollRoot,
   )
 
   const measure = (element: HTMLElement) => {
