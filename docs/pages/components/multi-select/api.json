@@ -281,7 +281,7 @@
           "name": "maxVisible",
           "optional": true,
           "type": "number",
-          "description": "Maximum number of tags rendered in the control. The remaining selected values collapse into\na `+N` summary, or into `tagOverflowRender`. The selection itself is unaffected. `0` hides\nevery tag; unlimited when omitted."
+          "description": "Maximum number of tags rendered in the control. The remaining selected values collapse into\na `+N` summary, or into `tagOverflowRender`. The selection itself is unaffected. `0` hides\nevery tag; unlimited when omitted or negative."
         },
         {
           "name": "name",

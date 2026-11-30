@@ -333,6 +333,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                         size={getSize(variants.size)}
                         aria-current={isActive() ? 'page' : undefined}
                         aria-label={getPageLabel(pageNumber(), isActive())}
+                        pressEffect="none"
                         {...itemSlot}
                         onClick={(event) => selectPage(pageNumber(), event)}
                         {...getItemProps(pageNumber())}

@@ -72,7 +72,10 @@ export const DocsSidebar = (props: DocsSidebarProps) => {
       <Sidebar.MenuButton
         href={page.path}
         active={props.activePage() === page.path}
-        class={DOCS_FOCUS_RING_OFFSET_CLASS}
+        class={cn(
+          DOCS_FOCUS_RING_OFFSET_CLASS,
+          `[&[data-active]:not([aria-current=page])]:text-muted-foreground [&[data-active]:not([aria-current=page])]:font-normal [&[data-active]:not([aria-current=page]):hover]:bg-muted-hover [&[data-active]:not([aria-current=page])]:bg-transparent`,
+        )}
       >
         <span class={frame.mobile() ? 'break-words min-w-0' : 'truncate'}>{page.label}</span>
         <Show when={page.badge}>

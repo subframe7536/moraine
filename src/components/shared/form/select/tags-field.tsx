@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, onFlush } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { useMessages } from '../../../../provider/locale/locale-context'
 import type { ComponentMessages } from '../../../../provider/locale/messages.types'
@@ -70,7 +70,7 @@ export function createTagsField<TValue>(options: TagsFieldOptions<TValue>) {
   const visible = createMemo((previous: Array<TagsFieldEntry<TValue>> | undefined) => {
     const allTags = tags()
     const max = options.maxVisible?.()
-    const next = max === undefined ? allTags : allTags.slice(0, Math.max(0, max))
+    const next = max === undefined || max < 0 ? allTags : allTags.slice(0, Math.max(0, max))
     if (
       previous &&
       previous.length === next.length &&

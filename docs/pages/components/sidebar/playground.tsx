@@ -16,42 +16,29 @@ const data = {
     {
       title: 'Playground',
       icon: 'i-lucide:square-terminal',
-      items: [
-        { title: 'History', url: '#' },
-        { title: 'Starred', url: '#' },
-        { title: 'Settings', url: '#' },
-      ],
+      items: [{ title: 'History' }, { title: 'Starred' }, { title: 'Settings' }],
     },
     {
       title: 'Models',
       icon: 'i-lucide:bot',
       defaultOpen: true,
-      items: [
-        { title: 'Genesis', url: '#' },
-        { title: 'Explorer', url: '#' },
-        { title: 'Quantum', url: '#' },
-      ],
+      items: [{ title: 'Genesis' }, { title: 'Explorer' }, { title: 'Quantum' }],
     },
     {
       title: 'Documentation',
       icon: 'i-lucide:book-open',
       defaultOpen: true,
       items: [
-        { title: 'Introduction', url: '#' },
-        { title: 'Get Started', url: '#' },
-        { title: 'Tutorials', url: '#' },
-        { title: 'Changelog', url: '#' },
+        { title: 'Introduction' },
+        { title: 'Get Started' },
+        { title: 'Tutorials' },
+        { title: 'Changelog' },
       ],
     },
     {
       title: 'Settings',
       icon: 'i-lucide:settings-2',
-      items: [
-        { title: 'General', url: '#' },
-        { title: 'Team', url: '#' },
-        { title: 'Billing', url: '#' },
-        { title: 'Limits', url: '#' },
-      ],
+      items: [{ title: 'General' }, { title: 'Team' }, { title: 'Billing' }, { title: 'Limits' }],
     },
   ],
   projects: [
@@ -171,9 +158,7 @@ export default function SidebarPlayground() {
                                 <For each={item.items}>
                                   {(subItem) => (
                                     <Sidebar.MenuItem>
-                                      <Sidebar.MenuButton href={subItem.url}>
-                                        {subItem.title}
-                                      </Sidebar.MenuButton>
+                                      <Sidebar.MenuButton>{subItem.title}</Sidebar.MenuButton>
                                     </Sidebar.MenuItem>
                                   )}
                                 </For>

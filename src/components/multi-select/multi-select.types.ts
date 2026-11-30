@@ -203,7 +203,7 @@ export namespace MultiSelectT {
     /**
      * Maximum number of tags rendered in the control. The remaining selected values collapse into
      * a `+N` summary, or into `tagOverflowRender`. The selection itself is unaffected. `0` hides
-     * every tag; unlimited when omitted.
+     * every tag; unlimited when omitted or negative.
      */
     maxVisible?: number
     /**
