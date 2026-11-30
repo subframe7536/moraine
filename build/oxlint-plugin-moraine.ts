@@ -314,52 +314,12 @@ function isSlotHostFile(filePath: string): boolean {
 
 const REST_NAMES = new Set(['rest', 'others'])
 
-/** Returns the printed callee of a `*DataAttributes.<slot>(...)` or `*DataAttributes(...)` call. */
+/** Returns the printed callee of a `toDataAttributes(...)` call. */
 function dataAttributesCallee(callee: AstNode | undefined): string | undefined {
-  if (callee?.type === 'Identifier' && (callee as IdentifierNode).name.endsWith('DataAttributes')) {
-    return (callee as IdentifierNode).name
-  }
-  if (
-    isMemberExpression(callee) &&
-    callee.object?.type === 'Identifier' &&
-    (callee.object as IdentifierNode).name.endsWith('DataAttributes')
-  ) {
-    const property = callee.computed
-      ? '[...]'
-      : `.${isIdentifier(callee.property) ? callee.property.name : undefined}`
-    return `${(callee.object as IdentifierNode).name}${property}`
+  if (callee?.type === 'Identifier' && (callee as IdentifierNode).name === 'toDataAttributes') {
+    return 'toDataAttributes'
   }
   return undefined
-}
-
-function propertyKeyName(property: AstNode | undefined): string | undefined {
-  if (property?.type !== 'Property' || (property as PropertyNode).computed) {
-    return undefined
-  }
-  const key = (property as PropertyNode).key
-  return key?.type === 'Identifier'
-    ? (key as IdentifierNode).name
-    : isLiteral(key) && typeof key.value === 'string'
-      ? key.value
-      : undefined
-}
-
-/** `data: { slot: <call> }` (useRecipe) or `data: <call>` (slotWith). */
-function isSlotDataEntry(call: CallExpressionNode): boolean {
-  const property = call.parent
-  if (property?.type !== 'Property' || (property as PropertyNode).value !== call) {
-    return false
-  }
-  if (propertyKeyName(property) === 'data') {
-    return true
-  }
-  const slots = property.parent
-  const dataProperty = slots?.type === 'ObjectExpression' ? slots.parent : undefined
-  return (
-    isProperty(dataProperty) &&
-    dataProperty.value === slots &&
-    propertyKeyName(dataProperty) === 'data'
-  )
 }
 
 /** Slot name for `{...slots.<slot>}` with a static key. */
@@ -658,7 +618,7 @@ export default {
         },
         messages: {
           mustBind:
-            'Pass "{{callee}}(...)" as a slot entry of the `data` option of useRecipe or slotWith, so the slot binding carries it.',
+            'Do not call "{{callee}}(...)" directly in a recipe host file. Pass the state object through the `data` option of useRecipe or slotWith so the slot binding carries it.',
         },
       },
       createOnce(context: RuleContext): RuleVisitors<'CallExpression'> {
@@ -669,7 +629,7 @@ export default {
           CallExpression(rawNode: AstNode) {
             const node = rawNode as CallExpressionNode
             const callee = dataAttributesCallee(node.callee)
-            if (callee && !isSlotDataEntry(node)) {
+            if (callee) {
               context.report({ node, messageId: 'mustBind', data: { callee } })
             }
           },

@@ -12,17 +12,20 @@ describe('recipeExtractor', () => {
     const extractor = await fixture({
       'shared.recipe.ts': `
 export const SHARED_BASE = { root: '', trigger: '', '--mo-sidebar-width': 'var(--sidebar-width, 16rem)' }
-export const sharedDataAttributes = {
-  root: createDataAttributes('disabled')
+export type SharedDataAttributes = {
+  root: 'disabled'
 }
 `,
       'demo.recipe.ts': `
-import { SHARED_BASE, sharedDataAttributes } from './shared.recipe.ts'
-export const demoDataAttributes = {
-  ...sharedDataAttributes,
-  trigger: sharedDataAttributes.root,
-  content: createDataAttributes('expanded', 'slot', 'moraine-private', 'test-id'),
-}
+import { SHARED_BASE } from './shared.recipe.ts'
+import type { SharedDataAttributes } from './shared.recipe.ts'
+export type DemoDataAttributes = DefineDataAttributes<
+  'root' | 'trigger' | 'content',
+  SharedDataAttributes & {
+    trigger: SharedDataAttributes['root']
+    content: 'expanded' | 'slot' | 'moraine-private' | 'test-id'
+  }
+>
 export const demoRecipe = defineRecipe('demo', {
   base: { ...SHARED_BASE, content: '', root: 'override' },
   defaultVariants: { size: 'md', selected: false },
@@ -55,28 +58,28 @@ export const demoRecipe = defineRecipe('demo', {
     ])
   })
 
-  it('rejects duplicate targets and unsupported contract calls', async () => {
+  it('rejects duplicate targets and unsupported contract types', async () => {
     const duplicates = await fixture({
       'demo.recipe.ts': `
-export const demoDataAttributes = {
-  root: createDataAttributes('disabled'),
-  root: createDataAttributes('loading'),
+export type DemoDataAttributes = {
+  root: 'disabled'
+  root: 'loading'
 }
 export const demoRecipe = defineRecipe('demo', { base: { root: '' } })
 `,
     })
     await expect(duplicates.extract('demo.recipe.ts', 'Demo')).rejects.toThrow(
-      'Duplicate demoDataAttributes targets key "root"',
+      'Duplicate DemoDataAttributes targets key "root"',
     )
 
     const unsupported = await fixture({
       'demo.recipe.ts': `
-export const demoDataAttributes = { root: (state) => makeAttrs(state) }
+export type DemoDataAttributes = { root: string }
 export const demoRecipe = defineRecipe('demo', { base: { root: '' } })
 `,
     })
     await expect(unsupported.extract('demo.recipe.ts', 'Demo')).rejects.toThrow(
-      'Unsupported demoDataAttributes.root syntax',
+      'Unsupported DemoDataAttributes.root syntax',
     )
   })
 

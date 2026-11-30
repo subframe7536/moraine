@@ -22,6 +22,7 @@ interface RecipeModule {
   filePath: string
   source: string
   bindings: Map<string, ESTree.Expression>
+  types: Map<string, ESTree.TSType>
   imports: Map<string, { importedName: string; specifier: string }>
 }
 
@@ -30,9 +31,27 @@ interface ResolvedExpression {
   expression: ESTree.Expression
 }
 
+interface ResolvedType {
+  module: RecipeModule
+  typeNode: ESTree.TSType
+}
+
 type ObjectProperty = Extract<ESTree.ObjectExpression['properties'][number], { type: 'Property' }>
 
 function propertyName(property: ObjectProperty): string | undefined {
+  if (!property.computed) {
+    const identifier = getIdentifierName(property.key)
+    if (identifier) {
+      return identifier
+    }
+  }
+  if (property.key.type === 'Literal') {
+    return String(property.key.value)
+  }
+  return undefined
+}
+
+function typePropertyName(property: ESTree.TSPropertySignature): string | undefined {
   if (!property.computed) {
     const identifier = getIdentifierName(property.key)
     if (identifier) {
@@ -104,7 +123,7 @@ export class RecipeExtractor {
     const slots = await this.#extractSlots(config)
     const variants = await this.#extractVariants(config)
 
-    const dataAttributes = await this.#extractContract(module, `${prefix}DataAttributes`)
+    const dataAttributes = await this.#extractTypeContract(module, `${componentName}DataAttributes`)
 
     return { slots, variants, dataAttributes }
   }
@@ -123,6 +142,7 @@ export class RecipeExtractor {
     const source = readFileSync(absolutePath, 'utf8')
     const parsed = await parseTypeScript(absolutePath, source, 'ts')
     const bindings = new Map<string, ESTree.Expression>()
+    const types = new Map<string, ESTree.TSType>()
     const imports = new Map<string, { importedName: string; specifier: string }>()
 
     for (const statement of parsed.program.body) {
@@ -144,17 +164,18 @@ export class RecipeExtractor {
       }
       const declaration =
         statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
-      if (declaration?.type !== 'VariableDeclaration') {
-        continue
-      }
-      for (const item of declaration.declarations) {
-        if (item.id.type === 'Identifier' && item.init) {
-          bindings.set(item.id.name, item.init)
+      if (declaration?.type === 'VariableDeclaration') {
+        for (const item of declaration.declarations) {
+          if (item.id.type === 'Identifier' && item.init) {
+            bindings.set(item.id.name, item.init)
+          }
         }
+      } else if (declaration?.type === 'TSTypeAliasDeclaration') {
+        types.set(declaration.id.name, declaration.typeAnnotation)
       }
     }
 
-    const module = { filePath: absolutePath, source, bindings, imports }
+    const module = { filePath: absolutePath, source, bindings, types, imports }
     this.#modules.set(absolutePath, module)
     return module
   }
@@ -194,6 +215,24 @@ export class RecipeExtractor {
     return this.#resolveBinding(importedModule, imported.importedName, use)
   }
 
+  async #resolveTypeBinding(
+    module: RecipeModule,
+    name: string,
+    use = name,
+  ): Promise<ResolvedType | undefined> {
+    const local = module.types.get(name)
+    if (local) {
+      return { module, typeNode: local }
+    }
+    const imported = module.imports.get(name)
+    if (!imported) {
+      return undefined
+    }
+    const importedPath = RecipeExtractor.#resolveRecipeImport(module, imported.specifier, use)
+    const importedModule = await this.#loadModule(importedPath)
+    return this.#resolveTypeBinding(importedModule, imported.importedName, use)
+  }
+
   async #resolveExpression(
     module: RecipeModule,
     expression: ESTree.Expression,
@@ -208,6 +247,35 @@ export class RecipeExtractor {
       return this.#resolveExpression(resolved.module, resolved.expression, use)
     }
     return { module, expression: current }
+  }
+
+  async #resolveType(
+    module: RecipeModule,
+    typeNode: ESTree.TSType,
+    use: string,
+  ): Promise<ResolvedType> {
+    let current = typeNode
+    while (current.type === 'TSParenthesizedType') {
+      current = current.typeAnnotation
+    }
+    if (current.type === 'TSTypeReference' && current.typeName.type === 'Identifier') {
+      const name = current.typeName.name
+      if (name === 'DefineDataAttributes') {
+        const mapArg = current.typeArguments?.params[1]
+        if (!mapArg) {
+          throw RecipeExtractor.#unsupported(module, use, current)
+        }
+        return this.#resolveType(module, mapArg, use)
+      }
+      if (!current.typeArguments) {
+        const resolved = await this.#resolveTypeBinding(module, name, use)
+        if (!resolved) {
+          throw RecipeExtractor.#unsupported(module, use, current)
+        }
+        return this.#resolveType(resolved.module, resolved.typeNode, use)
+      }
+    }
+    return { module, typeNode: current }
   }
 
   async #resolveObject(
@@ -267,6 +335,48 @@ export class RecipeExtractor {
       }
       names.add(name)
       output.push({ name, module: object.module, value: entry.value })
+    }
+    return output
+  }
+
+  async #typeObjectProperties(
+    resolved: ResolvedType,
+    use: string,
+  ): Promise<Array<{ name: string; module: RecipeModule; typeNode: ESTree.TSType }>> {
+    const current = await this.#resolveType(resolved.module, resolved.typeNode, use)
+    const output: Array<{ name: string; module: RecipeModule; typeNode: ESTree.TSType }> = []
+    const names = new Set<string>()
+    const add = (name: string, module: RecipeModule, typeNode: ESTree.TSType) => {
+      if (names.has(name)) {
+        throw new Error(`[api-doc] Duplicate ${use} key "${name}" in ${current.module.filePath}.`)
+      }
+      names.add(name)
+      output.push({ name, module, typeNode })
+    }
+
+    if (current.typeNode.type === 'TSIntersectionType') {
+      for (const member of current.typeNode.types) {
+        for (const property of await this.#typeObjectProperties(
+          { module: current.module, typeNode: member },
+          use,
+        )) {
+          add(property.name, property.module, property.typeNode)
+        }
+      }
+      return output
+    }
+    if (current.typeNode.type !== 'TSTypeLiteral') {
+      throw RecipeExtractor.#unsupported(current.module, use, current.typeNode)
+    }
+    for (const member of current.typeNode.members) {
+      if (member.type !== 'TSPropertySignature' || !member.typeAnnotation) {
+        throw RecipeExtractor.#unsupported(current.module, use, member)
+      }
+      const name = typePropertyName(member)
+      if (!name) {
+        throw RecipeExtractor.#unsupported(current.module, use, member)
+      }
+      add(name, current.module, member.typeAnnotation.typeAnnotation)
     }
     return output
   }
@@ -348,79 +458,82 @@ export class RecipeExtractor {
     return variants
   }
 
-  async #extractContract(
+  async #extractTypeContract(
     module: RecipeModule,
     exportName: string,
   ): Promise<Array<{ target: string; attributes: Array<string> }>> {
-    const binding = await this.#resolveBinding(module, exportName)
+    const binding = await this.#resolveTypeBinding(module, exportName)
     if (!binding) {
       return []
     }
-    const object = await this.#resolveObject(binding.module, binding.expression, exportName)
+    const properties = await this.#typeObjectProperties(binding, `${exportName} targets`)
     const targets: Array<{ target: string; attributes: Array<string> }> = []
-    for (const property of await this.#objectProperties(object, `${exportName} targets`)) {
-      const names = await this.#extractContractMember(
+    for (const property of properties) {
+      const rawNames = await this.#extractTypeContractMember(
         property.module,
-        property.value,
+        property.typeNode,
         `${exportName}.${property.name}`,
       )
+      if (new Set(rawNames).size !== rawNames.length) {
+        throw new Error(
+          `[api-doc] Duplicate ${exportName}.${property.name} attribute name in ${property.module.filePath}.`,
+        )
+      }
+      const names = rawNames
+        .filter(
+          (name) => name !== 'slot' && !name.startsWith('moraine-') && !name.startsWith('test-'),
+        )
+        .map((name) => `data-${name}`)
       targets.push({ target: property.name, attributes: names.sort((a, b) => a.localeCompare(b)) })
     }
     return targets
   }
 
-  async #extractContractMember(
+  async #extractTypeContractMember(
     module: RecipeModule,
-    expression: ESTree.Expression,
+    typeNode: ESTree.TSType,
     use: string,
   ): Promise<Array<string>> {
-    const resolved = await this.#resolveExpression(module, expression, use)
-    const current = resolved.expression
-    if (current.type === 'MemberExpression' && !current.computed) {
-      const member = getIdentifierName(current.property)
-      if (!member || current.object.type !== 'Identifier') {
-        throw RecipeExtractor.#unsupported(resolved.module, use, current)
-      }
-      const contract = await this.#resolveBinding(resolved.module, current.object.name, use)
-      if (!contract) {
-        throw RecipeExtractor.#unsupported(resolved.module, use, current)
-      }
-      const object = await this.#resolveObject(contract.module, contract.expression, use)
-      const property = (await this.#objectProperties(object, `${use} source`)).find(
-        (candidate) => candidate.name === member,
-      )
-      if (!property) {
-        throw new Error(`[api-doc] Could not resolve ${use} from ${resolved.module.filePath}.`)
-      }
-      return this.#extractContractMember(property.module, property.value, use)
-    }
-    if (
-      current.type !== 'CallExpression' ||
-      current.callee.type !== 'Identifier' ||
-      current.callee.name !== 'createDataAttributes' ||
-      current.arguments.length === 0
-    ) {
-      throw RecipeExtractor.#unsupported(resolved.module, use, current)
-    }
-    const names = current.arguments.map((argument) => {
+    const resolved = await this.#resolveType(module, typeNode, use)
+    const current = resolved.typeNode
+
+    if (current.type === 'TSIndexedAccessType') {
+      const index = current.indexType
       if (
-        argument.type === 'SpreadElement' ||
-        argument.type !== 'Literal' ||
-        typeof argument.value !== 'string' ||
-        argument.value.startsWith('data-')
+        index.type !== 'TSLiteralType' ||
+        index.literal.type !== 'Literal' ||
+        typeof index.literal.value !== 'string'
       ) {
         throw RecipeExtractor.#unsupported(resolved.module, use, current)
       }
-      return argument.value
-    })
-    if (new Set(names).size !== names.length) {
-      throw new Error(`[api-doc] Duplicate ${use} attribute name in ${resolved.module.filePath}.`)
-    }
-    return names
-      .filter(
-        (name) => name !== 'slot' && !name.startsWith('moraine-') && !name.startsWith('test-'),
+      const indexKey = index.literal.value
+      const properties = await this.#typeObjectProperties(
+        { module: resolved.module, typeNode: current.objectType },
+        `${use} source`,
       )
-      .map((name) => `data-${name}`)
+      const property = properties.find((candidate) => candidate.name === indexKey)
+      if (!property) {
+        throw new Error(`[api-doc] Could not resolve ${use} from ${resolved.module.filePath}.`)
+      }
+      return this.#extractTypeContractMember(property.module, property.typeNode, use)
+    }
+
+    if (current.type === 'TSUnionType') {
+      const names: Array<string> = []
+      for (const member of current.types) {
+        names.push(...(await this.#extractTypeContractMember(resolved.module, member, use)))
+      }
+      return names
+    }
+
+    if (current.type === 'TSLiteralType' && current.literal.type === 'Literal') {
+      const value = current.literal.value
+      if (typeof value === 'string' && !value.startsWith('data-')) {
+        return [value]
+      }
+    }
+
+    throw RecipeExtractor.#unsupported(resolved.module, use, current)
   }
 
   static #unsupported(module: RecipeModule, use: string, node: { type: string }): Error {
