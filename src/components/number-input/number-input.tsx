@@ -29,7 +29,7 @@ import type { ControlKind, RepeatConfig } from './number-input-press'
 import { createNumberInputPress } from './number-input-press'
 import { clamp, createNumberInput } from './number-input-state'
 import { defaultNumberInputMessages } from './number-input.messages'
-import { numberInputDataAttributes, numberInputRecipe } from './number-input.recipe'
+import { numberInputRecipe } from './number-input.recipe'
 import type { NumberInputProps, NumberInputT } from './number-input.types'
 /** iPhone/iPad, including iPadOS that reports as MacIntel. */
 function isIOSUserAgent(): boolean {
@@ -57,7 +57,9 @@ type NumberInputControlProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
  * @example
  * ```tsx
  * import { createSignal, merge, omit } from 'solid-js'
+
  * import { Field, NumberInput } from 'moraine'
+
  *
  * const [quantity, setQuantity] = createSignal<number | null>(1)
  *
@@ -127,20 +129,28 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     variants,
   } = useRecipe(numberInputRecipe, props, {
     data: {
-      root: numberInputDataAttributes.root(() => fieldDataState),
-      input: numberInputDataAttributes.input(() => ({
-        ...fieldDataState,
+      root: {
+        invalid: () => field.invalid() || nativeInvalid(),
+        disabled: () => field.disabled(),
+        readonly: () => readOnly(),
+        required: () => field.required(),
+      },
+      input: {
+        invalid: () => field.invalid() || nativeInvalid(),
+        disabled: () => field.disabled(),
+        readonly: () => readOnly(),
+        required: () => field.required(),
         autoAlign: (): boolean =>
           variants.textAlign === undefined && !isVertical() && !showDecrement(),
-      })),
-      increment: numberInputDataAttributes.increment(() => ({
+      },
+      increment: {
         active: () => press.isActive('increment'),
         disabled: () => !isControlInteractive('increment'),
-      })),
-      decrement: numberInputDataAttributes.decrement(() => ({
+      },
+      decrement: {
         active: () => press.isActive('decrement'),
         disabled: () => !isControlInteractive('decrement'),
-      })),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
@@ -252,12 +262,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   const isVertical = createMemo(() => variants.orientation === 'vertical')
   const showIncrement = createMemo(() => merged.increment !== false)
   const showDecrement = createMemo(() => merged.decrement !== false)
-  const fieldDataState = {
-    invalid: () => field.invalid() || nativeInvalid(),
-    disabled: field.disabled,
-    readonly: readOnly,
-    required: field.required,
-  }
 
   function stepDetails(
     kind: ControlKind,

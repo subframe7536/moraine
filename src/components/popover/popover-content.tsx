@@ -10,7 +10,7 @@ import { parseFloatingPlacement } from '../shared/overlay/placement'
 import { PopperContent, mergePopperElementProps } from '../shared/overlay/popper'
 
 import { usePopoverContext } from './popover-context'
-import { popoverContentDataAttributes, popoverRecipe } from './popover.recipe'
+import { popoverRecipe } from './popover.recipe'
 import type { PopoverT } from './popover.types'
 /**
  * Floating panel of the surrounding `Popover`, shown next to its `Popover.Trigger` while the
@@ -20,6 +20,7 @@ import type { PopoverT } from './popover.types'
  * @example
  * ```tsx
  * import { Button, Popover } from 'moraine'
+
  *
  * <Popover>
  *   <Popover.Trigger as={Button}>Details</Popover.Trigger>
@@ -153,10 +154,10 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
         const contentProps = merge(context.contentProps, contentEvents)
         const content = resolvePropsChildren(props)
         const contentSlot = slotWith('content', {
-          data: popoverContentDataAttributes({
+          data: {
             side: () => parseFloatingPlacement(context.currentPlacement()).side,
             align: () => parseFloatingPlacement(context.currentPlacement()).align,
-          }),
+          },
         })
         return (
           <div

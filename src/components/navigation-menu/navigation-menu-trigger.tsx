@@ -18,7 +18,6 @@ import {
 import {
   NAVIGATION_MENU_FOCUS_GUARD_CLASS,
   navigationMenuControlData,
-  navigationMenuDataAttributes,
   navigationMenuFocusGuardData,
   navigationMenuRecipe,
 } from './navigation-menu.recipe'
@@ -31,6 +30,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
+
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -71,7 +71,11 @@ export function NavigationMenuTrigger<T extends ValidComponent = 'button'>(
     slots: { trigger: triggerSlot, triggerIcon: triggerIconSlot },
   } = useRecipe(navigationMenuRecipe, local, {
     slot: 'trigger',
-    data: { triggerIcon: navigationMenuDataAttributes.triggerIcon(() => ({ expanded })) },
+    data: {
+      triggerIcon: {
+        expanded: () => expanded(),
+      },
+    },
     context: () => ({
       variants: { orientation: context.orientation() },
       classes: context.options.classes,

@@ -12,7 +12,7 @@ import type { ButtonProps } from '../button'
 import { Icon } from '../icon'
 
 import { defaultPaginationMessages } from './pagination.messages'
-import { paginationDataAttributes, paginationRecipe } from './pagination.recipe'
+import { paginationRecipe } from './pagination.recipe'
 import type { PaginationProps } from './pagination.types'
 interface InteractiveProps {
   as?: ValidComponent
@@ -88,7 +88,9 @@ function getSize(size: string | null | undefined, text?: string): ButtonProps['s
  * @example
  * ```tsx
  * import { createSignal, merge, For, omit } from 'solid-js'
+
  * import { Pagination } from 'moraine'
+
  *
  * const [page, setPage] = createSignal(1)
  *
@@ -141,16 +143,16 @@ export function Pagination(props: PaginationProps): JSX.Element {
     overrides,
   } = useRecipe(paginationRecipe, props, {
     data: {
-      prev: paginationDataAttributes.prev(() => ({
+      prev: {
         disabled: undefined,
         loading: undefined,
         text: () => Boolean(merged.prevText),
-      })),
-      next: paginationDataAttributes.next(() => ({
+      },
+      next: {
         disabled: undefined,
         loading: undefined,
         text: () => Boolean(merged.nextText),
-      })),
+      },
     },
   })
   const messages = useMessages('pagination', defaultPaginationMessages, () => props.translations)
@@ -296,9 +298,9 @@ export function Pagination(props: PaginationProps): JSX.Element {
         <For each={items()}>
           {(item) => {
             const itemListItemSlot = slotWith('listItem', {
-              data: paginationDataAttributes.ellipsis({
+              data: {
                 ellipsis: () => typeof item !== 'number',
-              }),
+              },
             })
             return (
               <li
@@ -319,11 +321,11 @@ export function Pagination(props: PaginationProps): JSX.Element {
                   {(pageNumber) => {
                     const isActive = () => pageNumber() === currentPage()
                     const itemSlot = slotWith('item', {
-                      data: paginationDataAttributes.item({
+                      data: {
                         current: isActive,
                         disabled: undefined,
                         loading: undefined,
-                      }),
+                      },
                     })
                     return (
                       <Button

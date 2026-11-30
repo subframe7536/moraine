@@ -7,7 +7,7 @@ import { formatLocaleNumber } from '../../provider/locale/number'
 import { hasContent } from '../../shared/jsx-content'
 
 import { defaultProgressMessages } from './progress.messages'
-import { progressDataAttributes, progressRecipe } from './progress.recipe'
+import { progressRecipe } from './progress.recipe'
 import type { ProgressProps } from './progress.types'
 function resolveMaxValue(max: number | undefined): number {
   if (typeof max === 'number' && Number.isFinite(max) && max >= 0) {
@@ -31,6 +31,7 @@ function clamp(value: number, min: number, max: number): number {
  * @example
  * ```tsx
  * import { Progress } from 'moraine'
+
  *
  * <Progress value={40} max={100} label="Uploading design.fig" valueLabel />
  * ```
@@ -89,8 +90,16 @@ export function Progress(props: ProgressProps): JSX.Element {
     },
   } = useRecipe(progressRecipe, props, {
     data: {
-      root: progressDataAttributes.root(() => progressState),
-      indicator: progressDataAttributes.indicator(() => progressState),
+      root: {
+        indeterminate: () => isIndeterminate(),
+        progress: () =>
+          isIndeterminate() ? undefined : resolvedValue() >= resolvedMax() ? 'complete' : 'loading',
+      },
+      indicator: {
+        indeterminate: () => isIndeterminate(),
+        progress: () =>
+          isIndeterminate() ? undefined : resolvedValue() >= resolvedMax() ? 'complete' : 'loading',
+      },
     },
     own: {
       root: () => {
@@ -111,11 +120,6 @@ export function Progress(props: ProgressProps): JSX.Element {
     },
   })
 
-  const progressState = {
-    indeterminate: isIndeterminate,
-    progress: () =>
-      isIndeterminate() ? undefined : resolvedValue() >= resolvedMax() ? 'complete' : 'loading',
-  }
   const displayText = createMemo(() => {
     const next = percent() ?? 0
     if (typeof props.valueLabel === 'function') {

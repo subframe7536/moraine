@@ -15,7 +15,7 @@ import { NavigationMenuLink } from './navigation-menu-link'
 import { NavigationMenuList } from './navigation-menu-list'
 import { NavigationMenuPanel } from './navigation-menu-panel'
 import { NavigationMenuTrigger } from './navigation-menu-trigger'
-import { navigationMenuDataAttributes, navigationMenuRecipe } from './navigation-menu.recipe'
+import { navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuProps } from './navigation-menu.types'
 /**
  * Website navigation with direct links and expandable link panels that share one animated
@@ -27,6 +27,7 @@ import type { NavigationMenuProps } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
+
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -72,10 +73,10 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
     variants,
   } = useRecipe(navigationMenuRecipe, props, {
     data: {
-      root: navigationMenuDataAttributes.root(() => ({
+      root: {
         disabled: () => props.disabled,
-        orientation: context.orientation,
-      })),
+        orientation: () => context.orientation(),
+      },
     },
   })
   const context = createNavigationMenuState(props, () => variants.orientation)

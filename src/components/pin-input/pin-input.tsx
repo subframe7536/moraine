@@ -31,7 +31,7 @@ import {
   spliceChars,
 } from './pin-input-value'
 import { defaultPinInputMessages } from './pin-input.messages'
-import { pinInputDataAttributes, pinInputRecipe } from './pin-input.recipe'
+import { pinInputRecipe } from './pin-input.recipe'
 import type { PinInputProps } from './pin-input.types'
 function hasBoundaryModifier(event: KeyEvent<HTMLInputElement>): boolean {
   return (event.ctrlKey || event.metaKey) && !event.altKey
@@ -46,6 +46,7 @@ function hasBoundaryModifier(event: KeyEvent<HTMLInputElement>): boolean {
  * @example
  * ```tsx
  * import { Field, PinInput } from 'moraine'
+
  *
  * <Field label="Verification code">
  *   <PinInput
@@ -199,12 +200,12 @@ export function PinInput(props: PinInputProps): JSX.Element {
     slotWith,
   } = useRecipe(pinInputRecipe, props, {
     data: {
-      root: pinInputDataAttributes.root({
+      root: {
         ...fieldDataState,
         complete,
         filled,
         focused,
-      }),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
@@ -577,12 +578,12 @@ export function PinInput(props: PinInputProps): JSX.Element {
       <Repeat count={length()}>
         {(idx) => {
           const itemSlot = slotWith('input', {
-            data: pinInputDataAttributes.input({
+            data: {
               ...fieldDataState,
               complete,
               focused: () => focusedIndex() === idx && !field.disabled(),
               filled: () => chars()[idx] !== '',
-            }),
+            },
           })
 
           return (
