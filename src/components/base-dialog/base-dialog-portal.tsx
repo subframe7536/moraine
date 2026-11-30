@@ -30,11 +30,7 @@ export function BaseDialogPortal(props: BaseDialogT.PortalProps): JSX.Element {
     <Show when={context.presence.present()}>
       {(_present) => (
         <Portal
-          mount={
-            (props.mount ??
-              context.mount() ??
-              context.triggerElement()?.ownerDocument.body) as Element
-          }
+          mount={props.mount ?? context.mount() ?? context.triggerElement()?.ownerDocument.body}
         >
           {props.children}
         </Portal>

@@ -489,7 +489,7 @@ export function PopperContent(
           }),
         )
         return (
-          <Portal mount={(options.mount ?? triggerElement()?.ownerDocument.body) as Element}>
+          <Portal mount={options.mount ?? triggerElement()?.ownerDocument.body}>
             <div
               ref={setPositionerElement}
               dir={props.dir ?? direction()}

@@ -181,7 +181,7 @@ export function OverlayMenu<TItem extends OverlayMenuItem = OverlayMenuItem>(
 
   return (
     <Show when={contentPresence.present()}>
-      <Portal mount={(props.mount ?? props.triggerElement?.ownerDocument.body) as Element}>
+      <Portal mount={props.mount ?? props.triggerElement?.ownerDocument.body}>
         <OverlayMenuLayer<TItem>
           {...props}
           id={contentId()}
