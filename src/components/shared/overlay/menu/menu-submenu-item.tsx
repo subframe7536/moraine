@@ -18,7 +18,6 @@ import { parseFloatingPlacement } from '../placement'
 
 import { bindSelectableItemHandlers, createSelectableItemHandlers } from './menu-item'
 import type { MenuItemSlotOptions, OverlayMenuEntry } from './menu-item'
-import { overlayMenuDataAttributes } from './menu.recipe'
 import {
   createPointerGraceIntent,
   getOverlayMenuTextValue,
@@ -352,13 +351,13 @@ export function createSubmenuItemRenderer<TItem extends OverlayMenuItem = Overla
       get class() {
         return itemProps.item.class
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         disabled: () => itemProps.item.disabled,
         expanded: isOpen,
         highlighted: () => layer.isHighlighted(submenuId()),
         selected: undefined,
-      }),
+      },
       get style() {
         return itemProps.item.style
       },

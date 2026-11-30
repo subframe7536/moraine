@@ -10,7 +10,7 @@ import { createKeyDownHandler } from '../../../../shared/keyboard'
 import { renderWithProps } from '../../../../shared/render-with-props'
 import { createId } from '../../../../shared/utils'
 import type { Cn } from '../../../../theme/cn'
-import type { DataAttributeBag } from '../../../../theme/style-contract'
+import type { DataAttributeState } from '../../../../theme/style-contract'
 import type { SlotBinding } from '../../../../theme/use-recipe'
 import { mergeSlotBindingData } from '../../../../theme/use-recipe'
 import { Icon } from '../../../icon'
@@ -18,7 +18,7 @@ import type { IconT } from '../../../icon'
 import { KbdGroup } from '../../../kbd-group'
 
 import type { MenuRadioGroupState } from './menu-radio'
-import { overlayMenuDataAttributes } from './menu.recipe'
+import type { OverlayMenuDataAttributes } from './menu.recipe'
 import { focusElement, getOverlayMenuTextValue } from './menu.utils'
 import type { OverlayMenuCloseOptions, OverlayMenuLayerState } from './menu.utils'
 import type {
@@ -185,7 +185,7 @@ interface MenuItemRenderers<TItem extends OverlayMenuItem = OverlayMenuItem> {
 export interface MenuItemSlotOptions {
   class?: ClassValue
   style?: JSX.CSSProperties
-  data: DataAttributeBag
+  data: DataAttributeState<OverlayMenuDataAttributes['item']>
 }
 
 export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayMenuItem>(options: {
@@ -351,13 +351,13 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
       get style() {
         return itemProps.item.style
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         disabled: () => itemProps.item.disabled,
         expanded: undefined,
         highlighted: () => layer.isHighlighted(itemId()),
         selected: undefined,
-      }),
+      },
     })
 
     return (
@@ -421,13 +421,13 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
       get style() {
         return itemProps.item.style
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         selected: checked,
         disabled: () => itemProps.item.disabled,
         expanded: undefined,
         highlighted: () => layer.isHighlighted(itemId()),
-      }),
+      },
     })
 
     return (
@@ -480,13 +480,13 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
       get style() {
         return itemProps.item.style
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         selected: checked,
         disabled: () => itemProps.item.disabled,
         expanded: undefined,
         highlighted: () => layer.isHighlighted(itemId()),
-      }),
+      },
     })
 
     return (

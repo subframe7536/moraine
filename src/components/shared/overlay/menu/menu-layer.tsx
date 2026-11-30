@@ -1,22 +1,13 @@
 import type { JSX } from '@solidjs/web'
-import {
-  For,
-  Match,
-  Show,
-  Switch,
-  createEffect,
-  createMemo,
-  createSignal,
-  merge,
-  untrack,
-} from 'solid-js'
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { useCn } from '../../../../provider/cn-context'
 import { attachEventListener } from '../../../../shared/event-listener'
 import { callHandler, createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
-import type { DataAttributeBag } from '../../../../theme/style-contract'
+import type { DataAttributeState } from '../../../../theme/style-contract'
 import type { SlotBinding } from '../../../../theme/use-recipe'
+import { mergeSlotBindingData } from '../../../../theme/use-recipe'
 import { isNode } from '../dom'
 import { useFloatingPosition, usePositionerZIndex } from '../floating'
 import { parseFloatingPlacement, resolveFloatingPlacement } from '../placement'
@@ -25,7 +16,7 @@ import { createMenuItemRenderers } from './menu-item'
 import type { OverlayMenuEntry } from './menu-item'
 import { createMenuRadioGroupState } from './menu-radio'
 import { createSubmenuItemRenderer } from './menu-submenu-item'
-import { overlayMenuDataAttributes } from './menu.recipe'
+import type { OverlayMenuDataAttributes } from './menu.recipe'
 import {
   createLayerKeyDownHandler,
   focusLayerFromStrategy,
@@ -47,9 +38,9 @@ export function OverlayMenuLayer<TItem extends OverlayMenuItem = OverlayMenuItem
   const slotName = (slot: string) => dataSlotName(props.owner, slot)
   function slotWithData(
     slot: keyof OverlayMenuSharedSlots,
-    options: { data: DataAttributeBag },
+    options: { data: DataAttributeState<OverlayMenuDataAttributes['content']> },
   ): SlotBinding {
-    const binding = merge(
+    return mergeSlotBindingData(
       {
         get class() {
           return resolveSlot(slot).class
@@ -60,7 +51,6 @@ export function OverlayMenuLayer<TItem extends OverlayMenuItem = OverlayMenuItem
       },
       options.data,
     )
-    return binding
   }
   const [positionerElement, setPositionerElement] = createSignal<HTMLDivElement | undefined>(
     undefined,
@@ -252,12 +242,12 @@ export function OverlayMenuLayer<TItem extends OverlayMenuItem = OverlayMenuItem
 
   // The content binding comes from the owning menu; the layer adds its own `data-*` state.
   const contentSlot = slotWithData('content', {
-    data: overlayMenuDataAttributes.content({
+    data: {
       expanded: () => props.open && isPositioned(),
       closed: () => !props.open,
       side,
       align,
-    }),
+    },
   })
 
   // `elementAttrs` class/style merge over the content binding instead of replacing it.

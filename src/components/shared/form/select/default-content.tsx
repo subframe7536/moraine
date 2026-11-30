@@ -5,7 +5,7 @@ import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untra
 import { useCn } from '../../../../provider/cn-context'
 import { renderWithProps } from '../../../../shared/render-with-props'
 import { callHandler } from '../../../../shared/utils'
-import type { DataAttributeBag } from '../../../../theme/style-contract'
+import type { DataAttributeState } from '../../../../theme/style-contract'
 import type { SlotBinding } from '../../../../theme/use-recipe'
 import { mergeSlotBindingData } from '../../../../theme/use-recipe'
 import { VirtualContent } from '../../../../virtualizer/virtual-content'
@@ -16,7 +16,7 @@ import type { BaseSelectT } from '../../../base-select/base-select.types'
 import { Icon } from '../../../icon/index'
 
 import { sameValue } from './collection'
-import { selectItemDataAttributes } from './select-field.recipe'
+import type { SelectItemDataAttributes } from './select-field.recipe'
 import type { ContentProps, SelectItem, SelectRow, SelectView } from './types'
 export interface SelectEmptyRenderProps<T extends SelectItem = SelectItem> {
   /** Currently selected value, or `null` when nothing is selected. */
@@ -60,7 +60,7 @@ function DefaultSelectContentBody<T extends SelectItem>(
   // The item bindings come from the owning select; per-item `data-*` state is added here.
   const slotWithData = (
     name: 'itemDescription',
-    options: { data: DataAttributeBag },
+    options: { data: DataAttributeState<SelectItemDataAttributes['itemDescription']> },
   ): SlotBinding => mergeSlotBindingData(props.slot(name), options.data)
   function SelectItem(itemProps: { item: T; rowProps?: VirtualRowProps }) {
     const item = () => props.view.byValue?.get(itemProps.item.value) ?? itemProps.item
@@ -137,9 +137,9 @@ function DefaultSelectContentBody<T extends SelectItem>(
                       <span
                         data-slot={state.slotName('itemDescription')}
                         {...slotWithData('itemDescription', {
-                          data: selectItemDataAttributes.itemDescription({
+                          data: {
                             highlighted: () => itemState.highlighted,
-                          }),
+                          },
                         })}
                       >
                         {description()}

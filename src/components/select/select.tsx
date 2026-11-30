@@ -22,7 +22,7 @@ import {
 } from '../shared/form/select/props'
 
 import { defaultSelectMessages } from './select.messages'
-import { selectDataAttributes, selectRecipe } from './select.recipe'
+import { selectRecipe } from './select.recipe'
 import type { SelectProps, SelectT } from './select.types'
 /**
  * Single, non-editable collection selection from a popup list. Items may be strings or
@@ -34,7 +34,9 @@ import type { SelectProps, SelectT } from './select.types'
  * @example
  * ```tsx
  * import { createSignal, omit } from 'solid-js'
+
  * import { Field, Select } from 'moraine'
+
  *
  * const [size, setSize] = createSignal<string | null>('md')
  *
@@ -75,7 +77,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
     variants,
   } = useRecipe(selectRecipe, props, {
     slot: 'control',
-    data: { trailing: selectDataAttributes.trailing({ loading: () => props.loading }) },
+    data: { trailing: { loading: () => props.loading } },
     context: () => ({ variants: { size: field?.size } }),
   })
   const baseSelectStyles = createBaseSelectStyleProps(slots)
@@ -94,7 +96,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
     }
     const hasValue = () => state.value().length > 0
     const valueSlot = slotWith('value', {
-      data: selectDataAttributes.value({ placeholder: () => !hasValue() }),
+      data: { placeholder: () => !hasValue() },
     })
     function clear(): void {
       if (state.locked()) {

@@ -3,7 +3,7 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 
-import { separatorDataAttributes, separatorRecipe } from './separator.recipe'
+import { separatorRecipe } from './separator.recipe'
 import type { SeparatorProps } from './separator.types'
 /**
  * Visible line that divides related regions, rendered as a `div` with `role="separator"`. It is
@@ -13,6 +13,7 @@ import type { SeparatorProps } from './separator.types'
  * @example
  * ```tsx
  * import { Separator } from 'moraine'
+
  *
  * <div class="flex h-6 items-center gap-3">
  *   <span>Docs</span>
@@ -27,9 +28,13 @@ export function Separator(props: SeparatorProps): JSX.Element {
     slots: { root: rootSlot },
     variants,
   } = useRecipe(separatorRecipe, props, {
-    data: { root: separatorDataAttributes.root(() => ({ orientation })) },
+    data: {
+      root: {
+        orientation: () => orientation(),
+      },
+    },
   })
-  const orientation = () => variants.orientation
+  const orientation = (): 'horizontal' | 'vertical' => variants.orientation
 
   return (
     <div

@@ -3,12 +3,13 @@ import { Show, omit } from 'solid-js'
 
 import { createKeyDownHandler } from '../../../shared/keyboard'
 import { callHandler } from '../../../shared/utils'
+import { toDataAttributes } from '../../../theme/style-contract'
 import { CHECKBOX_ICON_CLASS } from '../../checkbox/checkbox.recipe'
 import { Icon } from '../../icon'
 import type { IconT } from '../../icon'
 import { submitFormDefault } from '../form/submit-form-default'
 
-import { checkControlDataAttributes } from './check-control.recipe'
+import type { CheckControlDataAttributes } from './check-control.recipe'
 export interface CheckControlProps extends Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
   'type' | 'role' | 'children' | 'disabled' | 'style' | 'aria-checked'
@@ -64,7 +65,12 @@ export function CheckControl(props: CheckControlProps): JSX.Element {
       role="checkbox"
       data-slot={props.slotName}
       // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- Private host without a recipe; callers pass class and style.
-      {...checkControlDataAttributes({ checked, unchecked, indeterminate, disabled })}
+      {...toDataAttributes<CheckControlDataAttributes>({
+        checked,
+        unchecked,
+        indeterminate,
+        disabled,
+      })}
       {...rest}
       class={props.class}
       style={props.style}
