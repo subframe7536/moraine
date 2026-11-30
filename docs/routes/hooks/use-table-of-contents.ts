@@ -16,13 +16,35 @@ export function decodeHashAnchor(hash: string): string {
   }
 }
 
+/**
+ * Tracks which entries are in view inside the docs scroll container that contains `getElement`.
+ * The page tree is built detached and attached later (after hydration or when a client navigation
+ * commits), so the scroll root and heading targets resolve only once the element is connected.
+ */
 export function useTableOfContents(
   getEntries: Accessor<Array<OnThisPageEntry>>,
   getHash: Accessor<string>,
-  getScrollRoot: Accessor<HTMLElement | undefined>,
+  getElement: Accessor<HTMLElement | undefined>,
 ) {
   const [activeIds, setActiveIds] = createSignal<Array<string>>([])
   const [entryIds, setEntryIds] = createSignal<Set<string>>(new Set())
+  const [scrollRoot, setScrollRoot] = createSignal<HTMLElement>()
+
+  createEffect(getElement, (element) => {
+    if (!element) {
+      return
+    }
+    let frame = 0
+    const resolve = () => {
+      if (element.isConnected) {
+        setScrollRoot(element.closest<HTMLElement>('[data-slot="sidebar-inset"]') ?? undefined)
+      } else {
+        frame = requestAnimationFrame(resolve)
+      }
+    }
+    resolve()
+    return () => cancelAnimationFrame(frame)
+  })
 
   const update = (next: Array<string>) => {
     setActiveIds((current) =>
@@ -33,7 +55,7 @@ export function useTableOfContents(
   }
 
   createEffect(
-    () => [getEntries(), getScrollRoot()],
+    () => [getEntries(), scrollRoot()] as const,
     ([entries, root]) => {
       const ids = new Set(entries.map((entry) => entry.id))
       setEntryIds(ids)

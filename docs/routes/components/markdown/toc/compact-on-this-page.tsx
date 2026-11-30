@@ -1,62 +1,76 @@
-import { For, Show, createSignal } from 'solid-js'
+import { useLocation } from '@solidjs/router'
+import { Show, createMemo, createSignal } from 'solid-js'
 
-import { Collapsible, Icon } from '../../../../../src'
+import { Drawer, Icon } from '../../../../../src'
 import { DOCS_FOCUS_RING_CLASS } from '../../../../shared/docs-focus.recipe'
+import { useTableOfContents } from '../../../hooks/use-table-of-contents'
 import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
-import { DOCS_INLINE_CODE_CLASS } from '../markdown.recipe'
+
+import { EntryLabel, TocList } from './toc-list'
+
+/**
+ * Narrow-viewport table of contents: a bar that sticks to the top of the scroll container, shows
+ * the current section, and opens the full list in a bottom drawer.
+ */
 export function CompactOnThisPage(props: { entries: Array<OnThisPageEntry> }) {
+  const location = useLocation()
   const [open, setOpen] = createSignal(false)
+  const [bar, setBar] = createSignal<HTMLElement>()
+  const { activeIds, primaryActiveId } = useTableOfContents(
+    () => props.entries,
+    () => location.hash || (typeof window === 'undefined' ? '' : window.location.hash),
+    bar,
+  )
+  const current = createMemo(() => props.entries.find((entry) => entry.id === primaryActiveId()))
 
   return (
     <Show when={props.entries.length > 0}>
-      <Collapsible
-        open={open()}
-        onOpenChange={setOpen}
-        transition
-        class="mt-6 border-y border-border/60 xl:hidden"
+      <div
+        ref={setBar}
+        class="mt-6 border-y border-border/60 bg-background top-0 sticky z-sticky xl:hidden"
       >
-        <Collapsible.Trigger
-          class={`text-muted-foreground px-3 py-2 rounded-md flex w-full transition items-center justify-between hover:(text-foreground bg-muted) ${DOCS_FOCUS_RING_CLASS}`}
-        >
-          On This Page
-          <Icon name="i-lucide:chevron-down" class={open() ? 'size-4 rotate-180' : 'size-4'} />
-        </Collapsible.Trigger>
-        <Collapsible.Content>
-          <nav aria-label="On This Page" class="pb-2 flex flex-col">
-            <For each={props.entries}>
-              {(entry) => (
-                <a
-                  href={`#${encodeURIComponent(entry.id)}`}
-                  target="_self"
-                  data-toc-id={entry.id}
-                  class={`text-sm text-muted-foreground px-2 py-2 rounded-md flex min-h-11 items-center hover:(text-foreground bg-muted/60) ${DOCS_FOCUS_RING_CLASS}`}
-                  style={{
-                    'padding-inline-start': `${0.5 + Math.max(0, entry.level - 1) * 0.75}rem`,
-                  }}
-                  onClick={(event) => {
-                    if (
-                      event.button === 0 &&
-                      !event.metaKey &&
-                      !event.ctrlKey &&
-                      !event.shiftKey &&
-                      !event.altKey
-                    ) {
-                      setOpen(false)
-                    }
-                  }}
-                >
-                  <Show
-                    when={entry.label.startsWith('`') && entry.label.endsWith('`')}
-                    fallback={entry.label}
-                  >
-                    <code class={DOCS_INLINE_CODE_CLASS}>{entry.label.slice(1, -1)}</code>
-                  </Show>
-                </a>
-              )}
-            </For>
-          </nav>
-        </Collapsible.Content>
-      </Collapsible>
+        <Drawer open={open()} onOpenChange={setOpen}>
+          <Drawer.Trigger
+            class={`text-sm px-2 py-2.5 flex gap-2 w-full transition-colors items-center hover:text-foreground ${DOCS_FOCUS_RING_CLASS}`}
+          >
+            <span class="text-start flex flex-1 min-w-0 whitespace-pre overflow-hidden">
+              <span class="text-muted-foreground shrink-0">
+                {current() ? 'On this page - ' : 'On this page'}
+              </span>
+              <Show when={current()} keyed>
+                {(entry) => (
+                  <span class="text-foreground font-medium min-w-0 truncate animate-docs-page-slide-up motion-reduce:animate-none">
+                    <EntryLabel label={entry.label} />
+                  </span>
+                )}
+              </Show>
+            </span>
+            <Icon name="i-lucide:chevrons-up-down" class="text-muted-foreground shrink-0 size-4" />
+          </Drawer.Trigger>
+          <Drawer.Content title="On this page" class="max-h-80%">
+            <Drawer.Body as="nav" aria-label="On This Page" class="pb-4 overscroll-contain">
+              <TocList
+                entries={props.entries}
+                activeIds={activeIds}
+                primaryActiveId={primaryActiveId}
+                class="-mx-2"
+                itemClass={`text-sm px-2 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
+                onItemClick={(event) => {
+                  if (
+                    event.button === 0 &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey &&
+                    !event.altKey
+                  ) {
+                    setOpen(false)
+                  }
+                }}
+              />
+            </Drawer.Body>
+          </Drawer.Content>
+        </Drawer>
+      </div>
     </Show>
   )
 }
