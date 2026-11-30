@@ -330,8 +330,8 @@ importers:
         specifier: ^4.4.3
         version: 4.6.0
       solid-file-router:
-        specifier: ^1.0.0-beta.5
-        version: 1.0.0-beta.5(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
+        specifier: ^1.0.0-beta.6
+        version: 1.0.0-beta.6(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
       solid-js:
         specifier: 'catalog:'
         version: 2.0.4
@@ -1115,6 +1115,12 @@ packages:
     resolution: {integrity: sha512-N0bySpSsxB4xwF66yqJwnPCzCqnxaorkyucJqFtgl6u3Wi8cYcmUFW9+6CyDm5YLVQBBDnl622KS4t51LD8yNw==}
     cpu: [x64]
     os: [darwin]
+
+  '@solidjs/compiler-linux-arm64-gnu@2.0.3':
+    resolution: {integrity: sha512-ZxXB/qtHDYlucbBfLRvjGXFjAv1dLs/3PvA0IgU2IjcF0YmBjzHvYp25o7UFi07HLrAsSRZXasND7R2VKMcBLw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
 
   '@solidjs/compiler-linux-x64-gnu@2.0.3':
     resolution: {integrity: sha512-xcJp6ApQu30uC+74lj8beulmaZsVo7kXjI+rPgH6SXhRcv74XXa7yvbAyO0v+66+dPXuUT6ztxy5q9zHrfMx+g==}
@@ -1930,8 +1936,8 @@ packages:
     resolution: {integrity: sha512-imjLsVHgPuWhvpU3P+zOekvMYqnel7QmKsFC4Sn0fCuAvaaalBsxwKEsrU8Ko5BdFnZA6Go/8a0RzahS634UgA==}
     engines: {node: '>=20'}
 
-  solid-file-router@1.0.0-beta.5:
-    resolution: {integrity: sha512-PY5yWm9PJ1SzjrNDy0PkrAOvbg340ffD4NpV+1TmsYacs6th7a3hGHmwLhtLM+6Cf0OIvQoyNoYUdNdutM+/Zw==}
+  solid-file-router@1.0.0-beta.6:
+    resolution: {integrity: sha512-o9QSQDCxkzhka5JnyaXxAd+xeoHZ+gkaqyiQNe+aJFzw1nCo2BPEirDkYerrQmPKjdK2R+mQTkn/Xdv0g6WGlw==}
     peerDependencies:
       '@solidjs/router': ^2
       '@solidjs/web': ^2
@@ -2860,6 +2866,9 @@ snapshots:
   '@solidjs/compiler-darwin-x64@2.0.3':
     optional: true
 
+  '@solidjs/compiler-linux-arm64-gnu@2.0.3':
+    optional: true
+
   '@solidjs/compiler-linux-x64-gnu@2.0.3':
     optional: true
 
@@ -2877,6 +2886,7 @@ snapshots:
     optionalDependencies:
       '@solidjs/compiler-darwin-arm64': 2.0.3
       '@solidjs/compiler-darwin-x64': 2.0.3
+      '@solidjs/compiler-linux-arm64-gnu': 2.0.3
       '@solidjs/compiler-linux-x64-gnu': 2.0.3
       '@solidjs/compiler-wasm32-wasi': 2.0.3
       '@solidjs/compiler-win32-x64-msvc': 2.0.3
@@ -3678,7 +3688,7 @@ snapshots:
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
 
-  solid-file-router@1.0.0-beta.5(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1):
+  solid-file-router@1.0.0-beta.6(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1):
     dependencies:
       '@solidjs/router': 2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
