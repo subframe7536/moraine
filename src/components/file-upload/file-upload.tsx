@@ -5,7 +5,6 @@ import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler } from '../../shared/keyboard'
-import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
@@ -384,6 +383,7 @@ export function FileUpload<TMultiple extends boolean = false>(
             {(file, index) => (
               <Show
                 when={merged.itemRender}
+                keyed
                 fallback={
                   <FileUploadItem
                     file={file}
@@ -396,22 +396,14 @@ export function FileUpload<TMultiple extends boolean = false>(
                   />
                 }
               >
-                {(renderer) => (
-                  <>
-                    {renderWithProps(renderer(), {
-                      file,
-                      get index() {
-                        return index()
-                      },
-                      get previewUrl() {
-                        return previewUrls().get(file)
-                      },
-                      remove: () => removeFileAt(index()),
-                      get disabled() {
-                        return !interactive()
-                      },
-                    })}
-                  </>
+                {(ItemRender) => (
+                  <ItemRender
+                    file={file}
+                    index={index()}
+                    previewUrl={previewUrls().get(file)}
+                    remove={() => removeFileAt(index())}
+                    disabled={!interactive()}
+                  />
                 )}
               </Show>
             )}
