@@ -7,7 +7,6 @@ import { createControllableValue } from '../../../../shared/controllable-value'
 import { createLazyMemo } from '../../../../shared/create-lazy-memo'
 import { attachEventListenerMap } from '../../../../shared/event-listener'
 import { createKeyDownHandler } from '../../../../shared/keyboard'
-import { renderWithProps } from '../../../../shared/render-with-props'
 import { createId } from '../../../../shared/utils'
 import type { Cn } from '../../../../theme/cn'
 import type { DataAttributeState } from '../../../../theme/style-contract'
@@ -246,7 +245,7 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
         when={itemRender() === undefined}
         fallback={
           <Show when={itemRender()} keyed>
-            {(render) => renderWithProps(render, itemRenderProps)}
+            {(ItemRender) => <ItemRender {...itemRenderProps} />}
           </Show>
         }
       >

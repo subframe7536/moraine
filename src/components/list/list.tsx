@@ -1,6 +1,15 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { For, Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  dynamicComponent,
+  omit,
+  untrack,
+} from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { renderWithProps } from '../../shared/render-with-props'
@@ -89,6 +98,7 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
   )
 
   const Root = dynamic<ValidComponent>(() => local.as ?? 'ul')
+  const ItemRender = dynamicComponent(() => local.itemRender)
 
   return (
     <Root
@@ -114,20 +124,11 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
             entries={local.items ?? []}
             scrollElement={scrollElement()}
             render={(item, index, rowProps) => (
-              <>{renderWithProps(local.itemRender, { item, index, rowProps })}</>
+              <ItemRender item={item} index={index} rowProps={rowProps} />
             )}
             fallback={
               <For each={local.items}>
-                {(item, index) => (
-                  <>
-                    {renderWithProps(local.itemRender, {
-                      item,
-                      get index() {
-                        return index()
-                      },
-                    })}
-                  </>
-                )}
+                {(item, index) => <ItemRender item={item} index={index()} />}
               </For>
             }
           />

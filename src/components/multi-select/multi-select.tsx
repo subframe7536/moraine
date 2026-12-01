@@ -424,16 +424,14 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                   fallback={<tags.DefaultTag tag={tag} index={index()} />}
                   keyed
                 >
-                  {(tagRender) =>
-                    renderWithProps(tagRender, {
-                      get item() {
-                        return source().byValue.get(tag.value)
-                      },
-                      value: tag.value,
-                      label: tag.label,
-                      remove: () => tags.remove(index()),
-                    })
-                  }
+                  {(TagRender) => (
+                    <TagRender
+                      item={source().byValue.get(tag.value)}
+                      value={tag.value}
+                      label={tag.label}
+                      remove={() => tags.remove(index())}
+                    />
+                  )}
                 </Show>
               )}
             </For>

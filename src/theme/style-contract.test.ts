@@ -33,6 +33,25 @@ describe('style contract helpers', () => {
     expect(attributes['data-expanded']).toBe('')
   })
 
+  it('forwards getter properties lazily without evaluating during definition', () => {
+    const [open, setOpen] = createSignal(false)
+    let reads = 0
+    const attributes = toDataAttributes<'expanded'>({
+      get expanded() {
+        reads += 1
+        return open()
+      },
+    })
+
+    expect(reads).toBe(0)
+    expect(attributes['data-expanded']).toBeUndefined()
+    expect(reads).toBe(1)
+
+    flush(() => setOpen(true))
+    expect(attributes['data-expanded']).toBe('')
+    expect(reads).toBe(2)
+  })
+
   it('infers camel-case state and exact data attribute keys', () => {
     type OverlayDataAttributes = 'closed' | 'overlay-scroll'
     const attributes = toDataAttributes<OverlayDataAttributes>({

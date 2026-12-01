@@ -5,7 +5,6 @@ import { For, Show, createMemo, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { hasContent } from '../../shared/jsx-content'
-import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler } from '../../shared/utils'
 import { Icon } from '../icon'
 
@@ -133,20 +132,14 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
                       </ItemTag>
                     }
                   >
-                    {(render) =>
-                      renderWithProps(render, {
-                        item,
-                        get index() {
-                          return index()
-                        },
-                        get active() {
-                          return isCurrent()
-                        },
-                        get disabled() {
-                          return isDisabled()
-                        },
-                      })
-                    }
+                    {(ItemRender) => (
+                      <ItemRender
+                        item={item}
+                        index={index()}
+                        active={isCurrent()}
+                        disabled={isDisabled()}
+                      />
+                    )}
                   </Show>
                 </li>
 
