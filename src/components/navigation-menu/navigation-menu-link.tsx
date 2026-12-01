@@ -3,7 +3,6 @@ import { Show, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createKeyDownHandler } from '../../shared/keyboard'
-import { renderWithProps } from '../../shared/render-with-props'
 import { mergePopperElementProps } from '../shared/overlay/popper'
 
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
@@ -106,7 +105,7 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
   )
   return (
     <Show when={props.linkRender} keyed fallback={<a {...linkProps} />}>
-      {(linkRender) => renderWithProps(linkRender, linkProps as NavigationMenuT.LinkRenderProps)}
+      {(LinkRender) => <LinkRender {...(linkProps as NavigationMenuT.LinkRenderProps)} />}
     </Show>
   )
 }

@@ -3,7 +3,6 @@ import { For, Repeat, Show, createMemo, createEffect, createSignal, untrack, omi
 
 import { useRecipe } from '../../provider'
 import { createDisclosureState } from '../../shared/disclosure-state'
-import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler } from '../../shared/utils'
 
 import { TreeItemProvider, useTreeContext, useTreeItemContext } from './tree-context'
@@ -392,9 +391,11 @@ export function TreeDefaultItem(props: TreeT.ItemRenderProps<unknown>): JSX.Elem
         {(icon) => <TreeItemIcon icon={icon()} />}
       </Show>
       <TreeItemLabel />
-      <Show when={context.props.actionRender}>
-        {(actionRender) => (
-          <TreeItemAction>{renderWithProps(actionRender(), props)}</TreeItemAction>
+      <Show when={context.props.actionRender} keyed>
+        {(ActionRender) => (
+          <TreeItemAction>
+            <ActionRender {...props} />
+          </TreeItemAction>
         )}
       </Show>
     </TreeItem>
