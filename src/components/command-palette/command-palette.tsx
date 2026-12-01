@@ -638,7 +638,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
           </>
         }
       >
-        {(render) => renderWithProps(render, itemProps.context)}
+        {(ItemRender) => <ItemRender {...itemProps.context} />}
       </Show>
     )
   }
@@ -798,6 +798,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
 
   function GroupRow(props: ListT.ItemRenderProps<NormalizedGroup<TItem>>): JSX.Element {
     const groupLabelId = () => `${listboxId()}-${props.item.id}-label`
+
     return (
       <div
         role="group"
