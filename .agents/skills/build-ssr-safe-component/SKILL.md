@@ -123,24 +123,25 @@ const resolvedChildren = createMemo(() =>
 
 `resolvePropsChildren` invokes zero-argument functions through Solid's `children` resolution.
 `renderWithProps` (`src/shared/render-with-props.ts`) treats every function as a component and
-mounts it with `createComponent`. Passing unresolved `local.children` to it can therefore mount a
-control-flow accessor as if it were a user component and produce different server/client ownership.
-Keep the resolution stage first.
+invokes it untracked. Passing unresolved `local.children` to it can therefore invoke a
+control-flow accessor untracked as if it were a user component and produce different server/client
+ownership. Keep the resolution stage first.
 
 The outer `createMemo` is eager. Creating these two stages in a closed overlay branch still reads
 and mounts content immediately; for conditional content, create both stages inside the mounting
 scope described in Gate 4.
 
 A render function must declare one required, non-rest parameter, even an unused one, so its `length`
-stays above zero. Resolution then leaves it in place and `renderWithProps` mounts it once through
-`createComponent`. A zero-argument function is only an accessor: children resolution calls it and
+stays above zero. Resolution then leaves it in place and `renderWithProps` invokes it once inside
+`untrack`. A zero-argument function is only an accessor: children resolution calls it and
 also unwraps zero-argument functions in its return value. Do not create memos or nested control flow
 there. A parameter with a default or a rest parameter also produces length zero and is treated as an
 accessor.
 
-`renderWithProps` calls `createComponent` directly rather than using a JSX boundary. Props passed in
-its object therefore must be getters when the child needs later updates; a plain value is fixed at
-mount. This is a deliberate exception to Solid 2's normal "pass values, not accessors" JSX rule.
+`renderWithProps` invokes the function directly inside `untrack` rather than through a JSX boundary.
+Props passed in its object therefore must be getters when the child needs later updates; a plain
+value is fixed at mount. This is a deliberate exception to Solid 2's normal "pass values, not
+accessors" JSX rule.
 
 State the parameter requirement on each public children prop. The SSR guide records the same
 contract.
