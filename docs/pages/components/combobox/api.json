@@ -568,6 +568,12 @@
   ],
   "dataAttributes": [
     {
+      "target": "itemDescription",
+      "attributes": [
+        "data-highlighted"
+      ]
+    },
+    {
       "target": "control",
       "attributes": [
         "data-closed",
@@ -593,12 +599,6 @@
         "data-disabled",
         "data-highlighted",
         "data-selected"
-      ]
-    },
-    {
-      "target": "itemDescription",
-      "attributes": [
-        "data-highlighted"
       ]
     },
     {

@@ -238,6 +238,15 @@
       ]
     },
     {
+      "target": "fieldset",
+      "attributes": [
+        "data-disabled",
+        "data-invalid",
+        "data-readonly",
+        "data-required"
+      ]
+    },
+    {
       "target": "legend",
       "attributes": [
         "data-required"
