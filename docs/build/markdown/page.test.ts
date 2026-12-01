@@ -1,10 +1,11 @@
 // @vitest-environment node
 
-import { describe, expect, vi, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComponentApi } from '../api-doc/types.ts'
 
 import { createDocsMdxOptions } from './page.ts'
+
 const BUTTON_API_DOC: ComponentApi = {
   key: 'button',
   name: 'Button',
@@ -55,6 +56,8 @@ describe('createDocsMdxOptions', () => {
     const options = createDocsMdxOptions(projectRoot)
 
     expect('transformPath' in options).toBe(false)
+    expect(options.jsx).toEqual({ overrides: ['kbd', 'code'] })
+    expect(options.components).toBe('/routes/components/markdown/mdx-components')
   })
 
   it('extends the built-in MDX route with docs metadata and layout content', async () => {
@@ -62,7 +65,7 @@ describe('createDocsMdxOptions', () => {
     const options = createDocsMdxOptions(projectRoot)
     const extension = await options.extendLoad?.(
       {
-        source: '## Usage\n\nUse Button.',
+        source: '# Button',
         code: 'function MDXContent() {}',
         component: 'MDXContent',
         frontmatter: FRONTMATTER,
@@ -72,6 +75,7 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'components/button/index.tsx',
         sourcePath: 'pages/components/button/index.mdx',
+        moduleId: '/tmp/button.mdx.solid-file-router.tsx',
       },
     )
 
@@ -100,8 +104,8 @@ describe('createDocsMdxOptions', () => {
         { name: 'twitter:description', content: 'Button description.' },
       ],
     })
-    expect(extension?.mdxContent).toContain('<MoraineMdxComponents.Markdown')
-    expect(extension?.mdxContent).toContain('<MDXContent {...props}')
+    expect(extension?.mdxContent).toContain('<components.Markdown')
+    expect(extension?.mdxContent).toContain('<MDXContent {...props} />')
     expect(extension?.mdxContent).toContain('routePath={"/components/button"}')
     expect(extension?.mdxContent).not.toContain('metadata={')
     expect(extension?.mdxContent).not.toContain('frontmatter={')
@@ -113,7 +117,7 @@ describe('createDocsMdxOptions', () => {
     const options = createDocsMdxOptions('/tmp/moraine-project')
     const extension = await options.extendLoad?.(
       {
-        source: '## Anatomy\n\n<Anatomy value={{root: {noDom: true}}} />',
+        source: '## Usage',
         code: 'function MDXContent() {}',
         component: 'MDXContent',
         frontmatter: FRONTMATTER,
@@ -123,6 +127,7 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'components/(general)/button/index.tsx',
         sourcePath: 'pages/components/(general)/button/index.mdx',
+        moduleId: '/tmp/button.mdx.solid-file-router.tsx',
       },
     )
 
@@ -139,7 +144,7 @@ describe('createDocsMdxOptions', () => {
     const options = createDocsMdxOptions('/tmp/moraine-project')
     const extension = await options.extendLoad?.(
       {
-        source: '## Anatomy\n\n<Anatomy value={{root: {noDom: true}}} />',
+        source: '## Usage',
         code: 'function MDXContent() {}',
         component: 'MDXContent',
         frontmatter: FRONTMATTER,
@@ -149,6 +154,7 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'components/(form)/input/index.tsx',
         sourcePath: 'pages/components/(form)/input/index.mdx',
+        moduleId: '/tmp/input.mdx.solid-file-router.tsx',
       },
     )
 
@@ -159,16 +165,17 @@ describe('createDocsMdxOptions', () => {
   })
 
   it('uses ordinary documentation metadata for Getting Started', async () => {
-    const extension = await createDocsMdxOptions('/tmp/moraine-project').extendLoad?.(
+    const options = createDocsMdxOptions('/tmp/moraine-project')
+    const extension = await options.extendLoad?.(
       {
-        source: '## Install',
+        source: '# Getting Started',
         code: 'function MDXContent() {}',
         component: 'MDXContent',
         frontmatter: {
           title: 'Getting Started',
-          description: 'Install Moraine.',
+          description: 'Install and configure Moraine.',
           sidebar: { order: 1 },
-          search: { tags: ['installation'] },
+          search: { tags: ['install'] },
         },
         routeConfig: {},
         data: {},
@@ -176,6 +183,7 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'docs/(overview)/getting-started.tsx',
         sourcePath: 'pages/docs/(overview)/getting-started.mdx',
+        moduleId: '/tmp/start.mdx.solid-file-router.tsx',
       },
     )
 
@@ -191,7 +199,7 @@ describe('createDocsMdxOptions', () => {
 
   it('defers apiDoc highlighting to virtual:api-doc/<key> when lazyApiDoc is enabled', async () => {
     const options = createDocsMdxOptions('/tmp/moraine-project', { lazyApiDoc: true })
-    expect(options.mdastPlugins?.length).toBe(5)
+    expect(options.mdastPlugins?.length).toBe(4)
 
     const extension = await options.extendLoad?.(
       {

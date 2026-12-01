@@ -24,6 +24,7 @@ import {
 import type { OnThisPageEntryLiteral } from './plugins.ts'
 import { createMdxPreviewsPlugin } from './previews.ts'
 import type { DocsRouteMetadata, FrontmatterData } from './types.ts'
+
 function getDocsSourcePath(projectRoot: string, sourcePath: string): string {
   return path.resolve(projectRoot, 'docs', sourcePath)
 }
@@ -36,7 +37,7 @@ function createDocsRouteMetadata(
   routePath: string,
   frontmatter: FrontmatterData,
 ): DocsRouteMetadata {
-  const title = `${frontmatter.title} | Moraine`
+  const title = `${frontmatter.title} | ${DOCS_SITE.siteName}`
   const canonical = new URL(routePath.replace(/^\//, ''), DOCS_SITE.siteUrl).toString()
   return {
     title,
@@ -65,36 +66,11 @@ function createMarkdownContent(
     ...(sourcePath ? [`sourcePath=${serializeJsxExpression(sourcePath)}`] : []),
     ...(upstreamHref ? [`upstreamHref=${serializeJsxExpression(upstreamHref)}`] : []),
   ]
-  return `<MoraineMdxProvider components={MoraineMdxComponents}>
-  <MoraineMdxComponents.Markdown
-    ${attrs.join('\n    ')}
-  >
-    <MDXContent {...props} components={MoraineMdxComponents} />
-  </MoraineMdxComponents.Markdown>
-</MoraineMdxProvider>`
+  return `<components.Markdown\n  ${attrs.join('\n  ')}\n>\n  <MDXContent {...props} />\n</components.Markdown>`
 }
 
 export interface CreateDocsMdxOptionsConfig {
   lazyApiDoc?: boolean
-}
-
-function createDocsMdxProviderPlugin() {
-  return defineMdastPlugin({
-    name: 'moraine-docs-mdx-provider',
-    after(root, ctx) {
-      ctx.prependChild(root, [
-        {
-          type: 'mdxjsEsm' as const,
-          value: "import { MDXProvider as MoraineMdxProvider } from 'solid-file-router/mdx'",
-        },
-        {
-          type: 'mdxjsEsm' as const,
-          value:
-            "import { DOCS_MDX_COMPONENTS as MoraineMdxComponents } from '/routes/components/markdown/mdx-components'",
-        },
-      ])
-    },
-  })
 }
 
 function createDocsApiDocPlugin() {
@@ -173,9 +149,10 @@ export function createDocsMdxOptions(
   }
 
   return {
+    jsx: { overrides: ['kbd', 'code'] },
+    components: '/routes/components/markdown/mdx-components',
     features: DOCS_MDX_FEATURES,
     mdastPlugins: [
-      () => createDocsMdxProviderPlugin(),
       ...(lazyApiDoc ? [() => createDocsApiDocPlugin()] : []),
       () => createMdxPreviewsPlugin(),
       () => createDocsCodeTabsPlugin(),

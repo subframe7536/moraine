@@ -75,3 +75,7 @@ export const DOCS_MDX_COMPONENTS: MDXComponents = {
     )
   },
 }
+
+export function useMDXComponents(components: MDXComponents = {}): MDXComponents {
+  return { ...DOCS_MDX_COMPONENTS, ...components }
+}
