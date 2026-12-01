@@ -65,11 +65,19 @@ export function defineDataAttributes(
   state: DataAttributeInput,
   configurable = false,
 ): void {
-  for (const [key, source] of Object.entries(state)) {
+  for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(state))) {
+    if (!descriptor.enumerable) {
+      continue
+    }
+    const getter = descriptor.get
+    const source = getter ? undefined : (descriptor.value as MaybeAccessor<DataAttributeValue>)
     Object.defineProperty(target, `data-${toKebabCase(key)}`, {
       enumerable: true,
       configurable,
-      get: () => normalizeStyleContractValue(readSource(source)),
+      get: () => {
+        const value = getter ? (getter.call(state) as MaybeAccessor<DataAttributeValue>) : source
+        return normalizeStyleContractValue(readSource(value))
+      },
     })
   }
 }

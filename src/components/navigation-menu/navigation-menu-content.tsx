@@ -1,3 +1,4 @@
+import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
 import {
@@ -205,9 +206,13 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
   // Pin the region: while the shared panel's render prop re-renders, the For's
   // insert is briefly the only subscriber — without a stable read Solid 2
   // disposes the Show's lazy memo and freezes the retained tree's reactivity.
-  createRenderEffect(
-    () => (contentTree as unknown as Accessor<unknown>)(),
-    () => {},
-  )
+  if (!isServer) {
+    createRenderEffect(
+      () =>
+        typeof contentTree === 'function' ? (contentTree as Accessor<unknown>)() : contentTree,
+      () => {},
+      { transparent: true },
+    )
+  }
   return null
 }
