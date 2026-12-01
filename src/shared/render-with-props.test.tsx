@@ -112,4 +112,24 @@ describe('renderWithProps', () => {
     expect(screen.container.querySelector('span')).toBe(initialNode)
     expect(initialNode?.textContent).toBe('1:2')
   })
+
+  it('preserves reactivity for conditional JSX accessors', () => {
+    const [visible, setVisible] = createSignal(false)
+    const screen = render(() => {
+      const slot = (
+        <Show when={visible()}>
+          <span>Empty</span>
+        </Show>
+      )
+      return <div>{renderWithProps(slot, {})}</div>
+    })
+
+    expect(screen.container.textContent).toBe('')
+
+    flush(() => setVisible(true))
+    expect(screen.container.textContent).toBe('Empty')
+
+    flush(() => setVisible(false))
+    expect(screen.container.textContent).toBe('')
+  })
 })
