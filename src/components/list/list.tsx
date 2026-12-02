@@ -12,6 +12,7 @@ import {
 } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createScrollMetrics } from '../../shared/scroll-metrics'
 import type { ValidComponent } from '../../shared/types'
@@ -48,6 +49,7 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
   const local = props as ListProps<TItem, T> & { ref?: unknown }
   const rest = omit(
     props as ListProps<TItem, T> & { ref?: unknown },
+    ...ROOT_STYLE_OMIT_KEYS,
     'as',
     'items',
     'itemRender',
@@ -57,10 +59,6 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
     'onTopReached',
     'onBottomReached',
     'ref',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const {
     slots: { root: rootSlot },

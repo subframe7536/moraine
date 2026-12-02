@@ -4,6 +4,7 @@ import { onSettled, Show, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { createId } from '../../shared/utils'
 import { Icon } from '../icon'
@@ -60,12 +61,9 @@ export function NavigationMenuTrigger<T extends ValidComponent = 'button'>(
   const local = props as NavigationMenuT.TriggerProps<T> & { id?: string }
   const rest = omit(
     props as NavigationMenuT.TriggerProps<T> & { id?: string },
-    'as',
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'id',
     'disabled',
-    'children',
-    'class',
-    'style',
   )
   const {
     slots: { trigger: triggerSlot, triggerIcon: triggerIconSlot },

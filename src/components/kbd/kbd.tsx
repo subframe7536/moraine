@@ -3,6 +3,7 @@ import { Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { defaultKbdMessages } from './kbd.messages'
 import { kbdRecipe } from './kbd.recipe'
@@ -27,14 +28,10 @@ import type { KbdProps } from './kbd.types'
 export function Kbd(props: KbdProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
     'value',
     'symbol',
-    'size',
-    'variant',
-    'class',
-    'style',
-    'classes',
-    'styles',
     'aria-label',
     'translations',
   )

@@ -3,6 +3,7 @@ import { Show, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergePopperElementProps } from '../shared/overlay/popper'
 
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
@@ -35,14 +36,13 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
   const item = useNavigationMenuItemContext()
   const rest = omit(
     props,
+    ...STYLE_OMIT_KEYS,
     'id',
     'active',
     'disabled',
     'closeOnSelect',
     'linkRender',
     'href',
-    'class',
-    'style',
   )
   const {
     slots: { link: linkSlot },

@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createSignal, onSettled, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { createId } from '../../shared/utils'
 
 import { NavigationMenuItemProvider, useNavigationMenuContext } from './navigation-menu-context'
@@ -33,7 +34,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  */
 export function NavigationMenuItem(props: NavigationMenuT.ItemProps): JSX.Element {
   const context = useNavigationMenuContext()
-  const rest = omit(props, 'value', 'disabled', 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'value', 'disabled')
   const {
     slots: { item: itemSlot },
   } = useRecipe(navigationMenuRecipe, props, {

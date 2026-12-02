@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergePopperElementProps } from '../shared/overlay/popper'
 
 import { NavigationMenuContent } from './navigation-menu-content'
@@ -47,10 +48,9 @@ import type { NavigationMenuProps } from './navigation-menu.types'
 export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_CONTENT_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
     'id',
-    'value',
-    'defaultValue',
-    'onValueChange',
     'disabled',
     'orientation',
     'openDelay',
@@ -62,11 +62,6 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
     'overflowPadding',
     'flip',
     'slide',
-    'children',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const {
     slots: { root: rootSlot },

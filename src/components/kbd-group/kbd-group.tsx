@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { Kbd } from '../kbd/kbd'
 import type { KbdT } from '../kbd/kbd.types'
 
@@ -35,17 +36,7 @@ function toItemProps(item: KbdGroupT.Item): KbdT.Props {
  * ```
  */
 export function KbdGroup(props: KbdGroupProps): JSX.Element {
-  const rest = omit(
-    props,
-    'items',
-    'separator',
-    'size',
-    'variant',
-    'classes',
-    'styles',
-    'class',
-    'style',
-  )
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, ...VARIANT_SIZE_OMIT_KEYS, 'items', 'separator')
   const {
     slots: { root: rootSlot, item: itemSlot },
     variants,

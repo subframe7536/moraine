@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { useNavigationMenuContext } from './navigation-menu-context'
 import { navigationMenuRecipe } from './navigation-menu.recipe'
@@ -26,7 +27,7 @@ import type { NavigationMenuT } from './navigation-menu.types'
  */
 export function NavigationMenuList(props: NavigationMenuT.ListProps): JSX.Element {
   const context = useNavigationMenuContext()
-  const rest = omit(props, 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS)
   const {
     slots: { list: listSlot },
   } = useRecipe(navigationMenuRecipe, props, {

@@ -15,6 +15,7 @@ import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import type { KeyBindingOptions } from '../../shared/keyboard'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createTransitionPresence } from '../../shared/transition-presence'
 import { publishElement } from '../../shared/utils'
@@ -61,7 +62,7 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
   if (!item) {
     throw new Error('NavigationMenu.Content must be used within NavigationMenu.Item')
   }
-  const rest = omit(props, 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS)
   const {
     slots: { content: contentSlot },
   } = useRecipe(navigationMenuRecipe, props, {
