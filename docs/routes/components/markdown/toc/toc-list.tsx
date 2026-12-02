@@ -106,9 +106,16 @@ export function TocList(props: TocListProps) {
       if (!id || !element) {
         return
       }
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
       for (const anchor of element.querySelectorAll<HTMLAnchorElement>('a[data-toc-id]')) {
         if (anchor.dataset.tocId === id) {
-          anchor.scrollIntoView({ block: 'nearest' })
+          anchor.scrollIntoView({
+            block: 'nearest',
+            behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          })
           return
         }
       }

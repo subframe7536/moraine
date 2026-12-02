@@ -4,13 +4,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
 
-import { CompactOnThisPage } from './compact-on-this-page'
+import { CompactOnThisPage, OnThisPagePopover } from './compact-on-this-page'
 import { OnThisPage } from './on-this-page'
 import { TocProgressCircle } from './toc-progress-circle'
 
 const originalMatchMedia = window.matchMedia
 const originalResizeObserver = globalThis.ResizeObserver
 const originalScrollIntoView = Element.prototype.scrollIntoView
+const scrollIntoViewMock = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>()
 
 class MockResizeObserver {
   observe = vi.fn<() => void>()
@@ -62,11 +63,12 @@ const sampleEntries: Array<OnThisPageEntry> = [
 
 beforeAll(() => {
   globalThis.ResizeObserver = MockResizeObserver
-  Element.prototype.scrollIntoView = vi.fn<() => void>()
+  Element.prototype.scrollIntoView = scrollIntoViewMock
 })
 
 afterEach(() => {
   window.matchMedia = originalMatchMedia
+  scrollIntoViewMock.mockClear()
 })
 
 afterAll(() => {
@@ -90,25 +92,37 @@ describe('tocProgressCircle', () => {
   })
 })
 
-describe('compactOnThisPage', () => {
-  it('renders a popover on lg-to-xl viewports and switches to collapsible on mobile', async () => {
+describe('compactOnThisPage and OnThisPagePopover', () => {
+  it('renders OnThisPagePopover as a button on lg-to-xl and CompactOnThisPage collapsible on mobile', async () => {
     const mock = createMatchMediaMock(false)
     window.matchMedia = mock.matchMedia
 
     const screen = render(() => (
-      <CompactOnThisPage
-        entries={sampleEntries}
-        activeIds={() => ['usage']}
-        primaryActiveId={() => 'usage'}
-        progress={() => 2 / 3}
-        scrollRoot={() => undefined}
-      />
+      <>
+        <CompactOnThisPage
+          entries={sampleEntries}
+          activeIds={() => ['usage']}
+          primaryActiveId={() => 'usage'}
+          progress={() => 2 / 3}
+          scrollRoot={() => undefined}
+        />
+        <OnThisPagePopover
+          entries={sampleEntries}
+          activeIds={() => ['usage']}
+          primaryActiveId={() => 'usage'}
+          progress={() => 2 / 3}
+          scrollRoot={() => undefined}
+        />
+      </>
     ))
 
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(screen.container.querySelector('[data-slot="popover-trigger"]')).not.toBeNull()
+    const popoverTrigger = screen.container.querySelector('[data-slot="popover-trigger"]')
+    expect(popoverTrigger).not.toBeNull()
+    expect(popoverTrigger?.className).toContain('shadow-none')
+    expect(popoverTrigger?.textContent?.trim()).toBe('Usage')
     expect(screen.container.querySelector('[data-slot="collapsible"]')).toBeNull()
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('67')
 
@@ -122,16 +136,19 @@ describe('compactOnThisPage', () => {
       '[data-slot="collapsible-trigger"]',
     )
     expect(trigger).not.toBeNull()
+    expect(trigger?.textContent?.trim()).toBe('Usage')
     fireEvent.click(trigger!)
 
     await waitFor(() => {
-      expect(screen.getByRole('navigation', { name: 'On This Page' })).toBeTruthy()
+      const nav = screen.getByRole('navigation', { name: 'On This Page' })
+      expect(nav.className).toContain('max-h-[33dvh]')
+      expect(nav.className).toContain('overflow-x-hidden')
     })
   })
 })
 
 describe('onThisPage', () => {
-  it('renders a prefix icon without a progressbar in the sidebar header', () => {
+  it('renders a prefix icon without a progressbar and smoothly scrolls active entries', () => {
     const screen = render(() => (
       <OnThisPage
         entries={sampleEntries}
@@ -143,5 +160,6 @@ describe('onThisPage', () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.container.querySelector('p span[aria-hidden="true"]')).not.toBeNull()
     expect(screen.getByText('On This Page')).toBeTruthy()
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
   })
 })

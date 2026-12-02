@@ -10,7 +10,7 @@ import { DocsApiReference } from './api-reference'
 import { ComponentDocContext } from './component-doc.context'
 import { DocsPageHeader } from './docs-page-header'
 import { DocsPageNavigation } from './navigation'
-import { CompactOnThisPage, OnThisPage } from './toc'
+import { CompactOnThisPage, OnThisPage, OnThisPagePopover } from './toc'
 
 export type ExamplePageApiDoc = ComponentApi
 
@@ -65,6 +65,15 @@ export function Markdown(input: RenderExampleMarkdownPageInput) {
           apiDoc={input.apiDoc}
           sourcePath={input.sourcePath}
           upstreamHref={input.upstreamHref}
+          tocTrigger={
+            <OnThisPagePopover
+              entries={onThisPageEntries()}
+              activeIds={activeIds}
+              primaryActiveId={primaryActiveId}
+              progress={progress}
+              scrollRoot={scrollRoot}
+            />
+          }
         />
 
         <div class="mb-24 mt-8 min-w-0 w-full">
