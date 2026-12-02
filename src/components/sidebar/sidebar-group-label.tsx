@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSidebarStyles } from './sidebar-context'
@@ -26,7 +27,7 @@ import type { SidebarT } from './sidebar.types'
 export function SidebarGroupLabel<T extends ValidComponent = 'div'>(
   props: SidebarT.GroupLabelProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const {
     slots: { groupLabel: groupLabelSlot },
   } = useSidebarStyles('groupLabel', props)

@@ -5,6 +5,7 @@ import { Show, createSignal, omit } from 'solid-js'
 import { useMessages } from '../../provider/locale/locale-context'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import type { KeyEvent } from '../../shared/keyboard'
+import { FOCUS_EVENT_OMIT_KEYS, POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler } from '../../shared/utils'
 import { createSplitterHandle } from '../shared/splitter'
@@ -84,19 +85,16 @@ export function SidebarRail<T extends ValidComponent = 'button'>(
       onFocus?: JSX.EventHandlerUnion<HTMLElement, FocusEvent>
       onBlur?: JSX.EventHandlerUnion<HTMLElement, FocusEvent>
     },
-    'as',
+    ...POLYMORPHIC_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'disabled',
     'aria-label',
-    'class',
-    'style',
     'ref',
     'onClick',
     'onKeyDown',
     'onPointerDown',
     'onMouseEnter',
     'onMouseLeave',
-    'onFocus',
-    'onBlur',
   )
   const messages = useMessages('sidebar', defaultSidebarMessages, () => context.translations?.())
 

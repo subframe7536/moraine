@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { useRegisteredContentId } from '../shared/overlay/content-anatomy'
 
@@ -31,7 +32,7 @@ import type { SheetT } from './sheet.types'
 export function SheetTitle<T extends ValidComponent = 'h2'>(
   props: SheetT.TitleProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style', 'id')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS, 'id')
   const sheet = useSheetContext()
   const content = useSheetContent()
   const id = useRegisteredContentId(() => props.id, content.registerTitle)

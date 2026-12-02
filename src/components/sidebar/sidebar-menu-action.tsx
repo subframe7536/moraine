@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
@@ -36,7 +37,7 @@ export function SidebarMenuAction<T extends ValidComponent = 'div'>(
 ): JSX.Element {
   const context = useSidebarContext()
   const local = props as SidebarT.MenuActionProps
-  const rest = omit(props as SidebarT.MenuActionProps, 'as', 'class', 'style')
+  const rest = omit(props as SidebarT.MenuActionProps, ...POLYMORPHIC_OMIT_KEYS)
   const { slotWith } = useSidebarStyles('menuAction', local)
   const menuActionSlot = slotWith('menuAction', {
     data: { mobile: context.mobile },

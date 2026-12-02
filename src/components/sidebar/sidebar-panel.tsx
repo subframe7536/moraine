@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { Show, createEffect, createSignal, omit } from 'solid-js'
 
 import { useMessages } from '../../provider/locale/locale-context'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { resolvePropsChildren, publishElement } from '../../shared/utils'
 import { Drawer } from '../drawer'
@@ -35,12 +36,9 @@ export function SidebarPanel<T extends ValidComponent = 'aside'>(
   const local = props as SidebarT.PanelProps
   const rest = omit(
     props as SidebarT.PanelProps,
-    'as',
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'aria-label',
-    'children',
-    'class',
     'id',
-    'style',
     'ref',
   )
   // Register the panel id on the client so `Trigger` and `Rail` reference it in `aria-controls`.

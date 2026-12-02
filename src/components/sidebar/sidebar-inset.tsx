@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSidebarStyles } from './sidebar-context'
@@ -28,7 +29,7 @@ import type { SidebarT } from './sidebar.types'
 export function SidebarInset<T extends ValidComponent = 'main'>(
   props: SidebarT.InsetProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const {
     slots: { inset: insetSlot },
   } = useSidebarStyles('inset', props)

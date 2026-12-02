@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { Collapsible } from '../collapsible'
 
@@ -35,7 +36,7 @@ import type { SidebarT } from './sidebar.types'
 export function SidebarMenuSubContent<T extends ValidComponent = 'ul'>(
   props: SidebarT.MenuSubContentProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const {
     slots: { menuSubContent: menuSubContentSlot },
   } = useSidebarStyles('menuSubContent', props)

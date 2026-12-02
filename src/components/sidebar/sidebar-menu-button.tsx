@@ -4,6 +4,7 @@ import { createMemo, merge, Show, omit } from 'solid-js'
 
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { hasContent } from '../../shared/jsx-content'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
@@ -66,16 +67,13 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
   const local = props as SidebarT.MenuButtonProps<T> & { ref?: unknown }
   const rest = omit(
     props as SidebarT.MenuButtonProps<T> & { ref?: unknown },
-    'as',
-    'children',
-    'class',
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'closeOnSelect',
     'disabled',
     'href',
     'active',
     'leading',
     'ref',
-    'style',
     'trailing',
   )
 

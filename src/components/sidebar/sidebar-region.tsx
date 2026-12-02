@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import type { SlotClassValue } from '../../theme/style-types'
 
@@ -28,7 +29,7 @@ export function createRegion<S extends RegionSlot>(
   return function SidebarRegion<T extends ValidComponent = 'div'>(
     props: RegionProps<T>,
   ): JSX.Element {
-    const rest = omit(props, 'as', 'class', 'style')
+    const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
     const {
       slots: { [slot]: regionSlot },
     } = useSidebarStyles(slot, props)

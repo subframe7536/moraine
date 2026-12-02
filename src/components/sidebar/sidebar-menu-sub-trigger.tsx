@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { Collapsible } from '../collapsible'
 import type { IconT } from '../icon'
@@ -38,7 +39,7 @@ export function SidebarMenuSubTrigger<T extends ValidComponent = 'button'>(
   props: SidebarT.MenuSubTriggerProps<T>,
 ): JSX.Element {
   const local = props as SidebarT.MenuSubTriggerProps
-  const rest = omit(props as SidebarT.MenuSubTriggerProps, 'as', 'class', 'style', 'expandIcon')
+  const rest = omit(props as SidebarT.MenuSubTriggerProps, ...POLYMORPHIC_OMIT_KEYS, 'expandIcon')
   const {
     slots: { menuSubTrigger: menuSubTriggerSlot },
   } = useSidebarStyles('menuSubTrigger', local)

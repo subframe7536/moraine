@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { Collapsible } from '../collapsible'
 
 import { useSidebarStyles } from './sidebar-context'
@@ -33,7 +34,7 @@ import type { SidebarT } from './sidebar.types'
  * ```
  */
 export function SidebarMenuSub(props: SidebarT.MenuSubProps): JSX.Element {
-  const rest = omit(props, 'class', 'style', 'id')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'id')
   const {
     slots: { menuSub: menuSubSlot },
   } = useSidebarStyles('menuSub', props)
