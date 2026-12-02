@@ -47,7 +47,7 @@ import type { MultiSelectProps, MultiSelectT } from './multi-select.types'
  *
  * @example
  * ```tsx
- * import { createSignal, For, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, MultiSelect } from 'moraine'
 

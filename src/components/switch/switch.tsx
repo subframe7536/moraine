@@ -31,7 +31,7 @@ import type { SwitchProps } from './switch.types'
  *
  * @example
  * ```tsx
- * import { createSignal, merge, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Switch } from 'moraine'
 

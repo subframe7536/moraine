@@ -27,7 +27,7 @@ import type { InputProps, InputT } from './input.types'
  *
  * @example
  * ```tsx
- * import { createSignal, merge, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, Input } from 'moraine'
 

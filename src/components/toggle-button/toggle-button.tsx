@@ -27,7 +27,7 @@ import type { ToggleButtonProps, ToggleButtonT } from './toggle-button.types'
  *
  * @example
  * ```tsx
- * import { createSignal, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
  * import { ToggleButton } from 'moraine'
  *
  * const [pinned, setPinned] = createSignal(false)

@@ -71,7 +71,7 @@ function AccordionItemPanel(props: {
       aria-labelledby={props.triggerId}
       aria-hidden={props.disclosure.ariaHidden()}
       hidden={props.disclosure.hidden()}
-      {...{ 'prop:inert': props.disclosure.inert() }}
+      inert={props.disclosure.inert()}
       data-slot="accordion-content"
       {...contentSlot}
     >
@@ -88,7 +88,7 @@ function AccordionItemPanel(props: {
  *
  * @example
  * ```tsx
- * import { createSignal, merge, For, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Accordion } from 'moraine'
 

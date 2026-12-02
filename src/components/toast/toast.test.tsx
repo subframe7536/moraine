@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { action, createEffect, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { finishExitMotion } from '../../test-util/overlay-test'
@@ -180,6 +180,7 @@ describe('toast', () => {
       await Promise.resolve()
 
       Toast.show({ title: 'Exit auto anim' })
+      flush()
       const label = screen.getByText('Exit auto anim')
       const item = label.closest('[data-slot="toast-item"]') as HTMLElement
 
@@ -254,6 +255,7 @@ describe('toast', () => {
       await Promise.resolve()
 
       Toast.show({ title: 'Auto fading message' })
+      flush()
       expect(screen.getByText('Auto fading message')).not.toBeNull()
 
       await vi.advanceTimersByTimeAsync(2100)
@@ -272,6 +274,7 @@ describe('toast', () => {
       await Promise.resolve()
 
       Toast.show({ title: 'Expanded auto dismiss' })
+      flush()
       expect(screen.getByText('Expanded auto dismiss')).not.toBeNull()
 
       await vi.advanceTimersByTimeAsync(2100)
@@ -290,6 +293,7 @@ describe('toast', () => {
       await Promise.resolve()
 
       Toast.show({ title: 'Hover pause toast' })
+      flush()
       expect(screen.getByText('Hover pause toast')).not.toBeNull()
 
       const toastEl = document.querySelector('[data-slot="toast-item"]')!
@@ -330,6 +334,7 @@ describe('toast', () => {
       await Promise.resolve()
 
       Toast.show({ title: 'Blur pause toast' })
+      flush()
       expect(screen.getByText('Blur pause toast')).not.toBeNull()
 
       await vi.advanceTimersByTimeAsync(800)
@@ -600,6 +605,7 @@ describe('toast', () => {
         loading: { title: 'Still loading...' },
         success: { title: 'Done!', duration: 2000 },
       })
+      flush()
 
       expect(screen.getByText('Still loading...')).not.toBeNull()
 
@@ -610,6 +616,7 @@ describe('toast', () => {
       resolvePromise!()
       await Promise.resolve()
       await Promise.resolve()
+      flush()
 
       expect(screen.getByText('Done!')).not.toBeNull()
 
@@ -1353,5 +1360,39 @@ describe('toast', () => {
       expect(screen.queryByText('Cleaned Toast')).toBeNull()
     })
     expect(onClose).toHaveBeenCalledWith('api')
+  })
+
+  it('works inside Solid 2 actions and effect callbacks without flush errors', async () => {
+    const [trigger, setTrigger] = createSignal(0)
+    let effectHandle: ToastT.Handle | undefined
+    render(() => {
+      createEffect(trigger, (value) => {
+        if (value === 1) {
+          effectHandle = Toast.show({ title: 'Toast from effect' })
+        } else if (value === 2) {
+          effectHandle?.update({ title: 'Updated toast from effect' })
+          effectHandle?.close()
+        }
+      })
+      return <Toast />
+    })
+
+    const runAction = action(function* () {
+      const handle = Toast.show({ title: 'Toast from action' })
+      handle.update({ title: 'Updated toast from action' })
+      yield Promise.resolve()
+      handle.close()
+    })
+
+    await expect(runAction()).resolves.toBeUndefined()
+    await finishExitMotion()
+
+    flush(() => setTrigger(1))
+    expect(await screen.findByText('Toast from effect')).not.toBeNull()
+    flush(() => setTrigger(2))
+    await finishExitMotion()
+    await waitFor(() => {
+      expect(screen.queryByText('Updated toast from effect')).toBeNull()
+    })
   })
 })

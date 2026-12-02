@@ -19,7 +19,7 @@ Moraine publishes machine-readable documentation alongside the site:
 1. Install `moraine` in a Solid project
 
 ```bash
-npm add moraine solid-js
+npm add moraine solid-js @solidjs/web
 ```
 
 2. Configure UnoCSS or Tailwind CSS. Moraine needs the integration and a scan of its published classes to render styles.

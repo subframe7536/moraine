@@ -30,7 +30,7 @@ function countDecimals(value: number): number {
  *
  * @example
  * ```tsx
- * import { createSignal, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { BoldSlider } from 'moraine'
 

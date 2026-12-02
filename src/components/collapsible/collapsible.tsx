@@ -21,7 +21,7 @@ import type { CollapsibleProps } from './collapsible.types'
  *
  * @example
  * ```tsx
- * import { createSignal, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Collapsible } from 'moraine'
 

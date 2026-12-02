@@ -1,7 +1,7 @@
 import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import type { Component } from 'solid-js'
-import { createRoot, createStore, runWithOwner, flush } from 'solid-js'
+import { createRoot, createStore, runWithOwner, untrack } from 'solid-js'
 
 import type { FeedbackCloseReason } from '../shared/overlay/feedback/feedback.types'
 import { createCloseResult } from '../shared/overlay/feedback/handle'
@@ -41,6 +41,10 @@ export interface ToastRecord {
 }
 
 interface ToastSession {
+  id: ToastT.Id
+  hostId: string | undefined
+  options: ToastT.Options
+  closed: boolean
   handle: ToastT.Handle
   settle: (reason: FeedbackCloseReason) => boolean
   onClose?: (reason: FeedbackCloseReason) => void
@@ -146,9 +150,9 @@ export interface ToastStore {
   abandonHost: (hostId: string | undefined) => void
 }
 
-// Public mutators are called from unowned contexts (timers, promises, event
-// handlers); `add`, `update`, `close`, `remove`, and the handle methods run inside `flush` so
-// their staged writes commit together.
+// `sessions` mirrors staged store writes synchronously so same-tick calls (e.g. `add` followed by
+// `update`/`close` or `preventDuplicate`) stay consistent without forcing `flush()`, which would
+// fail inside Solid 2 `action()` bodies or warn inside `createEffect` callbacks.
 
 export function createToastStore(): ToastStore {
   const registry = createHostRegistry<ToastHost>('Toast')
@@ -158,7 +162,7 @@ export function createToastStore(): ToastStore {
 
   const nextId = (): number => {
     let id = counter
-    while (toasts.some((item) => item.id === id)) {
+    while (sessions.has(id)) {
       id += 1
     }
     counter = id + 1
@@ -169,6 +173,14 @@ export function createToastStore(): ToastStore {
     registry.entries().some((host) => host.id() === hostId)
 
   const update = (id: ToastT.Id, options: ToastT.UpdateOptions): void => {
+    const session = sessions.get(id)
+    if (!session || session.closed) {
+      return
+    }
+    assignDefined(session.options, options)
+    if (options.onClose) {
+      session.onClose = options.onClose
+    }
     setToasts((draft) => {
       const item = draft.find((entry) => entry.id === id)
       if (!item || item.closed) {
@@ -176,10 +188,6 @@ export function createToastStore(): ToastStore {
       }
       assignDefined(item.options, options)
       item.bump = (item.bump ?? 0) + 1
-      const session = sessions.get(id)
-      if (session && options.onClose) {
-        session.onClose = options.onClose
-      }
     })
   }
 
@@ -194,19 +202,20 @@ export function createToastStore(): ToastStore {
   }
 
   const close = (id: ToastT.Id | undefined, reason: FeedbackCloseReason = 'api'): void => {
-    const targets = toasts.filter((item) => id === undefined || item.id === id)
-    for (const item of targets) {
-      const session = sessions.get(item.id)
-      const didSettle = session?.settle(reason) ?? false
+    const matched = id === undefined ? undefined : sessions.get(id)
+    const targets = id === undefined ? Array.from(sessions.values()) : matched ? [matched] : []
+    for (const session of targets) {
+      session.closed = true
+      const didSettle = session.settle(reason)
       if (didSettle) {
-        session?.onClose?.(reason)
+        session.onClose?.(reason)
       }
-      if (!hostMounted(item.hostId)) {
-        remove(item.id)
+      if (!hostMounted(session.hostId)) {
+        remove(session.id)
         continue
       }
       setToasts((draft) => {
-        const match = draft.find((entry) => entry.id === item.id)
+        const match = draft.find((entry) => entry.id === session.id)
         if (match && !match.closed) {
           match.closed = true
         }
@@ -214,15 +223,28 @@ export function createToastStore(): ToastStore {
     }
   }
 
-  const createHandle = (id: ToastT.Id, onClose: ToastT.Options['onClose']): ToastT.Handle => {
+  const createHandle = (
+    id: ToastT.Id,
+    hostId: string | undefined,
+    options: ToastT.Options,
+  ): ToastT.Handle => {
     const result = createCloseResult()
     const handle: ToastT.Handle = {
       id,
-      update: (options) => flush(() => update(id, options)),
-      close: () => flush(() => close(id, 'api')),
+      update: (next) => update(id, next),
+      close: () => close(id, 'api'),
       result: result.result,
     }
-    sessions.set(id, { handle, settle: result.settle, onClose })
+    sessions.delete(id)
+    sessions.set(id, {
+      id,
+      hostId,
+      options: { ...options, id },
+      closed: false,
+      handle,
+      settle: result.settle,
+      onClose: options.onClose,
+    })
     return handle
   }
 
@@ -230,13 +252,13 @@ export function createToastStore(): ToastStore {
     if (registry.entries().some((host) => host.id() === hostId)) {
       return
     }
-    const ids = toasts.filter((item) => item.hostId === hostId).map((item) => item.id)
-    for (const id of ids) {
-      const session = sessions.get(id)
-      if (session?.settle('api')) {
+    const targets = Array.from(sessions.values()).filter((session) => session.hostId === hostId)
+    for (const session of targets) {
+      session.closed = true
+      if (session.settle('api')) {
         session.onClose?.('api')
       }
-      remove(id)
+      remove(session.id)
     }
   }
 
@@ -245,15 +267,13 @@ export function createToastStore(): ToastStore {
     render?: JSX.Element | Component<ToastT.ItemRenderProps>,
   ): ToastT.Handle => {
     const host = registry.require(options.hostId)
-    const hostId = host.id()
-    const defaults = host.defaults
+    const { hostId, defaults } = untrack(() => ({ hostId: host.id(), defaults: host.defaults }))
     const id = options.id !== undefined ? options.id : nextId()
 
     if (options.id !== undefined) {
-      const existing = toasts.find((item) => item.id === id)
       const session = sessions.get(id)
-      if (existing && session) {
-        if (!existing.closed) {
+      if (session) {
+        if (!session.closed) {
           update(id, options)
           return session.handle
         }
@@ -264,21 +284,24 @@ export function createToastStore(): ToastStore {
     const prevent = options.preventDuplicate ?? defaults.preventDuplicate ?? false
     if (prevent && options.id === undefined) {
       const candidate = resolveToastOptions(options, defaults)
-      const front = toasts.find((item) => {
-        if (item.closed || item.hostId !== hostId) {
-          return false
+      let frontSession: ToastSession | undefined
+      for (const session of Array.from(sessions.values()).toReversed()) {
+        if (session.closed || session.hostId !== hostId) {
+          continue
         }
-        const resolved = resolveToastOptions(item.options, defaults)
-        return resolved.placement === candidate.placement && resolved.align === candidate.align
-      })
-      const frontSession = front ? sessions.get(front.id) : undefined
+        const resolved = resolveToastOptions(session.options, defaults)
+        if (resolved.placement === candidate.placement && resolved.align === candidate.align) {
+          frontSession = session
+          break
+        }
+      }
       if (
-        front &&
         frontSession &&
-        isSameToastContent(resolveToastOptions(front.options, defaults), candidate)
+        isSameToastContent(resolveToastOptions(frontSession.options, defaults), candidate)
       ) {
+        const frontId = frontSession.id
         setToasts((draft) => {
-          const item = draft.find((entry) => entry.id === front.id)
+          const item = draft.find((entry) => entry.id === frontId)
           if (item) {
             item.bump = (item.bump ?? 0) + 1
           }
@@ -294,7 +317,7 @@ export function createToastStore(): ToastStore {
       render,
       closed: false,
     }
-    const handle = createHandle(id, options.onClose)
+    const handle = createHandle(id, hostId, options)
     setToasts((draft) => {
       draft.unshift(record)
     })
@@ -306,10 +329,10 @@ export function createToastStore(): ToastStore {
       return toasts
     },
     registry,
-    add: (options, render) => flush(() => add(options, render)),
-    update: (id, options) => flush(() => update(id, options)),
-    close: (id, reason) => flush(() => close(id, reason)),
-    remove: (id) => flush(() => remove(id)),
+    add,
+    update,
+    close,
+    remove,
     abandonHost,
   }
 }

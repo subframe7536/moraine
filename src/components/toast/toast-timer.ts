@@ -98,7 +98,6 @@ export function createToastTimer(options: CreateToastTimerOptions) {
         handleBump()
       }
     },
-    { defer: true },
   )
 
   createEffect(

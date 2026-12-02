@@ -13,6 +13,22 @@ if (typeof globalThis.reportError === 'function') {
 }
 afterEach(() => resetErrorHalt())
 
+if (typeof HTMLElement !== 'undefined' && !('inert' in HTMLElement.prototype)) {
+  Object.defineProperty(HTMLElement.prototype, 'inert', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.hasAttribute('inert')
+    },
+    set(this: HTMLElement, value: boolean) {
+      if (value) {
+        this.setAttribute('inert', '')
+      } else {
+        this.removeAttribute('inert')
+      }
+    },
+  })
+}
+
 if (typeof document !== 'undefined') {
   const style = document.createElement('style')
   style.textContent = `

@@ -97,7 +97,7 @@ function createReleaseDelay(delay: () => number) {
  *
  * @example
  * ```tsx
- * import { For, omit } from 'solid-js'
+ * import { For } from 'solid-js'
 
  * import { ScrollArea } from 'moraine'
 

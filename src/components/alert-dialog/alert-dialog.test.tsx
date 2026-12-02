@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
-import { Show, createRoot, createSignal, flush } from 'solid-js'
+import { Show, action, createEffect, createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
@@ -265,6 +265,7 @@ describe('alertDialog', () => {
       style: { 'max-width': '12rem' },
       maxWidth: 280,
     })
+    flush()
     expect(document.body.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Updated')
     expect(document.body.querySelector('.icon-caution')).toBeNull()
     expect(document.body.querySelector('[data-slot="dialog-content-close"]')).not.toBeNull()
@@ -851,6 +852,37 @@ describe('alertDialog', () => {
     expect(action?.classList.contains('action-extra')).toBe(true)
     expect(document.body.querySelectorAll('[data-slot="alert-dialog-action"]')).toHaveLength(1)
     result.close()
+    await waitForDialogCount(0)
+  })
+
+  it('works inside Solid 2 actions and effect callbacks without flush errors', async () => {
+    const [trigger, setTrigger] = createSignal(0)
+    let effectHandle: AlertDialogT.Handle | undefined
+    render(() => {
+      createEffect(trigger, (value) => {
+        if (value === 1) {
+          effectHandle = AlertDialog.show({ title: 'From effect' })
+        } else if (value === 2) {
+          effectHandle?.update({ title: 'Updated from effect' })
+          effectHandle?.close()
+        }
+      })
+      return <AlertDialog />
+    })
+
+    const runAction = action(function* () {
+      const handle = AlertDialog.confirm({ title: 'From action' })
+      handle.update({ title: 'Updated from action' })
+      yield Promise.resolve()
+      handle.close()
+    })
+
+    await expect(runAction()).resolves.toBeUndefined()
+    await waitForDialogCount(0)
+
+    flush(() => setTrigger(1))
+    await waitForTitle('From effect')
+    flush(() => setTrigger(2))
     await waitForDialogCount(0)
   })
 })

@@ -1,15 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { isServer } from '@solidjs/web'
 import type { Component } from 'solid-js'
-import {
-  For,
-  createEffect,
-  createRoot,
-  createSignal,
-  getOwner,
-  runWithOwner,
-  flush,
-} from 'solid-js'
+import { For, createEffect, createRoot, createSignal, getOwner, runWithOwner } from 'solid-js'
 
 import { inertFeedbackHandle } from '../shared/overlay/feedback/handle'
 import { createHostRegistry } from '../shared/overlay/feedback/host-registry'
@@ -82,11 +74,19 @@ function withType(type: AlertDialogT.Type, options: AlertDialogT.Options): Alert
 export function AlertDialog(props: AlertDialogProps): JSX.Element {
   const owner = getOwner()
   const [dialogs, setDialogs] = createSignal<Array<AlertDialogRecord>>([])
+  const activeRecords = new Set<AlertDialogRecord>()
   const removeDialog = (record: AlertDialogRecord): void => {
+    activeRecords.delete(record)
     setDialogs((current) => current.filter((item) => item !== record))
   }
-  const findOpen = (id: AlertDialogT.Id): AlertDialogRecord | undefined =>
-    dialogs().find((item) => item.id === id && item.open())
+  const findOpen = (id: AlertDialogT.Id): AlertDialogRecord | undefined => {
+    for (const item of activeRecords) {
+      if (item.id === id && item.isOpen()) {
+        return item
+      }
+    }
+    return undefined
+  }
   const controller: AlertDialogController = {
     id: () => props.id,
     defaults: () => ({
@@ -124,8 +124,9 @@ export function AlertDialog(props: AlertDialogProps): JSX.Element {
         removeDialog(created)
         disposeRecord?.()
       }
+      activeRecords.add(created)
       // The caller's owner may already be disposed; write the host-owned list unowned.
-      runWithOwner(null, () => flush(() => setDialogs((current) => [...current, created])))
+      runWithOwner(null, () => setDialogs((current) => [...current, created]))
       return created.handle
     },
     update(id, options) {
@@ -137,8 +138,8 @@ export function AlertDialog(props: AlertDialogProps): JSX.Element {
       return true
     },
     close(id) {
-      for (const item of dialogs()) {
-        if (item.open() && (id === undefined || item.id === id)) {
+      for (const item of Array.from(activeRecords)) {
+        if (item.isOpen() && (id === undefined || item.id === id)) {
           item.handle.close()
         }
       }
@@ -150,7 +151,7 @@ export function AlertDialog(props: AlertDialogProps): JSX.Element {
       const unregister = registry.register(controller)
       return () => {
         unregister()
-        for (const item of dialogs()) {
+        for (const item of Array.from(activeRecords)) {
           item.abandon()
         }
       }

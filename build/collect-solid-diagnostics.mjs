@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 
 // `REACTIVITY_HALTED` is expected in `all`: tests that assert a component throws (Slider bounds,
 // context used outside its provider) halt the reactive system on purpose. Every code below stays at 0.
@@ -22,10 +23,11 @@ const result = spawnSync('pnpm', ['exec', 'vitest', 'run', ...vitestTargets], {
   env: {
     ...process.env,
     SOLID_DIAGNOSTICS: '1',
+    NO_COLOR: '1',
   },
 })
 
-const combinedOutput = `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+const combinedOutput = stripVTControlCharacters(`${result.stdout ?? ''}\n${result.stderr ?? ''}`)
 const counts = Object.fromEntries(TRACKED_CODES.map((code) => [code, 0]))
 const allCounts = {}
 let total = 0

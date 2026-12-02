@@ -54,7 +54,7 @@ interface NormalizedRadioGroupItem {
  *
  * @example
  * ```tsx
- * import { createSignal, merge, For, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, RadioGroup } from 'moraine'
 

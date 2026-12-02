@@ -273,10 +273,7 @@
           "name": "as",
           "optional": true,
           "type": "T",
-          "description": "Element or component to render as. A tag name (`'a'`) renders that element and narrows the\nother props to its attributes; a Solid component receives the props the trigger would put on\nits element, so it should spread them onto its root and forward `ref`. Own styles and state\nattributes are kept.",
-          "examples": [
-            "import { Button } from 'moraine'\n\n<Button as=\"a\" href=\"/docs\" target=\"_blank\">Docs</Button>"
-          ],
+          "description": "Element or component to render as.",
           "default": {
             "kind": "literal",
             "value": "button"

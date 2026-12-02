@@ -29,7 +29,7 @@ import type { SliderProps, SliderT } from './slider.types'
  *
  * @example
  * ```tsx
- * import { createSignal, merge, For, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, Slider } from 'moraine'
 

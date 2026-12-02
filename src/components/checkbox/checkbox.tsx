@@ -30,7 +30,7 @@ import type { CheckboxProps } from './checkbox.types'
  *
  * @example
  * ```tsx
- * import { createSignal, merge, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Checkbox } from 'moraine'
 

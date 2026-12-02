@@ -43,7 +43,7 @@ function calculateNeededRows(el: HTMLTextAreaElement, padding: number, lineHeigh
  *
  * @example
  * ```tsx
- * import { createSignal, merge, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, Textarea } from 'moraine'
 

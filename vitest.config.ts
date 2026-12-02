@@ -45,7 +45,10 @@ export default defineConfig({
     dedupe: ['solid-js'],
     ...(diagnosticsEnabled ? { conditions: ['development', 'browser'] } : {}),
   },
-  plugins: [variantGroupPlugin(), solid({ dev: diagnosticsEnabled, solid: { hydratable: true } })],
+  plugins: [
+    variantGroupPlugin(),
+    solid({ dev: diagnosticsEnabled, refresh: false, solid: { hydratable: true } }),
+  ],
   test: {
     globalSetup: ['./src/test-util/ssr-global-setup.ts'],
     exclude: [...configDefaults.exclude, 'test/acceptance/docs-preview.test.ts'],

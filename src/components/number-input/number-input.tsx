@@ -63,7 +63,7 @@ type NumberInputControlProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
  *
  * @example
  * ```tsx
- * import { createSignal, merge, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, NumberInput } from 'moraine'
 

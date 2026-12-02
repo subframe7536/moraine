@@ -191,6 +191,7 @@ export function TocList(props: TocListProps) {
   createEffect(
     () => [props.entries, list()] as const,
     ([, element]) => {
+      hasInitialScrolled = false
       if (element) {
         measure(element)
       }

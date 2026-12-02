@@ -70,10 +70,12 @@ describe('collapsible SSR Hydration', () => {
     expect(contentMounts).toBe(0)
     const stableWrapper = container.querySelector('[data-slot="collapsible-content-wrapper"]')!
     expect(stableWrapper).not.toBeNull()
+    expect(stableWrapper.hasAttribute('inert')).toBe(true)
 
     fireEvent.click(trigger)
     const wrapper = container.querySelector('[data-slot="collapsible-content-wrapper"]')!
     expect(contentMounts).toBe(1)
+    expect(wrapper.hasAttribute('inert')).toBe(false)
     expect(trigger.getAttribute('aria-controls')).toBe(wrapper.id)
     expect(wrapper.getAttribute('aria-labelledby')).toBe(trigger.id)
 

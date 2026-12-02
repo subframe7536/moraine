@@ -95,7 +95,7 @@ function normalizeCheckboxGroupItem(
  *
  * @example
  * ```tsx
- * import { createSignal, merge, For, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { CheckboxGroup } from 'moraine'
 

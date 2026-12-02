@@ -251,9 +251,12 @@ export function OnThisPagePopover(props: Partial<CompactOnThisPageProps>) {
 
   const current = createMemo(() => entries().find((entry) => entry.id === primaryActiveId()))
 
-  createEffect(isMobile, () => {
-    setOpen(false)
-  })
+  createEffect(
+    () => [isMobile(), docsToc?.toc()] as const,
+    () => {
+      setOpen(false)
+    },
+  )
 
   const handleItemClick = createTocItemClickHandler(scrollRoot, () => setOpen(false))
 

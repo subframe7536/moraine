@@ -41,7 +41,7 @@ export interface ListSortableOptions<TItem> extends Omit<SortableOptions, 'canDr
    * ```tsx
    * import { List } from 'moraine'
    * import { createListSortable } from 'moraine/dnd'
-   * import { createSignal, merge } from 'solid-js'
+   * import { createSignal } from 'solid-js'
    *
    * const [tasks, setTasks] = createSignal([{ label: 'Write' }, { label: 'Review' }])
    * const sortable = createListSortable({ items: tasks, onReorder: (event) => setTasks(event.items) })

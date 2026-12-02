@@ -40,7 +40,7 @@ import type { ComboboxProps, ComboboxT } from './combobox.types'
  *
  * @example
  * ```tsx
- * import { createSignal, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Combobox, Field } from 'moraine'
 

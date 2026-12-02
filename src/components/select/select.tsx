@@ -33,7 +33,7 @@ import type { SelectProps, SelectT } from './select.types'
  *
  * @example
  * ```tsx
- * import { createSignal, omit } from 'solid-js'
+ * import { createSignal } from 'solid-js'
 
  * import { Field, Select } from 'moraine'
 
