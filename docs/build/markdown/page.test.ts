@@ -75,7 +75,6 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'components/button/index.tsx',
         sourcePath: 'pages/components/button/index.mdx',
-        moduleId: '/tmp/button.mdx.solid-file-router.tsx',
       },
     )
 
@@ -127,7 +126,6 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'components/(general)/button/index.tsx',
         sourcePath: 'pages/components/(general)/button/index.mdx',
-        moduleId: '/tmp/button.mdx.solid-file-router.tsx',
       },
     )
 
@@ -154,7 +152,6 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'components/(form)/input/index.tsx',
         sourcePath: 'pages/components/(form)/input/index.mdx',
-        moduleId: '/tmp/input.mdx.solid-file-router.tsx',
       },
     )
 
@@ -183,7 +180,6 @@ describe('createDocsMdxOptions', () => {
       {
         path: 'docs/(overview)/getting-started.tsx',
         sourcePath: 'pages/docs/(overview)/getting-started.mdx',
-        moduleId: '/tmp/start.mdx.solid-file-router.tsx',
       },
     )
 
