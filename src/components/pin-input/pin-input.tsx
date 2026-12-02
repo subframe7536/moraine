@@ -17,6 +17,13 @@ import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import type { KeyEvent } from '../../shared/keyboard'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, isAndroidUserAgent } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { useFormReset } from '../shared/form/use-form-reset'
@@ -61,8 +68,12 @@ function hasBoundaryModifier(event: KeyEvent<HTMLInputElement>): boolean {
 export function PinInput(props: PinInputProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'id',
-    'name',
     'form',
     'length',
     'validationType',
@@ -71,32 +82,18 @@ export function PinInput(props: PinInputProps): JSX.Element {
     'placeholder',
     'groupSize',
     'separator',
-    'value',
-    'defaultValue',
-    'onValueChange',
     'onComplete',
     'onValueInvalid',
     'autoSubmit',
     'inputMode',
     'normalizeValue',
-    'onFocus',
-    'onBlur',
     'onFocusIn',
     'onFocusOut',
     'autoFocus',
     'autoFocusDelay',
-    'disabled',
-    'required',
-    'readOnly',
     'translations',
-    'size',
-    'variant',
     'ref',
     'inputsRef',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
 
   const length = () => Math.max(1, props.length ?? 5)

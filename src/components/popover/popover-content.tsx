@@ -4,6 +4,7 @@ import { Show, merge, onSettled, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { resolvePropsChildren } from '../../shared/utils'
 import { getFocusableElements } from '../shared/overlay/focus'
 import { parseFloatingPlacement } from '../shared/overlay/placement'
@@ -29,7 +30,7 @@ import type { PopoverT } from './popover.types'
  * ```
  */
 export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
-  const rest = omit(props, 'children', 'class', 'style')
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS)
   let hasPreventedPointerAttempt = false
   let resetTimeout: ReturnType<typeof setTimeout> | undefined
   onSettled(() => () => clearTimeout(resetTimeout))

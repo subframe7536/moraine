@@ -5,6 +5,7 @@ import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { formatLocaleNumber } from '../../provider/locale/number'
 import { hasContent } from '../../shared/jsx-content'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { defaultProgressMessages } from './progress.messages'
 import { progressRecipe } from './progress.recipe'
@@ -39,6 +40,7 @@ function clamp(value: number, min: number, max: number): number {
 export function Progress(props: ProgressProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
     'value',
     'max',
     'label',
@@ -48,10 +50,6 @@ export function Progress(props: ProgressProps): JSX.Element {
     'orientation',
     'animation',
     'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const messages = useMessages('progress', defaultProgressMessages, () => props.translations)
   const { locale } = useLocale()
