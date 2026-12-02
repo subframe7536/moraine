@@ -92,15 +92,16 @@ export namespace PinInputT {
 
     /**
      * Group inputs by inserting a separator between groups: a number for groups of that size
-     * (`3` gives `[X][X][X] • [X][X][X]`), or an array of consecutive group sizes (`[3, 1, 3]`
-     * gives `[X][X][X] • [X] • [X][X][X]`). Sizes that do not fit inside `length` add no
+     * (`3` gives `[X][X][X] - [X][X][X]`), or an array of consecutive group sizes (`[3, 1, 3]`
+     * gives `[X][X][X] - [X] - [X][X][X]`). Sizes that do not fit inside `length` add no
      * separator.
      */
     groupSize?: number | ReadonlyArray<number>
 
     /**
-     * Text or component rendered between groups, replacing the default `•`. The component
-     * receives the `index` of the input it follows and only appears when `groupSize` creates groups.
+     * Text or component rendered between groups. The component receives the `index` of
+     * the input it follows and only appears when `groupSize` creates groups.
+     * @default '-'
      * @example
      * ```tsx
      * import { PinInput } from 'moraine'

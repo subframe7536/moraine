@@ -10,7 +10,7 @@ import { createForm } from '../form'
 
 import { NumberInput } from './number-input'
 import type { NumberInputT } from './number-input.types'
-describe('numberInput', () => {
+describe('number-input', () => {
   it('forwards root ref and inner inputRef', () => {
     let rootEl: HTMLDivElement | undefined
     let inputEl: HTMLInputElement | undefined

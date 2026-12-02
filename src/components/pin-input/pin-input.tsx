@@ -722,7 +722,7 @@ export function PinInput(props: PinInputProps): JSX.Element {
                     >
                       <Show
                         when={typeof separator() === 'function' && separator()}
-                        fallback={(separator() as JSX.Element) ?? '•'}
+                        fallback={(separator() as JSX.Element) ?? '-'}
                         keyed
                       >
                         {(Separator) => <Separator index={idx} />}
