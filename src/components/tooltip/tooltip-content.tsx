@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { resolvePropsChildren } from '../../shared/utils'
 import { KbdGroup } from '../kbd-group'
 import { parseFloatingPlacement } from '../shared/overlay/placement'
@@ -32,7 +33,7 @@ import type { TooltipT } from './tooltip.types'
  * ```
  */
 export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
-  const rest = omit(props, 'kbds', 'children', 'class', 'style')
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'kbds')
 
   const behavior = useTooltipContext()
   const contentEvents: JSX.HTMLAttributes<HTMLDivElement> = {

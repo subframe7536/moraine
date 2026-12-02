@@ -3,6 +3,10 @@ import { createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
+import {
+  POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+  VARIANT_SIZE_TONE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
@@ -52,21 +56,14 @@ export function ToggleButton<T extends ValidComponent = 'button'>(
       ref?: unknown
       onClick?: JSX.EventHandlerUnion<HTMLElement, MouseEvent>
     },
-    'as',
+    ...POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+    ...VARIANT_SIZE_TONE_OMIT_KEYS,
     'pressed',
     'defaultPressed',
     'onPressedChange',
-    'variant',
     'activeVariant',
-    'tone',
     'activeTone',
-    'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onClick',
-    'children',
   )
   const { variants, overrides } = useRecipe(toggleButtonRecipe, local, {
     context: () =>

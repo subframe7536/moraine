@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { Icon } from '../icon'
 
 import { requireTreeItemContext, useTreeContext } from './tree-context'
@@ -30,7 +31,7 @@ import type { TreeT } from './tree.types'
  * ```
  */
 export function TreeItemIcon(props: TreeT.ItemIconProps): JSX.Element {
-  const rest = omit(props, 'icon', 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'icon')
   const itemContext = requireTreeItemContext()
   const context = useTreeContext()
   const {

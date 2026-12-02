@@ -6,6 +6,7 @@ import { createEffect, createMemo, createSignal, For, omit, createStore } from '
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { attachEventListener, attachEventListenerMap } from '../../shared/event-listener'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { inertFeedbackHandle } from '../shared/overlay/feedback/handle'
 
 import { ToastList } from './toast-list'
@@ -36,12 +37,12 @@ function withType(type: ToastT.Variants['type'], options: ToastT.Options): Toast
 function ToastRoot(props: ToastProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
     'id',
     'placement',
     'align',
-    'size',
     'type',
-    'variant',
     'itemRender',
     'maxVisible',
     'duration',
@@ -51,10 +52,6 @@ function ToastRoot(props: ToastProps): JSX.Element {
     'preventDuplicate',
     'gap',
     'aria-label',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'translations',
   )
   const messages = useMessages('toast', defaultToastMessages, () => props.translations)

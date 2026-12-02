@@ -4,6 +4,7 @@ import { Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { resolvePropsChildren } from '../../shared/utils'
 
@@ -34,7 +35,7 @@ export function TreeItemLabel<T extends ValidComponent = 'span'>(
   props: TreeT.ItemLabelProps<T>,
 ): JSX.Element {
   const local = props as TreeT.ItemLabelProps
-  const rest = omit(props as TreeT.ItemLabelProps, 'as', 'children', 'class', 'style')
+  const rest = omit(props as TreeT.ItemLabelProps, ...POLYMORPHIC_CONTENT_OMIT_KEYS)
   const itemContext = requireTreeItemContext()
   const context = useTreeContext()
   const {

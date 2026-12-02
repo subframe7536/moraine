@@ -4,6 +4,7 @@ import { Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
@@ -41,11 +42,8 @@ export function TreeItemTrigger<T extends ValidComponent = 'span'>(
   const local = props as TreeT.ItemTriggerProps
   const rest = omit(
     props as TreeT.ItemTriggerProps,
-    'as',
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'icon',
-    'children',
-    'class',
-    'style',
     'onClick',
   )
   const context = useTreeContext()

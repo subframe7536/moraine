@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { useTreeContext } from './tree-context'
 import { treeRecipe } from './tree.recipe'
@@ -31,7 +32,7 @@ import type { TreeT } from './tree.types'
  * ```
  */
 export function TreeItemAction(props: TreeT.ItemActionProps): JSX.Element {
-  const rest = omit(props, 'children', 'class', 'style')
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS)
   const context = useTreeContext()
   const {
     slots: { action: actionSlot },
