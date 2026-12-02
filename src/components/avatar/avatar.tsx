@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, onSettled, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { Icon } from '../icon'
 
 import { AVATAR_BADGE_ICON_CLASS, avatarRecipe } from './avatar.recipe'
@@ -48,6 +49,7 @@ function resolveFallbackText(text: string | undefined, alt: string | undefined):
 export function Avatar(props: AvatarProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
     'src',
     'alt',
     'badge',
@@ -55,10 +57,6 @@ export function Avatar(props: AvatarProps): JSX.Element {
     'text',
     'icon',
     'onStatusChange',
-    'class',
-    'style',
-    'classes',
-    'styles',
     'size',
   )
   const {

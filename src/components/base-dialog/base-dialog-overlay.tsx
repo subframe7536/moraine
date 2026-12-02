@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { useBaseDialogContext } from './base-dialog-context'
 import { baseDialogRecipe } from './base-dialog.recipe'
@@ -26,7 +27,7 @@ import type { BaseDialogT } from './base-dialog.types'
  * ```
  */
 export function BaseDialogOverlay(props: BaseDialogT.OverlayProps): JSX.Element {
-  const rest = omit(props, 'class', 'style', 'ref', 'children', 'scrollable')
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'ref', 'scrollable')
 
   const context = useBaseDialogContext()
   const {

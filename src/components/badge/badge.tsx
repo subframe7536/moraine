@@ -4,6 +4,10 @@ import { Show, createMemo, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
+import {
+  POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+  VARIANT_SIZE_TONE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
@@ -28,17 +32,10 @@ import type { BadgeProps } from './badge.types'
 export function Badge<T extends ValidComponent = 'span'>(props: BadgeProps<T>): JSX.Element {
   const rest = omit(
     props,
-    'as',
-    'size',
-    'variant',
-    'tone',
-    'classes',
-    'styles',
-    'class',
-    'style',
+    ...POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+    ...VARIANT_SIZE_TONE_OMIT_KEYS,
     'leading',
     'trailing',
-    'children',
   )
   const leading = createMemo(() => props.leading)
   const trailing = createMemo(() => props.trailing)

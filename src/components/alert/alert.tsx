@@ -7,6 +7,7 @@ import { useMessages } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { hasContent } from '../../shared/jsx-content'
+import { POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { createTransitionPresence } from '../../shared/transition-presence'
 import type { ValidComponent } from '../../shared/types'
 import { Icon } from '../icon'
@@ -45,7 +46,7 @@ export function Alert<T extends ValidComponent = 'div'>(props: AlertT.Props<T>):
   const local = props as AlertT.Props<T> & { ref?: unknown }
   const rest = omit(
     props as AlertT.Props<T> & { ref?: unknown },
-    'as',
+    ...POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
     'title',
     'description',
     'actions',
@@ -59,11 +60,6 @@ export function Alert<T extends ValidComponent = 'div'>(props: AlertT.Props<T>):
     'onExitComplete',
     'tone',
     'variant',
-    'classes',
-    'styles',
-    'class',
-    'style',
-    'children',
     'ref',
     'translations',
   )

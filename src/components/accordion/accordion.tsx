@@ -8,6 +8,7 @@ import { createControllableValue } from '../../shared/controllable-value'
 import type { DisclosureState } from '../../shared/disclosure-state'
 import { createDisclosureState } from '../../shared/disclosure-state'
 import { createKeyDownHandler, createKeyUpHandler } from '../../shared/keyboard'
+import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createId, mergeDefinedProps } from '../../shared/utils'
 import { Icon } from '../icon'
@@ -107,23 +108,18 @@ function AccordionItemPanel(props: {
 export function Accordion(props: AccordionProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
     'id',
-    'value',
-    'defaultValue',
     'multiple',
     'collapsible',
     'loop',
-    'onValueChange',
     'items',
     'disabled',
     'transition',
     'forceMount',
     'expandIcon',
     'headingLevel',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
   )
   const {

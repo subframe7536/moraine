@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { resolvePropsChildren } from '../../shared/utils'
@@ -39,11 +40,8 @@ export function BaseDialogContent<T extends ValidComponent = 'div'>(
   const local = props as BaseDialogT.ContentProps<T> & { ref?: unknown }
   const rest = omit(
     props as BaseDialogT.ContentProps<T> & { ref?: unknown },
-    'as',
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'ref',
-    'children',
-    'class',
-    'style',
   )
   const context = useBaseDialogContext()
   const binding = createBaseDialogContentBinding(context, {

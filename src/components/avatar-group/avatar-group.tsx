@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { Avatar } from '../avatar/avatar'
 
 import { avatarGroupRecipe } from './avatar-group.recipe'
@@ -28,7 +29,7 @@ import type { AvatarGroupProps } from './avatar-group.types'
  * ```
  */
 export function AvatarGroup(props: AvatarGroupProps): JSX.Element {
-  const rest = omit(props, 'items', 'maxVisible', 'size', 'classes', 'styles', 'class', 'style')
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, 'items', 'maxVisible', 'size')
   const {
     slots: { root: rootSlot, item: itemSlot, count: countSlot },
     variants,
