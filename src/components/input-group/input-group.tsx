@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_CONTENT_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
 import { useFieldContext } from '../field/field-context'
@@ -36,14 +37,9 @@ import type { InputGroupProps } from './input-group.types'
 export function InputGroup(props: InputGroupProps): JSX.Element {
   const rest = omit(
     props,
-    'children',
-    'size',
-    'variant',
+    ...ROOT_CONTENT_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
     'orientation',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onPointerDown',
   )
   const field = useFieldContext()

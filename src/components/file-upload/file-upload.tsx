@@ -5,6 +5,13 @@ import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
@@ -55,19 +62,16 @@ export function FileUpload<TMultiple extends boolean = false>(
 ): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'id',
-    'name',
     'form',
-    'value',
-    'defaultValue',
-    'required',
-    'disabled',
-    'readOnly',
     'inputRef',
     'onClick',
     'onKeyDown',
-    'onFocus',
-    'onBlur',
     'onDragOver',
     'onDragLeave',
     'onDrop',
@@ -82,15 +86,8 @@ export function FileUpload<TMultiple extends boolean = false>(
     'maxFiles',
     'minSize',
     'maxSize',
-    'onValueChange',
     'onValueInvalid',
     'itemRender',
-    'size',
-    'variant',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
     'translations',
   )

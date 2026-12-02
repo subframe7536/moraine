@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useInputGroupContext } from './input-group-context'
@@ -12,7 +13,7 @@ export function createInputGroupPart(part: 'leading' | 'trailing') {
   return function InputGroupPart<T extends ValidComponent = 'div'>(
     props: InputGroupT.LeadingProps<T> | InputGroupT.TrailingProps<T>,
   ): JSX.Element {
-    const rest = omit(props, 'as', 'compact', 'class', 'style')
+    const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS, 'compact')
     const group = useInputGroupContext()
     if (!group.grouped) {
       const name = part === 'leading' ? 'Leading' : 'Trailing'

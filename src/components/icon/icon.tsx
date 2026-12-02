@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, createMemo, dynamicComponent, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { iconRecipe } from './icon.recipe'
 import type { IconProps } from './icon.types'
@@ -24,7 +25,7 @@ import type { IconProps } from './icon.types'
  * ```
  */
 export function Icon(props: IconProps): JSX.Element {
-  const rest = omit(props, 'name', 'class', 'style', 'classes', 'styles', 'aria-hidden', 'role')
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, 'name', 'aria-hidden', 'role')
   const name = createMemo(() => props.name)
   const isString = createMemo(() => typeof name() === 'string')
 

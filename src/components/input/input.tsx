@@ -3,6 +3,13 @@ import { onSettled, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import type { InputModifiers } from '../../shared/input-modifiers'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFormField, useFieldContext } from '../field/field-context'
 import { useInputGroupContext } from '../input-group/input-group-context'
@@ -37,32 +44,22 @@ export function Input<TModifiers extends InputModifiers | undefined = InputModif
 ): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'ref',
     'id',
-    'name',
-    'value',
-    'defaultValue',
-    'required',
-    'readOnly',
-    'disabled',
-    'size',
     'type',
     'autoComplete',
     'autoFocus',
     'autoFocusDelay',
     'modifiers',
-    'onValueChange',
     'onChange',
     'onInput',
-    'onBlur',
-    'onFocus',
     'onCompositionStart',
     'onCompositionEnd',
-    'variant',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const themeField = useFieldContext()
   const group = useInputGroupContext()

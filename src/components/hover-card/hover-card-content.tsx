@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createMemo, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { resolvePropsChildren } from '../../shared/utils'
 import { parseFloatingPlacement } from '../shared/overlay/placement'
@@ -33,7 +34,7 @@ import type { HoverCardT } from './hover-card.types'
  * ```
  */
 export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
-  const rest = omit(props, 'children', 'class', 'style')
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS)
 
   const behavior = useHoverCardContext()
   if (!behavior) {

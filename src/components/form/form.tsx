@@ -9,6 +9,7 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler } from '../../shared/utils'
 import type { FieldProps } from '../field'
@@ -36,10 +37,7 @@ function hasErrorMessage(error: unknown): boolean {
 function FormRoot<TSchema extends Schema>(props: InternalFormProps<TSchema>): JSX.Element {
   const formProps = omit(
     props,
-    'class',
-    'style',
-    'classes',
-    'styles',
+    ...ROOT_STYLE_OMIT_KEYS,
     'of',
     'onSubmit',
     'onReset',
