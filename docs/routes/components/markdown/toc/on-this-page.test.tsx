@@ -153,19 +153,22 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
       expect(trigger?.getAttribute('aria-expanded')).toBe('true')
     })
 
-    // Active section stays frozen while expanded so layout shifts do not cause jitter.
+    // Active section stays frozen during the expand transition, then resumes live tracking while open.
     flush(() => setActiveIds(['api']))
     expect(trigger?.textContent).toContain('Usage')
+    await waitFor(() => {
+      expect(trigger?.textContent).toContain('API')
+      expect(trigger?.getAttribute('aria-expanded')).toBe('true')
+    })
 
     // Clicking inside the collapsible content keeps it open.
     fireEvent.click(screen.getByRole('navigation', { name: 'On This Page' }))
     expect(trigger?.getAttribute('aria-expanded')).toBe('true')
 
-    // Clicking outside closes the collapsible content and resumes live active tracking.
+    // Clicking outside closes the collapsible content.
     fireEvent.click(screen.getByTestId('outside'))
     await waitFor(() => {
       expect(trigger?.getAttribute('aria-expanded')).toBe('false')
-      expect(trigger?.textContent).toContain('API')
     })
 
     // Re-open and verify Escape closes it too.

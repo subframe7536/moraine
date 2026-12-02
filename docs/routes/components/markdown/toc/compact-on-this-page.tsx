@@ -1,5 +1,5 @@
 import type { Accessor } from 'solid-js'
-import { Show, createEffect, createMemo, createSignal } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
 import { Button, Collapsible, Icon, Popover, cn } from '../../../../../src'
 import { createEventListener, createMediaQuery } from '../../../../../src/utils'
@@ -11,6 +11,8 @@ import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
 import { useDocsToc } from './docs-toc.context'
 import { EntryLabel, TocList } from './toc-list'
 import { TocProgressCircle } from './toc-progress-circle'
+
+const TOC_EXPAND_SETTLE_MS = 280
 
 export interface CompactOnThisPageProps {
   pageTitle?: string
@@ -80,18 +82,31 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
   const [frozenPrimaryActiveId, setFrozenPrimaryActiveId] = createSignal<string>()
   const [frozenProgress, setFrozenProgress] = createSignal<number>()
   let containerRef: HTMLDivElement | undefined
+  let unfreezeTimer: ReturnType<typeof setTimeout> | undefined
+
+  const clearFrozen = () => {
+    if (unfreezeTimer !== undefined) {
+      clearTimeout(unfreezeTimer)
+      unfreezeTimer = undefined
+    }
+    setFrozenActiveIds(undefined)
+    setFrozenPrimaryActiveId(undefined)
+    setFrozenProgress(undefined)
+  }
+
+  onCleanup(clearFrozen)
 
   const setOpenState = (nextOpen: boolean) => {
     if (nextOpen && !open()) {
-      // Freeze active tracking while expanded in-flow so pushing headings downward does not
-      // trigger mid-animation active-section changes or TOC scroll jitter.
+      // Freeze active tracking only during the expand height transition so pushing headings
+      // downward does not cause mid-animation jitter, then resume live scroll tracking.
+      clearFrozen()
       setFrozenActiveIds(props.activeIds())
       setFrozenPrimaryActiveId(props.primaryActiveId())
       setFrozenProgress(props.progress())
+      unfreezeTimer = setTimeout(clearFrozen, TOC_EXPAND_SETTLE_MS)
     } else if (!nextOpen) {
-      setFrozenActiveIds(undefined)
-      setFrozenPrimaryActiveId(undefined)
-      setFrozenProgress(undefined)
+      clearFrozen()
     }
     setOpen(nextOpen)
   }
