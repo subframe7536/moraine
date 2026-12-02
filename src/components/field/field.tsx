@@ -4,6 +4,7 @@ import { createMemo, createSignal, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
+import { FORM_CONTROL_OMIT_KEYS, POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { createId } from '../../shared/utils'
 
@@ -32,26 +33,18 @@ export function Field<T extends ValidComponent = 'div'>(
 ): JSX.Element {
   const rest = omit(
     props,
+    ...POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
     'binding',
-    'as',
     'id',
-    'name',
     'label',
     'hiddenLabel',
     'description',
     'help',
     'error',
     'hint',
-    'required',
-    'disabled',
-    'readOnly',
-    'children',
     'orientation',
     'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const isRequired = () => Boolean(props.required)
   const rawLabel = createMemo(() => props.label)

@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergeDefinedProps } from '../../shared/utils'
 import { OverlayMenu } from '../shared/overlay/menu'
 
@@ -34,14 +35,13 @@ import type { DropdownMenuT } from './dropdown-menu.types'
 export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Element {
   const rest = omit(
     props,
+    ...STYLE_OMIT_KEYS,
     'items',
     'itemRender',
     'headerRender',
     'footerRender',
     'checkedIcon',
     'expandIcon',
-    'class',
-    'style',
   )
   const context = useDropdownMenuContext()
 

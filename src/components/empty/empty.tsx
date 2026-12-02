@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { EmptyActions } from './empty-actions'
@@ -35,7 +36,7 @@ import type { EmptyT } from './empty.types'
  * ```
  */
 export function Empty<T extends ValidComponent = 'div'>(props: EmptyT.Props<T>): JSX.Element {
-  const rest = omit(props, 'as', 'size', 'classes', 'styles', 'class', 'style')
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, 'as', 'size')
   const {
     slots: { root: rootSlot },
     variants,

@@ -5,6 +5,7 @@ import { merge, onSettled, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
 import { callHandler, mergeDefinedProps } from '../../shared/utils'
@@ -32,7 +33,12 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
   props: DropdownMenuT.TriggerProps<T>,
 ): JSX.Element {
   const local = props as DropdownMenuT.TriggerProps
-  const rest = omit(props as DropdownMenuT.TriggerProps, 'as', 'class', 'style', 'disabled', 'ref')
+  const rest = omit(
+    props as DropdownMenuT.TriggerProps,
+    ...POLYMORPHIC_OMIT_KEYS,
+    'disabled',
+    'ref',
+  )
   const context = useDropdownMenuContext()
 
   const {

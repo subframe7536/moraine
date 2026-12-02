@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { BaseDialog } from '../base-dialog/base-dialog'
 
@@ -27,7 +28,7 @@ export function DrawerTrigger<T extends ValidComponent = 'button'>(
 ): JSX.Element {
   const drawer = useDrawerContext()
   const local = props as DrawerT.TriggerProps
-  const rest = omit(props as DrawerT.TriggerProps, 'class', 'style')
+  const rest = omit(props as DrawerT.TriggerProps, ...STYLE_OMIT_KEYS)
   const {
     slots: { trigger: triggerSlot },
   } = useRecipe(drawerRecipe, local, {

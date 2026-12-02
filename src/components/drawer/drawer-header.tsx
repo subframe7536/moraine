@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDrawerContent, useDrawerContext } from './drawer-context'
@@ -12,7 +13,7 @@ function createDrawerHeader(headerKind: 'explicit' | 'shorthand') {
   return function DrawerHeader<T extends ValidComponent = 'div'>(
     props: DrawerT.HeaderProps<T>,
   ): JSX.Element {
-    const rest = omit(props, 'as', 'class', 'style')
+    const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
     const drawer = useDrawerContext()
     const content = useDrawerContent()
     onSettled(() => content.registerHeader(headerKind))

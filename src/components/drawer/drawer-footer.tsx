@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDrawerContent, useDrawerContext } from './drawer-context'
@@ -31,7 +32,7 @@ import type { DrawerT } from './drawer.types'
 export function DrawerFooter<T extends ValidComponent = 'div'>(
   props: DrawerT.FooterProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const drawer = useDrawerContext()
   const content = useDrawerContent()
   onSettled(() => content.registerFooter())
