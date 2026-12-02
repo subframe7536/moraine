@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { publishElement } from '../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
@@ -32,7 +33,7 @@ import type { BaseSelectT } from './base-select.types'
  */
 export function BaseSelectControl(props: BaseSelectT.ControlProps): JSX.Element {
   const state = useSelectContext()
-  const rest = omit(props, 'class', 'style', 'ref')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'ref')
   const {
     slots: { control: controlSlot },
   } = useRecipe(baseSelectRecipe, props, {

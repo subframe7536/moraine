@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { createId } from '../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
@@ -33,7 +34,7 @@ export function BaseSelectGroupLabel(props: BaseSelectT.GroupLabelProps): JSX.El
   const state = useSelectContext()
   const group = useGroupContext()
   const id = createId(() => props.id as string | undefined, 'select-group-label')
-  const rest = omit(props, 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS)
   const {
     slots: { groupLabel: groupLabelSlot },
   } = useRecipe(baseSelectRecipe, props, {

@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, onFlush, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { sameValue } from '../shared/form/select/collection'
 import { scrollIntoViewWithin } from '../shared/overlay/scroll-into-view'
 
@@ -29,7 +30,7 @@ import type { BaseSelectT } from './base-select.types'
  */
 export function BaseSelectListbox(props: BaseSelectT.ListboxProps): JSX.Element {
   const state = useSelectContext()
-  const rest = omit(props, 'class', 'style', 'ref')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'ref')
   const {
     slots: { listbox: listboxSlot },
   } = useRecipe(baseSelectRecipe, props, {

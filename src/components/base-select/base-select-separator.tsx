@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'
@@ -33,7 +34,7 @@ import type { BaseSelectT } from './base-select.types'
  */
 export function BaseSelectSeparator(props: BaseSelectT.SeparatorProps): JSX.Element {
   const state = useSelectContext()
-  const rest = omit(props, 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS)
   const {
     slots: { separator: separatorSlot },
   } = useRecipe(baseSelectRecipe, props, {

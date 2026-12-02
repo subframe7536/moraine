@@ -4,6 +4,7 @@ import { createMemo, createSignal, Show, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { formatLocaleNumber } from '../../provider/locale/number'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { useFieldContext } from '../field/field-context'
 import { Slider } from '../slider'
 import type { SliderT } from '../slider'
@@ -47,14 +48,10 @@ function countDecimals(value: number): number {
 export function BoldSlider(props: BoldSliderProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
     'label',
     'valueLabel',
-    'size',
-    'variant',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
   )
   const themeField = useFieldContext()

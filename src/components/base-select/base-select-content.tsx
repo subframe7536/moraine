@@ -3,6 +3,7 @@ import { Portal } from '@solidjs/web'
 import { createEffect, createSignal, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { createTransitionPresence } from '../../shared/transition-presence'
 import { useFloatingPosition } from '../shared/overlay/floating'
 import { useOverlayInteraction } from '../shared/overlay/interaction'
@@ -35,7 +36,7 @@ import type { BaseSelectT } from './base-select.types'
  */
 export function BaseSelectContent(props: BaseSelectT.ContentProps): JSX.Element {
   const state = useSelectContext()
-  const rest = omit(props, 'ref', 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'ref')
   const {
     slots: { content: contentSlot },
   } = useRecipe(baseSelectRecipe, props, {
