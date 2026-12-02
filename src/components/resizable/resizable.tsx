@@ -13,6 +13,7 @@ import {
 
 import { createKeyDownHandler } from '../../shared/keyboard'
 import type { KeyBinding } from '../../shared/keyboard'
+import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { pickSlotOverrides, useRecipe } from '../../theme/use-recipe'
 import { resolveDirection } from '../shared/overlay/direction'
 
@@ -235,19 +236,13 @@ function resolveThresholdedSizes(
 export function Resizable(props: ResizableProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_CONTENT_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
     'id',
-    'children',
-    'value',
-    'defaultValue',
-    'onValueChange',
     'onValueCommit',
     'disabled',
     'step',
     'orientation',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
   )
 
