@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, untrack, omit } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { VirtualContent } from '../../virtualizer/virtual-content'
 
@@ -21,6 +22,8 @@ import type { TreeT } from './tree.types'
 function TreeRoot<T>(props: TreeT.Props<T> & { state: TreeState<T> }): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
     'state',
     'itemRender',
     'actionRender',
@@ -30,13 +33,7 @@ function TreeRoot<T>(props: TreeT.Props<T> & { state: TreeState<T> }): JSX.Eleme
     'loadingIcon',
     'transition',
     'forceMount',
-    'size',
-    'variant',
     'indentGuide',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
   )
   const {

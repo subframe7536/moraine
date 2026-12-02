@@ -18,6 +18,7 @@ import { Icon } from '../components/icon'
 import { pickSlotOverrides, useRecipe } from '../provider'
 import { useMessages } from '../provider/locale/locale-context'
 import { createLazyMemo } from '../shared/create-lazy-memo'
+import { ROOT_STYLE_OMIT_KEYS } from '../shared/omit-keys'
 import { renderWithProps } from '../shared/render-with-props'
 import { VISUALLY_HIDDEN_CLASS } from '../theme/recipe-common.recipe'
 import type {
@@ -96,6 +97,7 @@ export function DataTable<TData extends RowData = RowData>(
 ): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
     'table',
     'translations',
     'containerRef',
@@ -114,10 +116,6 @@ export function DataTable<TData extends RowData = RowData>(
     'size',
     'highlightOnHover',
     'border',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
 
   const {

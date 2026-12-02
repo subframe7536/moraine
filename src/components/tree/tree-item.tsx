@@ -3,6 +3,7 @@ import { For, Repeat, Show, createMemo, createEffect, createSignal, untrack, omi
 
 import { useRecipe } from '../../provider'
 import { createDisclosureState } from '../../shared/disclosure-state'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler } from '../../shared/utils'
 
 import { TreeItemProvider, useTreeContext, useTreeItemContext } from './tree-context'
@@ -210,11 +211,9 @@ export function TreeItemList(props: {
 export function TreeItem(props: TreeT.ItemProps): JSX.Element {
   const rest = omit(
     props,
+    ...CONTENT_STYLE_OMIT_KEYS,
     'item',
-    'children',
     'ref',
-    'class',
-    'style',
     'onClick',
     'onKeyDown',
     'onFocusIn',
