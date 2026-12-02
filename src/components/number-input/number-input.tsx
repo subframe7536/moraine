@@ -16,6 +16,13 @@ import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { toNumber } from '../../provider/locale/number'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFormField, useFieldContext } from '../field/field-context'
 import type { IconT } from '../icon'
@@ -71,13 +78,15 @@ type NumberInputControlProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
 export function NumberInput(props: NumberInputProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'ref',
     'inputRef',
     'id',
-    'name',
     'form',
-    'value',
-    'defaultValue',
     'min',
     'max',
     'step',
@@ -85,7 +94,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     'locale',
     'formatOptions',
     'stepSnapping',
-    'onValueChange',
     'orientation',
     'placeholder',
     'increment',
@@ -97,13 +105,8 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     'autoFocus',
     'wheel',
     'autoFocusDelay',
-    'onBlur',
-    'onFocus',
     'onStep',
     'repeat',
-    'disabled',
-    'required',
-    'readOnly',
     'aria-label',
     'aria-labelledby',
     'aria-describedby',
@@ -111,12 +114,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     'aria-required',
     'aria-disabled',
     'aria-readonly',
-    'size',
-    'variant',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'translations',
   )
   const themeField = useFieldContext()

@@ -4,6 +4,7 @@ import { For, Show, createMemo, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_TONE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { mergeDefinedProps } from '../../shared/utils'
 import { VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
@@ -100,6 +101,8 @@ function getSize(size: string | null | undefined, text?: string): ButtonProps['s
 export function Pagination(props: PaginationProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_TONE_OMIT_KEYS,
     'ref',
     'page',
     'defaultPage',
@@ -109,11 +112,8 @@ export function Pagination(props: PaginationProps): JSX.Element {
     'siblingCount',
     'controls',
     'disabled',
-    'size',
-    'variant',
     'activeVariant',
     'controlVariant',
-    'tone',
     'prevIcon',
     'prevText',
     'nextIcon',
@@ -122,10 +122,6 @@ export function Pagination(props: PaginationProps): JSX.Element {
     'getPageHref',
     'itemRender',
     'controlRender',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
     'translations',
   )
