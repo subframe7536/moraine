@@ -88,24 +88,25 @@ describe('tocProgressCircle', () => {
 })
 
 describe('compactOnThisPage and OnThisPagePopover', () => {
-  it('renders ghost OnThisPagePopover on lg-to-xl and floating CompactOnThisPage collapsible on mobile', async () => {
+  it('renders ghost OnThisPagePopover on lg-to-xl and in-flow CompactOnThisPage collapsible on mobile', async () => {
     const mock = createMatchMediaMock(false)
     window.matchMedia = mock.matchMedia
+    const [activeIds, setActiveIds] = createSignal<Array<string>>(['usage'])
 
     const screen = render(() => (
       <>
         <CompactOnThisPage
           pageTitle="Button"
           entries={sampleEntries}
-          activeIds={() => ['usage']}
-          primaryActiveId={() => 'usage'}
+          activeIds={activeIds}
+          primaryActiveId={() => activeIds()[0] ?? ''}
           progress={() => 2 / 3}
           scrollRoot={() => undefined}
         />
         <OnThisPagePopover
           entries={sampleEntries}
-          activeIds={() => ['usage']}
-          primaryActiveId={() => 'usage'}
+          activeIds={activeIds}
+          primaryActiveId={() => activeIds()[0] ?? ''}
           progress={() => 2 / 3}
           scrollRoot={() => undefined}
         />
@@ -131,8 +132,8 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
       const collapsible = screen.container.querySelector('[data-slot="collapsible"]')
       expect(collapsible).not.toBeNull()
       expect(collapsible?.className).toContain('sticky')
-      expect(collapsible?.className).toContain('h-10')
       expect(collapsible?.className).toContain('z-overlay')
+      expect(collapsible?.className).not.toContain('h-10')
       expect(collapsible?.className).not.toContain('undefined')
       expect(screen.container.querySelector('[data-slot="popover-trigger"]')).toBeNull()
     })
@@ -152,14 +153,19 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
       expect(trigger?.getAttribute('aria-expanded')).toBe('true')
     })
 
+    // Active section stays frozen while expanded so layout shifts do not cause jitter.
+    flush(() => setActiveIds(['api']))
+    expect(trigger?.textContent).toContain('Usage')
+
     // Clicking inside the collapsible content keeps it open.
     fireEvent.click(screen.getByRole('navigation', { name: 'On This Page' }))
     expect(trigger?.getAttribute('aria-expanded')).toBe('true')
 
-    // Clicking outside closes the collapsible content.
+    // Clicking outside closes the collapsible content and resumes live active tracking.
     fireEvent.click(screen.getByTestId('outside'))
     await waitFor(() => {
       expect(trigger?.getAttribute('aria-expanded')).toBe('false')
+      expect(trigger?.textContent).toContain('API')
     })
 
     // Re-open and verify Escape closes it too.

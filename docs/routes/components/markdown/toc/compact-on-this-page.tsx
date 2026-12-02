@@ -76,13 +76,36 @@ function TocCurrentLabel(props: { current: OnThisPageEntry | undefined }) {
 export function CompactOnThisPage(props: CompactOnThisPageProps) {
   const isMobile = createMediaQuery(DOCS_MOBILE_QUERY)
   const [open, setOpen] = createSignal(false)
+  const [frozenActiveIds, setFrozenActiveIds] = createSignal<Array<string>>()
+  const [frozenPrimaryActiveId, setFrozenPrimaryActiveId] = createSignal<string>()
+  const [frozenProgress, setFrozenProgress] = createSignal<number>()
   let containerRef: HTMLDivElement | undefined
+
+  const setOpenState = (nextOpen: boolean) => {
+    if (nextOpen && !open()) {
+      // Freeze active tracking while expanded in-flow so pushing headings downward does not
+      // trigger mid-animation active-section changes or TOC scroll jitter.
+      setFrozenActiveIds(props.activeIds())
+      setFrozenPrimaryActiveId(props.primaryActiveId())
+      setFrozenProgress(props.progress())
+    } else if (!nextOpen) {
+      setFrozenActiveIds(undefined)
+      setFrozenPrimaryActiveId(undefined)
+      setFrozenProgress(undefined)
+    }
+    setOpen(nextOpen)
+  }
+
+  const displayActiveIds = () => frozenActiveIds() ?? props.activeIds()
+  const displayPrimaryActiveId = () => frozenPrimaryActiveId() ?? props.primaryActiveId()
+  const displayProgress = () => frozenProgress() ?? props.progress()
+
   const current = createMemo(() =>
-    props.entries.find((entry) => entry.id === props.primaryActiveId()),
+    props.entries.find((entry) => entry.id === displayPrimaryActiveId()),
   )
 
   createEffect(isMobile, () => {
-    setOpen(false)
+    setOpenState(false)
   })
 
   createEventListener(
@@ -94,7 +117,7 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
       }
       const target = event.target
       if (!(target instanceof Node) || !containerRef.contains(target)) {
-        setOpen(false)
+        setOpenState(false)
       }
     },
     { capture: true },
@@ -105,22 +128,22 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
     'keydown',
     (event) => {
       if (event.key === 'Escape') {
-        setOpen(false)
+        setOpenState(false)
       }
     },
   )
 
   const handleItemClick = createTocItemClickHandler(
     () => props.scrollRoot(),
-    () => setOpen(false),
+    () => setOpenState(false),
   )
 
   return (
     <Show when={props.entries.length > 0 && isMobile()}>
       <Collapsible
         open={open()}
-        onOpenChange={setOpen}
-        class={cn('h-10 top-0 sticky z-overlay xl:hidden', props.class)}
+        onOpenChange={setOpenState}
+        class={cn('[overflow-anchor:none] top-0 sticky z-overlay xl:hidden', props.class)}
       >
         <div
           ref={(element) => {
@@ -128,13 +151,13 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
           }}
           class={cn(
             'border-b border-border/60 bg-background/85 transition-colors backdrop-blur-md',
-            open() && 'bg-background/95 shadow-lg',
+            open() && 'bg-background/95',
           )}
         >
           <Collapsible.Trigger
             class={`text-sm px-5 flex gap-2 h-10 w-full transition-colors items-center hover:text-foreground sm:px-8 ${DOCS_FOCUS_RING_CLASS}`}
           >
-            <TocProgressCircle progress={props.progress()} />
+            <TocProgressCircle progress={displayProgress()} />
             <span class="text-start flex flex-1 gap-1.5 min-w-0 items-center overflow-hidden">
               <Show when={props.pageTitle} fallback={<TocCurrentLabel current={current()} />}>
                 {(title) => (
@@ -181,8 +204,8 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
             <div class="py-2">
               <TocList
                 entries={props.entries}
-                activeIds={props.activeIds}
-                primaryActiveId={props.primaryActiveId}
+                activeIds={displayActiveIds}
+                primaryActiveId={displayPrimaryActiveId}
                 itemClass={`text-sm px-2.5 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
                 onItemClick={handleItemClick}
               />
