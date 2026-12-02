@@ -2,7 +2,7 @@ import type { Accessor } from 'solid-js'
 import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 import { Button, Collapsible, Icon, Popover, cn } from '../../../../../src'
-import { createMediaQuery } from '../../../../../src/utils'
+import { createEventListener, createMediaQuery } from '../../../../../src/utils'
 import { DOCS_FOCUS_RING_CLASS } from '../../../../shared/docs-focus.recipe'
 import { DOCS_MOBILE_QUERY } from '../../../../shared/docs-layout'
 import { revealHashTarget } from '../../../hooks/use-hash-scrolling'
@@ -76,6 +76,7 @@ function TocCurrentLabel(props: { current: OnThisPageEntry | undefined }) {
 export function CompactOnThisPage(props: CompactOnThisPageProps) {
   const isMobile = createMediaQuery(DOCS_MOBILE_QUERY)
   const [open, setOpen] = createSignal(false)
+  let containerRef: HTMLDivElement | undefined
   const current = createMemo(() =>
     props.entries.find((entry) => entry.id === props.primaryActiveId()),
   )
@@ -84,6 +85,31 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
     setOpen(false)
   })
 
+  createEventListener(
+    () => (isMobile() ? window : undefined),
+    'click',
+    (event) => {
+      if (!open() || !containerRef) {
+        return
+      }
+      const target = event.target
+      if (!(target instanceof Node) || !containerRef.contains(target)) {
+        setOpen(false)
+      }
+    },
+    { capture: true },
+  )
+
+  createEventListener(
+    () => (open() ? window : undefined),
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+      }
+    },
+  )
+
   const handleItemClick = createTocItemClickHandler(
     () => props.scrollRoot(),
     () => setOpen(false),
@@ -91,15 +117,22 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
 
   return (
     <Show when={props.entries.length > 0 && isMobile()}>
-      <div
-        class={cn(
-          'px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md sm:px-8 xl:hidden',
-          props.class,
-        )}
+      <Collapsible
+        open={open()}
+        onOpenChange={setOpen}
+        class={cn('h-10 top-0 sticky z-overlay xl:hidden', props.class)}
       >
-        <Collapsible open={open()} onOpenChange={setOpen}>
+        <div
+          ref={(element) => {
+            containerRef = element
+          }}
+          class={cn(
+            'border-b border-border/60 bg-background/85 transition-colors backdrop-blur-md',
+            open() && 'bg-background/95 shadow-lg',
+          )}
+        >
           <Collapsible.Trigger
-            class={`text-sm py-2.5 flex gap-2 w-full transition-colors items-center hover:text-foreground ${DOCS_FOCUS_RING_CLASS}`}
+            class={`text-sm px-5 flex gap-2 h-10 w-full transition-colors items-center hover:text-foreground sm:px-8 ${DOCS_FOCUS_RING_CLASS}`}
           >
             <TocProgressCircle progress={props.progress()} />
             <span class="text-start flex flex-1 gap-1.5 min-w-0 items-center overflow-hidden">
@@ -140,25 +173,23 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
               ]}
             />
           </Collapsible.Trigger>
-          <div class="inset-x-0 top-full absolute">
-            <Collapsible.Content
-              as="nav"
-              aria-label="On This Page"
-              class="px-5 overscroll-contain border-b border-border/60 bg-background/95 max-h-[33dvh] overflow-x-hidden overflow-y-auto backdrop-blur-md scroll-py-2 sm:px-8"
-            >
-              <div class="py-2">
-                <TocList
-                  entries={props.entries}
-                  activeIds={props.activeIds}
-                  primaryActiveId={props.primaryActiveId}
-                  itemClass={`text-sm px-2.5 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
-                  onItemClick={handleItemClick}
-                />
-              </div>
-            </Collapsible.Content>
-          </div>
-        </Collapsible>
-      </div>
+          <Collapsible.Content
+            as="nav"
+            aria-label="On This Page"
+            class="px-5 overscroll-contain max-h-[33dvh] overflow-x-hidden overflow-y-auto scroll-py-2 sm:px-8"
+          >
+            <div class="py-2">
+              <TocList
+                entries={props.entries}
+                activeIds={props.activeIds}
+                primaryActiveId={props.primaryActiveId}
+                itemClass={`text-sm px-2.5 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
+                onItemClick={handleItemClick}
+              />
+            </div>
+          </Collapsible.Content>
+        </div>
+      </Collapsible>
     </Show>
   )
 }

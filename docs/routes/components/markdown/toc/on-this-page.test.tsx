@@ -109,6 +109,7 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
           progress={() => 2 / 3}
           scrollRoot={() => undefined}
         />
+        <div data-testid="outside">Outside page content</div>
       </>
     ))
 
@@ -129,7 +130,10 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
     await waitFor(() => {
       const collapsible = screen.container.querySelector('[data-slot="collapsible"]')
       expect(collapsible).not.toBeNull()
-      expect(collapsible?.parentElement?.className).not.toContain('undefined')
+      expect(collapsible?.className).toContain('sticky')
+      expect(collapsible?.className).toContain('h-10')
+      expect(collapsible?.className).toContain('z-overlay')
+      expect(collapsible?.className).not.toContain('undefined')
       expect(screen.container.querySelector('[data-slot="popover-trigger"]')).toBeNull()
     })
 
@@ -145,7 +149,27 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
       const nav = screen.getByRole('navigation', { name: 'On This Page' })
       expect(nav.className).toContain('max-h-[33dvh]')
       expect(nav.className).toContain('overflow-x-hidden')
-      expect(nav.parentElement?.parentElement?.className).toContain('absolute')
+      expect(trigger?.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    // Clicking inside the collapsible content keeps it open.
+    fireEvent.click(screen.getByRole('navigation', { name: 'On This Page' }))
+    expect(trigger?.getAttribute('aria-expanded')).toBe('true')
+
+    // Clicking outside closes the collapsible content.
+    fireEvent.click(screen.getByTestId('outside'))
+    await waitFor(() => {
+      expect(trigger?.getAttribute('aria-expanded')).toBe('false')
+    })
+
+    // Re-open and verify Escape closes it too.
+    fireEvent.click(trigger!)
+    await waitFor(() => {
+      expect(trigger?.getAttribute('aria-expanded')).toBe('true')
+    })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => {
+      expect(trigger?.getAttribute('aria-expanded')).toBe('false')
     })
   })
 })
