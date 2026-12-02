@@ -1,25 +1,25 @@
-import { useLocation } from '@solidjs/router'
-import { Show, createSignal } from 'solid-js'
+import type { Accessor } from 'solid-js'
+import { Show } from 'solid-js'
 
+import { Icon } from '../../../../../src'
 import { FOCUS_VISIBLE_RING_CLASS } from '../../../../../src/theme/recipe-common.recipe'
-import { useTableOfContents } from '../../../hooks/use-table-of-contents'
 import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
 
 import { TocList } from './toc-list'
 
-export function OnThisPage(props: { entries: Array<OnThisPageEntry>; class?: string }) {
-  const location = useLocation()
-  const [nav, setNav] = createSignal<HTMLElement>()
-  const { activeIds, primaryActiveId } = useTableOfContents(
-    () => props.entries,
-    () => location.hash || (typeof window === 'undefined' ? '' : window.location.hash),
-    nav,
-  )
+export interface OnThisPageProps {
+  entries: Array<OnThisPageEntry>
+  activeIds: Accessor<Array<string>>
+  primaryActiveId: Accessor<string>
+  class?: string
+}
 
+export function OnThisPage(props: OnThisPageProps) {
   return (
-    <nav ref={setNav} aria-label="On This Page" class={props.class}>
-      <p class="text-[0.68rem] text-muted-foreground/80 tracking-[0.14em] font-semibold px-3 uppercase">
-        On This Page
+    <nav aria-label="On This Page" class={props.class}>
+      <p class="text-[0.68rem] text-muted-foreground/80 tracking-[0.14em] font-semibold px-3 flex gap-1.5 items-center uppercase">
+        <Icon name="i-lucide:text-align-start" class="shrink-0 size-3.5" />
+        <span>On This Page</span>
       </p>
       <Show
         when={props.entries.length > 0}
@@ -27,8 +27,8 @@ export function OnThisPage(props: { entries: Array<OnThisPageEntry>; class?: str
       >
         <TocList
           entries={props.entries}
-          activeIds={activeIds}
-          primaryActiveId={primaryActiveId}
+          activeIds={props.activeIds}
+          primaryActiveId={props.primaryActiveId}
           class="mt-2 py-1"
           itemClass={`text-xs leading-7 px-3 py-1 ${FOCUS_VISIBLE_RING_CLASS}`}
         />

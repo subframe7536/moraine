@@ -1,5 +1,6 @@
 import type { Accessor } from 'solid-js'
 import { createEffect, createSignal } from 'solid-js'
+
 export const DOCS_HEADER_OFFSET = 24
 
 export interface OnThisPageEntry {
@@ -135,15 +136,32 @@ export function useTableOfContents(
     },
   )
 
+  const primaryActiveId = () => {
+    const observed = activeIds()[0]
+    if (observed) {
+      return observed
+    }
+    const hash = decodeHashAnchor(getHash())
+    return entryIds().has(hash) ? hash : ''
+  }
+
+  const progress = () => {
+    const entries = getEntries()
+    if (entries.length === 0) {
+      return 0
+    }
+    const activeId = primaryActiveId()
+    if (!activeId) {
+      return 0
+    }
+    const index = entries.findIndex((entry) => entry.id === activeId)
+    return index >= 0 ? (index + 1) / entries.length : 0
+  }
+
   return {
     activeIds,
-    primaryActiveId: () => {
-      const observed = activeIds()[0]
-      if (observed) {
-        return observed
-      }
-      const hash = decodeHashAnchor(getHash())
-      return entryIds().has(hash) ? hash : ''
-    },
+    primaryActiveId,
+    progress,
+    scrollRoot,
   }
 }
