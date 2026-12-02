@@ -5,6 +5,7 @@ import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
 import { attachEventListener } from '../../shared/event-listener'
+import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { createId } from '../../shared/utils'
 import { resolveDirection } from '../shared/overlay/direction'
 
@@ -68,10 +69,8 @@ const SIDEBAR_DEFAULT_BREAKPOINT = 768
 export function Sidebar(props: SidebarProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_CONTENT_OMIT_KEYS,
     'breakpoint',
-    'children',
-    'classes',
-    'class',
     'defaultOpen',
     'defaultMobileOpen',
     'mobile',
@@ -81,8 +80,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     'open',
     'ref',
     'side',
-    'styles',
-    'style',
     'variant',
     'translations',
     'width',

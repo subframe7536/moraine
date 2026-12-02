@@ -4,6 +4,12 @@ import { createMemo, For, Repeat, merge, onSettled, Show, omit, untrack } from '
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { HiddenInput } from '../../shared/hidden-input'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_CONTENT_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler, createId, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
@@ -40,16 +46,14 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
 ): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_CONTENT_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'ref',
     'inputRef',
     'id',
-    'name',
     'form',
-    'value',
-    'defaultValue',
-    'required',
-    'disabled',
-    'readOnly',
     'min',
     'max',
     'step',
@@ -57,21 +61,13 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     'markers',
     'allowThumbCrossing',
     'thumbAlignment',
-    'onValueChange',
     'onValueCommit',
-    'onFocus',
-    'onBlur',
     'orientation',
     'reversed',
     'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
     'translations',
     'formatOptions',
-    'children',
   )
   const themeField = useFieldContext()
   const messages = useMessages('slider', defaultSliderMessages, () => props.translations)

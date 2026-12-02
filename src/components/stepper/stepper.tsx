@@ -6,6 +6,7 @@ import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { hasContent } from '../../shared/jsx-content'
+import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
@@ -58,10 +59,9 @@ interface NormalizedStepperItem {
 export function Stepper(props: StepperProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
     'id',
-    'value',
-    'defaultValue',
-    'onValueChange',
     'orientation',
     'activationMode',
     'items',
@@ -69,10 +69,6 @@ export function Stepper(props: StepperProps): JSX.Element {
     'disabled',
     'loop',
     'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
     'aria-labelledby',
   )

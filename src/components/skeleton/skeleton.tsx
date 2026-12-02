@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { skeletonRecipe } from './skeleton.recipe'
 import type { SkeletonProps } from './skeleton.types'
@@ -25,7 +26,7 @@ import type { SkeletonProps } from './skeleton.types'
  * ```
  */
 export function Skeleton(props: SkeletonProps): JSX.Element {
-  const rest = omit(props, 'animation', 'class', 'style', 'classes', 'styles')
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, 'animation')
   const {
     slots: { root: rootSlot },
   } = useRecipe(skeletonRecipe, props)
