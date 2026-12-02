@@ -174,18 +174,13 @@ export function BaseDialog(props: BaseDialogProps): JSX.Element {
     },
   )
 
-  createEffect(triggerElement, (trigger) => {
-    if (!trigger) {
-      return
-    }
-    return createEventListenerMap(trigger, {
-      pointerdown: (event) => {
-        pendingOpenInteraction = event.pointerType === 'touch' ? 'touch' : null
-      },
-      keydown: () => {
-        pendingOpenInteraction = null
-      },
-    })
+  createEventListenerMap(triggerElement, {
+    pointerdown: (event) => {
+      pendingOpenInteraction = event.pointerType === 'touch' ? 'touch' : null
+    },
+    keydown: () => {
+      pendingOpenInteraction = null
+    },
   })
 
   const modalContent = createMemo(() => (isPresent() && isModal() ? contentElement() : undefined))

@@ -1,10 +1,10 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, omit, onFlush, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
-import { createMediaQuery } from '../../shared/media-query'
+import { attachEventListener } from '../../shared/event-listener'
 import { createId } from '../../shared/utils'
 import { resolveDirection } from '../shared/overlay/direction'
 
@@ -117,9 +117,22 @@ export function Sidebar(props: SidebarProps): JSX.Element {
   const panelId = createId(panelIdProp, 'sidebar-panel')
   const [rootElement, setRootElement] = createSignal<HTMLElement>()
   const localeDirection = useLocale().dir
-  const mediaMatches = createMediaQuery(
+  const [mediaMatches, setMediaMatches] = createSignal(false)
+  createEffect(
     () => `(max-width: ${props.breakpoint ?? SIDEBAR_DEFAULT_BREAKPOINT}px)`,
-    false,
+    (query) => {
+      if (typeof globalThis.matchMedia !== 'function') {
+        return
+      }
+      const media = globalThis.matchMedia(query)
+      let active = true
+      onFlush(() => active && setMediaMatches(media.matches))
+      const detach = attachEventListener(media, 'change', (event) => setMediaMatches(event.matches))
+      return () => {
+        active = false
+        detach()
+      }
+    },
   )
   const mobile = createMemo(() => props.mobile ?? mediaMatches())
 

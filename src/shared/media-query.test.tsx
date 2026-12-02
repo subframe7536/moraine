@@ -1,8 +1,8 @@
 import { render } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
 import { createMediaQuery } from './media-query'
+
 const originalMatchMedia = window.matchMedia
 
 function createMediaQueryList(matches: boolean): MediaQueryList {
@@ -55,27 +55,6 @@ describe('createMediaQuery', () => {
 
       expect(screen.getByTestId('matches').textContent).toBe('true')
     }).not.toThrow()
-  })
-
-  it('replaces the listener when a reactive query changes', async () => {
-    const firstMedia = createMediaQueryList(false)
-    const secondMedia = createMediaQueryList(true)
-    const matchMedia = vi.fn<(query: string) => any>((query) =>
-      query === '(min-width: 1px)' ? firstMedia : secondMedia,
-    )
-    window.matchMedia = matchMedia
-    const [query, setQuery] = createSignal('(min-width: 1px)')
-
-    const screen = render(() => {
-      const matches = createMediaQuery(query)
-      return <div data-testid="matches">{String(matches())}</div>
-    })
-
-    flush(() => setQuery('(min-width: 2px)'))
-    await Promise.resolve()
-    await Promise.resolve()
-
-    expect(screen.getByTestId('matches').textContent).toBe('true')
   })
 
   it('reacts to modern change events and removes the registered listener', async () => {

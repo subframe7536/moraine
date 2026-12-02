@@ -1,4 +1,4 @@
-import { createEffect, createRoot, createSignal, flush } from 'solid-js'
+import { createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
 import {
@@ -7,6 +7,7 @@ import {
   createEventListener,
   createEventListenerMap,
 } from './event-listener'
+
 function click(target: EventTarget) {
   target.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 }
@@ -96,47 +97,51 @@ describe('attachEventListenerMap', () => {
 })
 
 describe('createEventListener', () => {
-  it('stops calling the listener once its owner is disposed', () => {
+  it('stops calling the listener once its owner is disposed', async () => {
     const target = document.createElement('button')
     const listener = vi.fn<(...args: Array<any>) => void>()
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListener(target, 'click', listener)
-      click(target)
-      expect(listener).toHaveBeenCalledOnce()
-      dispose()
+      return rootDispose
     })
 
+    await Promise.resolve()
+    click(target)
+    expect(listener).toHaveBeenCalledOnce()
+
+    dispose()
     click(target)
     expect(listener).toHaveBeenCalledOnce()
   })
 
-  it('honors capture when the listener sits on an ancestor', () => {
+  it('honors capture when the listener sits on an ancestor', async () => {
     const parent = document.createElement('div')
     const child = document.createElement('button')
     parent.append(child)
     const order: Array<string> = []
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListener(parent, 'click', () => order.push('parent'), true)
       child.addEventListener('click', () => order.push('child'))
-      click(child)
-      dispose()
+      return rootDispose
     })
+
+    await Promise.resolve()
+    click(child)
+    dispose()
 
     expect(order).toEqual(['parent', 'child'])
   })
 
-  it('detaches the previous target when the target changes', async () => {
+  it('detaches the previous target when a reactive target changes', async () => {
     const first = document.createElement('button')
     const second = document.createElement('button')
     const listener = vi.fn<(...args: Array<any>) => void>()
 
     const lifecycle = createRoot((dispose) => {
       const [target, setTarget] = createSignal<HTMLElement | undefined>(first)
-      createEffect(target, (element) => {
-        return createEventListener(element, 'click', listener)
-      })
+      createEventListener(target, 'click', listener)
       return { dispose, setTarget }
     })
 
@@ -151,24 +156,59 @@ describe('createEventListener', () => {
     click(second)
     expect(listener).toHaveBeenCalledTimes(2)
 
+    flush(() => lifecycle.setTarget(undefined))
+    await Promise.resolve()
+    click(second)
+    expect(listener).toHaveBeenCalledTimes(2)
+
     lifecycle.dispose()
   })
 
-  it('dispatches the latest reactive state without duplicate registration', () => {
+  it('stops listening and ignores future reactive targets after manual detach', async () => {
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    const listener = vi.fn<(...args: Array<any>) => void>()
+
+    const lifecycle = createRoot((dispose) => {
+      const [target, setTarget] = createSignal<HTMLElement | undefined>(first)
+      const detach = createEventListener(target, 'click', listener)
+      return { dispose, setTarget, detach }
+    })
+
+    await Promise.resolve()
+    click(first)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    lifecycle.detach()
+    click(first)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    flush(() => lifecycle.setTarget(second))
+    await Promise.resolve()
+    click(second)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    lifecycle.dispose()
+  })
+
+  it('dispatches the latest reactive state without duplicate registration', async () => {
     const target = document.createElement('button')
     const seen: Array<string> = []
 
-    createRoot((dispose) => {
+    const lifecycle = createRoot((dispose) => {
       const [value, setValue] = createSignal('first', { ownedWrite: true })
       createEventListener(target, 'click', () => {
         seen.push(value())
       })
-      click(target)
-      flush(() => setValue('second'))
-      click(target)
-      expect(seen).toEqual(['first', 'second'])
-      dispose()
+      return { dispose, setValue }
     })
+
+    await Promise.resolve()
+    click(target)
+    flush(() => lifecycle.setValue('second'))
+    click(target)
+    expect(seen).toEqual(['first', 'second'])
+    lifecycle.dispose()
   })
 
   it('is safe to construct without a target', () => {
@@ -182,33 +222,61 @@ describe('createEventListener', () => {
 })
 
 describe('createEventListenerMap', () => {
-  it('registers multiple listeners and removes them on cleanup', () => {
+  it('registers multiple listeners and removes them on cleanup', async () => {
     const target = document.createElement('button')
     const onClick = vi.fn<(...args: Array<any>) => void>()
     const onFocusIn = vi.fn<(...args: Array<any>) => void>()
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListenerMap(target, { click: onClick, focusin: onFocusIn })
-      click(target)
-      target.dispatchEvent(new FocusEvent('focusin'))
-      expect(onClick).toHaveBeenCalledOnce()
-      expect(onFocusIn).toHaveBeenCalledOnce()
-      dispose()
+      return rootDispose
     })
 
+    await Promise.resolve()
+    click(target)
+    target.dispatchEvent(new FocusEvent('focusin'))
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(onFocusIn).toHaveBeenCalledOnce()
+
+    dispose()
     click(target)
     target.dispatchEvent(new FocusEvent('focusin'))
     expect(onClick).toHaveBeenCalledOnce()
     expect(onFocusIn).toHaveBeenCalledOnce()
   })
 
-  it('per-event options override map-level options', () => {
+  it('rebinds listeners when a reactive target changes', async () => {
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    const onClick = vi.fn<(...args: Array<any>) => void>()
+
+    const lifecycle = createRoot((dispose) => {
+      const [target, setTarget] = createSignal<HTMLElement | undefined>(first)
+      createEventListenerMap(target, { click: onClick })
+      return { dispose, setTarget }
+    })
+
+    await Promise.resolve()
+    click(first)
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    flush(() => lifecycle.setTarget(second))
+    await Promise.resolve()
+    click(first)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    click(second)
+    expect(onClick).toHaveBeenCalledTimes(2)
+
+    lifecycle.dispose()
+  })
+
+  it('per-event options override map-level options', async () => {
     const target = document.createElement('div')
     const child = document.createElement('button')
     target.append(child)
     const order: Array<string> = []
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListenerMap(
         target,
         {
@@ -217,9 +285,12 @@ describe('createEventListenerMap', () => {
         { capture: true },
       )
       child.addEventListener('click', () => order.push('child'))
-      click(child)
-      dispose()
+      return rootDispose
     })
+
+    await Promise.resolve()
+    click(child)
+    dispose()
 
     expect(order).toEqual(['child', 'parent'])
   })

@@ -1,12 +1,12 @@
 ---
 title: createEventListener
-description: Attach typed DOM event listeners that clean up automatically when the Solid owner scope disposes.
+description: Attach typed DOM event listeners to static or reactive targets with automatic Solid cleanup.
 search:
   tags:
     [createEventListener, createEventListenerMap, events, addEventListener, cleanup, window, dom]
 ---
 
-`createEventListener` and `createEventListenerMap` attach DOM event listeners to a `Window`, `Document`, `MediaQueryList`, element, or other `EventTarget`. Each returns a `detach` function and, when called inside an active Solid owner scope, also registers that removal with `onCleanup` so the listener detaches automatically when the scope disposes.
+`createEventListener` and `createEventListenerMap` attach DOM event listeners to a `Window`, `Document`, `MediaQueryList`, element, or other `EventTarget`. The `target` parameter accepts either a static target or a reactive `Accessor`, automatically detaching from the previous target and attaching to the next whenever it changes or when the Solid owner scope disposes.
 
 ## Import
 
@@ -17,18 +17,24 @@ import { createEventListener, createEventListenerMap } from 'moraine/utils'
 ## Signatures
 
 ```ts
+type EventTargetInput<TTarget extends EventTarget> =
+  | TTarget
+  | null
+  | undefined
+  | Accessor<TTarget | null | undefined>
+
 function createEventListener<
   TTarget extends EventTarget,
   TType extends EventTypeForTarget<TTarget>,
 >(
-  target: TTarget | null | undefined,
+  target: EventTargetInput<TTarget>,
   type: TType,
   listener: (event: EventMapForTarget<TTarget>[TType]) => void,
   options?: boolean | AddEventListenerOptions,
 ): VoidFunction
 
 function createEventListenerMap<TTarget extends EventTarget>(
-  target: TTarget | null | undefined,
+  target: EventTargetInput<TTarget>,
   listeners: EventListenerMap<TTarget>,
   options?: boolean | AddEventListenerOptions,
 ): VoidFunction
@@ -41,46 +47,43 @@ function createEventListenerMap<TTarget extends EventTarget>(
 ### Single Event with `createEventListener`
 
 ```tsx title="src/EscapeListener.tsx"
-import { onSettled } from 'solid-js'
 import { createEventListener } from 'moraine/utils'
 
 export function EscapeListener(props: { onEscape: () => void }) {
-  onSettled(() =>
-    // Strongly typed: e is KeyboardEvent for window keydown.
-    createEventListener(window, 'keydown', (e) => {
-      if (e.key === 'Escape') {
-        props.onEscape()
-      }
-    }),
-  )
+  // Strongly typed: e is KeyboardEvent for window keydown.
+  createEventListener(() => window, 'keydown', (e) => {
+    if (e.key === 'Escape') {
+      props.onEscape()
+    }
+  })
 
   return null
 }
 ```
 
-### Multiple Events with `createEventListenerMap`
+### Reactive Element Target with `createEventListenerMap`
 
-```tsx title="src/DragObserver.tsx"
-import { onSettled } from 'solid-js'
+```tsx title="src/DragTarget.tsx"
+import { createSignal } from 'solid-js'
 import { createEventListenerMap } from 'moraine/utils'
 
-export function DragObserver() {
-  onSettled(() =>
-    createEventListenerMap(window, {
-      pointermove: (e) => console.log('Pointer at:', e.clientX, e.clientY),
-      pointerup: () => console.log('Drag ended'),
-      pointercancel: () => console.log('Drag cancelled'),
-    }),
-  )
+export function DragTarget() {
+  const [element, setElement] = createSignal<HTMLDivElement>()
 
-  return null
+  createEventListenerMap(element, {
+    pointerdown: (e) => console.log('Pointer down at:', e.clientX, e.clientY),
+    pointerup: () => console.log('Pointer up'),
+    pointercancel: () => console.log('Pointer cancelled'),
+  })
+
+  return <div ref={setElement}>Drag here</div>
 }
 ```
 
 ## Features
 
 - The event type and `event` argument narrow from the target: `window` `keydown` gives a `KeyboardEvent`, `window` `resize` gives a `UIEvent`.
-- Returns a `detach` cleanup function. When called in an owned scope (such as a component body), cleanup also registers with `onCleanup` automatically; in ownerless Solid 2 callbacks (such as `onSettled` or the apply phase of `createEffect`), return the `detach` function so Solid runs it on teardown.
-- A `null` or `undefined` target is a no-op; no listener is attached and a no-op `detach` function is returned.
-- The hooks are not reactive. They read `target`, `type`, and `options` once. To follow a changing target, call them in the apply phase of `createEffect(target, (el) => createEventListener(el, ...))` and return the `detach` result.
-- Call them from a component body, `onSettled`, or an effect's apply phase. Do not call them inside a `ref` callback.
+- `target` is reactive: pass a signal or accessor (such as `element` or `() => ref()`) to automatically detach the previous target and bind the next whenever it changes.
+- Returns a `detach` cleanup function to stop listening early. Calling `detach()` detaches the active listener immediately and prevents future target updates from re-attaching.
+- A `null` or `undefined` target is a no-op; no listener is attached until the target resolves to an `EventTarget`.
+- Call them from a component body or owned Solid scope for reactive tracking. In ownerless callbacks (such as `onSettled`), they attach once to the current target and return the `detach` cleanup function.
