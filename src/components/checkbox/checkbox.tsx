@@ -5,6 +5,12 @@ import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler, createKeyUpHandler } from '../../shared/keyboard'
+import {
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { PEER_CLASS, VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
@@ -56,11 +62,11 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
 ): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'id',
-    'name',
-    'disabled',
-    'required',
-    'readOnly',
     'value',
     'checked',
     'defaultChecked',
@@ -74,16 +80,8 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
     'checkedIcon',
     'indeterminateIcon',
     'inputRef',
-    'size',
-    'variant',
     'indicatorPosition',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onClick',
-    'onFocus',
-    'onBlur',
     'tabindex',
   )
   const themeField = useFieldContext()

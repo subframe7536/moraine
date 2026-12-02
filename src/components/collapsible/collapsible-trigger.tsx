@@ -5,6 +5,7 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
 
@@ -32,7 +33,7 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
   props: CollapsibleT.TriggerProps<T>,
 ): JSX.Element {
   const local = props as CollapsibleT.TriggerProps
-  const rest = omit(props as CollapsibleT.TriggerProps, 'as', 'disabled', 'class', 'style', 'ref')
+  const rest = omit(props as CollapsibleT.TriggerProps, ...POLYMORPHIC_OMIT_KEYS, 'disabled', 'ref')
   const context = useCollapsibleContext()
   if (!context) {
     throw new Error('Collapsible.Trigger must be used within Collapsible')

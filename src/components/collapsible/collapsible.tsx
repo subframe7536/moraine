@@ -4,6 +4,7 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
 import { createDisclosureState } from '../../shared/disclosure-state'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { createId } from '../../shared/utils'
 
 import { CollapsibleContent } from './collapsible-content'
@@ -36,6 +37,7 @@ import type { CollapsibleProps } from './collapsible.types'
 export function Collapsible(props: CollapsibleProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
     'id',
     'open',
     'defaultOpen',
@@ -43,10 +45,6 @@ export function Collapsible(props: CollapsibleProps): JSX.Element {
     'disabled',
     'transition',
     'forceMount',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const rootId = createId(() => props.id, 'collapsible')
   const contentId = () => `${rootId()}-content`

@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { createEffect, createSignal, Show, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { toDataAttributes } from '../../theme/style-contract'
 
@@ -30,7 +31,7 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
   props: CollapsibleT.ContentProps<T>,
 ): JSX.Element {
   const local = props as CollapsibleT.ContentProps
-  const rest = omit(props as CollapsibleT.ContentProps, 'as', 'class', 'style', 'ref')
+  const rest = omit(props as CollapsibleT.ContentProps, ...POLYMORPHIC_OMIT_KEYS, 'ref')
   const context = useCollapsibleContext()
   if (!context) {
     throw new Error('Collapsible.Content must be used within Collapsible')
