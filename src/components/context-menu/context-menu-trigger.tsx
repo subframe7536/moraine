@@ -4,6 +4,7 @@ import { onSettled, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler, mergeDefinedProps } from '../../shared/utils'
 import {
@@ -35,7 +36,7 @@ import type { ContextMenuT } from './context-menu.types'
 export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
   props: ContextMenuT.TriggerProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style', 'disabled')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS, 'disabled')
   const context = useContextMenuContext()
 
   const {

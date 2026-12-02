@@ -18,6 +18,7 @@ import { collatorMatches, createSearchCollator } from '../../provider/locale/col
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { callHandler, createId, isAndroidUserAgent, mergeDefinedProps } from '../../shared/utils'
@@ -175,6 +176,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
   const { locale, dir: direction } = useLocale()
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
     'ref',
     'inputRef',
     'items',
@@ -202,10 +204,6 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     'listboxProps',
     'itemProps',
     'inputProps',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'translations',
   )
   const messages = useMessages(
