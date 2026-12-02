@@ -15,6 +15,13 @@ import {
 import { useRecipe } from '../../provider'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler, createKeyUpHandler, normalizeKey } from '../../shared/keyboard'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { PEER_CLASS } from '../../theme/recipe-common.recipe'
@@ -69,29 +76,19 @@ interface NormalizedRadioGroupItem {
 export function RadioGroup(props: RadioGroupProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'id',
-    'name',
     'form',
-    'value',
-    'defaultValue',
-    'required',
-    'disabled',
-    'readOnly',
     'orientation',
     'items',
     'legend',
     'loop',
-    'onValueChange',
-    'variant',
     'indicatorPosition',
-    'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
-    'onFocus',
-    'onBlur',
     'onFocusIn',
     'onFocusOut',
   )

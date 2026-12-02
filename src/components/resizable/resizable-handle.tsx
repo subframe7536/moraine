@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createMemo, createSignal, onCleanup, omit, untrack } from 'solid-js'
 
+import { CONTENT_STYLE_OMIT_KEYS, FOCUS_EVENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { useRecipe } from '../../theme/use-recipe'
@@ -51,15 +52,12 @@ export function ResizableHandle(props: ResizableT.HandleProps): JSX.Element {
   const ctx = useResizableContext()
   const rest = omit(
     props,
+    ...CONTENT_STYLE_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'intersection',
-    'children',
-    'class',
-    'style',
     'ref',
     'onMouseEnter',
     'onMouseLeave',
-    'onFocus',
-    'onBlur',
     'onKeyDown',
     'onPointerDown',
   )

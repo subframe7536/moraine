@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, onCleanup, omit, untrack } from 'solid-js'
 
+import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler, createId } from '../../shared/utils'
 import { useRecipe } from '../../theme/use-recipe'
 
@@ -47,6 +48,7 @@ export function ResizablePanel(props: ResizableT.PanelProps): JSX.Element {
   const ctx = useResizableContext()
   const rest = omit(
     props,
+    ...CONTENT_STYLE_OMIT_KEYS,
     'id',
     'min',
     'max',
@@ -55,9 +57,6 @@ export function ResizablePanel(props: ResizableT.PanelProps): JSX.Element {
     'collapsedSize',
     'onCollapse',
     'onExpand',
-    'children',
-    'class',
-    'style',
     'ref',
     'onTransitionEnd',
     'onTransitionCancel',
