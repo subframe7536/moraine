@@ -30,7 +30,7 @@ export function TocProgressCircle(props: TocProgressCircleProps): JSX.Element {
       stroke-width={2}
       class={['size-4 shrink-0', props.class]}
     >
-      <circle cx="12" cy="12" r={RADIUS} class="stroke-current opacity-25" />
+      <circle cx="12" cy="12" r={RADIUS} class="opacity-25 stroke-current" />
       <circle
         cx="12"
         cy="12"
@@ -39,7 +39,7 @@ export function TocProgressCircle(props: TocProgressCircleProps): JSX.Element {
         stroke-dasharray={String(CIRCUMFERENCE)}
         stroke-dashoffset={String(dashOffset())}
         transform="rotate(-90 12 12)"
-        class="stroke-primary transition-[stroke-dashoffset] duration-200 motion-reduce:transition-none"
+        class="transition-[stroke-dashoffset] duration-200 stroke-primary motion-reduce:transition-none"
       />
     </svg>
   )

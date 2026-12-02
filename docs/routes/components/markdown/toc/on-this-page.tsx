@@ -17,13 +17,13 @@ export interface OnThisPageProps {
 export function OnThisPage(props: OnThisPageProps) {
   return (
     <nav aria-label="On This Page" class={props.class}>
-      <p class="text-[0.68rem] text-muted-foreground/80 tracking-[0.14em] font-semibold px-3 flex gap-1.5 items-center uppercase">
+      <p class="text-[0.68rem] text-muted-foreground/80 tracking-[0.14em] font-semibold px-3 flex gap-1.5 uppercase items-center">
         <Icon name="i-lucide:text-align-start" class="shrink-0 size-3.5" />
         <span>On This Page</span>
       </p>
       <Show
         when={props.entries.length > 0}
-        fallback={<p class="text-xs text-muted-foreground mt-3">No sections</p>}
+        fallback={<p class="text-xs text-muted-foreground mt-3 px-3">No sections</p>}
       >
         <TocList
           entries={props.entries}

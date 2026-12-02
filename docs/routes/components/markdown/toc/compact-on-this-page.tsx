@@ -1,13 +1,12 @@
 import type { Accessor } from 'solid-js'
 import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
-import { Button, Collapsible, Icon, Popover, cn } from '../../../../../src'
+import { Button, Collapsible, Icon, Popover } from '../../../../../src'
 import { createMediaQuery } from '../../../../../src/utils'
 import { DOCS_FOCUS_RING_CLASS } from '../../../../shared/docs-focus.recipe'
 import { DOCS_MOBILE_QUERY } from '../../../../shared/docs-layout'
 import { revealHashTarget } from '../../../hooks/use-hash-scrolling'
 import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
-import { DOCS_HEADER_CONTROL_CLASS } from '../../layout/docs-header.recipe'
 
 import { useDocsToc } from './docs-toc.context'
 import { EntryLabel, TocList } from './toc-list'
@@ -20,6 +19,7 @@ export interface CompactOnThisPageProps {
   primaryActiveId: Accessor<string>
   progress: Accessor<number>
   scrollRoot: Accessor<HTMLElement | undefined>
+  class?: string
 }
 
 function createTocItemClickHandler(
@@ -91,7 +91,9 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
 
   return (
     <Show when={props.entries.length > 0 && isMobile()}>
-      <div class="px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md sm:px-8 xl:hidden">
+      <div
+        class={`px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md sm:px-8 xl:hidden ${props.class}`}
+      >
         <Collapsible open={open()} onOpenChange={setOpen}>
           <Collapsible.Trigger
             class={`text-sm py-2.5 flex gap-2 w-full transition-colors items-center hover:text-foreground ${DOCS_FOCUS_RING_CLASS}`}
@@ -183,25 +185,15 @@ export function OnThisPagePopover(props: Partial<CompactOnThisPageProps>) {
 
   return (
     <Show when={entries().length > 0 && !isMobile()}>
-      <Popover open={open()} onOpenChange={setOpen} placement="bottom" align="end" gutter={6}>
+      <Popover open={open()} onOpenChange={setOpen} placement="bottom" align="start">
         <Popover.Trigger
           as={Button}
           variant="ghost"
           size="sm"
-          class={cn(
-            DOCS_HEADER_CONTROL_CLASS,
-            'px-2.5 h-9 max-w-56 hidden shadow-none lg:inline-flex xl:hidden',
-          )}
+          class={props.class}
+          leading={<TocProgressCircle progress={progress()} />}
         >
-          <TocProgressCircle progress={progress()} class="size-3.5" />
           <TocCurrentLabel current={current()} />
-          <Icon
-            name="i-lucide:chevron-down"
-            class={[
-              'text-muted-foreground shrink-0 size-3.5 transition-transform duration-200 motion-reduce:transition-none',
-              open() && 'rotate-180',
-            ]}
-          />
         </Popover.Trigger>
         <Popover.Content class="p-2 overscroll-contain max-h-[min(60dvh,24rem)] max-w-[calc(100vw-2rem)] w-72 overflow-x-hidden overflow-y-auto">
           <nav aria-label="On This Page">

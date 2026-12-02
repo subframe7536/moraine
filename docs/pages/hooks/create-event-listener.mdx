@@ -18,10 +18,7 @@ import { createEventListener, createEventListenerMap } from 'moraine/utils'
 
 ```ts
 type EventTargetInput<TTarget extends EventTarget> =
-  | TTarget
-  | null
-  | undefined
-  | Accessor<TTarget | null | undefined>
+  TTarget | null | undefined | Accessor<TTarget | null | undefined>
 
 function createEventListener<
   TTarget extends EventTarget,
@@ -51,11 +48,15 @@ import { createEventListener } from 'moraine/utils'
 
 export function EscapeListener(props: { onEscape: () => void }) {
   // Strongly typed: e is KeyboardEvent for window keydown.
-  createEventListener(() => window, 'keydown', (e) => {
-    if (e.key === 'Escape') {
-      props.onEscape()
-    }
-  })
+  createEventListener(
+    () => window,
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape') {
+        props.onEscape()
+      }
+    },
+  )
 
   return null
 }

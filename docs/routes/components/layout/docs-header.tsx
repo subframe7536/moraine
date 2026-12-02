@@ -8,6 +8,7 @@ import { Badge, ToggleButton, cn } from '../../../../src'
 import { DOCS_FOCUS_RING_OFFSET_CLASS } from '../../../shared/docs-focus.recipe'
 import type { DocsPageEntry } from '../../docs-route'
 import type { ThemeMode } from '../../hooks/use-theme'
+import { OnThisPagePopover } from '../markdown/toc'
 
 import { DOCS_HEADER_CONTROL_CLASS } from './docs-header.recipe'
 import { PageActions } from './page-actions'
@@ -94,6 +95,7 @@ export function DocsHeader(props: DocsHeaderProps): JSX.Element {
             >
               Hooks
             </ToggleButton>
+            <OnThisPagePopover />
           </div>
         </div>
         <PageActions
