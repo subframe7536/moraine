@@ -3,6 +3,7 @@ import type { Accessor } from 'solid-js'
 import { Button, Icon, Sidebar, cn } from '../../../../src'
 import type { DocsPageEntry } from '../../docs-route'
 import type { ThemeMode } from '../../hooks/use-theme'
+import { OnThisPagePopover } from '../markdown/toc'
 
 import { DocsCommandPalette } from './docs-command-palette'
 import { DOCS_HEADER_CONTROL_CLASS } from './docs-header.recipe'
@@ -16,6 +17,7 @@ export function PageActions(props: {
 }) {
   return (
     <div class="flex shrink-0 gap-1 items-center" aria-label="Page actions">
+      <OnThisPagePopover />
       <DocsCommandPalette
         pages={props.pages}
         open={props.paletteOpen}

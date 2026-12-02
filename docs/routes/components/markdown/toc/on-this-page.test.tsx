@@ -93,13 +93,14 @@ describe('tocProgressCircle', () => {
 })
 
 describe('compactOnThisPage and OnThisPagePopover', () => {
-  it('renders OnThisPagePopover as a button on lg-to-xl and CompactOnThisPage collapsible on mobile', async () => {
+  it('renders ghost OnThisPagePopover on lg-to-xl and page-titled CompactOnThisPage collapsible on mobile', async () => {
     const mock = createMatchMediaMock(false)
     window.matchMedia = mock.matchMedia
 
     const screen = render(() => (
       <>
         <CompactOnThisPage
+          pageTitle="Button"
           entries={sampleEntries}
           activeIds={() => ['usage']}
           primaryActiveId={() => 'usage'}
@@ -136,7 +137,8 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
       '[data-slot="collapsible-trigger"]',
     )
     expect(trigger).not.toBeNull()
-    expect(trigger?.textContent?.trim()).toBe('Usage')
+    expect(trigger?.textContent).toContain('Button')
+    expect(trigger?.textContent).toContain('Usage')
     fireEvent.click(trigger!)
 
     await waitFor(() => {

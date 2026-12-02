@@ -111,9 +111,9 @@ export function DocsSearchTrigger(
           ? 'size-11'
           : variant() === 'desktop'
             ? 'ms-1 me-2 h-9 w-52 justify-start border-border bg-muted/40 hover:bg-muted/70'
-            : 'size-11 lg:ms-1 lg:me-2 lg:px-2 lg:h-9 lg:w-52 lg:text-xs lg:justify-start lg:border-border lg:bg-muted/40 lg:hover:bg-muted/70',
+            : 'size-11 sm:ms-1 sm:me-2 sm:px-2 sm:h-9 sm:w-52 sm:text-xs sm:justify-start sm:border-border sm:bg-muted/40 sm:hover:bg-muted/70',
       ]}
-      classes={{ label: variant() === 'responsive' ? 'hidden lg:block lg:flex-1' : 'flex-1' }}
+      classes={{ label: variant() === 'responsive' ? 'hidden sm:block sm:flex-1' : 'flex-1' }}
     >
       <Show when={variant() !== 'mobile'}>
         <span class="text-sm flex gap-3 w-full items-center justify-between">

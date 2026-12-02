@@ -1,17 +1,20 @@
 import type { Accessor } from 'solid-js'
 import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
-import { Button, Collapsible, Icon, Popover } from '../../../../../src'
+import { Button, Collapsible, Icon, Popover, cn } from '../../../../../src'
 import { createMediaQuery } from '../../../../../src/utils'
 import { DOCS_FOCUS_RING_CLASS } from '../../../../shared/docs-focus.recipe'
 import { DOCS_MOBILE_QUERY } from '../../../../shared/docs-layout'
 import { revealHashTarget } from '../../../hooks/use-hash-scrolling'
 import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
+import { DOCS_HEADER_CONTROL_CLASS } from '../../layout/docs-header.recipe'
 
+import { useDocsToc } from './docs-toc.context'
 import { EntryLabel, TocList } from './toc-list'
 import { TocProgressCircle } from './toc-progress-circle'
 
 export interface CompactOnThisPageProps {
+  pageTitle?: string
   entries: Array<OnThisPageEntry>
   activeIds: Accessor<Array<string>>
   primaryActiveId: Accessor<string>
@@ -67,8 +70,8 @@ function TocCurrentLabel(props: { current: OnThisPageEntry | undefined }) {
 }
 
 /**
- * Mobile (`< lg`) table of contents: a sticky top collapsible bar prefixed with a circular reading
- * progress indicator, capped at one-third of the viewport height.
+ * Mobile (`< lg`) table of contents: a full-width sticky collapsible bar prefixed with a circular
+ * reading progress indicator, displaying `{pageTitle} > {currentSection}` and capped at 1/3 height.
  */
 export function CompactOnThisPage(props: CompactOnThisPageProps) {
   const isMobile = createMediaQuery(DOCS_MOBILE_QUERY)
@@ -88,18 +91,41 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
 
   return (
     <Show when={props.entries.length > 0 && isMobile()}>
-      <div
-        // Bleeds into the article padding so the bar spans the page while its text stays on the
-        // content edge.
-        class="px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md -mx-5 sm:(px-8 -mx-8) xl:hidden"
-      >
+      <div class="px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md sm:px-8 xl:hidden">
         <Collapsible open={open()} onOpenChange={setOpen}>
           <Collapsible.Trigger
             class={`text-sm py-2.5 flex gap-2 w-full transition-colors items-center hover:text-foreground ${DOCS_FOCUS_RING_CLASS}`}
           >
             <TocProgressCircle progress={props.progress()} />
-            <span class="text-start flex flex-1 min-w-0 items-center overflow-hidden">
-              <TocCurrentLabel current={current()} />
+            <span class="text-start flex flex-1 gap-1.5 min-w-0 items-center overflow-hidden">
+              <Show when={props.pageTitle} fallback={<TocCurrentLabel current={current()} />}>
+                {(title) => (
+                  <>
+                    <span
+                      class={
+                        current()
+                          ? 'text-muted-foreground shrink-0'
+                          : 'text-foreground font-medium min-w-0 truncate'
+                      }
+                    >
+                      {title()}
+                    </span>
+                    <Show when={current()} keyed>
+                      {(entry) => (
+                        <>
+                          <Icon
+                            name="i-lucide:chevron-right"
+                            class="text-muted-foreground/70 shrink-0 size-3.5"
+                          />
+                          <span class="text-foreground font-medium min-w-0 truncate animate-docs-page-slide-up motion-reduce:animate-none">
+                            <EntryLabel label={entry.label} />
+                          </span>
+                        </>
+                      )}
+                    </Show>
+                  </>
+                )}
+              </Show>
             </span>
             <Icon
               name="i-lucide:chevron-down"
@@ -131,35 +157,43 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
 }
 
 /**
- * Medium-wide (`lg` to `xl`) table of contents rendered as a button inside `DocsPageHeader` that
- * opens a floating `Popover` list.
+ * Medium-wide (`lg` to `xl`) table of contents rendered as a ghost button to the left of the
+ * header search box. Reads state from `DocsTocContext` when props are omitted.
  */
-export function OnThisPagePopover(props: CompactOnThisPageProps) {
+export function OnThisPagePopover(props: Partial<CompactOnThisPageProps>) {
+  const docsToc = useDocsToc()
   const isMobile = createMediaQuery(DOCS_MOBILE_QUERY)
   const [open, setOpen] = createSignal(false)
-  const current = createMemo(() =>
-    props.entries.find((entry) => entry.id === props.primaryActiveId()),
-  )
+
+  const entries = () => props.entries ?? docsToc?.toc()?.entries() ?? []
+  const activeIds = () =>
+    props.activeIds ? props.activeIds() : (docsToc?.toc()?.activeIds() ?? [])
+  const primaryActiveId = () =>
+    props.primaryActiveId ? props.primaryActiveId() : (docsToc?.toc()?.primaryActiveId() ?? '')
+  const progress = () => (props.progress ? props.progress() : (docsToc?.toc()?.progress() ?? 0))
+  const scrollRoot = () => (props.scrollRoot ? props.scrollRoot() : docsToc?.toc()?.scrollRoot())
+
+  const current = createMemo(() => entries().find((entry) => entry.id === primaryActiveId()))
 
   createEffect(isMobile, () => {
     setOpen(false)
   })
 
-  const handleItemClick = createTocItemClickHandler(
-    () => props.scrollRoot(),
-    () => setOpen(false),
-  )
+  const handleItemClick = createTocItemClickHandler(scrollRoot, () => setOpen(false))
 
   return (
-    <Show when={props.entries.length > 0 && !isMobile()}>
-      <Popover open={open()} onOpenChange={setOpen} placement="bottom" align="start" gutter={6}>
+    <Show when={entries().length > 0 && !isMobile()}>
+      <Popover open={open()} onOpenChange={setOpen} placement="bottom" align="end" gutter={6}>
         <Popover.Trigger
           as={Button}
-          variant="outline"
+          variant="ghost"
           size="sm"
-          class="max-w-60 shadow-none xl:hidden"
+          class={cn(
+            DOCS_HEADER_CONTROL_CLASS,
+            'px-2.5 h-9 max-w-56 hidden shadow-none lg:inline-flex xl:hidden',
+          )}
         >
-          <TocProgressCircle progress={props.progress()} class="size-3.5" />
+          <TocProgressCircle progress={progress()} class="size-3.5" />
           <TocCurrentLabel current={current()} />
           <Icon
             name="i-lucide:chevron-down"
@@ -172,9 +206,9 @@ export function OnThisPagePopover(props: CompactOnThisPageProps) {
         <Popover.Content class="p-2 overscroll-contain max-h-[min(60dvh,24rem)] max-w-[calc(100vw-2rem)] w-72 overflow-x-hidden overflow-y-auto">
           <nav aria-label="On This Page">
             <TocList
-              entries={props.entries}
-              activeIds={props.activeIds}
-              primaryActiveId={props.primaryActiveId}
+              entries={entries()}
+              activeIds={activeIds}
+              primaryActiveId={primaryActiveId}
               itemClass={`text-sm px-2.5 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
               onItemClick={handleItemClick}
             />

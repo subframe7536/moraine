@@ -10,6 +10,8 @@ import { DOCS_FOCUS_RING_OFFSET_CLASS } from '../shared/docs-focus.recipe'
 import { DOCS_MOBILE_QUERY } from '../shared/docs-layout'
 
 import { DocsHeader, DocsSidebar, DocsSidebarHeader } from './components/layout'
+import { DocsTocContext } from './components/markdown/toc'
+import type { DocsTocState } from './components/markdown/toc'
 import { getDocsPages } from './docs-route'
 import { revealHashTarget, useHashScrolling } from './hooks/use-hash-scrolling'
 import { useScrollRetention } from './hooks/use-scroll-retention'
@@ -23,6 +25,13 @@ function DocsAppLayout(props: { children?: JSX.Element }): JSX.Element {
   const [paletteOpen, setPaletteOpen] = createSignal(false)
   const [routingFromPath, setRoutingFromPath] = createSignal<string>()
   const [mainEl, setMainEl] = createSignal<HTMLElement>()
+  const [tocState, setTocState] = createSignal<DocsTocState | undefined>(undefined)
+  const registerToc = (state: DocsTocState) => {
+    setTocState(state)
+    return () => {
+      setTocState((current) => (current === state ? undefined : current))
+    }
+  }
 
   const activePage = createMemo(() => {
     const normalizedPath =
@@ -183,9 +192,11 @@ function DocsAppLayout(props: { children?: JSX.Element }): JSX.Element {
           }}
         />
       </Show>
-      <Sidebar mobile={isMobile()} class="flex-col h-dvh max-h-dvh">
-        <DocsShell />
-      </Sidebar>
+      <DocsTocContext value={{ toc: tocState, registerToc }}>
+        <Sidebar mobile={isMobile()} class="flex-col h-dvh max-h-dvh">
+          <DocsShell />
+        </Sidebar>
+      </DocsTocContext>
     </>
   )
 }

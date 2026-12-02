@@ -1,4 +1,3 @@
-import type { JSX } from '@solidjs/web'
 import { Show } from 'solid-js'
 
 import { Badge, Button, CopyButton } from '../../../../src'
@@ -13,7 +12,6 @@ export interface DocsPageHeaderProps {
   apiDoc?: ComponentApi
   sourcePath?: string
   upstreamHref?: string
-  tocTrigger?: JSX.Element
 }
 
 export function DocsPageHeader(props: DocsPageHeaderProps) {
@@ -110,8 +108,6 @@ export function DocsPageHeader(props: DocsPageHeaderProps) {
             </Button>
           )}
         </Show>
-
-        {props.tocTrigger}
       </div>
     </header>
   )
