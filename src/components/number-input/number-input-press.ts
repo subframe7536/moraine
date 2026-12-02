@@ -152,7 +152,6 @@ export function createNumberInputPress(options: CreateNumberInputPressOptions) {
 
     options.emitStep(kind, new MouseEvent('click', { bubbles: true, cancelable: true }))
     options.onStep(kind)
-    options.focusInput()
 
     if (!options.isInteractive(kind)) {
       finishPress(kind)
