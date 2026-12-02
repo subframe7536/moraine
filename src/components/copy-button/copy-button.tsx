@@ -6,6 +6,10 @@ import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { hasContent } from '../../shared/jsx-content'
+import {
+  POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+  VARIANT_SIZE_TONE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
@@ -57,8 +61,9 @@ export function CopyButton<T extends ValidComponent = 'button'>(
       onClick?: JSX.EventHandlerUnion<HTMLElement, MouseEvent>
       'aria-label'?: string
     },
+    ...POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+    ...VARIANT_SIZE_TONE_OMIT_KEYS,
     'ref',
-    'as',
     'value',
     'resetDelay',
     'disabled',
@@ -68,17 +73,9 @@ export function CopyButton<T extends ValidComponent = 'button'>(
     'onCopySuccess',
     'onCopyError',
     'onStatusChange',
-    'variant',
-    'tone',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onClick',
-    'children',
     'aria-label',
     'translations',
-    'size',
   )
 
   const messages = useMessages('copyButton', defaultCopyButtonMessages, () => local.translations)

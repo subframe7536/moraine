@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDialogContent, useDialogContext } from './dialog-context'
@@ -31,7 +32,7 @@ import type { DialogT } from './dialog.types'
 export function DialogFooter<T extends ValidComponent = 'div'>(
   props: DialogT.FooterProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const dialog = useDialogContext()
   const content = useDialogContent()
   onSettled(() => content.registerFooter())

@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { useRegisteredContentId } from '../shared/overlay/content-anatomy'
 
@@ -32,7 +33,7 @@ import type { DialogT } from './dialog.types'
 export function DialogTitle<T extends ValidComponent = 'h2'>(
   props: DialogT.TitleProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style', 'id')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS, 'id')
   const dialog = useDialogContext()
   const content = useDialogContent()
   const id = useRegisteredContentId(() => props.id, content.registerTitle)

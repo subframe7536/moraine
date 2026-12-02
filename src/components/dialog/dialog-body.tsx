@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDialogContent, useDialogContext } from './dialog-context'
@@ -28,7 +29,7 @@ import type { DialogT } from './dialog.types'
 export function DialogBody<T extends ValidComponent = 'div'>(
   props: DialogT.BodyProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const dialog = useDialogContext()
   const content = useDialogContent()
   const {

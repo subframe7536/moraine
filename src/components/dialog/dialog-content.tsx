@@ -5,6 +5,7 @@ import { Show, createEffect, createMemo, createSignal, merge, omit, onSettled } 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { hasContent } from '../../shared/jsx-content'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
@@ -52,13 +53,10 @@ export function DialogContent<T extends ValidComponent = 'div'>(
   const local = props as DialogT.ContentProps<T> & { ref?: unknown; dir?: unknown }
   const rest = omit(
     props as DialogT.ContentProps<T> & { ref?: unknown; dir?: unknown },
-    'as',
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'ref',
     'title',
     'description',
-    'children',
-    'class',
-    'style',
     'dir',
   )
   const dialog = useDialogContext()

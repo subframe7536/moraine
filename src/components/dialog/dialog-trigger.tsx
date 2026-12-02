@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { BaseDialog } from '../base-dialog/base-dialog'
 
@@ -26,7 +27,7 @@ export function DialogTrigger<T extends ValidComponent = 'button'>(
   props: DialogT.TriggerProps<T>,
 ): JSX.Element {
   const local = props as DialogT.TriggerProps
-  const rest = omit(props as DialogT.TriggerProps, 'class', 'style')
+  const rest = omit(props as DialogT.TriggerProps, ...STYLE_OMIT_KEYS)
   const dialog = useDialogContext()
   const {
     slots: { trigger: triggerSlot },
