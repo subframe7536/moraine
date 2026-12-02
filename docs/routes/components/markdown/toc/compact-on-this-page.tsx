@@ -1,7 +1,7 @@
 import type { Accessor } from 'solid-js'
 import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
-import { Button, Collapsible, Icon, Popover } from '../../../../../src'
+import { Button, Collapsible, Icon, Popover, cn } from '../../../../../src'
 import { createMediaQuery } from '../../../../../src/utils'
 import { DOCS_FOCUS_RING_CLASS } from '../../../../shared/docs-focus.recipe'
 import { DOCS_MOBILE_QUERY } from '../../../../shared/docs-layout'
@@ -92,7 +92,10 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
   return (
     <Show when={props.entries.length > 0 && isMobile()}>
       <div
-        class={`px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md sm:px-8 xl:hidden ${props.class}`}
+        class={cn(
+          'px-5 border-b border-border/60 bg-background/85 top-0 sticky z-sticky backdrop-blur-md sm:px-8 xl:hidden',
+          props.class,
+        )}
       >
         <Collapsible open={open()} onOpenChange={setOpen}>
           <Collapsible.Trigger
@@ -137,21 +140,23 @@ export function CompactOnThisPage(props: CompactOnThisPageProps) {
               ]}
             />
           </Collapsible.Trigger>
-          <Collapsible.Content
-            as="nav"
-            aria-label="On This Page"
-            class="overscroll-contain border-t border-border/60 max-h-[33dvh] overflow-x-hidden overflow-y-auto"
-          >
-            <div class="py-2">
-              <TocList
-                entries={props.entries}
-                activeIds={props.activeIds}
-                primaryActiveId={props.primaryActiveId}
-                itemClass={`text-sm px-2.5 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
-                onItemClick={handleItemClick}
-              />
-            </div>
-          </Collapsible.Content>
+          <div class="inset-x-0 top-full absolute">
+            <Collapsible.Content
+              as="nav"
+              aria-label="On This Page"
+              class="px-5 overscroll-contain border-b border-border/60 bg-background/95 max-h-[33dvh] overflow-x-hidden overflow-y-auto backdrop-blur-md scroll-py-2 sm:px-8"
+            >
+              <div class="py-2">
+                <TocList
+                  entries={props.entries}
+                  activeIds={props.activeIds}
+                  primaryActiveId={props.primaryActiveId}
+                  itemClass={`text-sm px-2.5 py-1.5 rounded-md ${DOCS_FOCUS_RING_CLASS}`}
+                  onItemClick={handleItemClick}
+                />
+              </div>
+            </Collapsible.Content>
+          </div>
         </Collapsible>
       </div>
     </Show>
@@ -190,12 +195,12 @@ export function OnThisPagePopover(props: Partial<CompactOnThisPageProps>) {
           as={Button}
           variant="ghost"
           size="sm"
-          class={props.class}
+          class={cn('max-w-56 hidden lg:inline-flex xl:hidden', props.class)}
           leading={<TocProgressCircle progress={progress()} />}
         >
           <TocCurrentLabel current={current()} />
         </Popover.Trigger>
-        <Popover.Content class="p-2 overscroll-contain max-h-[min(60dvh,24rem)] max-w-[calc(100vw-2rem)] w-72 overflow-x-hidden overflow-y-auto">
+        <Popover.Content class="p-2 overscroll-contain max-h-[min(60dvh,24rem)] max-w-[calc(100vw-2rem)] w-72 overflow-x-hidden overflow-y-auto scroll-py-2">
           <nav aria-label="On This Page">
             <TocList
               entries={entries()}

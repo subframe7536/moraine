@@ -10,8 +10,6 @@ import { TocProgressCircle } from './toc-progress-circle'
 
 const originalMatchMedia = window.matchMedia
 const originalResizeObserver = globalThis.ResizeObserver
-const originalScrollIntoView = Element.prototype.scrollIntoView
-const scrollIntoViewMock = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>()
 
 class MockResizeObserver {
   observe = vi.fn<() => void>()
@@ -63,17 +61,14 @@ const sampleEntries: Array<OnThisPageEntry> = [
 
 beforeAll(() => {
   globalThis.ResizeObserver = MockResizeObserver
-  Element.prototype.scrollIntoView = scrollIntoViewMock
 })
 
 afterEach(() => {
   window.matchMedia = originalMatchMedia
-  scrollIntoViewMock.mockClear()
 })
 
 afterAll(() => {
   globalThis.ResizeObserver = originalResizeObserver
-  Element.prototype.scrollIntoView = originalScrollIntoView
 })
 
 describe('tocProgressCircle', () => {
@@ -93,7 +88,7 @@ describe('tocProgressCircle', () => {
 })
 
 describe('compactOnThisPage and OnThisPagePopover', () => {
-  it('renders ghost OnThisPagePopover on lg-to-xl and page-titled CompactOnThisPage collapsible on mobile', async () => {
+  it('renders ghost OnThisPagePopover on lg-to-xl and floating CompactOnThisPage collapsible on mobile', async () => {
     const mock = createMatchMediaMock(false)
     window.matchMedia = mock.matchMedia
 
@@ -122,14 +117,19 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
 
     const popoverTrigger = screen.container.querySelector('[data-slot="popover-trigger"]')
     expect(popoverTrigger).not.toBeNull()
-    expect(popoverTrigger?.className).toContain('shadow-none')
+    expect(popoverTrigger?.className).toContain('xl:hidden')
+    expect(popoverTrigger?.className).toContain('max-w-56')
     expect(popoverTrigger?.textContent?.trim()).toBe('Usage')
     expect(screen.container.querySelector('[data-slot="collapsible"]')).toBeNull()
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('67')
+    expect(screen.getByRole('progressbar', { hidden: true }).getAttribute('aria-valuenow')).toBe(
+      '67',
+    )
 
     mock.setMatches(true)
     await waitFor(() => {
-      expect(screen.container.querySelector('[data-slot="collapsible"]')).not.toBeNull()
+      const collapsible = screen.container.querySelector('[data-slot="collapsible"]')
+      expect(collapsible).not.toBeNull()
+      expect(collapsible?.parentElement?.className).not.toContain('undefined')
       expect(screen.container.querySelector('[data-slot="popover-trigger"]')).toBeNull()
     })
 
@@ -145,23 +145,58 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
       const nav = screen.getByRole('navigation', { name: 'On This Page' })
       expect(nav.className).toContain('max-h-[33dvh]')
       expect(nav.className).toContain('overflow-x-hidden')
+      expect(nav.parentElement?.parentElement?.className).toContain('absolute')
     })
   })
 })
 
 describe('onThisPage', () => {
-  it('renders a prefix icon without a progressbar and smoothly scrolls active entries', () => {
+  it('renders a prefix icon without a progressbar and smoothly scrolls the TOC container with padding', () => {
+    const [activeId, setActiveId] = createSignal('overview')
+    const scrollTo = vi.fn<(options?: ScrollToOptions) => void>()
+
     const screen = render(() => (
       <OnThisPage
+        class="overflow-y-auto"
         entries={sampleEntries}
-        activeIds={() => ['overview']}
-        primaryActiveId={() => 'overview'}
+        activeIds={() => [activeId()]}
+        primaryActiveId={activeId}
       />
     ))
+
+    const nav = screen.getByRole('navigation', { name: 'On This Page' })
+    nav.style.overflowY = 'auto'
+    nav.scrollTo = scrollTo as unknown as typeof nav.scrollTo
+    vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 100,
+      height: 100,
+      left: 0,
+      right: 200,
+      width: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+
+    const apiLink = screen.container.querySelector<HTMLAnchorElement>('a[data-toc-id="api"]')!
+    vi.spyOn(apiLink, 'getBoundingClientRect').mockReturnValue({
+      top: 90,
+      bottom: 120,
+      height: 30,
+      left: 0,
+      right: 200,
+      width: 200,
+      x: 0,
+      y: 90,
+      toJSON: () => ({}),
+    })
+
+    flush(() => setActiveId('api'))
 
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.container.querySelector('p span[aria-hidden="true"]')).not.toBeNull()
     expect(screen.getByText('On This Page')).toBeTruthy()
-    expect(scrollIntoViewMock).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
+    expect(scrollTo).toHaveBeenCalledWith({ top: 28, behavior: 'smooth' })
   })
 })

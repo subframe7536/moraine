@@ -417,7 +417,7 @@ describe('pinInput', () => {
     const screen = render(() => <PinInput length={6} groupSize={3} />)
     const separators = screen.container.querySelectorAll('[data-slot="pin-input-separator"]')
     expect(separators).toHaveLength(1)
-    expect(separators[0]?.textContent).toBe('•')
+    expect(separators[0]?.textContent).toBe('-')
   })
 
   it('renders separators at specified positions with sizes array', () => {

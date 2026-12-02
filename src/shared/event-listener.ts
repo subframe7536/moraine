@@ -1,3 +1,4 @@
+import { isServer } from '@solidjs/web'
 import { createEffect, getOwner } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
@@ -124,12 +125,14 @@ export function createEventListener<
 
   // Effect callbacks and element binds run ownerless in Solid 2; attach once and let callers return `detach`.
   if (getOwner() === null) {
-    currentDetach = attachEventListener(resolveTarget(target), type, listener, options)
+    if (!isServer) {
+      currentDetach = attachEventListener(resolveTarget(target), type, listener, options)
+    }
     return detach
   }
 
   createEffect(
-    () => (stopped ? undefined : resolveTarget(target)),
+    () => (isServer || stopped ? undefined : resolveTarget(target)),
     (resolvedTarget) => {
       if (stopped || !resolvedTarget) {
         return
@@ -163,12 +166,14 @@ export function createEventListenerMap<TTarget extends EventTarget>(
   }
 
   if (getOwner() === null) {
-    currentDetach = attachEventListenerMap(resolveTarget(target), listeners, options)
+    if (!isServer) {
+      currentDetach = attachEventListenerMap(resolveTarget(target), listeners, options)
+    }
     return detach
   }
 
   createEffect(
-    () => (stopped ? undefined : resolveTarget(target)),
+    () => (isServer || stopped ? undefined : resolveTarget(target)),
     (resolvedTarget) => {
       if (stopped || !resolvedTarget) {
         return

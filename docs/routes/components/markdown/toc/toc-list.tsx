@@ -5,6 +5,54 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'so
 import type { OnThisPageEntry } from '../../../hooks/use-table-of-contents'
 import { DOCS_INLINE_CODE_CLASS } from '../markdown.recipe'
 
+const TOC_SCROLL_PADDING = 8
+
+function findScrollContainer(element: HTMLElement): HTMLElement | null {
+  let parent = element.parentElement
+  while (parent) {
+    const { overflowY } = getComputedStyle(parent)
+    if (overflowY === 'auto' || overflowY === 'scroll') {
+      return parent
+    }
+    parent = parent.parentElement
+  }
+  return null
+}
+
+function scrollAnchorIntoContainer(listElement: HTMLElement, anchor: HTMLAnchorElement): void {
+  const container = findScrollContainer(listElement)
+  if (!container || typeof container.scrollTo !== 'function') {
+    return
+  }
+
+  const containerRect = container.getBoundingClientRect()
+  const anchorRect = anchor.getBoundingClientRect()
+  if (containerRect.height <= 0 || anchorRect.height <= 0) {
+    return
+  }
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth'
+
+  if (anchorRect.top < containerRect.top + TOC_SCROLL_PADDING) {
+    container.scrollTo({
+      top: Math.max(
+        0,
+        container.scrollTop + (anchorRect.top - containerRect.top) - TOC_SCROLL_PADDING,
+      ),
+      behavior,
+    })
+  } else if (anchorRect.bottom > containerRect.bottom - TOC_SCROLL_PADDING) {
+    container.scrollTo({
+      top: container.scrollTop + (anchorRect.bottom - containerRect.bottom) + TOC_SCROLL_PADDING,
+      behavior,
+    })
+  }
+}
+
 export function EntryLabel(props: { label: string }) {
   return (
     <Show when={props.label.startsWith('`') && props.label.endsWith('`')} fallback={props.label}>
@@ -41,15 +89,24 @@ export function TocList(props: TocListProps) {
   })
 
   const measure = (element: HTMLElement) => {
+    const rootRect = element.getBoundingClientRect()
+    const useRect = rootRect.height > 0
     const next = new Map<string, [number, number]>()
     for (const anchor of element.querySelectorAll<HTMLAnchorElement>('a[data-toc-id]')) {
       const tocId = anchor.dataset.tocId
-      if (tocId) {
+      if (!tocId) {
+        continue
+      }
+      if (useRect) {
+        const rect = anchor.getBoundingClientRect()
+        const top = rect.top - rootRect.top
+        next.set(tocId, [top, top + rect.height])
+      } else {
         next.set(tocId, [anchor.offsetTop, anchor.offsetTop + anchor.offsetHeight])
       }
     }
     setPositions(next)
-    setListHeight(element.offsetHeight)
+    setListHeight(useRect ? rootRect.height : element.offsetHeight)
   }
 
   // Also covers lists that mount hidden (a collapsed panel) and measure once they are shown.
@@ -99,23 +156,16 @@ export function TocList(props: TocListProps) {
     },
   )
 
-  // The list sits in its own scroll container; keep the active entry inside it.
+  // Keep the active entry visible inside the TOC's own scroll container without scrolling the page.
   createEffect(
     () => [props.primaryActiveId(), list()] as const,
     ([id, element]) => {
       if (!id || !element) {
         return
       }
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
       for (const anchor of element.querySelectorAll<HTMLAnchorElement>('a[data-toc-id]')) {
         if (anchor.dataset.tocId === id) {
-          anchor.scrollIntoView({
-            block: 'nearest',
-            behavior: prefersReducedMotion ? 'auto' : 'smooth',
-          })
+          scrollAnchorIntoContainer(element, anchor)
           return
         }
       }
