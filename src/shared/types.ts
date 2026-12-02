@@ -142,26 +142,6 @@ export type DefaultTag<T extends ValidComponent, TDefault extends ValidComponent
   ? TDefault
   : T
 
-export type TriggerBase<T extends ValidComponent = 'button'> = {
-  /**
-   * Element or component to render as. A tag name (`'a'`) renders that element and narrows the
-   * other props to its attributes; a Solid component receives the props the trigger would put on
-   * its element, so it should spread them onto its root and forward `ref`. Own styles and state
-   * attributes are kept.
-   * @example
-   * ```tsx
-   * import { Button } from 'moraine'
-   *
-   * <Button as="a" href="/docs" target="_blank">Docs</Button>
-   * ```
-   */
-  as?: T
-  /** Whether this trigger is disabled. */
-  disabled?: boolean
-  /** Trigger label and visual content. */
-  children?: JSX.Element
-}
-
 export type BaseProps<
   TElement extends ValidComponent,
   Base,

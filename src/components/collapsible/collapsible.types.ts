@@ -1,10 +1,6 @@
 import type { JSX } from '@solidjs/web'
 
-import type {
-  BaseProps,
-  TriggerBase as SharedTriggerBase,
-  ValidComponent,
-} from '../../shared/types'
+import type { BaseProps, ValidComponent } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
 
 import type { CollapsibleStyleSlot, CollapsibleStyleVariants } from './collapsible.style-types'
@@ -82,7 +78,14 @@ export namespace CollapsibleT {
    */
   export type Props = BaseProps<'div', Base, Variants, Classes, Styles>
 
-  export type TriggerBase<T extends ValidComponent = 'button'> = SharedTriggerBase<T>
+  export interface TriggerBase<T extends ValidComponent = 'button'> {
+    /** Element or component to render as. */
+    as?: T
+    /** Whether this trigger is disabled. */
+    disabled?: boolean
+    /** Trigger label and visual content. */
+    children?: JSX.Element
+  }
 
   export type TriggerProps<T extends ValidComponent = 'button'> = BaseProps<
     T,
