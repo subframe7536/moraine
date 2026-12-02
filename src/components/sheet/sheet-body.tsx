@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSheetContent, useSheetContext } from './sheet-context'
@@ -28,7 +29,7 @@ import type { SheetT } from './sheet.types'
 export function SheetBody<T extends ValidComponent = 'div'>(
   props: SheetT.BodyProps<T>,
 ): JSX.Element {
-  const rest = omit(props, 'as', 'class', 'style')
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const sheet = useSheetContext()
   const content = useSheetContent()
   const {

@@ -1,3 +1,9 @@
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../../../shared/omit-keys'
 import type { SlotBinding } from '../../../../theme/use-recipe'
 import type { BaseSelectT } from '../../../base-select/base-select.types'
 type SharedBaseSelectForwardProp = keyof Pick<
@@ -31,11 +37,8 @@ type SharedBaseSelectForwardProp = keyof Pick<
 export const BASE_SELECT_FORWARD_PROP_KEYS = [
   'getItemLabel',
   'id',
-  'name',
+  ...FORM_CONTROL_OMIT_KEYS,
   'form',
-  'required',
-  'disabled',
-  'readOnly',
   'open',
   'defaultOpen',
   'onOpenChange',
@@ -63,16 +66,10 @@ export const SINGLE_SELECT_BASE_SELECT_FORWARD_PROP_KEYS = [
 /** Local props intercepted by Select. */
 export const SELECT_LOCAL_PROP_KEYS = [
   'items',
-  'value',
-  'defaultValue',
-  'onValueChange',
+  ...CONTROLLABLE_VALUE_OMIT_KEYS,
   'onReset',
-  'classes',
-  'styles',
-  'class',
-  'style',
-  'size',
-  'variant',
+  ...ROOT_STYLE_OMIT_KEYS,
+  ...VARIANT_SIZE_OMIT_KEYS,
   'itemRender',
   'itemProps',
   'listboxProps',

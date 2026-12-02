@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { separatorRecipe } from './separator.recipe'
 import type { SeparatorProps } from './separator.types'
@@ -23,7 +24,7 @@ import type { SeparatorProps } from './separator.types'
  * ```
  */
 export function Separator(props: SeparatorProps): JSX.Element {
-  const rest = omit(props, 'orientation', 'class', 'style', 'classes', 'styles')
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, 'orientation')
   const {
     slots: { root: rootSlot },
     variants,

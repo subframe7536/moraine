@@ -11,6 +11,7 @@ import {
 } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { EMPTY_AXIS_METRICS, createScrollMetrics } from '../../shared/scroll-metrics'
 import type { AxisMetrics } from '../../shared/scroll-metrics'
 import { callHandler } from '../../shared/utils'
@@ -111,9 +112,9 @@ function createReleaseDelay(delay: () => number) {
 export function ScrollArea(props: ScrollAreaProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_CONTENT_OMIT_KEYS,
     'ref',
     'viewportRef',
-    'children',
     'orientation',
     'scrollbarMode',
     'scrollbarWidth',
@@ -130,10 +131,6 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
     'onPointerEnter',
     'onPointerLeave',
     'tabindex',
-    'class',
-    'style',
-    'classes',
-    'styles',
   )
   const [viewport, setViewport] = createSignal<HTMLDivElement>()
   const [dragging, setDragging] = createSignal<ScrollAreaT.Axis>()

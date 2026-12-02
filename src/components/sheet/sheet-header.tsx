@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useSheetContent, useSheetContext } from './sheet-context'
@@ -12,7 +13,7 @@ function createSheetHeader(headerKind: 'explicit' | 'shorthand') {
   return function SheetHeader<T extends ValidComponent = 'div'>(
     props: SheetT.HeaderProps<T>,
   ): JSX.Element {
-    const rest = omit(props, 'as', 'class', 'style')
+    const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
     const sheet = useSheetContext()
     const content = useSheetContent()
     onSettled(() => content.registerHeader(headerKind))

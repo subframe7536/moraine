@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
 import { createKeyDownHandler } from '../../../shared/keyboard'
+import { STYLE_OMIT_KEYS } from '../../../shared/omit-keys'
 import { callHandler } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 import { CHECKBOX_ICON_CLASS } from '../../checkbox/checkbox.recipe'
@@ -37,13 +38,12 @@ export interface CheckControlProps extends Omit<
 export function CheckControl(props: CheckControlProps): JSX.Element {
   const rest = omit(
     props,
+    ...STYLE_OMIT_KEYS,
     'checked',
     'disabled',
     'slotName',
     'checkedIcon',
     'indeterminateIcon',
-    'class',
-    'style',
     'onCheckedChange',
     'onClick',
     'onKeyDown',
