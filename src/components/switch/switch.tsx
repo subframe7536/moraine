@@ -7,6 +7,11 @@ import { createControllableValue } from '../../shared/controllable-value'
 import { HiddenInput } from '../../shared/hidden-input'
 import { hasContent } from '../../shared/jsx-content'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import {
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { PEER_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
@@ -51,14 +56,13 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
   const local = props as RootProps
   const rest = omit(
     props as RootProps,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'ref',
     'inputRef',
     'id',
-    'name',
     'form',
-    'disabled',
-    'required',
-    'readOnly',
     'value',
     'checked',
     'defaultChecked',
@@ -72,13 +76,7 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     'description',
     'onCheckedChange',
     'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onClick',
-    'onFocus',
-    'onBlur',
     'tabindex',
   )
   const themeField = useFieldContext()

@@ -1,6 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+
 import { useTablePart } from './table-part'
 import { TABLE_TEXT_ALIGN_CLASS } from './table.recipe'
 import type { TableT } from './table.types'
@@ -24,7 +26,7 @@ import type { TableT } from './table.types'
  * ```
  */
 export function TableCell(props: TableT.CellProps): JSX.Element {
-  const rest = omit(props, 'align', 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'align')
   const { cell: cellSlot } = useTablePart('cell', props, {
     own: () => ({
       class: TABLE_TEXT_ALIGN_CLASS[props.align ?? 'start'],

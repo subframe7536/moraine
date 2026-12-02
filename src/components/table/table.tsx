@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'
+import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { TableBody } from './table-body'
 import { TableCaption } from './table-caption'
@@ -46,17 +47,13 @@ import type { TableT } from './table.types'
 export function Table(props: TableT.Props): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_CONTENT_OMIT_KEYS,
     'size',
     'striped',
     'highlightOnHover',
     'border',
     'containerRef',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
-    'children',
   )
   const {
     slots: { container: containerSlot, root: rootSlot },

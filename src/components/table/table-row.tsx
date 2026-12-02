@@ -1,6 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+
 import { useTablePart } from './table-part'
 import type { TableT } from './table.types'
 /**
@@ -25,7 +27,7 @@ import type { TableT } from './table.types'
  * ```
  */
 export function TableRow(props: TableT.RowProps): JSX.Element {
-  const rest = omit(props, 'selected', 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'selected')
   const { row: rowSlot } = useTablePart('row', props, {
     data: { selected: () => props.selected },
   })

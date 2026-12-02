@@ -5,6 +5,7 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import type { SlotValue, UseRecipeResult } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import type { DataAttributeState } from '../../theme/style-contract'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
@@ -46,7 +47,7 @@ export function createTablePart<P extends TablePartProps>(
 ): FlowComponent<P> {
   const Tag = dynamic(() => tag)
   return function TablePartComponent(props): JSX.Element {
-    const rest = omit(props, 'class', 'style')
+    const rest = omit(props, ...STYLE_OMIT_KEYS)
     const slots = useTablePart(slot, props)
 
     return <Tag data-slot={`table-${slot}`} {...slots[slot]} {...rest} />

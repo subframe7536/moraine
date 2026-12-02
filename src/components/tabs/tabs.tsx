@@ -14,6 +14,11 @@ import {
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
@@ -58,21 +63,15 @@ interface NormalizedTabItem extends TabsT.Item {
 export function Tabs(props: TabsProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
     'id',
-    'value',
-    'defaultValue',
     'orientation',
     'activationMode',
     'disabled',
     'loop',
-    'onValueChange',
     'items',
-    'variant',
-    'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
     'aria-labelledby',
   )
