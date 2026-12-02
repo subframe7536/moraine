@@ -19,38 +19,71 @@ function findScrollContainer(element: HTMLElement): HTMLElement | null {
   return null
 }
 
-function scrollAnchorIntoContainer(listElement: HTMLElement, anchor: HTMLAnchorElement): void {
+function scrollRangeIntoContainer(
+  listElement: HTMLElement,
+  firstAnchor: HTMLAnchorElement,
+  lastAnchor: HTMLAnchorElement,
+  instant: boolean,
+): boolean {
   const container = findScrollContainer(listElement)
-  if (!container || typeof container.scrollTo !== 'function') {
-    return
+  if (!container) {
+    return false
   }
 
   const containerRect = container.getBoundingClientRect()
-  const anchorRect = anchor.getBoundingClientRect()
-  if (containerRect.height <= 0 || anchorRect.height <= 0) {
-    return
+  const firstRect = firstAnchor.getBoundingClientRect()
+  const lastRect = lastAnchor.getBoundingClientRect()
+  if (containerRect.height <= 0 || firstRect.height <= 0 || lastRect.height <= 0) {
+    return false
   }
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth'
+  const rangeTop = firstRect.top
+  const rangeBottom = lastRect.bottom
+  const rangeHeight = rangeBottom - rangeTop
+  const paddedTop = containerRect.top + TOC_SCROLL_PADDING
+  const paddedBottom = containerRect.bottom - TOC_SCROLL_PADDING
+  const availableHeight = paddedBottom - paddedTop
 
-  if (anchorRect.top < containerRect.top + TOC_SCROLL_PADDING) {
-    container.scrollTo({
-      top: Math.max(
-        0,
-        container.scrollTop + (anchorRect.top - containerRect.top) - TOC_SCROLL_PADDING,
-      ),
-      behavior,
-    })
-  } else if (anchorRect.bottom > containerRect.bottom - TOC_SCROLL_PADDING) {
-    container.scrollTo({
-      top: container.scrollTop + (anchorRect.bottom - containerRect.bottom) + TOC_SCROLL_PADDING,
-      behavior,
-    })
+  let targetTop: number | undefined
+
+  if (rangeHeight > availableHeight) {
+    if (instant || rangeTop < paddedTop || rangeTop > paddedBottom) {
+      targetTop = Math.max(0, container.scrollTop + (rangeTop - paddedTop))
+    }
+  } else if (rangeTop < paddedTop || rangeBottom > paddedBottom) {
+    if (instant) {
+      const rangeCenter = (rangeTop + rangeBottom) / 2
+      const containerCenter = (containerRect.top + containerRect.bottom) / 2
+      const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight)
+      targetTop = Math.min(
+        maxScrollTop,
+        Math.max(0, container.scrollTop + (rangeCenter - containerCenter)),
+      )
+    } else if (rangeTop < paddedTop) {
+      targetTop = Math.max(0, container.scrollTop + (rangeTop - paddedTop))
+    } else {
+      targetTop = container.scrollTop + (rangeBottom - paddedBottom)
+    }
   }
+
+  if (targetTop !== undefined) {
+    if (instant) {
+      container.scrollTop = targetTop
+    } else if (typeof container.scrollTo === 'function') {
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      container.scrollTo({
+        top: targetTop,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      })
+    } else {
+      container.scrollTop = targetTop
+    }
+  }
+
+  return true
 }
 
 export function EntryLabel(props: { label: string }) {
@@ -81,6 +114,7 @@ export function TocList(props: TocListProps) {
   const [listHeight, setListHeight] = createSignal(0)
   const [loaded, setLoaded] = createSignal(false)
   let loadedFrame: number | undefined
+  let hasInitialScrolled = false
 
   onCleanup(() => {
     if (loadedFrame !== undefined) {
@@ -109,12 +143,47 @@ export function TocList(props: TocListProps) {
     setListHeight(useRect ? rootRect.height : element.offsetHeight)
   }
 
+  const syncScrollPosition = (
+    element: HTMLElement,
+    ids: Array<string>,
+    primaryId: string,
+    instant: boolean,
+  ) => {
+    const firstId = ids[0] || primaryId
+    const lastId = ids.at(-1) || firstId
+    if (!firstId) {
+      return
+    }
+    let firstAnchor: HTMLAnchorElement | undefined
+    let lastAnchor: HTMLAnchorElement | undefined
+    for (const anchor of element.querySelectorAll<HTMLAnchorElement>('a[data-toc-id]')) {
+      const tocId = anchor.dataset.tocId
+      if (tocId === firstId) {
+        firstAnchor = anchor
+      }
+      if (tocId === lastId) {
+        lastAnchor = anchor
+      }
+    }
+    if (!firstAnchor) {
+      return
+    }
+    if (scrollRangeIntoContainer(element, firstAnchor, lastAnchor ?? firstAnchor, instant)) {
+      hasInitialScrolled = true
+    }
+  }
+
   // Also covers lists that mount hidden (a collapsed panel) and measure once they are shown.
   createEffect(list, (element) => {
     if (!element) {
       return
     }
-    const resizeObserver = new ResizeObserver(() => measure(element))
+    const resizeObserver = new ResizeObserver(() => {
+      measure(element)
+      if (!hasInitialScrolled) {
+        syncScrollPosition(element, props.activeIds(), props.primaryActiveId(), true)
+      }
+    })
     resizeObserver.observe(element)
     return () => resizeObserver.disconnect()
   })
@@ -156,19 +225,14 @@ export function TocList(props: TocListProps) {
     },
   )
 
-  // Keep the active entry visible inside the TOC's own scroll container without scrolling the page.
+  // Position immediately on mount/open, then smoothly keep the full active indicator range in view.
   createEffect(
-    () => [props.primaryActiveId(), list()] as const,
-    ([id, element]) => {
-      if (!id || !element) {
+    () => [props.activeIds(), props.primaryActiveId(), list()] as const,
+    ([ids, primaryId, element]) => {
+      if (!element) {
         return
       }
-      for (const anchor of element.querySelectorAll<HTMLAnchorElement>('a[data-toc-id]')) {
-        if (anchor.dataset.tocId === id) {
-          scrollAnchorIntoContainer(element, anchor)
-          return
-        }
-      }
+      syncScrollPosition(element, ids, primaryId, !hasInitialScrolled)
     },
   )
 

@@ -151,22 +151,24 @@ describe('compactOnThisPage and OnThisPagePopover', () => {
 })
 
 describe('onThisPage', () => {
-  it('renders a prefix icon without a progressbar and smoothly scrolls the TOC container with padding', () => {
-    const [activeId, setActiveId] = createSignal('overview')
+  it('jumps immediately on initial position and smoothly scrolls to keep the full active range visible', () => {
+    const [activeIds, setActiveIds] = createSignal<Array<string>>(['overview'])
     const scrollTo = vi.fn<(options?: ScrollToOptions) => void>()
 
     const screen = render(() => (
       <OnThisPage
         class="overflow-y-auto"
         entries={sampleEntries}
-        activeIds={() => [activeId()]}
-        primaryActiveId={activeId}
+        activeIds={activeIds}
+        primaryActiveId={() => activeIds()[0] ?? ''}
       />
     ))
 
     const nav = screen.getByRole('navigation', { name: 'On This Page' })
     nav.style.overflowY = 'auto'
     nav.scrollTo = scrollTo as unknown as typeof nav.scrollTo
+    Object.defineProperty(nav, 'scrollHeight', { value: 300, configurable: true })
+    Object.defineProperty(nav, 'clientHeight', { value: 100, configurable: true })
     vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue({
       top: 0,
       bottom: 100,
@@ -179,24 +181,44 @@ describe('onThisPage', () => {
       toJSON: () => ({}),
     })
 
-    const apiLink = screen.container.querySelector<HTMLAnchorElement>('a[data-toc-id="api"]')!
-    vi.spyOn(apiLink, 'getBoundingClientRect').mockReturnValue({
-      top: 90,
-      bottom: 120,
+    const usageLink = screen.container.querySelector<HTMLAnchorElement>('a[data-toc-id="usage"]')!
+    vi.spyOn(usageLink, 'getBoundingClientRect').mockReturnValue({
+      top: 120,
+      bottom: 150,
       height: 30,
       left: 0,
       right: 200,
       width: 200,
       x: 0,
-      y: 90,
+      y: 120,
       toJSON: () => ({}),
     })
 
-    flush(() => setActiveId('api'))
+    const apiLink = screen.container.querySelector<HTMLAnchorElement>('a[data-toc-id="api"]')!
+    vi.spyOn(apiLink, 'getBoundingClientRect').mockReturnValue({
+      top: 150,
+      bottom: 180,
+      height: 30,
+      left: 0,
+      right: 200,
+      width: 200,
+      x: 0,
+      y: 150,
+      toJSON: () => ({}),
+    })
+
+    // First measurable position jumps directly to center the active item without smooth scroll.
+    flush(() => setActiveIds(['usage']))
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(nav.scrollTop).toBe(85)
+
+    // Subsequent multi-entry active range smoothly scrolls using the last active item's bottom.
+    nav.scrollTop = 50
+    flush(() => setActiveIds(['usage', 'api']))
+    expect(scrollTo).toHaveBeenCalledWith({ top: 138, behavior: 'smooth' })
 
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.container.querySelector('p span[aria-hidden="true"]')).not.toBeNull()
     expect(screen.getByText('On This Page')).toBeTruthy()
-    expect(scrollTo).toHaveBeenCalledWith({ top: 28, behavior: 'smooth' })
   })
 })
