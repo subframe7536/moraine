@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { NumberInput } from './number-input'
 
-describe('NumberInput press focus behavior', () => {
+describe('numberInput press focus behavior', () => {
   it.each([
     ['increment', 'Increment', 'touch', 1],
     ['decrement', 'Decrement', 'touch', -1],
