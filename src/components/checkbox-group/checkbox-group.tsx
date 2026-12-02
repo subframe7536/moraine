@@ -12,6 +12,13 @@ import {
 } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { CheckboxCore } from '../checkbox/checkbox'
 import type { CheckboxProps } from '../checkbox/checkbox.types'
@@ -109,29 +116,19 @@ function normalizeCheckboxGroupItem(
 export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'id',
-    'name',
     'form',
-    'value',
-    'defaultValue',
-    'required',
-    'disabled',
-    'readOnly',
     'legend',
     'items',
     'indicatorPosition',
     'checkedIcon',
     'indeterminateIcon',
-    'onValueChange',
-    'variant',
     'orientation',
-    'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
-    'onFocus',
-    'onBlur',
   )
   const themeField = useFieldContext()
   const {

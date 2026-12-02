@@ -5,6 +5,10 @@ import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { hasContent } from '../../shared/jsx-content'
+import {
+  POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+  VARIANT_SIZE_TONE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { useAutoLoadingClick } from '../../shared/use-auto-loading'
@@ -41,15 +45,9 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
   const local = props as ButtonProps<T> & { ref?: unknown }
   const rest = omit(
     props as ButtonProps<T> & { ref?: unknown },
-    'as',
-    'variant',
-    'tone',
-    'size',
+    ...POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
+    ...VARIANT_SIZE_TONE_OMIT_KEYS,
     'pressEffect',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
     'disabled',
     'loading',
@@ -57,7 +55,6 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
     'loadingIcon',
     'leading',
     'trailing',
-    'children',
   )
 
   const { isLoading, onClick } = useAutoLoadingClick<HTMLElement>({

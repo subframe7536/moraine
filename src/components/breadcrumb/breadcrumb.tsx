@@ -5,6 +5,7 @@ import { For, Show, createMemo, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { hasContent } from '../../shared/jsx-content'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler } from '../../shared/utils'
 import { Icon } from '../icon'
 
@@ -34,16 +35,13 @@ import type { BreadcrumbProps } from './breadcrumb.types'
 export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
     'ref',
     'items',
     'separator',
     'size',
     'itemRender',
     'wrap',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'aria-label',
     'translations',
   )

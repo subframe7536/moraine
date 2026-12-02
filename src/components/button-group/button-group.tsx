@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_TONE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { ButtonGroupProvider } from './button-group-context'
 import { ButtonGroupSeparator } from './button-group-separator'
@@ -28,15 +29,10 @@ import type { ButtonGroupProps } from './button-group.types'
 export function ButtonGroup(props: ButtonGroupProps): JSX.Element {
   const rest = omit(
     props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_TONE_OMIT_KEYS,
     'orientation',
     'role',
-    'size',
-    'variant',
-    'tone',
-    'classes',
-    'styles',
-    'class',
-    'style',
   )
   const {
     slots: { root: rootSlot },

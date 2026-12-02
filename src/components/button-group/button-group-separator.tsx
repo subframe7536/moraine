@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { Separator } from '../separator'
 
 import { useButtonGroupContext } from './button-group-context'
@@ -24,7 +25,7 @@ import type { ButtonGroupT } from './button-group.types'
  * ```
  */
 export function ButtonGroupSeparator(props: ButtonGroupT.SeparatorProps): JSX.Element {
-  const rest = omit(props, 'class', 'style')
+  const rest = omit(props, ...STYLE_OMIT_KEYS)
   const group = useButtonGroupContext()
   const {
     slots: { separator: separatorSlot },

@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { CardAction } from './card-action'
@@ -35,7 +36,7 @@ import type { CardT } from './card.types'
  * ```
  */
 export function Card<T extends ValidComponent = 'div'>(props: CardT.Props<T>): JSX.Element {
-  const rest = omit(props, 'as', 'variant', 'size', 'classes', 'styles', 'class', 'style')
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, ...VARIANT_SIZE_OMIT_KEYS, 'as')
   const {
     slots: { root: rootSlot },
     variants,

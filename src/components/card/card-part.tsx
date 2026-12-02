@@ -3,6 +3,7 @@ import { dynamic } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import type { SlotClassValue } from '../../theme/style-types'
 
@@ -30,9 +31,7 @@ export function createCardPart<S extends CardPartSlot>(slot: S, fallback: ValidC
     }
     const rest = omit(
       props as { as?: ValidComponent; class?: SlotClassValue; style?: JSX.CSSProperties },
-      'as',
-      'class',
-      'style',
+      ...POLYMORPHIC_OMIT_KEYS,
     )
     const context = useCardContext()
     const {
