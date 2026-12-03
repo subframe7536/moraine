@@ -1,7 +1,8 @@
-import type { JSX } from 'solid-js'
-import { splitProps } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_CONTENT_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
 import { useFieldContext } from '../field/field-context'
@@ -10,7 +11,7 @@ import { containsComposed, isNode } from '../shared/overlay/dom'
 
 import { InputGroupProvider } from './input-group-context'
 import { InputGroupLeading, InputGroupTrailing } from './input-group-part'
-import { inputGroupDataAttributes, inputGroupRecipe } from './input-group.recipe'
+import { inputGroupRecipe } from './input-group.recipe'
 import type { InputGroupProps } from './input-group.types'
 /**
  * Shared frame that gives one `Input` or `Textarea` and its `InputGroup.Leading` and
@@ -22,6 +23,7 @@ import type { InputGroupProps } from './input-group.types'
  * @example
  * ```tsx
  * import { Field, Input, InputGroup } from 'moraine'
+
  *
  * <Field label="Website">
  *   <InputGroup>
@@ -33,33 +35,29 @@ import type { InputGroupProps } from './input-group.types'
  * ```
  */
 export function InputGroup(props: InputGroupProps): JSX.Element {
-  const [local, rest] = splitProps(props, [
-    'children',
-    'size',
-    'variant',
+  const rest = omit(
+    props,
+    ...ROOT_CONTENT_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
     'orientation',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onPointerDown',
-  ])
+  )
   const field = useFieldContext()
   const {
     slots: { root: rootSlot, frame: frameSlot },
     variants,
-  } = useRecipe(inputGroupRecipe, local, {
+  } = useRecipe(inputGroupRecipe, props, {
     data: {
-      root: inputGroupDataAttributes.root(() => ({
+      root: {
         inputGroup: true,
         orientation: (): Orientation | undefined => variants.orientation,
-      })),
+      },
     },
     context: () => ({ variants: { size: field?.size } }),
   })
 
   const onPointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent> = (event) => {
-    callHandler(event, local.onPointerDown)
+    callHandler(event, props.onPointerDown)
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -92,7 +90,7 @@ export function InputGroup(props: InputGroupProps): JSX.Element {
           return variants.orientation
         },
         get slotOverrides() {
-          return { classes: local.classes, styles: local.styles }
+          return { classes: props.classes, styles: props.styles }
         },
       }}
     >
@@ -103,7 +101,7 @@ export function InputGroup(props: InputGroupProps): JSX.Element {
         {...rest}
         onPointerDown={onPointerDown}
       >
-        {local.children}
+        {props.children}
         <span aria-hidden="true" data-slot="input-group-frame" {...frameSlot} />
       </div>
     </InputGroupProvider>

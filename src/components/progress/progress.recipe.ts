@@ -1,17 +1,19 @@
 import { defineRecipe } from '../../theme/recipe'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { createDataAttributes } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { ProgressStyleSlot, ProgressStyleVariants } from './progress.style-types'
-
-export const progressDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('indeterminate', 'progress'),
-  indicator: /* @__PURE__ */ createDataAttributes('indeterminate', 'progress'),
-} satisfies DataAttributeContract<keyof ProgressStyleSlot>
+export type ProgressDataAttributes = DefineDataAttributes<
+  keyof ProgressStyleSlot,
+  {
+    root: 'indeterminate' | 'progress'
+    indicator: 'indeterminate' | 'progress'
+  }
+>
 
 export const progressRecipe = /* @__PURE__ */ defineRecipe<
   ProgressStyleSlot,
-  ProgressStyleVariants
+  ProgressStyleVariants,
+  ProgressDataAttributes
 >('progress', {
   base: {
     root: 'gap-y-2 grid relative',

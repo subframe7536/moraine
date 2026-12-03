@@ -1,12 +1,18 @@
-import type { JSX, Ref } from 'solid-js'
-import { Show, createEffect, createMemo, mergeProps, on, splitProps, untrack } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { Ref } from 'solid-js'
+import { Show, createEffect, createMemo, merge, onFlush, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
 import { HiddenInput } from '../../shared/hidden-input'
 import { hasContent } from '../../shared/jsx-content'
 import { createKeyDownHandler } from '../../shared/keyboard'
-import { callHandler, callRef, createId } from '../../shared/utils'
+import {
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+} from '../../shared/omit-keys'
+import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { PEER_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
 import type { IconT } from '../icon'
@@ -14,9 +20,8 @@ import { Icon } from '../icon'
 import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 
-import { switchDataAttributes, switchRecipe } from './switch.recipe'
+import { switchRecipe } from './switch.recipe'
 import type { SwitchProps } from './switch.types'
-
 /**
  * On/off toggle with switch semantics, an optional `label` and `description`, and icon and loading
  * states. Use it for a setting whose state takes effect immediately, `Checkbox` for an independent
@@ -27,7 +32,9 @@ import type { SwitchProps } from './switch.types'
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
+
  * import { Switch } from 'moraine'
+
  *
  * const [enabled, setEnabled] = createSignal(false)
  *
@@ -46,15 +53,16 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     onClick?: JSX.EventHandlerUnion<HTMLDivElement, MouseEvent>
     ref?: Ref<HTMLDivElement>
   }
-  const [local, rest] = splitProps(props as RootProps, [
+  const local = props as RootProps
+  const rest = omit(
+    props as RootProps,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'ref',
     'inputRef',
     'id',
-    'name',
     'form',
-    'disabled',
-    'required',
-    'readOnly',
     'value',
     'checked',
     'defaultChecked',
@@ -68,15 +76,9 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     'description',
     'onCheckedChange',
     'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'onClick',
-    'onFocus',
-    'onBlur',
-    'tabIndex',
-  ])
+    'tabindex',
+  )
   const themeField = useFieldContext()
   const {
     slots: {
@@ -90,38 +92,40 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     },
   } = useRecipe(switchRecipe, local, {
     data: {
-      root: switchDataAttributes.root(() => ({
-        checked,
+      root: {
+        checked: () => checked(),
         unchecked: () => !checked(),
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-        invalid: field.invalid,
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+        invalid: () => field.invalid(),
         loading: () => merged.loading,
-      })),
-      track: switchDataAttributes.track(() => ({
-        checked,
+      },
+      track: {
+        checked: () => checked(),
         unchecked: () => !checked(),
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        invalid: field.invalid,
-      })),
-      thumb: switchDataAttributes.thumb(() => ({
-        checked,
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        invalid: () => field.invalid(),
+      },
+      thumb: {
+        checked: () => checked(),
         unchecked: () => !checked(),
-        disabled: field.disabled,
-      })),
-      icon: switchDataAttributes.icon(() => ({
+        disabled: () => field.disabled(),
+      },
+      icon: {
         checked: () => !merged.loading && checked(),
         unchecked: () => !merged.loading && !checked(),
         loading: () => merged.loading,
-      })),
-      label: switchDataAttributes.label(() => ({ required: field.required })),
+      },
+      label: {
+        required: () => field.required(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
 
-  const merged = mergeProps(
+  const merged = mergeDefinedProps(
     {
       loading: false,
       loadingIcon: 'icon-loading' as const,
@@ -141,7 +145,7 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
   const showDescription = () => hasContent(description())
 
   const generatedId = createId(() => merged.id, 'switch')
-  const fieldProps = mergeProps(merged, {
+  const fieldProps = merge(merged, {
     get disabled() {
       return merged.loading ? true : merged.disabled
     },
@@ -213,14 +217,12 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
   })
 
   createEffect(
-    on(
-      [field.path, () => merged.checked, () => merged.trueValue, () => merged.falseValue],
-      ([, value, trueValue, falseValue]) => {
-        if (value !== undefined) {
-          field.setFormValue(normalizeFieldValue(value, trueValue, falseValue))
-        }
-      },
-    ),
+    () => [field.path(), merged.checked, merged.trueValue, merged.falseValue],
+    ([, value, trueValue, falseValue]) => {
+      if (value !== undefined) {
+        field.setFormValue(normalizeFieldValue(value, trueValue, falseValue))
+      }
+    },
   )
 
   function handleCheckedChange(nextChecked: boolean): void {
@@ -252,14 +254,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     return attrs
   }
 
-  createEffect(
-    on(checked, (isChecked) => {
-      if (inputEl) {
-        inputEl.checked = isChecked
-      }
-    }),
-  )
-
   function toggle(): void {
     if (field.disabled() || field.readOnly()) {
       return
@@ -279,11 +273,14 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
         setChecked(nextChecked)
       }
 
-      if (inputEl) {
-        inputEl.checked = nextChecked
-      }
-
       field.setFormValue(nextChecked ? merged.trueValue : merged.falseValue)
+      // A form-level restore may round `checked()` back to its current value, in which case
+      // the `checked` property binding never re-applies; sync the DOM after the reset flush.
+      onFlush(() => {
+        if (inputEl) {
+          inputEl.checked = checked()
+        }
+      })
     },
   )
 
@@ -333,18 +330,14 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
   }
 
   return (
-    <div
-      data-slot="switch"
-      {...rootSlot}
-      {...rest}
-      ref={(element) => callRef(local.ref, element)}
-      onClick={onRootClick}
-    >
+    <div data-slot="switch" {...rootSlot} {...rest} ref={local.ref} onClick={onRootClick}>
       <HiddenInput
-        ref={(element) => {
-          inputEl = element
-          callRef(local.inputRef, element)
-        }}
+        ref={[
+          (element) => {
+            inputEl = element
+          },
+          local.inputRef,
+        ]}
         id={`${field.id()}-input`}
         type="checkbox"
         name={field.name()}
@@ -354,7 +347,7 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
         required={field.required()}
         disabled={field.disabled()}
         readonly={field.readOnly()}
-        tabIndex={-1}
+        tabindex={-1}
         aria-hidden="true"
         class={PEER_CLASS}
         data-slot="switch-input"
@@ -367,7 +360,11 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
           }
 
           handleCheckedChange(event.currentTarget.checked)
-          event.currentTarget.checked = checked()
+          onFlush(() => {
+            if (inputEl) {
+              inputEl.checked = checked()
+            }
+          })
         }}
       />
 
@@ -379,9 +376,9 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
         {...trackSlot}
         ref={field.setControlRef}
         id={field.id()}
-        tabIndex={local.tabIndex}
+        tabindex={local.tabindex}
         disabled={field.disabled()}
-        aria-checked={checked()}
+        aria-checked={checked() ? 'true' : 'false'}
         onPointerDown={onPointerDown}
         onKeyDown={onTrackKeyDown}
         onFocus={onTrackFocus}

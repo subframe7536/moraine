@@ -1,11 +1,11 @@
-import type { JSX } from 'solid-js'
-import { splitProps } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
-import { separatorDataAttributes, separatorRecipe } from './separator.recipe'
+import { separatorRecipe } from './separator.recipe'
 import type { SeparatorProps } from './separator.types'
-
 /**
  * Visible line that divides related regions, rendered as a `div` with `role="separator"`. It is
  * horizontal by default; set `orientation="vertical"` between items in a row. Inside a
@@ -14,6 +14,7 @@ import type { SeparatorProps } from './separator.types'
  * @example
  * ```tsx
  * import { Separator } from 'moraine'
+
  *
  * <div class="flex h-6 items-center gap-3">
  *   <span>Docs</span>
@@ -23,14 +24,18 @@ import type { SeparatorProps } from './separator.types'
  * ```
  */
 export function Separator(props: SeparatorProps): JSX.Element {
-  const [local, rest] = splitProps(props, ['orientation', 'class', 'style', 'classes', 'styles'])
+  const rest = omit(props, ...ROOT_STYLE_OMIT_KEYS, 'orientation')
   const {
     slots: { root: rootSlot },
     variants,
-  } = useRecipe(separatorRecipe, local, {
-    data: { root: separatorDataAttributes.root(() => ({ orientation })) },
+  } = useRecipe(separatorRecipe, props, {
+    data: {
+      root: {
+        orientation: () => orientation(),
+      },
+    },
   })
-  const orientation = () => variants.orientation
+  const orientation = (): 'horizontal' | 'vertical' => variants.orientation
 
   return (
     <div

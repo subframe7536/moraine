@@ -2,7 +2,7 @@ import {
   CHECKBOX_CONTROL_CLASS,
   CHECKBOX_CONTROL_SIZE_CLASS,
 } from '../components/checkbox/checkbox.recipe'
-import { checkControlDataAttributes } from '../components/shared/check-control/check-control.recipe'
+import type { CheckControlDataAttributes } from '../components/shared/check-control/check-control.recipe'
 import {
   TABLE_CELL_CLASS,
   TABLE_COLUMN_BORDER_CLASS,
@@ -17,28 +17,25 @@ import {
 } from '../components/table/table.recipe'
 import { defineRecipe } from '../theme/recipe'
 import { FOCUS_VISIBLE_RING_CLASS, PEER_FOCUS_VISIBLE_CLASS } from '../theme/recipe-common.recipe'
-import { createDataAttributes } from '../theme/style-contract'
-import type { DataAttributeContract } from '../theme/style-contract'
+import type { DefineDataAttributes } from '../theme/style-contract'
 
 import type { DataTableStyleSlot, DataTableStyleVariants } from './data-table.style-types'
+export type DataTableDataAttributes = DefineDataAttributes<
+  keyof DataTableStyleSlot,
+  {
+    row: 'selected' | 'expanded' | 'empty'
+    head: 'pinned' | 'pinned-edge'
+    cell: 'pinned' | 'pinned-edge' | 'tree'
+    sortIcon: 'sorted'
+    resizer: 'resizing'
+    expandButton: 'expanded'
+    checkbox: CheckControlDataAttributes
+    expandedRow: 'closed' | 'expanded'
+    expandedCell: 'closed' | 'expanded'
+  }
+>
 
-export const dataTableDataAttributes = {
-  row: /* @__PURE__ */ createDataAttributes('selected', 'expanded', 'empty'),
-  head: /* @__PURE__ */ createDataAttributes('pinned', 'pinned-edge'),
-  cell: /* @__PURE__ */ createDataAttributes('pinned', 'pinned-edge', 'tree'),
-  sortIcon: /* @__PURE__ */ createDataAttributes('sorted'),
-  resizer: /* @__PURE__ */ createDataAttributes('resizing'),
-  expandButton: /* @__PURE__ */ createDataAttributes('expanded'),
-  checkbox: checkControlDataAttributes,
-  expandedRow: /* @__PURE__ */ createDataAttributes('closed', 'expanded'),
-  expandedCell: /* @__PURE__ */ createDataAttributes('closed', 'expanded'),
-} satisfies DataAttributeContract<keyof DataTableStyleSlot>
-
-export const dataTableExpandedWrapperDataAttributes = /* @__PURE__ */ createDataAttributes(
-  'closed',
-  'expanded',
-  'transition',
-)
+export type DataTableExpandedWrapperDataAttributes = 'closed' | 'expanded' | 'transition'
 
 export const DATA_TABLE_HEAD_INNER_CLASS = 'flex gap-1 min-w-0 w-full items-center'
 
@@ -119,7 +116,8 @@ const DRAG_HEAD_CLASS =
 
 export const dataTableRecipe = /* @__PURE__ */ defineRecipe<
   DataTableStyleSlot,
-  DataTableStyleVariants
+  DataTableStyleVariants,
+  DataTableDataAttributes
 >('dataTable', {
   base: {
     '--mo-collapsible-content-height': '0px',

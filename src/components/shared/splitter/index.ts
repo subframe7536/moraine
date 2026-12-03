@@ -1,6 +1,6 @@
 export { createSplitterHandle } from './create-splitter-handle'
 export type { CreateSplitterHandleOptions, SplitterHandleBindings } from './create-splitter-handle'
-export { splitterDataAttributes } from './splitter.recipe'
+export type { SplitterDataAttributes } from './splitter.recipe'
 export {
   SPLITTER_END_TARGET_ATTRIBUTE,
   SPLITTER_ROOT_ATTRIBUTE,

@@ -1,48 +1,30 @@
-import { createEffect, createSignal, on, onCleanup } from 'solid-js'
+import { createSignal, onFlush, onSettled } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
-import { createEventListener } from './event-listener'
+import { attachEventListener } from './event-listener'
 
-export function createMediaQuery(
-  query: string | Accessor<string>,
-  defaultValue = false,
-): Accessor<boolean> {
+const MEDIA_PREFIX = /^@media\s*/
+
+export function createMediaQuery(query: string, defaultValue = false): Accessor<boolean> {
   const [matches, setMatches] = createSignal(defaultValue)
-  const queryAccessor = typeof query === 'function' ? query : () => query
-  createEffect(
-    on(queryAccessor, (query) => {
-      const resolvedQuery = query.replace(/^@media( ?)/m, '')
+  const resolvedQuery = query.replace(MEDIA_PREFIX, '')
 
-      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-        return
-      }
+  onSettled(() => {
+    if (typeof globalThis.matchMedia !== 'function') {
+      return
+    }
 
-      const media = window.matchMedia(resolvedQuery)
-      let active = true
+    const media = globalThis.matchMedia(resolvedQuery)
+    let active = true
+    // Land the client match after the hydration flush so the first render keeps `defaultValue`.
+    onFlush(() => active && setMatches(media.matches))
+    const detach = attachEventListener(media, 'change', (event) => setMatches(event.matches))
 
-      queueMicrotask(() => {
-        if (active) {
-          setMatches(media.matches)
-        }
-      })
+    return () => {
+      active = false
+      detach()
+    }
+  })
 
-      const onChange = (event: MediaQueryListEvent): void => {
-        setMatches(event.matches)
-      }
-
-      if (typeof media.addEventListener === 'function') {
-        createEventListener(media, 'change', onChange)
-      } else {
-        media.addListener(onChange)
-        onCleanup(() => {
-          media.removeListener(onChange)
-        })
-      }
-
-      onCleanup(() => {
-        active = false
-      })
-    }),
-  )
   return matches
 }

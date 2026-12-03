@@ -1,7 +1,6 @@
 import { FileUpload } from '@src'
 
 import { DocsPlayground } from '../../../routes/components/markdown/playground'
-
 export default function FileUploadPlayground() {
   return (
     <DocsPlayground
@@ -41,6 +40,7 @@ export default function FileUploadPlayground() {
           disabled={props.disabled}
           dropzone={props.dropzone}
           fileList={props.fileList}
+          multiple
         />
       )}
     </DocsPlayground>

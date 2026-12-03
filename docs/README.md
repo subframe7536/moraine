@@ -48,7 +48,8 @@ A component page uses this order:
 PageHeader → Playground → Anatomy? → Usage → Examples → generated API Reference (Attributes, Props)
 ```
 
-Playground has no heading. Playground controls show only visually meaningful primitive states.
+Playground sits under a `## Playground` heading, which the Markdown output drops with the
+Playground itself. Playground controls show only visually meaningful primitive states.
 Each component keeps its Playground in a colocated `playground.tsx` that default-exports a component
 rendering `DocsPlayground` from `docs/routes/components/markdown/playground` with a static
 `controls` list; the render callback receives values typed from those controls. The page imports it

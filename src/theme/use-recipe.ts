@@ -1,7 +1,8 @@
+import type { JSX } from '@solidjs/web'
+import { isServer } from '@solidjs/web'
 import type { ClassValue } from 'cn'
-import type { Accessor, JSX, Owner } from 'solid-js'
-import { getOwner, mergeProps } from 'solid-js'
-import { isServer } from 'solid-js/web'
+import type { Accessor, Owner } from 'solid-js'
+import { getOwner, merge } from 'solid-js'
 
 import { useMoraineContext } from '../provider/moraine-context'
 import { createLazyMemo } from '../shared/create-lazy-memo'
@@ -9,15 +10,20 @@ import { createLazyMemo } from '../shared/create-lazy-memo'
 import type { Cn } from './cn'
 import { cn as defaultCn } from './cn'
 import type {
+  RecipeDataAttributes,
   RecipeDefinition,
   RecipeSlots,
   RecipeVariants,
   RecipeVariantSelection,
 } from './recipe'
 import { compileRecipe, matchEntries } from './recipe'
-import type { DataAttributeBag } from './style-contract'
+import type {
+  DataAttributeInput,
+  DataAttributeState,
+  PartialDataAttributeState,
+} from './style-contract'
+import { defineDataAttributes } from './style-contract'
 import type { SlotClassValue } from './style-types'
-
 export type SlotValue = {
   class?: SlotClassValue
   style?: JSX.CSSProperties
@@ -48,7 +54,20 @@ type StyleProps<S extends string, V> = VariantInput<V> &
     style?: JSX.CSSProperties
   }
 
-export interface UseRecipeOptions<S extends string, V> {
+type SlotDataNames<D, K extends string> = [D] extends [never]
+  ? never
+  : K extends keyof D
+    ? Extract<D[K], string>
+    : never
+
+/** Per-slot `data-*` state objects; each slot's allowed camelCase keys come from the recipe's data attribute contract. */
+export type SlotData<S extends string, D = never> = {
+  readonly [K in S]?: [SlotDataNames<D, K>] extends [never]
+    ? never
+    : DataAttributeState<SlotDataNames<D, K>>
+}
+
+export interface UseRecipeOptions<S extends string, V, D = never> {
   /** Host slot that receives `class` / `style` props. Defaults to `root`. */
   slot?: S
   /** Receives recipe CSS variables. Defaults to `root`, or `slot` when the recipe has no root. */
@@ -60,27 +79,24 @@ export interface UseRecipeOptions<S extends string, V> {
   /** Functional presentation that wins over caller overrides (layout, virtualization, a11y). */
   enforced?: SlotLayer<S>
   /**
-   * Per-slot `data-*` getters from a `*DataAttributes.<slot>(() => state)` resolver. The binding
-   * carries them, so the host spreads one object before `{...rest}`.
+   * Per-slot `data-*` state objects typed by the recipe's `*DataAttributes` contract. The binding
+   * defines normalized getters directly, so the host spreads one object before `{...rest}`.
    */
-  data?: SlotData<S>
+  data?: SlotData<S, D>
 }
 
-/** Per-slot resolved `data-*` getters; the key set is fixed by the resolver. */
-export type SlotData<S extends string> = { readonly [K in S]?: DataAttributeBag }
-
-export interface SlotWithOptions {
+export interface SlotWithOptions<Names extends string = never> {
   /** Item-owned presentation over the parent slot. */
   own?: () => SlotValue | undefined
   /** Item functional presentation that wins over `own`. */
   enforced?: () => SlotValue | undefined
-  /** Item `data-*` getters, added after the parent slot's `data`. */
-  data?: DataAttributeBag
+  /** Item `data-*` state, added after the parent slot's `data`. */
+  data?: [Names] extends [never] ? never : PartialDataAttributeState<Names>
 }
 
-type RequiredSlotOptions<S extends string, V> = 'root' extends S
-  ? UseRecipeOptions<S, V>
-  : UseRecipeOptions<S, V> & { slot: S }
+type RequiredSlotOptions<S extends string, V, D> = 'root' extends S
+  ? UseRecipeOptions<S, V, D>
+  : UseRecipeOptions<S, V, D> & { slot: S }
 
 export interface SlotBinding {
   readonly class: string | undefined
@@ -93,7 +109,10 @@ export type UseRecipeResult<R extends RecipeDefinition> = {
   slots: SlotBindings<Extract<keyof RecipeSlots<R>, string>>
   variants: ResolvedVariantInput<RecipeVariants<R>>
   /** Per-item binding over a parent slot; call under the item owner. */
-  slotWith: (slot: Extract<keyof RecipeSlots<R>, string>, options?: SlotWithOptions) => SlotBinding
+  slotWith: <K extends Extract<keyof RecipeSlots<R>, string>>(
+    slot: K,
+    options?: SlotWithOptions<SlotDataNames<RecipeDataAttributes<R>, K>>,
+  ) => SlotBinding
   /** Forwards resolved slots to a sub-component as `{ classes, styles }`, keyed by target slot. */
   overrides: <T extends string>(
     mapping: Record<T, Extract<keyof RecipeSlots<R>, string>>,
@@ -117,20 +136,27 @@ export function pickSlotOverrides<S extends string>(props: SlotOverrides<S>): Sl
 /**
  * Merges slot binding class, style, and data-* attributes with optional per-item class/style additions.
  */
-export function mergeSlotBindingData(binding: SlotBinding, data?: DataAttributeBag): SlotBinding
-export function mergeSlotBindingData(
+export function mergeSlotBindingData<Names extends string = string>(
   binding: SlotBinding,
-  data: DataAttributeBag | undefined,
+  data?: PartialDataAttributeState<Names>,
+): SlotBinding
+export function mergeSlotBindingData<Names extends string = string>(
+  binding: SlotBinding,
+  data: PartialDataAttributeState<Names> | undefined,
   extra: { class?: ClassValue; style?: JSX.CSSProperties },
   cn: Cn,
 ): SlotBinding
-export function mergeSlotBindingData(
+export function mergeSlotBindingData<Names extends string = string>(
   binding: SlotBinding,
-  data?: DataAttributeBag,
+  data?: PartialDataAttributeState<Names>,
   extra?: { class?: ClassValue; style?: JSX.CSSProperties },
   cn?: Cn,
 ): SlotBinding {
-  const merged = mergeProps(
+  const dataBag = data ? {} : undefined
+  if (data && dataBag) {
+    defineDataAttributes(dataBag, data)
+  }
+  return merge(
     {
       get class() {
         if (!extra?.class || !cn) {
@@ -145,18 +171,17 @@ export function mergeSlotBindingData(
         return { ...(binding.style as object), ...extra.style }
       },
     },
-    data,
+    dataBag,
   )
-  return merged
 }
 
-/** Client: lazy memo under `owner`. Server: the plain computation, evaluated on every read. */
+/** Lazy memo under `owner`; identical owner tree on server so hydration child ids align. */
 function memo<T>(
   fn: () => T,
   owner: Owner | null,
   equals?: (prev: T, next: T) => boolean,
 ): Accessor<T> {
-  return isServer ? fn : createLazyMemo(fn, { owner, equals })
+  return createLazyMemo(fn, { owner, equals })
 }
 
 function sameStyle(prev: object | undefined, next: object | undefined): boolean {
@@ -181,7 +206,7 @@ function sameSlotValue(prev: SlotValue | undefined, next: SlotValue | undefined)
 }
 
 /** Later sources win; `undefined` / `null` values never overwrite earlier ones. */
-function mergeStyles(...sources: (object | undefined)[]): JSX.CSSProperties {
+function mergeStyles(...sources: Array<object | undefined>): JSX.CSSProperties {
   const style: Style = {}
   for (const source of sources) {
     for (const key in source) {
@@ -203,14 +228,14 @@ function isEmptyStyle(style: JSX.CSSProperties): boolean {
 
 /**
  * Client: one object with fixed keys (`class`, `style`, then each `data-*`) as getters, so a
- * plain-object `mergeProps` keeps every key reactive.
+ * plain-object `merge` keeps every key reactive.
  * Server: a view whose keys are computed when the element renders and omit an empty `class` /
  * `style`, because `ssrElement` prints `style=""` for any present `style` key.
  */
 function binding(
   cls: Accessor<string | undefined>,
   style: Accessor<JSX.CSSProperties>,
-  data: (DataAttributeBag | undefined)[],
+  data: Array<DataAttributeInput | undefined>,
 ): SlotBinding {
   const target = {
     get class() {
@@ -220,11 +245,9 @@ function binding(
       return style()
     },
   }
-  for (const bag of data) {
-    if (bag) {
-      for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(bag))) {
-        Object.defineProperty(target, key, { ...descriptor, configurable: true })
-      }
+  for (const state of data) {
+    if (state) {
+      defineDataAttributes(target, state, true)
     }
   }
   if (!isServer) {
@@ -249,18 +272,30 @@ export function useRecipe<R extends RecipeDefinition>(
   recipe: R,
   props: StyleProps<Extract<keyof RecipeSlots<R>, string>, RecipeVariants<R>>,
   ...args: 'root' extends Extract<keyof RecipeSlots<R>, string>
-    ? [options?: RequiredSlotOptions<Extract<keyof RecipeSlots<R>, string>, RecipeVariants<R>>]
-    : [options: RequiredSlotOptions<Extract<keyof RecipeSlots<R>, string>, RecipeVariants<R>>]
+    ? [
+        options?: RequiredSlotOptions<
+          Extract<keyof RecipeSlots<R>, string>,
+          RecipeVariants<R>,
+          RecipeDataAttributes<R>
+        >,
+      ]
+    : [
+        options: RequiredSlotOptions<
+          Extract<keyof RecipeSlots<R>, string>,
+          RecipeVariants<R>,
+          RecipeDataAttributes<R>
+        >,
+      ]
 ): UseRecipeResult<R> {
   type Slots = Extract<keyof RecipeSlots<R>, string>
-  const options: UseRecipeOptions<Slots, unknown> = args[0] ?? {}
+  const options = (args[0] ?? {}) as UseRecipeOptions<Slots, unknown, Record<string, string>>
   const { context, own, enforced, data } = options
   const moraine = useMoraineContext()
   const cn: Cn = moraine ? (...classes) => moraine.cn(...classes) : defaultCn
   const owner = getOwner()
   const definition = compileRecipe(recipe)
   const compiled = moraine
-    ? memo(() => compileRecipe(recipe, moraine.theme), owner)
+    ? memo(() => compileRecipe(recipe, moraine.theme ?? undefined), owner)
     : () => definition
 
   const variants = {} as ResolvedVariantInput<RecipeVariants<R>>
@@ -355,7 +390,7 @@ export function useRecipe<R extends RecipeDefinition>(
   }
 
   const slots = {} as { [K in Slots]: SlotBinding }
-  for (const slot of definition.slots as Slots[]) {
+  for (const slot of definition.slots as Array<Slots>) {
     slots[slot] = createSlot(slot)
   }
 
@@ -365,7 +400,7 @@ export function useRecipe<R extends RecipeDefinition>(
     const itemOwner = getOwner()
     const itemOwn = item?.own
     const itemEnforced = item?.enforced
-    const itemData = [data?.[slot], item?.data]
+    const itemData: Array<DataAttributeInput | undefined> = [data?.[slot], item?.data]
     if (!itemOwn && !itemEnforced) {
       // Data-only items read the parent slot memos directly.
       return binding(

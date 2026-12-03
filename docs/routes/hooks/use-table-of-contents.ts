@@ -1,5 +1,5 @@
 import type { Accessor } from 'solid-js'
-import { createEffect, createSignal, on, onCleanup } from 'solid-js'
+import { createEffect, createSignal } from 'solid-js'
 
 export const DOCS_HEADER_OFFSET = 24
 
@@ -17,15 +17,37 @@ export function decodeHashAnchor(hash: string): string {
   }
 }
 
+/**
+ * Tracks which entries are in view inside the docs scroll container that contains `getElement`.
+ * The page tree is built detached and attached later (after hydration or when a client navigation
+ * commits), so the scroll root and heading targets resolve only once the element is connected.
+ */
 export function useTableOfContents(
-  getEntries: Accessor<OnThisPageEntry[]>,
+  getEntries: Accessor<Array<OnThisPageEntry>>,
   getHash: Accessor<string>,
-  getScrollRoot: Accessor<HTMLElement | undefined>,
+  getElement: Accessor<HTMLElement | undefined>,
 ) {
-  const [activeIds, setActiveIds] = createSignal<string[]>([])
+  const [activeIds, setActiveIds] = createSignal<Array<string>>([])
   const [entryIds, setEntryIds] = createSignal<Set<string>>(new Set())
+  const [scrollRoot, setScrollRoot] = createSignal<HTMLElement>()
 
-  const update = (next: string[]) => {
+  createEffect(getElement, (element) => {
+    if (!element) {
+      return
+    }
+    let frame = 0
+    const resolve = () => {
+      if (element.isConnected) {
+        setScrollRoot(element.closest<HTMLElement>('[data-slot="sidebar-inset"]') ?? undefined)
+      } else {
+        frame = requestAnimationFrame(resolve)
+      }
+    }
+    resolve()
+    return () => cancelAnimationFrame(frame)
+  })
+
+  const update = (next: Array<string>) => {
     setActiveIds((current) =>
       current.length === next.length && current.every((id, index) => id === next[index])
         ? current
@@ -34,7 +56,8 @@ export function useTableOfContents(
   }
 
   createEffect(
-    on([getEntries, getScrollRoot], ([entries, root]) => {
+    () => [getEntries(), scrollRoot()] as const,
+    ([entries, root]) => {
       const ids = new Set(entries.map((entry) => entry.id))
       setEntryIds(ids)
       update([])
@@ -57,14 +80,14 @@ export function useTableOfContents(
 
         const top = root.getBoundingClientRect().top + DOCS_HEADER_OFFSET
         let nearest: { id: string; distance: number } | undefined
-        for (let index = 0; index < entries.length; index++) {
+        for (const [index, entry] of entries.entries()) {
           const target = targets[index]
           if (!target) {
             continue
           }
           const distance = Math.abs(target.getBoundingClientRect().top - top)
           if (!nearest || distance < nearest.distance) {
-            nearest = { id: entries[index]!.id, distance }
+            nearest = { id: entry.id, distance }
           }
         }
         update(nearest ? [nearest.id] : [])
@@ -105,23 +128,40 @@ export function useTableOfContents(
         })
       }
       root.addEventListener('scroll', onScroll, { passive: true })
-      onCleanup(() => {
+      return () => {
         observer.disconnect()
         root.removeEventListener('scroll', onScroll)
         cancelAnimationFrame(fallbackFrame)
-      })
-    }),
+      }
+    },
   )
+
+  const primaryActiveId = () => {
+    const observed = activeIds()[0]
+    if (observed) {
+      return observed
+    }
+    const hash = decodeHashAnchor(getHash())
+    return entryIds().has(hash) ? hash : ''
+  }
+
+  const progress = () => {
+    const entries = getEntries()
+    if (entries.length === 0) {
+      return 0
+    }
+    const activeId = primaryActiveId()
+    if (!activeId) {
+      return 0
+    }
+    const index = entries.findIndex((entry) => entry.id === activeId)
+    return index >= 0 ? (index + 1) / entries.length : 0
+  }
 
   return {
     activeIds,
-    primaryActiveId: () => {
-      const observed = activeIds()[0]
-      if (observed) {
-        return observed
-      }
-      const hash = decodeHashAnchor(getHash())
-      return entryIds().has(hash) ? hash : ''
-    },
+    primaryActiveId,
+    progress,
+    scrollRoot,
   }
 }

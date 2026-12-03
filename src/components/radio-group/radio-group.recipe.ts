@@ -8,28 +8,25 @@ import {
   PEER_FOCUS_VISIBLE_CLASS,
   VISUALLY_HIDDEN_CLASS,
 } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { RadioGroupStyleSlot, RadioGroupStyleVariants } from './radio-group.style-types'
-
-export const radioGroupDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('disabled', 'invalid', 'readonly', 'required'),
-  legend: /* @__PURE__ */ createDataAttributes('required'),
-  item: /* @__PURE__ */ createDataAttributes('checked', 'disabled'),
-  control: /* @__PURE__ */ createDataAttributes(
-    'checked',
-    'disabled',
-    'invalid',
-    'readonly',
-    'required',
-  ),
-  indicator: /* @__PURE__ */ createDataAttributes('checked'),
-} satisfies DataAttributeContract<keyof RadioGroupStyleSlot>
+export type RadioGroupDataAttributes = DefineDataAttributes<
+  keyof RadioGroupStyleSlot,
+  {
+    root: 'disabled' | 'invalid' | 'readonly' | 'required'
+    fieldset: 'disabled' | 'invalid' | 'readonly' | 'required'
+    legend: 'required'
+    item: 'checked' | 'disabled'
+    control: 'checked' | 'disabled' | 'invalid' | 'readonly' | 'required'
+    indicator: 'checked'
+  }
+>
 
 export const radioGroupRecipe = /* @__PURE__ */ defineRecipe<
   RadioGroupStyleSlot,
-  RadioGroupStyleVariants
+  RadioGroupStyleVariants,
+  RadioGroupDataAttributes
 >('radioGroup', {
   base: {
     root: 'relative',

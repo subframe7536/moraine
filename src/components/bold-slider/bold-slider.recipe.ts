@@ -1,10 +1,8 @@
 import { defineRecipe } from '../../theme/recipe'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { createDataAttributes } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 import { MORAINE_COLORS } from '../../theme/tokens'
 
 import type { BoldSliderStyleSlot, BoldSliderStyleVariants } from './bold-slider.style-types'
-
 /*
  * State selectors use `peer-*` only. Slider renders the track, then the thumb, then BoldSlider's
  * overlay parts as root children, so every part that reacts to hover (track), keyboard focus,
@@ -17,14 +15,18 @@ const ROW_CLASS = 'px-(--bs-pad) flex gap-2 items-center justify-between'
 /** Track-wide copy of the row, clipped inline to the filled range so it uses the fill colors. */
 export const BOLD_SLIDER_FILL_ROW_CLASS = `pointer-events-none inset-0 absolute ${ROW_CLASS}`
 
-export const boldSliderDataAttributes = {
-  label: /* @__PURE__ */ createDataAttributes('fill'),
-  value: /* @__PURE__ */ createDataAttributes('fill'),
-} satisfies DataAttributeContract<keyof BoldSliderStyleSlot>
+export type BoldSliderDataAttributes = DefineDataAttributes<
+  keyof BoldSliderStyleSlot,
+  {
+    label: 'fill'
+    value: 'fill'
+  }
+>
 
 export const boldSliderRecipe = /* @__PURE__ */ defineRecipe<
   BoldSliderStyleSlot,
-  BoldSliderStyleVariants
+  BoldSliderStyleVariants,
+  BoldSliderDataAttributes
 >('boldSlider', {
   base: {
     '--bs-indicator-width': '5px',

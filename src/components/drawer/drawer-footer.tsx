@@ -1,14 +1,14 @@
-import type { JSX } from 'solid-js'
-import { onCleanup, splitProps } from 'solid-js'
-import { Dynamic } from 'solid-js/web'
+import type { JSX } from '@solidjs/web'
+import { dynamic } from '@solidjs/web'
+import { omit, onSettled } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 
 import { useDrawerContent, useDrawerContext } from './drawer-context'
-import { drawerDataAttributes, drawerRecipe } from './drawer.recipe'
+import { drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
-
 /**
  * Action area at the end of `Drawer.Content`, below `Drawer.Body`, typically holding buttons such
  * as `Drawer.Close`. Renders a `div` by default; pass `as` to change the element.
@@ -16,6 +16,7 @@ import type { DrawerT } from './drawer.types'
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
+
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>
@@ -31,19 +32,17 @@ import type { DrawerT } from './drawer.types'
 export function DrawerFooter<T extends ValidComponent = 'div'>(
   props: DrawerT.FooterProps<T>,
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['as', 'class', 'style'])
+  const rest = omit(props, ...POLYMORPHIC_OMIT_KEYS)
   const drawer = useDrawerContext()
   const content = useDrawerContent()
-  const unregister = content.registerFooter()
-  onCleanup(unregister)
+  onSettled(() => content.registerFooter())
   const {
     slots: { footer: footerSlot },
-  } = useRecipe(drawerRecipe, local, {
+  } = useRecipe(drawerRecipe, props, {
     slot: 'footer',
-    data: { footer: drawerDataAttributes.footer({ body: content.hasBody }) },
+    data: { footer: { body: content.hasBody } },
     context: () => ({ variants: content.variants, ...drawer.slotOverrides }),
   })
-  return (
-    <Dynamic component={local.as ?? 'div'} data-slot="drawer-footer" {...footerSlot} {...rest} />
-  )
+  const Root = dynamic<ValidComponent>(() => props.as ?? 'div')
+  return <Root data-slot="drawer-footer" {...footerSlot} {...(rest as Record<string, unknown>)} />
 }

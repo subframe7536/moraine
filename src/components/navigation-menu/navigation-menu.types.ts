@@ -1,11 +1,7 @@
-import type { Component, JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { Component } from 'solid-js'
 
-import type {
-  BaseProps,
-  ElementProps,
-  TriggerBase as SharedTriggerBase,
-  ValidComponent,
-} from '../../shared/types'
+import type { BaseProps, ElementProps, ValidComponent } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
 import type { PopperContentOptions } from '../shared/overlay/popper.types'
 
@@ -81,7 +77,14 @@ export namespace NavigationMenuT {
   }
   export type ItemProps = BaseProps<'li', ItemBase, never, never, never>
 
-  export type TriggerBase<T extends ValidComponent = 'button'> = SharedTriggerBase<T>
+  export interface TriggerBase<T extends ValidComponent = 'button'> {
+    /** Element or component to render as. */
+    as?: T
+    /** Whether this trigger is disabled. */
+    disabled?: boolean
+    /** Trigger label and visual content. */
+    children?: JSX.Element
+  }
   export type TriggerProps<T extends ValidComponent = 'button'> = BaseProps<
     T,
     TriggerBase<T>,
@@ -106,7 +109,7 @@ export namespace NavigationMenuT {
      */
     active?: boolean
     /**
-     * Disables the link: it loses its `href`, gets `aria-disabled` and `tabIndex={-1}`, and clicks
+     * Disables the link: it loses its `href`, gets `aria-disabled` and `tabindex={-1}`, and clicks
      * are prevented. A link is also disabled when its `NavigationMenu` or `NavigationMenu.Item` is.
      * @default false
      */

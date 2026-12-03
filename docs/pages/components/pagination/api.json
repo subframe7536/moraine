@@ -281,6 +281,12 @@
       ]
     },
     {
+      "target": "listItem",
+      "attributes": [
+        "data-ellipsis"
+      ]
+    },
+    {
       "target": "ellipsis",
       "attributes": [
         "data-ellipsis"

@@ -1,19 +1,11 @@
-import { createSignal } from 'solid-js'
-import { describe, expect, expectTypeOf, test } from 'vitest'
+import { createSignal, flush } from 'solid-js'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import { createDataAttributes } from './style-contract'
-import type { DataAttributeContract } from './style-contract'
-
+import { toDataAttributes } from './style-contract'
+import type { DefineDataAttributes } from './style-contract'
 describe('style contract helpers', () => {
-  test('normalizes static data attribute values and prefixes their names', () => {
-    const attributes = createDataAttributes(
-      'truthy',
-      'falsy',
-      'nil',
-      'missing',
-      'text',
-      'count',
-    )({
+  it('normalizes static data attribute values and prefixes their names', () => {
+    const attributes = toDataAttributes<'truthy' | 'falsy' | 'nil' | 'missing' | 'text' | 'count'>({
       truthy: true,
       falsy: false,
       nil: null,
@@ -32,42 +24,61 @@ describe('style contract helpers', () => {
     })
   })
 
-  test('reads accessor state lazily on every attribute read', () => {
+  it('reads accessor state lazily on every attribute read', () => {
     const [open, setOpen] = createSignal(false)
-    let state: { expanded: () => boolean } | undefined
-    const attributes = createDataAttributes('expanded')(() => state!)
-    state = { expanded: open }
+    const attributes = toDataAttributes<'expanded'>({ expanded: () => open() })
 
     expect(attributes['data-expanded']).toBeUndefined()
-    setOpen(true)
+    flush(() => setOpen(true))
     expect(attributes['data-expanded']).toBe('')
   })
 
-  test('infers camel-case state and exact data attribute keys', () => {
-    const overlay = createDataAttributes('closed', 'overlay-scroll')
-    const attributes = overlay({ closed: true, overlayScroll: 'auto' })
+  it('forwards getter properties lazily without evaluating during definition', () => {
+    const [open, setOpen] = createSignal(false)
+    let reads = 0
+    const attributes = toDataAttributes<'expanded'>({
+      get expanded() {
+        reads += 1
+        return open()
+      },
+    })
+
+    expect(reads).toBe(0)
+    expect(attributes['data-expanded']).toBeUndefined()
+    expect(reads).toBe(1)
+
+    flush(() => setOpen(true))
+    expect(attributes['data-expanded']).toBe('')
+    expect(reads).toBe(2)
+  })
+
+  it('infers camel-case state and exact data attribute keys', () => {
+    type OverlayDataAttributes = 'closed' | 'overlay-scroll'
+    const attributes = toDataAttributes<OverlayDataAttributes>({
+      closed: true,
+      overlayScroll: 'auto',
+    })
 
     expectTypeOf(attributes).toHaveProperty('data-closed')
     expectTypeOf(attributes).toHaveProperty('data-overlay-scroll')
     expect(attributes['data-overlay-scroll']).toBe('auto')
 
     // @ts-expect-error State properties are camel-case rather than kebab-case.
-    overlay({ 'overlay-scroll': true })
+    toDataAttributes<OverlayDataAttributes>({ 'overlay-scroll': true })
     // @ts-expect-error Attribute names must omit the data- prefix.
-    createDataAttributes('data-expanded')
+    toDataAttributes<'data-expanded'>({ dataExpanded: true })
   })
 
-  test('constrains contract targets without erasing resolver state', () => {
-    const contract = {
-      root: createDataAttributes('disabled'),
-    } satisfies DataAttributeContract<'root' | 'trigger'>
+  it('constrains contract targets without erasing attribute unions', () => {
+    type ValidContract = DefineDataAttributes<'root' | 'trigger', { root: 'disabled' }>
+    const attributes = toDataAttributes<ValidContract['root']>({ disabled: true })
+    expect(attributes['data-disabled']).toBe('')
 
-    expect(contract.root({ disabled: true })['data-disabled']).toBe('')
-
-    const invalidContract = {
+    type InvalidContract = DefineDataAttributes<
+      'root',
       // @ts-expect-error Contract keys must be declared slots.
-      content: createDataAttributes('expanded'),
-    } satisfies DataAttributeContract<'root'>
-    expect(invalidContract.content).toBeTypeOf('function')
+      { content: 'expanded' }
+    >
+    expectTypeOf<InvalidContract>().toHaveProperty('content')
   })
 })

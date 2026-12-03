@@ -1,17 +1,69 @@
 import { describe, expect, it } from 'vitest'
 
 import morainePlugin from './oxlint-plugin-moraine.ts'
-
 function createMockContext(filename: string) {
   const reports: Array<{ node: any; messageId?: string; message?: string; data?: any }> = []
+  let inCreateOnce = false
+  let currentFilename = filename
   return {
-    filename,
+    get filename() {
+      if (inCreateOnce) {
+        throw new Error('Cannot access `context.filename` in `createOnce`')
+      }
+      return currentFilename
+    },
+    /** Moves the reused rule to the next file. */
+    setFilename(next: string) {
+      currentFilename = next
+    },
     report(diagnostic: any) {
+      if (inCreateOnce) {
+        throw new Error('Cannot report errors in `createOnce`')
+      }
       reports.push(diagnostic)
     },
     get reports() {
       return reports
     },
+    /** Marks the window in which oxlint runs `createOnce`, where file data is unavailable. */
+    runCreateOnce<T>(callback: () => T): T {
+      inCreateOnce = true
+      try {
+        return callback()
+      } finally {
+        inCreateOnce = false
+      }
+    },
+  }
+}
+
+type MockContext = ReturnType<typeof createMockContext>
+type RuleWithCreateOnce = { createOnce: (context: any) => any }
+type RuleVisitorOf<TRule extends RuleWithCreateOnce> = Omit<
+  ReturnType<TRule['createOnce']>,
+  'before' | 'after'
+>
+
+/**
+ * Runs a rule like oxlint: `createOnce` without file data, then the `before` hook for the file.
+ * Returns the visitor, or `{}` when `before` skips the file.
+ */
+function createVisitor<TRule extends RuleWithCreateOnce>(
+  rule: TRule,
+  ctx: MockContext,
+): RuleVisitorOf<TRule> {
+  const { before, after: _after, ...visitor } = ctx.runCreateOnce(() => rule.createOnce(ctx))
+  return before?.() === false ? ({} as RuleVisitorOf<TRule>) : (visitor as RuleVisitorOf<TRule>)
+}
+
+/** Runs a rule's hooks across several files with one visitor, as oxlint reuses it. */
+function createFileRunner<TRule extends RuleWithCreateOnce>(rule: TRule, ctx: MockContext) {
+  const { before, after, ...visitor } = ctx.runCreateOnce(() => rule.createOnce(ctx))
+  return {
+    visitor: visitor as RuleVisitorOf<TRule>,
+    /** Starts a file; resolves to whether the rule applies to it. */
+    begin: () => before?.() !== false,
+    end: () => after?.(),
   }
 }
 
@@ -21,7 +73,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports slots.<slot>.class and slots.<slot>.style in JSX attributes', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       // <div class={slots.root.class} />
       visitor.JSXAttribute({
@@ -64,7 +116,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports slots.<slot>.class inside conditional expressions', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       // <div class={open() ? slots.root.class : undefined} />
       visitor.JSXAttribute({
@@ -92,7 +144,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows valid spreads like {...slots.root}', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXSpreadAttribute({
         argument: {
@@ -108,82 +160,35 @@ describe('oxlint-plugin-moraine', () => {
   describe('data-attributes-in-slot-binding', () => {
     const rule = morainePlugin.rules['data-attributes-in-slot-binding']
 
-    function dataCall(name = 'dialogDataAttributes') {
+    function dataCall() {
       return {
         type: 'CallExpression',
-        callee: {
-          type: 'MemberExpression',
-          object: { type: 'Identifier', name },
-          property: { type: 'Identifier', name: 'body' },
-        },
+        callee: { type: 'Identifier', name: 'toDataAttributes' },
         arguments: [],
       } as any
     }
 
-    function property(name: string, value: any, parent?: any) {
-      const node = {
-        type: 'Property',
-        key: { type: 'Identifier', name },
-        value,
-        parent,
-      } as any
-      value.parent = node
-      return node
-    }
-
-    it('reports calls outside a slot data option', () => {
+    it('reports toDataAttributes calls in slot host files', () => {
       const ctx = createMockContext('/project/src/components/dialog/dialog-body.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
-      // <div {...dialogDataAttributes.body()} />
+      // <div {...toDataAttributes({ ... })} />
       const spread = dataCall()
       spread.parent = { type: 'JSXSpreadAttribute', argument: spread }
       visitor.CallExpression(spread)
 
-      // const bodyAttrs = popoverDataAttributes.body()
-      const assigned = dataCall('popoverDataAttributes')
-      assigned.parent = { type: 'VariableDeclarator', init: assigned }
-      visitor.CallExpression(assigned)
-
-      expect(ctx.reports.map((report) => report.data?.callee)).toEqual([
-        'dialogDataAttributes.body',
-        'popoverDataAttributes.body',
-      ])
+      expect(ctx.reports.map((report) => report.data?.callee)).toEqual(['toDataAttributes'])
       expect(ctx.reports[0]?.messageId).toBe('mustBind')
-    })
-
-    it('allows useRecipe and slotWith data entries', () => {
-      const ctx = createMockContext('/project/src/data-table/data-table-row.tsx')
-      const visitor = rule.create(ctx)
-
-      // useRecipe(recipe, props, { data: { body: dialogDataAttributes.body() } })
-      const slotEntry = dataCall()
-      const slots = { type: 'ObjectExpression', properties: [] } as any
-      slots.properties.push(property('body', slotEntry, slots))
-      property('data', slots)
-      visitor.CallExpression(slotEntry)
-
-      // slotWith('row', { data: dialogDataAttributes.body() })
-      const itemEntry = dataCall()
-      property('data', itemEntry)
-      visitor.CallExpression(itemEntry)
-
-      // { own: dialogDataAttributes.body() } is not a data entry.
-      const misplaced = dataCall()
-      property('own', misplaced)
-      visitor.CallExpression(misplaced)
-
-      expect(ctx.reports).toHaveLength(1)
     })
 
     it('ignores non-JSX files like context hooks and tests', () => {
       const contextCtx = createMockContext(
         '/project/src/components/context-menu/context-menu-context.ts',
       )
-      expect(rule.create(contextCtx)).toEqual({})
+      expect(createVisitor(rule, contextCtx)).toEqual({})
 
       const testCtx = createMockContext('/project/src/components/dialog/dialog.test.tsx')
-      expect(rule.create(testCtx)).toEqual({})
+      expect(createVisitor(rule, testCtx)).toEqual({})
     })
   })
 
@@ -200,7 +205,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports bindings spread after rest', () => {
       const ctx = createMockContext('/project/src/components/badge/badge.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXOpeningElement({
         attributes: [
@@ -218,7 +223,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows bindings before rest and other spreads after rest', () => {
       const ctx = createMockContext('/project/src/data-table/data-table.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXOpeningElement({
         attributes: [
@@ -233,7 +238,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('requires destructuring static slots members', () => {
       const ctx = createMockContext('/project/src/components/badge/badge.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXOpeningElement({
         attributes: [
@@ -280,7 +285,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports lifecycle, listener, and register calls in JSX and object ref callbacks', () => {
       const ctx = createMockContext('/project/src/components/tree/tree-item.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.CallExpression(callInFunction({ type: 'Identifier', name: 'onCleanup' }, jsxRef))
       visitor.CallExpression(
@@ -306,11 +311,11 @@ describe('oxlint-plugin-moraine', () => {
       expect(ctx.reports.every((report) => report.messageId === 'lifecycleInRef')).toBe(true)
     })
 
-    it('allows assignments and callRef in refs, and lifecycle calls outside refs', () => {
+    it('allows assignments and forwardRef in refs, and lifecycle calls outside refs', () => {
       const ctx = createMockContext('/project/src/components/tree/tree-item.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
-      visitor.CallExpression(callInFunction({ type: 'Identifier', name: 'callRef' }, jsxRef))
+      visitor.CallExpression(callInFunction({ type: 'Identifier', name: 'forwardRef' }, jsxRef))
       visitor.CallExpression(callInFunction({ type: 'Identifier', name: 'setElement' }, jsxRef))
       visitor.CallExpression(
         callInFunction({ type: 'Identifier', name: 'onCleanup' }, (fn) => jsxRef(fn, 'onClick')),
@@ -323,62 +328,12 @@ describe('oxlint-plugin-moraine', () => {
     })
   })
 
-  describe('require-create-effect-on', () => {
-    const rule = morainePlugin.rules['require-create-effect-on']
-
-    it('reports unwrapped callbacks in createEffect', () => {
-      const ctx = createMockContext('/project/src/components/accordion/accordion.tsx')
-      const visitor = rule.create(ctx)
-
-      visitor.CallExpression({
-        callee: { type: 'Identifier', name: 'createEffect' },
-        arguments: [{ type: 'ArrowFunctionExpression', body: {} }],
-      })
-      expect(ctx.reports).toHaveLength(1)
-      expect(ctx.reports[0]?.messageId).toBe('requireOn')
-
-      visitor.CallExpression({
-        callee: { type: 'Identifier', name: 'createEffect' },
-        arguments: [
-          {
-            type: 'CallExpression',
-            callee: { type: 'Identifier', name: 'notOn' },
-            arguments: [],
-          },
-        ],
-      })
-      expect(ctx.reports).toHaveLength(2)
-    })
-
-    it('allows createEffect wrapped with on(...)', () => {
-      const ctx = createMockContext('/project/src/components/accordion/accordion.tsx')
-      const visitor = rule.create(ctx)
-
-      visitor.CallExpression({
-        callee: { type: 'Identifier', name: 'createEffect' },
-        arguments: [
-          {
-            type: 'CallExpression',
-            callee: { type: 'Identifier', name: 'on' },
-            arguments: [],
-          },
-        ],
-      })
-      expect(ctx.reports).toHaveLength(0)
-    })
-
-    it('ignores test files', () => {
-      const testCtx = createMockContext('/project/src/shared/event-listener.test.ts')
-      expect(rule.create(testCtx)).toEqual({})
-    })
-  })
-
   describe('no-emitted-extensions-in-imports', () => {
     const rule = morainePlugin.rules['no-emitted-extensions-in-imports']
 
     it('reports .js and .jsx extensions in source imports', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.ImportDeclaration({
         source: { value: './button-group.js' },
@@ -396,7 +351,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows imports without extension or with source extensions', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.ImportDeclaration({ source: { value: './button-group' } })
       visitor.ImportDeclaration({ source: { value: './button-group.ts' } })
@@ -410,7 +365,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports literal and template string style props', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXAttribute({
         name: { type: 'JSXIdentifier', name: 'style' },
@@ -436,7 +391,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows object style props and expressions', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXAttribute({
         name: { type: 'JSXIdentifier', name: 'style' },
@@ -450,7 +405,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('ignores test fixtures asserting string style rejection', () => {
       const testCtx = createMockContext('/project/test/types-default/index.tsx')
-      expect(rule.create(testCtx)).toEqual({})
+      expect(createVisitor(rule, testCtx)).toEqual({})
     })
   })
 
@@ -459,7 +414,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports direct function calls to PascalCase components', () => {
       const ctx = createMockContext('/project/src/components/card/card.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.CallExpression({
         callee: { type: 'Identifier', name: 'Button' },
@@ -480,7 +435,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows global constructors and built-in objects', () => {
       const ctx = createMockContext('/project/src/components/card/card.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.CallExpression({
         callee: { type: 'Identifier', name: 'Boolean' },
@@ -503,7 +458,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports non-PascalCase function declarations returning JSX', () => {
       const ctx = createMockContext('/project/src/components/sheet/sheet-content.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.FunctionDeclaration({
         id: { type: 'Identifier', name: 'renderSheetContent' },
@@ -525,7 +480,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports non-PascalCase arrow functions returning JSX and their direct calls', () => {
       const ctx = createMockContext('/project/src/components/dialog/dialog-content.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.VariableDeclarator({
         id: { type: 'Identifier', name: 'renderDialogContent' },
@@ -551,7 +506,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows non-PascalCase functions returning non-JSX values', () => {
       const ctx = createMockContext('/project/src/components/card/card.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.FunctionDeclaration({
         id: { type: 'Identifier', name: 'computeStyle' },
@@ -577,7 +532,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows PascalCase function declarations and components', () => {
       const ctx = createMockContext('/project/src/components/sheet/sheet-content.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.FunctionDeclaration({
         id: { type: 'Identifier', name: 'SheetContentSurface' },
@@ -596,7 +551,41 @@ describe('oxlint-plugin-moraine', () => {
 
     it('ignores test and non-component files', () => {
       const testCtx = createMockContext('/project/src/components/card/card.test.tsx')
-      expect(rule.create(testCtx)).toEqual({})
+      expect(createVisitor(rule, testCtx)).toEqual({})
+    })
+
+    it('forgets JSX-returning functions between files when the visitor is reused', () => {
+      const ctx = createMockContext('/project/src/components/card/card.tsx')
+      const runner = createFileRunner(rule, ctx)
+
+      expect(runner.begin()).toBe(true)
+      runner.visitor.FunctionDeclaration({
+        id: { type: 'Identifier', name: 'renderCard' },
+        body: {
+          type: 'BlockStatement',
+          body: [{ type: 'ReturnStatement', argument: { type: 'JSXElement' } }],
+        },
+      })
+      runner.end()
+      expect(ctx.reports.map((report) => report.messageId)).toEqual(['mustBePascalCaseComponent'])
+
+      ctx.setFilename('/project/src/components/card/card-header.tsx')
+      expect(runner.begin()).toBe(true)
+      runner.visitor.CallExpression({
+        callee: { type: 'Identifier', name: 'renderCard' },
+        arguments: [],
+      })
+      runner.end()
+      expect(ctx.reports).toHaveLength(1)
+    })
+
+    it('skips files the rule does not apply to without leaking into the next file', () => {
+      const ctx = createMockContext('/project/src/components/card/card.test.tsx')
+      const runner = createFileRunner(rule, ctx)
+      expect(runner.begin()).toBe(false)
+
+      ctx.setFilename('/project/src/components/card/card.tsx')
+      expect(runner.begin()).toBe(true)
     })
   })
 
@@ -605,7 +594,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports standalone export { x } without inline declaration', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.ExportNamedDeclaration({
         declaration: null,
@@ -619,7 +608,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports standalone export type { T } without inline declaration', () => {
       const ctx = createMockContext('/project/src/components/button/button.types.ts')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.ExportNamedDeclaration({
         declaration: null,
@@ -633,7 +622,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports re-export from another file in component/implementation files', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.ExportNamedDeclaration({
         declaration: null,
@@ -653,7 +642,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows inline export declarations', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.ExportNamedDeclaration({
         declaration: { type: 'FunctionDeclaration', id: { name: 'Button' } },
@@ -668,7 +657,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows re-exports in index.ts and package entry files', () => {
       const barrelCtx = createMockContext('/project/src/components/button/index.ts')
-      const barrelVisitor = rule.create(barrelCtx)
+      const barrelVisitor = createVisitor(rule, barrelCtx)
 
       barrelVisitor.ExportNamedDeclaration({
         declaration: null,
@@ -681,7 +670,7 @@ describe('oxlint-plugin-moraine', () => {
       expect(barrelCtx.reports).toHaveLength(0)
 
       const entryCtx = createMockContext('/project/src/utils.ts')
-      const entryVisitor = rule.create(entryCtx)
+      const entryVisitor = createVisitor(rule, entryCtx)
 
       entryVisitor.ExportNamedDeclaration({
         declaration: null,
@@ -693,10 +682,34 @@ describe('oxlint-plugin-moraine', () => {
 
     it('ignores test files and fixtures', () => {
       const testCtx = createMockContext('/project/src/components/button/button.test.tsx')
-      expect(rule.create(testCtx)).toEqual({})
+      expect(createVisitor(rule, testCtx)).toEqual({})
 
       const fixtureCtx = createMockContext('/project/src/components/button/button.ssr.fixture.tsx')
-      expect(rule.create(fixtureCtx)).toEqual({})
+      expect(createVisitor(rule, fixtureCtx)).toEqual({})
+    })
+
+    it('re-evaluates the barrel exemption for every file when the visitor is reused', () => {
+      const ctx = createMockContext('/project/src/components/button/index.ts')
+      const runner = createFileRunner(rule, ctx)
+      const reExport = {
+        declaration: null,
+        source: { value: './button' },
+        specifiers: [{ local: { name: 'Button' }, exported: { name: 'Button' } }],
+      }
+
+      expect(runner.begin()).toBe(true)
+      runner.visitor.ExportNamedDeclaration(reExport)
+      runner.end()
+      expect(ctx.reports).toHaveLength(0)
+
+      ctx.setFilename('/project/src/components/button/button.tsx')
+      expect(runner.begin()).toBe(true)
+      runner.visitor.ExportNamedDeclaration(reExport)
+      runner.end()
+      expect(ctx.reports.map((report) => report.messageId)).toEqual(['noReExport'])
+
+      ctx.setFilename('/project/src/components/button/button.test.tsx')
+      expect(runner.begin()).toBe(false)
     })
   })
 
@@ -711,7 +724,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports children functions whose parameters all have defaults', () => {
       const ctx = createMockContext('/project/src/components/button/button.test.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXElement(
         elementWithChild({
@@ -742,7 +755,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('reports a children attribute function whose first parameter has a default', () => {
       const ctx = createMockContext('/project/docs/pages/index.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXAttribute({
         name: { type: 'JSXIdentifier', name: 'children' },
@@ -766,7 +779,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('allows required parameters, zero-parameter accessors, and non-function children', () => {
       const ctx = createMockContext('/project/src/components/button/button.test.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       visitor.JSXElement(
         elementWithChild({
@@ -805,7 +818,7 @@ describe('oxlint-plugin-moraine', () => {
 
     it('skips For and Index children invoked with (item, index)', () => {
       const ctx = createMockContext('/project/src/components/button/button.tsx')
-      const visitor = rule.create(ctx)
+      const visitor = createVisitor(rule, ctx)
 
       for (const tag of ['For', 'Index']) {
         visitor.JSXElement({

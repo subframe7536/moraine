@@ -1,10 +1,9 @@
+import type { JSX } from '@solidjs/web'
 import type { RowData } from '@tanstack/table-core'
-import type { JSX } from 'solid-js'
 import { For, Show } from 'solid-js'
 
 import { useDataTableContext } from './data-table-context'
 import { DATA_TABLE_PIN_SIDES, createHeaderPin, pinnedHeaderGroups } from './data-table-layout'
-import { dataTableDataAttributes } from './data-table.recipe'
 import type { DataTableT } from './data-table.types'
 import { FlexRender } from './flex-render'
 
@@ -40,22 +39,22 @@ export function DataTableFooter<TData extends RowData>(props: {
                         () => header,
                         () => side,
                       )
-                      const cellSlot = ctx.cellSlot(
+                      const cellSlot = ctx.createCellSlot(
                         'cell',
-                        header.column,
+                        () => header.column,
                         pin,
                         () => header.getSize(),
                         'footer',
                         {
-                          data: dataTableDataAttributes.cell({
+                          data: {
                             pinned: pin.side,
                             pinnedEdge: () => pin.edge() && pin.side(),
                             tree: false,
-                          }),
+                          },
                         },
                       )
                       return (
-                        <td data-slot="data-table-cell" colSpan={header.colSpan} {...cellSlot}>
+                        <td data-slot="data-table-cell" colspan={header.colSpan} {...cellSlot}>
                           <Show when={!header.isPlaceholder}>
                             <FlexRender footer={header} />
                           </Show>

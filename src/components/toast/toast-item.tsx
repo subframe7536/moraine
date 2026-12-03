@@ -1,14 +1,6 @@
-import type { Component, JSX } from 'solid-js'
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-  untrack,
-} from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { Component } from 'solid-js'
+import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -26,9 +18,8 @@ import type { ToastHostDefaults, ToastRecord, ToastStore } from './toast-store'
 import { createToastSwipe, TOAST_SWIPE_EXIT_MS } from './toast-swipe'
 import { createToastTimer } from './toast-timer'
 import { defaultToastMessages } from './toast.messages'
-import { toastDataAttributes, toastRecipe, TOAST_PROGRESS_CLASS } from './toast.recipe'
+import { toastRecipe, TOAST_PROGRESS_CLASS } from './toast.recipe'
 import type { ToastT } from './toast.types'
-
 /** Matches recipe `duration-400`. Swipe-out uses `duration-200`. */
 const TOAST_EXIT_MS = 400
 
@@ -45,6 +36,14 @@ export interface ToastItemProps {
   itemRender?: Component<ToastT.ItemRenderProps>
   gap: number
   onHeight: (id: ToastT.Id, height: number) => void
+}
+
+interface ToastRestPose {
+  front: boolean
+  expanded: boolean
+  scale: number
+  y: number
+  z: number
 }
 
 function cancelAction(value: ToastT.Options['cancel']): FeedbackAction | undefined {
@@ -90,8 +89,8 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
   let exitNotBefore = 0
 
   const [mounted, setMounted] = createSignal(false)
-  const [removed, setRemoved] = createSignal(false)
   const [measuredHeight, setMeasuredHeight] = createSignal(0)
+  const removed = () => Boolean(props.toast.closed)
 
   const isFront = () => props.index === 0
   const isVisible = () => props.index < props.maxVisible
@@ -117,16 +116,30 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     onTimeout: () => props.store.close(props.toast.id, 'timeout'),
   })
 
-  // Snapshot the last open pose when closing so exit animations smoothly fade out in place
-  let restFront = false
-  let restExpanded = false
-  let restY = 0
-  let restScale = 1
-  let restZ = 1
+  // Snapshot the last open pose when closing so exit animations smoothly fade out in place.
+  const restPose = createMemo<ToastRestPose | undefined>((previous) => {
+    if (!removed()) {
+      return undefined
+    }
+    return previous ?? untrack(snapshotRestPose)
+  })
+
+  function snapshotRestPose(): ToastRestPose {
+    const index = props.index
+    const liftValue = isTop() ? 1 : -1
+    return {
+      front: index === 0,
+      expanded: props.expanded,
+      scale: props.expanded || index === 0 ? 1 : Math.max(0.85, 1 - index * 0.05),
+      y: props.expanded ? liftValue * props.offsetY : liftValue * index * props.gap,
+      z: Math.max(0, props.toastsCount - index - 1),
+    }
+  }
 
   const scale = () => {
-    if (removed()) {
-      return restScale
+    const rest = restPose()
+    if (rest) {
+      return rest.scale
     }
     if (props.expanded || isFront()) {
       return 1
@@ -135,8 +148,9 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
   }
 
   const currentYOffset = () => {
-    if (removed()) {
-      return restY
+    const rest = restPose()
+    if (rest) {
+      return rest.y
     }
     if (props.expanded) {
       return lift() * props.offsetY
@@ -152,26 +166,6 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     props.store.remove(props.toast.id)
   }
 
-  const deleteToast = () => {
-    if (untrack(removed)) {
-      return
-    }
-    const index = props.index
-    const top = isTop()
-    const liftValue = top ? 1 : -1
-    restFront = index === 0
-    restExpanded = props.expanded
-    restScale = props.expanded || index === 0 ? 1 : Math.max(0.85, 1 - index * 0.05)
-    restY = props.expanded ? liftValue * props.offsetY : liftValue * index * props.gap
-    restZ = Math.max(0, props.toastsCount - index - 1)
-
-    setRemoved(true)
-    props.onHeight(props.toast.id, 0)
-    const exitMs = untrack(swipe.swipeOut) ? TOAST_SWIPE_EXIT_MS : TOAST_EXIT_MS
-    exitNotBefore = performance.now() + exitMs - 48
-    exitTimerId = setTimeout(finishDelete, exitMs)
-  }
-
   const handleEndTransition = (event: Event) => {
     if (!removed() || event.target !== itemRef || event.type === 'animationend') {
       return
@@ -184,21 +178,23 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
   }
 
   createEffect(
-    on(
-      () => props.toast.closed,
-      (closed) => {
-        if (closed && !untrack(removed)) {
-          deleteToast()
+    () => (removed() ? props.toast.id : undefined),
+    (closedId) => {
+      if (closedId === undefined) {
+        return
+      }
+      untrack(() => props.onHeight(closedId, 0))
+      const exitMs = untrack(swipe.swipeOut) ? TOAST_SWIPE_EXIT_MS : TOAST_EXIT_MS
+      exitNotBefore = performance.now() + exitMs - 48
+      exitTimerId = setTimeout(finishDelete, exitMs)
+      return () => {
+        if (exitTimerId) {
+          clearTimeout(exitTimerId)
+          exitTimerId = undefined
         }
-      },
-    ),
+      }
+    },
   )
-
-  onCleanup(() => {
-    if (exitTimerId) {
-      clearTimeout(exitTimerId)
-    }
-  })
 
   const transform = createMemo(() => {
     const direction = swipe.swipeOutDirection()
@@ -219,15 +215,16 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
       const offset = swipe.swipeOffset()
       return `translate3d(${offset.x}px, ${currentYOffset() + offset.y}px, 0) scale(${scale()})`
     }
-    if (removed()) {
-      if (restFront) {
+    const rest = restPose()
+    if (rest) {
+      if (rest.front) {
         return `translate3d(0, ${lift() * -100}%, 0) scale(1)`
       }
-      if (restExpanded) {
+      if (rest.expanded) {
         const exitShift = lift() > 0 ? '-100%' : '100%'
-        return `translate3d(0, calc(${restY}px + ${exitShift}), 0) scale(1)`
+        return `translate3d(0, calc(${rest.y}px + ${exitShift}), 0) scale(1)`
       }
-      return `translate3d(0, ${restY}px, 0) scale(${restScale})`
+      return `translate3d(0, ${rest.y}px, 0) scale(${rest.scale})`
     }
     if (!mounted()) {
       return `translate3d(0, ${lift() * -100}%, 0) scale(1)`
@@ -281,29 +278,30 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     {
       slot: 'item',
       data: {
-        item: toastDataAttributes.item(() => ({
-          front: isFront,
+        item: {
+          front: () => isFront(),
           behind: () => !isFront(),
           expanded: () => props.expanded,
           limited: () => !isVisible(),
-          bump: timer.isBumping,
-          swiping: swipe.swiping,
-          swipeOut: swipe.swipeOut,
-          closed: () => props.toast.closed || removed(),
-        })),
+          bump: () => timer.isBumping(),
+          swiping: () => swipe.swiping(),
+          swipeOut: () => swipe.swipeOut(),
+          closed: () => removed(),
+        },
       },
       enforced: {
         item: () => {
           const measured = measuredHeight()
+          const rest = restPose()
           return {
             style: {
               transform: transform(),
               opacity: !mounted() || removed() || !isVisible() ? 0 : 1,
               height: measured > 0 ? `${measured}px` : 'auto',
-              'z-index': removed()
-                ? restFront
+              'z-index': rest
+                ? rest.front
                   ? props.toastsCount + 10
-                  : restZ
+                  : rest.z
                 : Math.max(1, props.toastsCount - props.index),
             },
           }
@@ -326,29 +324,36 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     measureHeight()
-    requestAnimationFrame(() => setMounted(true))
-    onCleanup(() => {
+    const rafId = requestAnimationFrame(() => setMounted(true))
+    return () => {
+      cancelAnimationFrame(rafId)
       props.onHeight(props.toast.id, 0)
-    })
+    }
   })
 
   createEffect(
-    on(
-      [
-        () => options().title,
-        () => options().description,
-        () => options().action,
-        () => options().cancel,
-        () => options().size,
-        () => props.toast.render,
-      ],
-      () => {
-        queueMicrotask(measureHeight)
-      },
-      { defer: true },
-    ),
+    () => [
+      options().title,
+      options().description,
+      options().action,
+      options().cancel,
+      options().size,
+      props.toast.render,
+    ],
+    () => {
+      let cancelled = false
+      queueMicrotask(() => {
+        if (!cancelled) {
+          measureHeight()
+        }
+      })
+      return () => {
+        cancelled = true
+      }
+    },
+    { defer: true },
   )
 
   const title = createMemo(() => options().title)
@@ -375,7 +380,7 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
       }}
       data-slot="toast-item"
       role={options().type === 'error' ? 'alert' : 'status'}
-      tabIndex={0}
+      tabindex={0}
       inert={!isVisible() ? true : undefined}
       {...itemSlot}
       onPointerDown={swipe.handlePointerDown}

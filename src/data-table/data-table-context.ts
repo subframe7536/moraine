@@ -3,14 +3,13 @@ import type { Accessor } from 'solid-js'
 
 import type { SlotBinding, SlotOverrides, UseRecipeResult } from '../provider'
 import { createContextProvider } from '../shared/create-context-provider'
-import type { DataAttributeBag } from '../theme/style-contract'
+import type { DataAttributeState } from '../theme/style-contract'
 import type { TableVirtualColumnWindow } from '../virtualizer/virtualizer.types'
 
 import type { DataTableFeatures } from './data-table-features'
 import type { DataTableCellPin, DataTableSection } from './data-table-layout'
-import type { dataTableRecipe } from './data-table.recipe'
+import type { DataTableDataAttributes, dataTableRecipe } from './data-table.recipe'
 import type { DataTableT } from './data-table.types'
-
 type DataTableRecipe = UseRecipeResult<typeof dataTableRecipe>
 
 export interface DataTableContextValue {
@@ -43,13 +42,13 @@ export interface DataTableContextValue {
   /** Shared `name` of the single-selection radios, so they form one native radio group. */
   readonly selectionName: string
   /** Slot binding for a `head` or `cell` of `column` in the given table section. */
-  readonly cellSlot: <TData extends RowData>(
-    slot: 'head' | 'cell',
-    column: Column<DataTableFeatures, TData>,
+  readonly createCellSlot: <TData extends RowData, S extends 'head' | 'cell' = 'head' | 'cell'>(
+    slot: S,
+    column: Accessor<Column<DataTableFeatures, TData>>,
     pin: DataTableCellPin,
     size: () => number,
     section: DataTableSection,
-    options?: { data?: DataAttributeBag },
+    options?: { data?: DataAttributeState<DataTableDataAttributes[S]> },
   ) => SlotBinding
   /** Slot binding for the `header` or `footer` section, including its sticky position. */
   readonly sectionSlot: (section: 'header' | 'footer') => SlotBinding

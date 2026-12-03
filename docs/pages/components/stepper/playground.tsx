@@ -2,8 +2,7 @@ import { Stepper } from '@src'
 import type { StepperT } from '@src'
 
 import { DocsPlayground } from '../../../routes/components/markdown/playground'
-
-const ONBOARDING_STEPS: StepperT.Item[] = [
+const ONBOARDING_STEPS: Array<StepperT.Item> = [
   {
     value: 'account',
     label: 'Account',
@@ -62,6 +61,16 @@ export default function StepperPlayground() {
         },
         {
           kind: 'select',
+          prop: 'orientation',
+          label: 'Orientation',
+          defaultValue: 'horizontal',
+          options: [
+            { label: 'Horizontal', value: 'horizontal' },
+            { label: 'Vertical', value: 'vertical' },
+          ],
+        },
+        {
+          kind: 'select',
           prop: 'navigation',
           label: 'Navigation',
           defaultValue: 'free',
@@ -80,6 +89,7 @@ export default function StepperPlayground() {
             items={ONBOARDING_STEPS}
             defaultValue="account"
             size={props.size}
+            orientation={props.orientation}
             navigation={props.navigation}
           />
         </div>

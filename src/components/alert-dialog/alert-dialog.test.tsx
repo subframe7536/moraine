@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
-import { Show, createRoot, createSignal } from 'solid-js'
-import { describe, expect, test, vi } from 'vitest'
+import { Show, action, createEffect, createRoot, createSignal, flush } from 'solid-js'
+import { describe, expect, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
 import { finishExitMotion } from '../../test-util/overlay-test'
@@ -8,7 +8,6 @@ import { Button } from '../button'
 
 import { AlertDialog } from './alert-dialog'
 import type { AlertDialogT } from './alert-dialog.types'
-
 function setup(): void {
   render(() => (
     <>
@@ -20,7 +19,7 @@ function setup(): void {
   ))
 }
 
-function dialogs(): HTMLElement[] {
+function dialogs(): Array<HTMLElement> {
   return Array.from(document.body.querySelectorAll<HTMLElement>('[role="alertdialog"]'))
 }
 
@@ -55,15 +54,15 @@ async function waitForTitle(title: string): Promise<void> {
   })
 }
 
-describe('AlertDialog', () => {
-  test('requires a mounted host', () => {
+describe('alertDialog', () => {
+  it('requires a mounted host', () => {
     expect(() => AlertDialog.confirm({ title: 'Missing' })).toThrow('Mount <AlertDialog>')
   })
 
-  test('resolves action from OK and cancel from the cancel button', async () => {
-    setup()
-    const onAction = vi.fn()
-    const onCancel = vi.fn()
+  it('resolves action from OK and cancel from the cancel button', async () => {
+    flush(() => setup())
+    const onAction = vi.fn<(...args: Array<any>) => void>()
+    const onCancel = vi.fn<(...args: Array<any>) => void>()
     const confirmed = AlertDialog.confirm({
       title: 'Delete project',
       description: 'This cannot be undone.',
@@ -96,8 +95,8 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('shows the type icon and offers cancel only for confirm by default', async () => {
-    setup()
+  it('shows the type icon and offers cancel only for confirm by default', async () => {
+    flush(() => setup())
     const cases = [
       ['info', 'icon-info'],
       ['warning', 'icon-warning'],
@@ -135,13 +134,15 @@ describe('AlertDialog', () => {
     expect(customInfoIcon?.classList.contains('icon-info')).toBe(false)
   })
 
-  test('keeps outside pointer dismissal disabled and still closes on Escape', async () => {
-    setup()
-    const onClose = vi.fn()
+  it('keeps outside pointer dismissal disabled and still closes on Escape', async () => {
+    flush(() => setup())
+    const onClose = vi.fn<(...args: Array<any>) => void>()
     const result = AlertDialog.confirm({ title: 'Stay', onClose })
     await waitForTitle('Stay')
 
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
     fireEvent.pointerDown(document.body.querySelector('[data-testid="outside"]')!)
     await Promise.resolve()
     expect(onClose).not.toHaveBeenCalled()
@@ -154,9 +155,9 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('closes from the overlay when closeOnOutsideClick is set and can block Escape', async () => {
-    setup()
-    const onClose = vi.fn()
+  it('closes from the overlay when closeOnOutsideClick is set and can block Escape', async () => {
+    flush(() => setup())
+    const onClose = vi.fn<(...args: Array<any>) => void>()
     const blocked = AlertDialog.info({
       title: 'Info',
       cancel: true,
@@ -172,15 +173,17 @@ describe('AlertDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(dialogs()).toHaveLength(1)
 
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
     fireEvent.pointerDown(document.body.querySelector('[data-testid="outside"]')!)
     await expect(blocked.result()).resolves.toBe('dismiss')
     expect(onClose).toHaveBeenCalledTimes(1)
     await waitForDialogCount(0)
   })
 
-  test('shows loading while an async action is pending and stays open when it rejects', async () => {
-    setup()
+  it('shows loading while an async action is pending and stays open when it rejects', async () => {
+    flush(() => setup())
     let rejectAction: (reason?: unknown) => void = () => undefined
     let resolveAction: () => void = () => undefined
     const result = AlertDialog.confirm({
@@ -215,8 +218,8 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('keeps the dialog open when a cancel action rejects or calls preventDefault', async () => {
-    setup()
+  it('keeps the dialog open when a cancel action rejects or calls preventDefault', async () => {
+    flush(() => setup())
     const rejected = AlertDialog.confirm({
       title: 'Reject cancel',
       cancel: {
@@ -248,8 +251,8 @@ describe('AlertDialog', () => {
     prevented.close()
   })
 
-  test('updates options, closes one dialog, and closes the rest', async () => {
-    setup()
+  it('updates options, closes one dialog, and closes the rest', async () => {
+    flush(() => setup())
     const first = AlertDialog.confirm({ title: 'First', maxWidth: 280, class: 'custom-alert' })
     await waitForTitle('First')
     expect(dialog().style.maxWidth).toBe('280px')
@@ -262,6 +265,7 @@ describe('AlertDialog', () => {
       style: { 'max-width': '12rem' },
       maxWidth: 280,
     })
+    flush()
     expect(document.body.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Updated')
     expect(document.body.querySelector('.icon-caution')).toBeNull()
     expect(document.body.querySelector('[data-slot="dialog-content-close"]')).not.toBeNull()
@@ -287,10 +291,10 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('corner close dismisses without running cancel, and close settles before exit finishes', async () => {
-    setup()
-    const onCancel = vi.fn()
-    const onClose = vi.fn()
+  it('corner close dismisses without running cancel, and close settles before exit finishes', async () => {
+    flush(() => setup())
+    const onCancel = vi.fn<(...args: Array<any>) => void>()
+    const onClose = vi.fn<(...args: Array<any>) => void>()
     const closed = AlertDialog.info({
       title: 'Closable',
       closable: true,
@@ -314,7 +318,7 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('host transition={false} unmounts dismissed dialogs without an exit animation', async () => {
+  it('host transition={false} unmounts dismissed dialogs without an exit animation', async () => {
     render(() => <AlertDialog transition={false} />)
     const closed = AlertDialog.info({ title: 'Instant' })
     await waitForTitle('Instant')
@@ -327,7 +331,7 @@ describe('AlertDialog', () => {
     })
   })
 
-  test('a call transition overrides the host and keeps the exit animation', async () => {
+  it('a call transition overrides the host and keeps the exit animation', async () => {
     render(() => <AlertDialog transition={false} />)
     const animated = AlertDialog.info({ title: 'Animated', transition: true })
     await waitForTitle('Animated')
@@ -340,7 +344,7 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('uses localized button labels and an accessible name when there is no title', async () => {
+  it('uses localized button labels and an accessible name when there is no title', async () => {
     render(() => (
       <MoraineProvider messages={{ dialog: { ok: '确定', cancel: '取消' } }}>
         <AlertDialog />
@@ -363,7 +367,7 @@ describe('AlertDialog', () => {
     })
   })
 
-  test('merges host and call translations per key, including the corner close button', async () => {
+  it('merges host and call translations per key, including the corner close button', async () => {
     render(() => <AlertDialog translations={{ close: 'Fermer', cancel: 'Retour' }} />)
     void AlertDialog.confirm({
       title: 'Localized',
@@ -377,8 +381,8 @@ describe('AlertDialog', () => {
     expect(button('Oui')).toBeInstanceOf(HTMLButtonElement)
   })
 
-  test('hides cancel for confirm and shows it for other methods when requested', async () => {
-    setup()
+  it('hides cancel for confirm and shows it for other methods when requested', async () => {
+    flush(() => setup())
     void AlertDialog.confirm({ title: 'No cancel', cancel: false })
     await waitForTitle('No cancel')
     expect(
@@ -394,8 +398,8 @@ describe('AlertDialog', () => {
     })
   })
 
-  test('Escape closes only the top alert dialog', async () => {
-    setup()
+  it('escape closes only the top alert dialog', async () => {
+    flush(() => setup())
     const first = AlertDialog.confirm({ title: 'Bottom' })
     const second = AlertDialog.info({ title: 'Top' })
     let firstSettled = false
@@ -421,7 +425,7 @@ describe('AlertDialog', () => {
     expect(document.body.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Bottom')
   })
 
-  test('applies live host defaults and lets the call override them', async () => {
+  it('applies live host defaults and lets the call override them', async () => {
     const [maxWidth, setMaxWidth] = createSignal(420)
     render(() => <AlertDialog maxWidth={maxWidth()} closable />)
     void AlertDialog.confirm({ title: 'Defaults' })
@@ -429,7 +433,7 @@ describe('AlertDialog', () => {
     expect(dialog().style.maxWidth).toBe('420px')
     expect(document.body.querySelector('[data-slot="dialog-content-close"]')).not.toBeNull()
 
-    setMaxWidth(240)
+    flush(() => setMaxWidth(240))
     await waitFor(() => {
       expect(dialog().style.maxWidth).toBe('240px')
     })
@@ -452,8 +456,8 @@ describe('AlertDialog', () => {
     ).toBe(false)
   })
 
-  test('renders custom action labels with centered and subtle layouts', async () => {
-    setup()
+  it('renders custom action labels with centered and subtle layouts', async () => {
+    flush(() => setup())
     void AlertDialog.confirm({
       title: 'Allow accessory to connect?',
       description: 'Connect this device?',
@@ -471,7 +475,7 @@ describe('AlertDialog', () => {
     )
   })
 
-  test('focuses the first action and restores focus to the opener', async () => {
+  it('focuses the first action and restores focus to the opener', async () => {
     const screen = render(() => (
       <>
         <button
@@ -499,8 +503,8 @@ describe('AlertDialog', () => {
     })
   })
 
-  test('reports a synchronous throw and keeps the dialog open', async () => {
-    setup()
+  it('reports a synchronous throw and keeps the dialog open', async () => {
+    flush(() => setup())
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const result = AlertDialog.confirm({
       title: 'Throws',
@@ -520,8 +524,8 @@ describe('AlertDialog', () => {
     error.mockRestore()
   })
 
-  test('reports a rejected action and keeps the dialog open', async () => {
-    setup()
+  it('reports a rejected action and keeps the dialog open', async () => {
+    flush(() => setup())
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     AlertDialog.confirm({
       title: 'Rejects',
@@ -536,8 +540,8 @@ describe('AlertDialog', () => {
     error.mockRestore()
   })
 
-  test('disables the other action and Escape while a handler is pending', async () => {
-    setup()
+  it('disables the other action and Escape while a handler is pending', async () => {
+    flush(() => setup())
     let resolveAction: () => void = () => undefined
     AlertDialog.confirm({
       title: 'Busy',
@@ -564,8 +568,8 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('close settles api while an action is pending', async () => {
-    setup()
+  it('close settles api while an action is pending', async () => {
+    flush(() => setup())
     let resolveAction: () => void = () => undefined
     const result = AlertDialog.confirm({
       title: 'Busy close',
@@ -587,9 +591,9 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('ignores a second OK click while the first action is pending', async () => {
-    setup()
-    const onAction = vi.fn(
+  it('ignores a second OK click while the first action is pending', async () => {
+    flush(() => setup())
+    const onAction = vi.fn<() => any>(
       () =>
         new Promise<void>(() => {
           // stays pending
@@ -604,8 +608,8 @@ describe('AlertDialog', () => {
     })
   })
 
-  test('update after close does not reopen the dialog', async () => {
-    setup()
+  it('update after close does not reopen the dialog', async () => {
+    flush(() => setup())
     const result = AlertDialog.info({ title: 'Gone' })
     await waitForTitle('Gone')
     result.close()
@@ -615,7 +619,7 @@ describe('AlertDialog', () => {
     await expect(result.result()).resolves.toBe('api')
   })
 
-  test('targets a host by id and sends calls without host to the host without an id', async () => {
+  it('targets a host by id and sends calls without host to the host without an id', async () => {
     render(() => (
       <>
         <AlertDialog />
@@ -635,14 +639,14 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('throws when only hosts with an id are mounted and the call omits host', () => {
+  it('throws when only hosts with an id are mounted and the call omits host', () => {
     render(() => <AlertDialog id="only" />)
     expect(() => AlertDialog.show({ title: 'Nowhere' })).toThrow(
       'Mount <AlertDialog> before calling AlertDialog.',
     )
   })
 
-  test('settles open dialogs as api when the host unmounts', async () => {
+  it('settles open dialogs as api when the host unmounts', async () => {
     const [mounted, setMounted] = createSignal(true)
     render(() => (
       <Show when={mounted()}>
@@ -651,13 +655,13 @@ describe('AlertDialog', () => {
     ))
     const result = AlertDialog.confirm({ title: 'Unmount' })
     await waitForTitle('Unmount')
-    setMounted(false)
+    flush(() => setMounted(false))
     await expect(result.result()).resolves.toBe('api')
     expect(dialogs()).toHaveLength(0)
   })
 
-  test('warns in development when title and ariaLabel are both absent', async () => {
-    setup()
+  it('warns in development when title and ariaLabel are both absent', async () => {
+    flush(() => setup())
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     AlertDialog.info({ title: undefined })
     await waitFor(() => {
@@ -668,7 +672,7 @@ describe('AlertDialog', () => {
     warn.mockRestore()
   })
 
-  test('warns in development when a duplicate host id is mounted', () => {
+  it('warns in development when a duplicate host id is mounted', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     render(() => (
       <>
@@ -682,8 +686,8 @@ describe('AlertDialog', () => {
     warn.mockRestore()
   })
 
-  test('preserves reactivity and lifecycle when opened inside a disposed effect owner', async () => {
-    setup()
+  it('preserves reactivity and lifecycle when opened inside a disposed effect owner', async () => {
+    flush(() => setup())
     let opened: AlertDialogT.Handle | undefined
     createRoot((dispose) => {
       dispose()
@@ -696,8 +700,8 @@ describe('AlertDialog', () => {
     await expect(opened?.result()).resolves.toBe('action')
   })
 
-  test('custom render receives options and shares action semantics, and dialogRender is the fallback', async () => {
-    const dialogRender = vi.fn((props: AlertDialogT.DialogRenderProps) => (
+  it('custom render receives options and shares action semantics, and dialogRender is the fallback', async () => {
+    const dialogRender = vi.fn<(props: AlertDialogT.DialogRenderProps) => any>((props) => (
       <p data-testid="host-render">{props.options.title}</p>
     ))
     render(() => <AlertDialog dialogRender={dialogRender} />)
@@ -745,8 +749,8 @@ describe('AlertDialog', () => {
     })
   })
 
-  test('reopening an id during the exit keeps the new dialog and routes updates to it', async () => {
-    setup()
+  it('reopening an id during the exit keeps the new dialog and routes updates to it', async () => {
+    flush(() => setup())
     const first = AlertDialog.show({ id: 'reuse', title: 'Old' })
     await waitForTitle('Old')
     first.close()
@@ -766,8 +770,8 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('reusing an open id with another method replaces the dialog', async () => {
-    setup()
+  it('reusing an open id with another method replaces the dialog', async () => {
+    flush(() => setup())
     const shown = AlertDialog.show({ id: 'swap', title: 'Shown' })
     await waitForTitle('Shown')
     const same = AlertDialog.show({ id: 'swap', title: 'Same method' })
@@ -781,23 +785,23 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('calls onClose with api when the host unmounts', async () => {
+  it('calls onClose with api when the host unmounts', async () => {
     const [mounted, setMounted] = createSignal(true)
     render(() => (
       <Show when={mounted()}>
         <AlertDialog />
       </Show>
     ))
-    const onClose = vi.fn()
+    const onClose = vi.fn<(...args: Array<any>) => void>()
     const result = AlertDialog.show({ title: 'Gone', onClose })
     await waitForTitle('Gone')
-    setMounted(false)
+    flush(() => setMounted(false))
     await expect(result.result()).resolves.toBe('api')
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onClose).toHaveBeenCalledWith('api')
   })
 
-  test('closes every dialog on one host with close({ hostId })', async () => {
+  it('closes every dialog on one host with close({ hostId })', async () => {
     render(() => (
       <>
         <AlertDialog id="a" />
@@ -821,8 +825,8 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('safely handles null target in close without throwing or closing dialogs', async () => {
-    setup()
+  it('safely handles null target in close without throwing or closing dialogs', async () => {
+    flush(() => setup())
     const alert = AlertDialog.show({ title: 'Keep open' })
     await waitForTitle('Keep open')
     expect(() => AlertDialog.close(null as unknown as undefined)).not.toThrow()
@@ -831,8 +835,8 @@ describe('AlertDialog', () => {
     await waitForDialogCount(0)
   })
 
-  test('gives the cancel and action buttons distinct slots', async () => {
-    setup()
+  it('gives the cancel and action buttons distinct slots', async () => {
+    flush(() => setup())
     const result = AlertDialog.confirm({
       title: 'Slots',
       cancel: { class: 'cancel-extra' },
@@ -848,6 +852,37 @@ describe('AlertDialog', () => {
     expect(action?.classList.contains('action-extra')).toBe(true)
     expect(document.body.querySelectorAll('[data-slot="alert-dialog-action"]')).toHaveLength(1)
     result.close()
+    await waitForDialogCount(0)
+  })
+
+  it('works inside Solid 2 actions and effect callbacks without flush errors', async () => {
+    const [trigger, setTrigger] = createSignal(0)
+    let effectHandle: AlertDialogT.Handle | undefined
+    render(() => {
+      createEffect(trigger, (value) => {
+        if (value === 1) {
+          effectHandle = AlertDialog.show({ title: 'From effect' })
+        } else if (value === 2) {
+          effectHandle?.update({ title: 'Updated from effect' })
+          effectHandle?.close()
+        }
+      })
+      return <AlertDialog />
+    })
+
+    const runAction = action(function* () {
+      const handle = AlertDialog.confirm({ title: 'From action' })
+      handle.update({ title: 'Updated from action' })
+      yield Promise.resolve()
+      handle.close()
+    })
+
+    await expect(runAction()).resolves.toBeUndefined()
+    await waitForDialogCount(0)
+
+    flush(() => setTrigger(1))
+    await waitForTitle('From effect')
+    flush(() => setTrigger(2))
     await waitForDialogCount(0)
   })
 })

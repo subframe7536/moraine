@@ -1,19 +1,22 @@
 import { defineRecipe } from '../../theme/recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { PaginationStyleSlot, PaginationStyleVariants } from './pagination.style-types'
-
-export const paginationDataAttributes = {
-  prev: /* @__PURE__ */ createDataAttributes('disabled', 'loading', 'text'),
-  item: /* @__PURE__ */ createDataAttributes('current', 'disabled', 'loading'),
-  next: /* @__PURE__ */ createDataAttributes('disabled', 'loading', 'text'),
-  ellipsis: /* @__PURE__ */ createDataAttributes('ellipsis'),
-} satisfies DataAttributeContract<keyof PaginationStyleSlot>
+export type PaginationDataAttributes = DefineDataAttributes<
+  keyof PaginationStyleSlot,
+  {
+    prev: 'disabled' | 'loading' | 'text'
+    item: 'current' | 'disabled' | 'loading'
+    next: 'disabled' | 'loading' | 'text'
+    listItem: 'ellipsis'
+    ellipsis: 'ellipsis'
+  }
+>
 
 export const paginationRecipe = /* @__PURE__ */ defineRecipe<
   PaginationStyleSlot,
-  PaginationStyleVariants
+  PaginationStyleVariants,
+  PaginationDataAttributes
 >('pagination', {
   base: {
     root: 'mx-auto flex w-full justify-center',

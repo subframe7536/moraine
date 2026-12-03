@@ -1,17 +1,13 @@
 import packageMetadata from '../../../../package.json' with { type: 'json' }
 import { Badge, Button, Icon } from '../../../../src'
-import { createMediaQuery } from '../../../../src/utils'
 import { DOCS_FOCUS_RING_OFFSET_CLASS } from '../../../shared/docs-focus.recipe'
 
 import { ComponentRadar } from './component-radar'
 import { StylingShowcase } from './styling-showcase'
-
 export { ComponentRadar } from './component-radar'
 export { StylingShowcase } from './styling-showcase'
 
 export function LandingPage() {
-  const isDesktop = createMediaQuery('(min-width: 640px)')
-
   return (
     <div class="mx-auto px-4 max-w-6xl lg:px-8 sm:px-6">
       <section
@@ -35,20 +31,15 @@ export function LandingPage() {
           <span class="text-primary block">Composable at every level.</span>
         </h1>
         <p class="text-sm text-muted-foreground leading-relaxed mt-4 max-w-2xl lg:text-lg sm:text-base sm:mt-5">
-          60 accessible SolidJS components with semantic tokens, intuitive props, and dedicated
-          primitives for UnoCSS and Tailwind CSS v4.
+          60 accessible SolidJS components with semantic tokens, composable primitives, and
+          first-class UnoCSS and Tailwind CSS v4 support.
         </p>
 
         <div class="mt-7 flex flex-wrap gap-2.5 items-center justify-center sm:gap-3">
-          <Button
-            as="a"
-            size={isDesktop() ? 'xl' : 'md'}
-            href="/docs/getting-started"
-            trailing="icon-arrow-right"
-          >
+          <Button as="a" size="lg" href="/docs/getting-started" trailing="icon-arrow-right">
             Start Building
           </Button>
-          <Button as="a" size={isDesktop() ? 'xl' : 'md'} href="/components" variant="outline">
+          <Button as="a" size="lg" href="/components" variant="outline">
             Explore Components
           </Button>
         </div>
@@ -61,7 +52,7 @@ export function LandingPage() {
             |
           </span>
           <span aria-hidden="true" class="basis-full h-0 sm:hidden" />
-          <span>Optional Peer Entries</span>
+          <span>Tree-Shakeable</span>
           <span aria-hidden="true">|</span>
           <span>SSR Safe</span>
         </p>

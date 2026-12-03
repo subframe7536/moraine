@@ -1,6 +1,5 @@
 import { defineRecipe } from '../../theme/recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 import {
   TEXT_CONTROL_CLASS,
   GROUPED_EDGE_CLASS,
@@ -9,20 +8,17 @@ import {
 } from '../shared/form/text-control.recipe'
 
 import type { TextareaRecipeVariant, TextareaStyleSlot } from './textarea.style-types'
-
-export const textareaDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes(
-    'autoresize',
-    'disabled',
-    'invalid',
-    'readonly',
-    'required',
-  ),
-} satisfies DataAttributeContract<keyof TextareaStyleSlot>
+export type TextareaDataAttributes = DefineDataAttributes<
+  keyof TextareaStyleSlot,
+  {
+    root: 'autoresize' | 'disabled' | 'invalid' | 'readonly' | 'required'
+  }
+>
 
 export const textareaRecipe = /* @__PURE__ */ defineRecipe<
   TextareaStyleSlot,
-  TextareaRecipeVariant
+  TextareaRecipeVariant,
+  TextareaDataAttributes
 >('textarea', {
   base: { root: `${TEXT_CONTROL_CLASS} resize-y data-autoresize:resize-none` },
   defaultVariants: { size: 'md', variant: 'outline', grouped: false },

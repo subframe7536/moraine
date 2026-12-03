@@ -1,17 +1,22 @@
 import { defineRecipe } from '../../theme/recipe'
 import { DISABLED_CLASS, FOCUS_VISIBLE_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { TabsStyleSlot, TabsStyleVariants } from './tabs.style-types'
+export type TabsDataAttributes = DefineDataAttributes<
+  keyof TabsStyleSlot,
+  {
+    root: 'disabled'
+    trigger: 'disabled' | 'highlighted' | 'selected'
+    content: 'selected'
+  }
+>
 
-export const tabsDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('disabled'),
-  trigger: /* @__PURE__ */ createDataAttributes('disabled', 'highlighted', 'selected'),
-  content: /* @__PURE__ */ createDataAttributes('selected'),
-} satisfies DataAttributeContract<keyof TabsStyleSlot>
-
-export const tabsRecipe = /* @__PURE__ */ defineRecipe<TabsStyleSlot, TabsStyleVariants>('tabs', {
+export const tabsRecipe = /* @__PURE__ */ defineRecipe<
+  TabsStyleSlot,
+  TabsStyleVariants,
+  TabsDataAttributes
+>('tabs', {
   base: {
     root: '',
     list: 'p-1 inline-flex items-center relative',

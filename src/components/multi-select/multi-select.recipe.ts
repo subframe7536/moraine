@@ -1,7 +1,6 @@
 import { defineRecipe } from '../../theme/recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { baseSelectDataAttributes } from '../base-select/base-select.recipe'
+import type { DefineDataAttributes } from '../../theme/style-contract'
+import type { BaseSelectDataAttributes } from '../base-select/base-select.recipe'
 import {
   SECONDARY_TRIGGER_CLASS,
   SELECT_FAMILY_SLOTS,
@@ -10,40 +9,35 @@ import {
   TAG_FIELD_INPUT_CLASS,
   TAG_SIZES,
   TAG_SLOTS,
-  selectItemDataAttributes,
 } from '../shared/form/select/select-field.recipe'
+import type { SelectItemDataAttributes } from '../shared/form/select/select-field.recipe'
 
 import type { MultiSelectStyleSlot, MultiSelectStyleVariants } from './multi-select.style-types'
-
 export const MULTI_SELECT_PLACEHOLDER_CLASS = 'text-muted-foreground/70 py-0.5 flex-1 min-w-12'
 
-export const multiSelectDataAttributes = {
-  control: /* @__PURE__ */ createDataAttributes(
-    'closed',
-    'disabled',
-    'editable',
-    'expanded',
-    'invalid',
-    'readonly',
-    'required',
-    'tags',
-  ),
-  content: baseSelectDataAttributes.content,
-  item: baseSelectDataAttributes.item,
-  ...selectItemDataAttributes,
-  input: /* @__PURE__ */ createDataAttributes('duplicate'),
-  trigger: /* @__PURE__ */ createDataAttributes(
-    'closed',
-    'disabled',
-    'expanded',
-    'invalid',
-    'loading',
-  ),
-} satisfies DataAttributeContract<keyof MultiSelectStyleSlot>
+export type MultiSelectDataAttributes = DefineDataAttributes<
+  keyof MultiSelectStyleSlot,
+  SelectItemDataAttributes & {
+    control:
+      | 'closed'
+      | 'disabled'
+      | 'editable'
+      | 'expanded'
+      | 'invalid'
+      | 'readonly'
+      | 'required'
+      | 'tags'
+    content: BaseSelectDataAttributes['content']
+    item: BaseSelectDataAttributes['item']
+    input: 'duplicate'
+    trigger: 'closed' | 'disabled' | 'expanded' | 'invalid' | 'loading'
+  }
+>
 
 export const multiSelectRecipe = /* @__PURE__ */ defineRecipe<
   MultiSelectStyleSlot,
-  MultiSelectStyleVariants
+  MultiSelectStyleVariants,
+  MultiSelectDataAttributes
 >('multiSelect', {
   base: {
     ...SELECT_FAMILY_SLOTS,

@@ -1,11 +1,12 @@
-import type { JSX } from 'solid-js'
-import { createEffect, createMemo, createSignal, on, splitProps, untrack } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { createEffect, createMemo, createSignal, omit, onFlush, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
-import { createMediaQuery } from '../../shared/media-query'
-import { callRef, createId } from '../../shared/utils'
+import { attachEventListener } from '../../shared/event-listener'
+import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
+import { createId } from '../../shared/utils'
 import { resolveDirection } from '../shared/overlay/direction'
 
 import { SidebarContent } from './sidebar-content'
@@ -25,9 +26,8 @@ import { SidebarMenuSubTrigger } from './sidebar-menu-sub-trigger'
 import { SidebarPanel } from './sidebar-panel'
 import { SidebarRail } from './sidebar-rail'
 import { SidebarTrigger } from './sidebar-trigger'
-import { sidebarDataAttributes, sidebarRecipe } from './sidebar.recipe'
+import { sidebarRecipe } from './sidebar.recipe'
 import type { SidebarProps, SidebarT } from './sidebar.types'
-
 const SIDEBAR_DEFAULT_BREAKPOINT = 768
 
 /**
@@ -42,6 +42,7 @@ const SIDEBAR_DEFAULT_BREAKPOINT = 768
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
+
  *
  * <Sidebar>
  *   <Sidebar.Panel>
@@ -66,11 +67,10 @@ const SIDEBAR_DEFAULT_BREAKPOINT = 768
  * ```
  */
 export function Sidebar(props: SidebarProps): JSX.Element {
-  const [local, rest] = splitProps(props, [
+  const rest = omit(
+    props,
+    ...ROOT_CONTENT_OMIT_KEYS,
     'breakpoint',
-    'children',
-    'classes',
-    'class',
     'defaultOpen',
     'defaultMobileOpen',
     'mobile',
@@ -80,8 +80,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     'open',
     'ref',
     'side',
-    'styles',
-    'style',
     'variant',
     'translations',
     'width',
@@ -90,18 +88,18 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     'onWidthCommit',
     'minWidth',
     'maxWidth',
-  ])
+  )
   const {
     slots: { root: rootSlot },
     variants,
-  } = useRecipe(sidebarRecipe, local, {
+  } = useRecipe(sidebarRecipe, props, {
     data: {
-      root: sidebarDataAttributes.root(() => ({
-        mobile,
+      root: {
+        mobile: () => mobile(),
         side: () => context.side,
         splitterRoot: true,
         variant: () => context.variant,
-      })),
+      },
     },
     own: {
       root: () => ({
@@ -112,59 +110,68 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     },
   })
 
-  const [panelIdProp, setPanelId] = createSignal<string>()
+  const [panelIdProp, setPanelId] = createSignal<string | undefined>(undefined)
   const panelId = createId(panelIdProp, 'sidebar-panel')
   const [rootElement, setRootElement] = createSignal<HTMLElement>()
   const localeDirection = useLocale().dir
-  const mediaMatches = createMediaQuery(
-    () => `(max-width: ${local.breakpoint ?? SIDEBAR_DEFAULT_BREAKPOINT}px)`,
-    false,
+  const [mediaMatches, setMediaMatches] = createSignal(false)
+  createEffect(
+    () => `(max-width: ${props.breakpoint ?? SIDEBAR_DEFAULT_BREAKPOINT}px)`,
+    (query) => {
+      if (typeof globalThis.matchMedia !== 'function') {
+        return
+      }
+      const media = globalThis.matchMedia(query)
+      let active = true
+      onFlush(() => active && setMediaMatches(media.matches))
+      const detach = attachEventListener(media, 'change', (event) => setMediaMatches(event.matches))
+      return () => {
+        active = false
+        detach()
+      }
+    },
   )
-  const mobile = createMemo(() => local.mobile ?? mediaMatches())
+  const mobile = createMemo(() => props.mobile ?? mediaMatches())
 
   // Each layout owns its open state, so a controlled desktop `open` never opens the drawer.
   const [desktopOpen, setDesktopOpen] = createControllableValue<boolean>({
-    value: () => local.open,
-    defaultValue: () => local.defaultOpen ?? true,
-    onChange: (nextOpen) => local.onOpenChange?.(nextOpen),
+    value: () => props.open,
+    defaultValue: () => props.defaultOpen ?? true,
+    onChange: (nextOpen) => props.onOpenChange?.(nextOpen),
   })
-  const [uncontrolledMobileOpen, setUncontrolledMobileOpen] = createSignal(
-    untrack(() => local.defaultMobileOpen ?? false),
-  )
-  const mobileOpen = () => local.mobileOpen ?? uncontrolledMobileOpen()
+  const initialMobileOpen = untrack(() => props.defaultMobileOpen ?? false)
+  // Leaving mobile closes an uncontrolled drawer without reporting it.
+  const [uncontrolledMobileOpen, setUncontrolledMobileOpen] = createSignal<boolean>((previous) => {
+    if (!mobile()) {
+      return previous === undefined ? initialMobileOpen : false
+    }
+    return previous ?? initialMobileOpen
+  })
+  const mobileOpen = () => props.mobileOpen ?? uncontrolledMobileOpen()
 
   function setMobileOpen(nextOpen: boolean): void {
     if (nextOpen === mobileOpen()) {
       return
     }
-    if (local.mobileOpen === undefined) {
+    if (props.mobileOpen === undefined) {
       setUncontrolledMobileOpen(nextOpen)
     }
-    local.onMobileOpenChange?.(nextOpen)
+    props.onMobileOpenChange?.(nextOpen)
   }
 
   const [width, setWidth] = createControllableValue<number | undefined>({
-    value: () => local.width,
-    defaultValue: () => local.defaultWidth,
+    value: () => props.width,
+    defaultValue: () => props.defaultWidth,
     onChange: (nextWidth) => {
       if (nextWidth !== undefined) {
-        local.onWidthChange?.(nextWidth)
+        props.onWidthChange?.(nextWidth)
       }
     },
   })
-  const minWidth = () => local.minWidth ?? 224
-  const maxWidth = () => Math.max(minWidth(), local.maxWidth ?? 480)
+  const minWidth = () => props.minWidth ?? 224
+  const maxWidth = () => Math.max(minWidth(), props.maxWidth ?? 480)
   const [resizing, setResizing] = createSignal(false)
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-
-  // Leaving mobile closes an uncontrolled drawer without reporting it.
-  createEffect(
-    on(mobile, (isMobileLayout, previous) => {
-      if (previous === true && isMobileLayout === false) {
-        setUncontrolledMobileOpen(false)
-      }
-    }),
-  )
 
   const open = createMemo(() => (mobile() ? mobileOpen() : desktopOpen()))
 
@@ -184,7 +191,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
   const context = {
     get slotOverrides() {
-      return { classes: local.classes, styles: local.styles }
+      return { classes: props.classes, styles: props.styles }
     },
     mobile,
     panelId,
@@ -199,10 +206,10 @@ export function Sidebar(props: SidebarProps): JSX.Element {
       return variants.side
     },
     drawerSide,
-    translations: () => local.translations,
+    translations: () => props.translations,
     width,
     setWidth,
-    commitWidth: (nextWidth: number) => local.onWidthCommit?.(nextWidth),
+    commitWidth: (nextWidth: number) => props.onWidthCommit?.(nextWidth),
     minWidth,
     maxWidth,
     resizing,
@@ -213,16 +220,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
   return (
     <SidebarProvider value={context}>
-      <div
-        data-slot="sidebar"
-        {...rootSlot}
-        {...rest}
-        ref={(element) => {
-          setRootElement(element)
-          callRef(local.ref, element)
-        }}
-      >
-        {local.children}
+      <div data-slot="sidebar" {...rootSlot} {...rest} ref={[setRootElement, props.ref]}>
+        {props.children}
       </div>
     </SidebarProvider>
   )

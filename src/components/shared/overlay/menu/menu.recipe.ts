@@ -1,20 +1,15 @@
 import type { RecipeConfig } from '../../../../theme/recipe'
-import type { DataAttributeContract } from '../../../../theme/style-contract'
-import { createDataAttributes } from '../../../../theme/style-contract'
+import type { DefineDataAttributes } from '../../../../theme/style-contract'
 import { POPPER_SIDE_CLASS } from '../popper.recipe'
 
 import type { OverlayMenuStyleSlot, OverlayMenuStyleVariants } from './style-types'
-
-export const overlayMenuDataAttributes = {
-  content: /* @__PURE__ */ createDataAttributes('align', 'closed', 'expanded', 'side'),
-  item: /* @__PURE__ */ createDataAttributes(
-    'danger',
-    'disabled',
-    'expanded',
-    'highlighted',
-    'selected',
-  ),
-} satisfies DataAttributeContract<keyof OverlayMenuStyleSlot>
+export type OverlayMenuDataAttributes = DefineDataAttributes<
+  keyof OverlayMenuStyleSlot,
+  {
+    content: 'align' | 'closed' | 'expanded' | 'side'
+    item: 'danger' | 'disabled' | 'expanded' | 'highlighted' | 'selected'
+  }
+>
 
 export const overlayMenuBase = {
   trigger: '',

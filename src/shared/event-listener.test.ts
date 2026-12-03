@@ -1,5 +1,5 @@
-import { createEffect, createRoot, createSignal, on } from 'solid-js'
-import { describe, expect, test, vi } from 'vitest'
+import { createRoot, createSignal, flush } from 'solid-js'
+import { describe, expect, vi, it } from 'vitest'
 
 import {
   attachEventListener,
@@ -13,15 +13,15 @@ function click(target: EventTarget) {
 }
 
 describe('attachEventListener', () => {
-  test('returns a noop cleanup when target is missing', () => {
+  it('returns a noop cleanup when target is missing', () => {
     expect(() => {
       attachEventListener(undefined, 'click', () => {})()
     }).not.toThrow()
   })
 
-  test('listens until the returned cleanup runs', () => {
+  it('listens until the returned cleanup runs', () => {
     const target = document.createElement('button')
-    const listener = vi.fn()
+    const listener = vi.fn<(...args: Array<any>) => void>()
 
     const cleanup = attachEventListener(target, 'click', listener)
     click(target)
@@ -32,9 +32,9 @@ describe('attachEventListener', () => {
     expect(listener).toHaveBeenCalledOnce()
   })
 
-  test('honors the once option', () => {
+  it('honors the once option', () => {
     const target = document.createElement('button')
-    const listener = vi.fn()
+    const listener = vi.fn<(...args: Array<any>) => void>()
 
     attachEventListener(target, 'click', listener, { once: true })
     click(target)
@@ -42,13 +42,34 @@ describe('attachEventListener', () => {
 
     expect(listener).toHaveBeenCalledOnce()
   })
+
+  it('does not swallow errors thrown by listeners', () => {
+    const target = document.createElement('button')
+    const error = new Error('listener boom')
+    const onError = vi.fn<(err: unknown) => void>()
+    const onWindowError = (event: ErrorEvent) => {
+      event.preventDefault()
+      onError(event.error)
+    }
+    window.addEventListener('error', onWindowError)
+    try {
+      const cleanup = attachEventListener(target, 'click', () => {
+        throw error
+      })
+      click(target)
+      cleanup()
+    } finally {
+      window.removeEventListener('error', onWindowError)
+    }
+    expect(onError).toHaveBeenCalledWith(error)
+  })
 })
 
 describe('attachEventListenerMap', () => {
-  test('registers every listener and disposes them together', () => {
+  it('registers every listener and disposes them together', () => {
     const target = document.createElement('button')
-    const onClick = vi.fn()
-    const onKeyDown = vi.fn()
+    const onClick = vi.fn<(...args: Array<any>) => void>()
+    const onKeyDown = vi.fn<(...args: Array<any>) => void>()
 
     const cleanup = attachEventListenerMap(target, { click: onClick, keydown: onKeyDown })
     click(target)
@@ -63,9 +84,9 @@ describe('attachEventListenerMap', () => {
     expect(onKeyDown).toHaveBeenCalledOnce()
   })
 
-  test('skips undefined entries', () => {
+  it('skips undefined entries', () => {
     const target = document.createElement('button')
-    const onClick = vi.fn()
+    const onClick = vi.fn<(...args: Array<any>) => void>()
 
     attachEventListenerMap(target, { click: onClick, keydown: undefined })
     click(target)
@@ -76,49 +97,51 @@ describe('attachEventListenerMap', () => {
 })
 
 describe('createEventListener', () => {
-  test('stops calling the listener once its owner is disposed', () => {
+  it('stops calling the listener once its owner is disposed', async () => {
     const target = document.createElement('button')
-    const listener = vi.fn()
+    const listener = vi.fn<(...args: Array<any>) => void>()
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListener(target, 'click', listener)
-      click(target)
-      expect(listener).toHaveBeenCalledOnce()
-      dispose()
+      return rootDispose
     })
 
+    await Promise.resolve()
+    click(target)
+    expect(listener).toHaveBeenCalledOnce()
+
+    dispose()
     click(target)
     expect(listener).toHaveBeenCalledOnce()
   })
 
-  test('honors capture when the listener sits on an ancestor', () => {
+  it('honors capture when the listener sits on an ancestor', async () => {
     const parent = document.createElement('div')
     const child = document.createElement('button')
     parent.append(child)
-    const order: string[] = []
+    const order: Array<string> = []
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListener(parent, 'click', () => order.push('parent'), true)
       child.addEventListener('click', () => order.push('child'))
-      click(child)
-      dispose()
+      return rootDispose
     })
+
+    await Promise.resolve()
+    click(child)
+    dispose()
 
     expect(order).toEqual(['parent', 'child'])
   })
 
-  test('detaches the previous target when the target changes', async () => {
+  it('detaches the previous target when a reactive target changes', async () => {
     const first = document.createElement('button')
     const second = document.createElement('button')
-    const listener = vi.fn()
+    const listener = vi.fn<(...args: Array<any>) => void>()
 
     const lifecycle = createRoot((dispose) => {
       const [target, setTarget] = createSignal<HTMLElement | undefined>(first)
-      createEffect(
-        on(target, (element) => {
-          createEventListener(element, 'click', listener)
-        }),
-      )
+      createEventListener(target, 'click', listener)
       return { dispose, setTarget }
     })
 
@@ -126,33 +149,69 @@ describe('createEventListener', () => {
     click(first)
     expect(listener).toHaveBeenCalledTimes(1)
 
-    lifecycle.setTarget(second)
+    flush(() => lifecycle.setTarget(second))
+    await Promise.resolve()
     click(first)
     expect(listener).toHaveBeenCalledTimes(1)
+    click(second)
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    flush(() => lifecycle.setTarget(undefined))
+    await Promise.resolve()
     click(second)
     expect(listener).toHaveBeenCalledTimes(2)
 
     lifecycle.dispose()
   })
 
-  test('dispatches the latest reactive state without duplicate registration', () => {
-    const target = document.createElement('button')
-    const seen: string[] = []
+  it('stops listening and ignores future reactive targets after manual detach', async () => {
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    const listener = vi.fn<(...args: Array<any>) => void>()
 
-    createRoot((dispose) => {
-      const [value, setValue] = createSignal('first')
+    const lifecycle = createRoot((dispose) => {
+      const [target, setTarget] = createSignal<HTMLElement | undefined>(first)
+      const detach = createEventListener(target, 'click', listener)
+      return { dispose, setTarget, detach }
+    })
+
+    await Promise.resolve()
+    click(first)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    lifecycle.detach()
+    click(first)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    flush(() => lifecycle.setTarget(second))
+    await Promise.resolve()
+    click(second)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    lifecycle.dispose()
+  })
+
+  it('dispatches the latest reactive state without duplicate registration', async () => {
+    const target = document.createElement('button')
+    const seen: Array<string> = []
+
+    const lifecycle = createRoot((dispose) => {
+      const [value, setValue] = createSignal('first', { ownedWrite: true })
       createEventListener(target, 'click', () => {
         seen.push(value())
       })
-      click(target)
-      setValue('second')
-      click(target)
-      expect(seen).toEqual(['first', 'second'])
-      dispose()
+      return { dispose, setValue }
     })
+
+    await Promise.resolve()
+    click(target)
+    flush(() => lifecycle.setValue('second'))
+    click(target)
+    expect(seen).toEqual(['first', 'second'])
+    lifecycle.dispose()
   })
 
-  test('is safe to construct without a target', () => {
+  it('is safe to construct without a target', () => {
     expect(() => {
       createRoot((dispose) => {
         createEventListener(undefined, 'custom', () => {})
@@ -163,33 +222,61 @@ describe('createEventListener', () => {
 })
 
 describe('createEventListenerMap', () => {
-  test('registers multiple listeners and removes them on cleanup', () => {
+  it('registers multiple listeners and removes them on cleanup', async () => {
     const target = document.createElement('button')
-    const onClick = vi.fn()
-    const onFocusIn = vi.fn()
+    const onClick = vi.fn<(...args: Array<any>) => void>()
+    const onFocusIn = vi.fn<(...args: Array<any>) => void>()
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListenerMap(target, { click: onClick, focusin: onFocusIn })
-      click(target)
-      target.dispatchEvent(new FocusEvent('focusin'))
-      expect(onClick).toHaveBeenCalledOnce()
-      expect(onFocusIn).toHaveBeenCalledOnce()
-      dispose()
+      return rootDispose
     })
 
+    await Promise.resolve()
+    click(target)
+    target.dispatchEvent(new FocusEvent('focusin'))
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(onFocusIn).toHaveBeenCalledOnce()
+
+    dispose()
     click(target)
     target.dispatchEvent(new FocusEvent('focusin'))
     expect(onClick).toHaveBeenCalledOnce()
     expect(onFocusIn).toHaveBeenCalledOnce()
   })
 
-  test('per-event options override map-level options', () => {
+  it('rebinds listeners when a reactive target changes', async () => {
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    const onClick = vi.fn<(...args: Array<any>) => void>()
+
+    const lifecycle = createRoot((dispose) => {
+      const [target, setTarget] = createSignal<HTMLElement | undefined>(first)
+      createEventListenerMap(target, { click: onClick })
+      return { dispose, setTarget }
+    })
+
+    await Promise.resolve()
+    click(first)
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    flush(() => lifecycle.setTarget(second))
+    await Promise.resolve()
+    click(first)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    click(second)
+    expect(onClick).toHaveBeenCalledTimes(2)
+
+    lifecycle.dispose()
+  })
+
+  it('per-event options override map-level options', async () => {
     const target = document.createElement('div')
     const child = document.createElement('button')
     target.append(child)
-    const order: string[] = []
+    const order: Array<string> = []
 
-    createRoot((dispose) => {
+    const dispose = createRoot((rootDispose) => {
       createEventListenerMap(
         target,
         {
@@ -198,14 +285,17 @@ describe('createEventListenerMap', () => {
         { capture: true },
       )
       child.addEventListener('click', () => order.push('child'))
-      click(child)
-      dispose()
+      return rootDispose
     })
+
+    await Promise.resolve()
+    click(child)
+    dispose()
 
     expect(order).toEqual(['child', 'parent'])
   })
 
-  test('handles a missing target gracefully', () => {
+  it('handles a missing target gracefully', () => {
     expect(() => {
       createRoot((dispose) => {
         createEventListenerMap(undefined, { click: () => {} })

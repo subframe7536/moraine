@@ -1,23 +1,29 @@
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { dynamic } from '@solidjs/web'
 import {
   For,
   Show,
   createEffect,
   createMemo,
-  mergeProps,
-  on,
+  createProjection,
   onCleanup,
-  onMount,
-  splitProps,
+  onSettled,
   untrack,
+  omit,
 } from 'solid-js'
-import { Dynamic } from 'solid-js/web'
 
 import { useRecipe } from '../../provider'
 import { HiddenInput } from '../../shared/hidden-input'
 import { createKeyDownHandler, createKeyUpHandler, normalizeKey } from '../../shared/keyboard'
+import {
+  CONTROLLABLE_VALUE_OMIT_KEYS,
+  FOCUS_EVENT_OMIT_KEYS,
+  FORM_CONTROL_OMIT_KEYS,
+  ROOT_STYLE_OMIT_KEYS,
+  VARIANT_SIZE_OMIT_KEYS,
+} from '../../shared/omit-keys'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
-import { callHandler, callRef, createId } from '../../shared/utils'
+import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { PEER_CLASS } from '../../theme/recipe-common.recipe'
 import type { Orientation } from '../../theme/style-types'
 import { useFormField, useFieldContext } from '../field/field-context'
@@ -25,9 +31,8 @@ import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
 import { containsComposed, getActiveElement, isNode } from '../shared/overlay/dom'
 
-import { radioGroupDataAttributes, radioGroupRecipe } from './radio-group.recipe'
+import { radioGroupRecipe } from './radio-group.recipe'
 import type { RadioGroupProps } from './radio-group.types'
-
 interface NormalizedRadioGroupItem {
   id: string
   inputId: string
@@ -50,7 +55,9 @@ interface NormalizedRadioGroupItem {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
+
  * import { Field, RadioGroup } from 'moraine'
+
  *
  * const [visibility, setVisibility] = createSignal('public')
  *
@@ -67,33 +74,24 @@ interface NormalizedRadioGroupItem {
  * ```
  */
 export function RadioGroup(props: RadioGroupProps): JSX.Element {
-  const [local, rest] = splitProps(props, [
+  const rest = omit(
+    props,
+    ...ROOT_STYLE_OMIT_KEYS,
+    ...VARIANT_SIZE_OMIT_KEYS,
+    ...CONTROLLABLE_VALUE_OMIT_KEYS,
+    ...FORM_CONTROL_OMIT_KEYS,
+    ...FOCUS_EVENT_OMIT_KEYS,
     'id',
-    'name',
     'form',
-    'value',
-    'defaultValue',
-    'required',
-    'disabled',
-    'readOnly',
     'orientation',
     'items',
     'legend',
     'loop',
-    'onValueChange',
-    'variant',
     'indicatorPosition',
-    'size',
-    'classes',
-    'styles',
-    'class',
-    'style',
     'ref',
-    'onFocus',
-    'onBlur',
     'onFocusIn',
     'onFocusOut',
-  ])
+  )
   const themeField = useFieldContext()
   const {
     slots: {
@@ -107,29 +105,31 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
     },
     slotWith,
     variants,
-  } = useRecipe(radioGroupRecipe, local, {
+  } = useRecipe(radioGroupRecipe, props, {
     data: {
-      root: radioGroupDataAttributes.root(() => ({
-        invalid: field.invalid,
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-      })),
-      fieldset: radioGroupDataAttributes.root(() => ({
-        invalid: field.invalid,
-        disabled: field.disabled,
-        readonly: field.readOnly,
-        required: field.required,
-      })),
-      legend: radioGroupDataAttributes.legend(() => ({ required: field.required })),
+      root: {
+        invalid: () => field.invalid(),
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+      },
+      fieldset: {
+        invalid: () => field.invalid(),
+        disabled: () => field.disabled(),
+        readonly: () => field.readOnly(),
+        required: () => field.required(),
+      },
+      legend: {
+        required: () => field.required(),
+      },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
-  const merged = mergeProps(
+  const merged = mergeDefinedProps(
     {
       loop: true,
     },
-    local,
+    props,
     {
       get orientation(): Orientation {
         return variants.orientation ?? 'vertical'
@@ -163,7 +163,7 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
   let groupEl: HTMLFieldSetElement | undefined
   let pressedSpaceItemId: string | undefined
 
-  const normalizedItems = createMemo<NormalizedRadioGroupItem[]>(() => {
+  const normalizedItems = createMemo<Array<NormalizedRadioGroupItem>>(() => {
     const valueOccurrences = new Map<string, number>()
 
     return items().map((item, index) => {
@@ -212,13 +212,38 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
     return normalizedItems().find((item) => !item.disabled && !field.disabled())?.id
   })
 
-  createEffect(
-    on(tabbableItemId, (itemId) => {
-      field.setControlRef(itemId ? inputRefs.get(itemId) : undefined)
-    }),
-  )
+  let previousSelectedId: string | undefined
+  const selectedMap = createProjection<Record<string, boolean>>((draft) => {
+    const next = selectedItemId()
+    if (previousSelectedId !== undefined && previousSelectedId !== next) {
+      delete draft[previousSelectedId]
+    }
+    if (next !== undefined) {
+      draft[next] = true
+    }
+    previousSelectedId = next
+  }, {})
+
+  let previousTabbableId: string | undefined
+  const tabbableMap = createProjection<Record<string, boolean>>((draft) => {
+    const next = tabbableItemId()
+    if (previousTabbableId !== undefined && previousTabbableId !== next) {
+      delete draft[previousTabbableId]
+    }
+    if (next !== undefined) {
+      draft[next] = true
+    }
+    previousTabbableId = next
+  }, {})
+
+  createEffect(tabbableItemId, (itemId) => {
+    field.setControlRef(itemId ? inputRefs.get(itemId) : undefined)
+  })
   function isSelected(item: NormalizedRadioGroupItem): boolean {
-    return item.id === selectedItemId()
+    return selectedMap[item.id] === true
+  }
+  function isTabbable(item: NormalizedRadioGroupItem): boolean {
+    return tabbableMap[item.id] === true
   }
 
   function syncInputCheckedState(): void {
@@ -304,12 +329,16 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
     dispatchItemKeyUp(event, item)
   }
 
-  onMount(() => {
+  let disposed = false
+  onSettled(() => {
     for (const item of normalizedItems()) {
       const input = inputRefs.get(item.id)
       if (input) {
         input.defaultChecked = isSelected(item)
       }
+    }
+    return () => {
+      disposed = true
     }
   })
 
@@ -322,7 +351,7 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
   )
 
   const onGroupFocusIn: JSX.EventHandler<HTMLFieldSetElement, FocusEvent> = (event) => {
-    const { defaultPrevented } = callHandler(event, local.onFocusIn)
+    const { defaultPrevented } = callHandler(event, props.onFocusIn)
     if (defaultPrevented) {
       return
     }
@@ -332,12 +361,12 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
       return
     }
 
-    callHandler(event, local.onFocus)
+    callHandler(event, props.onFocus)
     field.emit('focus', event)
   }
 
   const onGroupFocusOut: JSX.EventHandler<HTMLFieldSetElement, FocusEvent> = (event) => {
-    const { defaultPrevented } = callHandler(event, local.onFocusOut)
+    const { defaultPrevented } = callHandler(event, props.onFocusOut)
     if (defaultPrevented) {
       return
     }
@@ -347,18 +376,14 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
       return
     }
 
-    callHandler(event, local.onBlur)
+    callHandler(event, props.onBlur)
     field.emit('blur', event)
   }
 
+  const ItemTag = dynamic(() => (variants.variant === 'list' ? 'div' : 'label'))
+
   return (
-    <div
-      data-slot="radio-group"
-      {...rootSlot}
-      {...rest}
-      id={`${groupId()}-root`}
-      ref={(element) => callRef(local.ref, element)}
-    >
+    <div data-slot="radio-group" {...rootSlot} {...rest} id={`${groupId()}-root`} ref={props.ref}>
       <fieldset
         role="radiogroup"
         data-slot="radio-group-fieldset"
@@ -382,85 +407,91 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
           </legend>
         </Show>
 
-        <For each={normalizedItems()}>
+        <For each={normalizedItems()} keyed={(item) => item.id}>
           {(item) => {
-            const disabled = createMemo(() => item.disabled || field.disabled())
-            const selected = createMemo(() => isSelected(item))
+            // The row is keyed by `id`, so it is fixed for this row's lifetime.
+            const itemId = untrack(() => item().id)
+            const disabled = createMemo(() => item().disabled || field.disabled())
+            const selected = createMemo(() => isSelected(item()))
             const itemSlot = slotWith('item', {
-              data: radioGroupDataAttributes.item({
+              data: {
                 checked: selected,
                 disabled,
-              }),
+              },
             })
             const controlSlot = slotWith('control', {
-              data: radioGroupDataAttributes.control({
+              data: {
                 checked: selected,
                 invalid: field.invalid,
                 disabled,
                 readonly: field.readOnly,
                 required: field.required,
-              }),
+              },
             })
             const indicatorSlot = slotWith('indicator', {
-              data: radioGroupDataAttributes.indicator({ checked: selected }),
+              data: { checked: selected },
             })
 
+            let input: HTMLInputElement | undefined
             onCleanup(() => {
-              const input = inputRefs.get(item.id)
+              // Owners dispose asynchronously — a recreated item may already
+              // have registered its new input, so only delete this item's own.
               const shouldRestoreFocus =
                 input !== undefined && getActiveElement(input.ownerDocument) === input
-              inputRefs.delete(item.id)
+              if (inputRefs.get(itemId) === input) {
+                inputRefs.delete(itemId)
+              }
 
               if (shouldRestoreFocus) {
-                // oxlint-disable-next-line subf/solid-reactivity -- The replacement tab stop exists after For reconciles.
-                queueMicrotask(() => inputRefs.get(tabbableItemId() ?? '')?.focus())
+                queueMicrotask(() => {
+                  if (!disposed) {
+                    inputRefs.get(tabbableItemId() ?? '')?.focus()
+                  }
+                })
               }
             })
 
             return (
-              <Dynamic
-                component={variants.variant === 'list' ? 'div' : 'label'}
-                id={item.id}
-                data-slot="radio-group-item"
-                {...itemSlot}
-              >
+              <ItemTag id={item().id} data-slot="radio-group-item" {...itemSlot}>
                 <div data-slot="radio-group-container" {...containerSlot}>
                   <HiddenInput
-                    ref={(element) => {
-                      inputRefs.set(item.id, element)
-                    }}
-                    id={item.inputId}
+                    ref={[
+                      (element) => {
+                        input = element
+                      },
+                      (element) => inputRefs.set(itemId, element),
+                    ]}
+                    id={item().inputId}
                     type="radio"
                     name={field.name()}
                     form={merged.form}
-                    value={item.value}
+                    value={item().value}
                     checked={selected()}
                     required={field.required()}
                     disabled={disabled()}
                     readonly={field.readOnly()}
-                    aria-required={field.required() || undefined}
-                    aria-disabled={disabled() || undefined}
-                    aria-readonly={field.readOnly() || undefined}
-                    aria-labelledby={item.label ? item.labelId : undefined}
+                    aria-required={field.required() ? 'true' : undefined}
+                    aria-disabled={disabled() ? 'true' : undefined}
+                    aria-readonly={field.readOnly() ? 'true' : undefined}
+                    aria-labelledby={item().label ? item().labelId : undefined}
                     aria-describedby={
-                      [item.descriptionId, field.ariaAttrs()['aria-describedby']]
+                      [item().descriptionId, field.ariaAttrs()['aria-describedby']]
                         .filter(Boolean)
                         .join(' ') || undefined
                     }
-                    tabIndex={item.id === tabbableItemId() ? 0 : -1}
+                    tabindex={isTabbable(item()) ? 0 : -1}
                     class={PEER_CLASS}
                     data-slot="radio-group-input"
                     onChange={(event) => {
                       event.stopPropagation()
-                      onChange(item.value)
-                      syncInputCheckedState()
+                      onChange(item().value)
                     }}
                     onKeyDown={(event) => {
-                      onItemKeyDown(event, item)
+                      onItemKeyDown(event, item())
                     }}
-                    onKeyUp={(event) => onItemKeyUp(event, item)}
+                    onKeyUp={(event) => onItemKeyUp(event, item())}
                     onBlur={() => {
-                      if (pressedSpaceItemId === item.id) {
+                      if (pressedSpaceItemId === itemId) {
                         pressedSpaceItemId = undefined
                       }
                     }}
@@ -473,40 +504,40 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
                   </div>
                 </div>
 
-                <Show when={item.label || item.description}>
+                <Show when={item().label || item().description}>
                   <div data-slot="radio-group-wrapper" {...wrapperSlot}>
-                    <Show when={item.label}>
+                    <Show when={item().label}>
                       <Show
                         when={variants.variant === 'list'}
                         fallback={
-                          <p id={item.labelId} data-slot="radio-group-label" {...labelSlot}>
-                            {item.label}
+                          <p id={item().labelId} data-slot="radio-group-label" {...labelSlot}>
+                            {item().label}
                           </p>
                         }
                       >
                         <label
-                          id={item.labelId}
-                          for={item.inputId}
+                          id={item().labelId}
+                          for={item().inputId}
                           data-slot="radio-group-label"
                           {...labelSlot}
                         >
-                          {item.label}
+                          {item().label}
                         </label>
                       </Show>
                     </Show>
 
-                    <Show when={item.description}>
+                    <Show when={item().description}>
                       <p
-                        id={item.descriptionId}
+                        id={item().descriptionId}
                         data-slot="radio-group-description"
                         {...descriptionSlot}
                       >
-                        {item.description}
+                        {item().description}
                       </p>
                     </Show>
                   </div>
                 </Show>
-              </Dynamic>
+              </ItemTag>
             )
           }}
         </For>

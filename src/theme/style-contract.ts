@@ -10,35 +10,36 @@ type CamelCase<Name extends string> = Name extends `${infer Head}-${infer Tail}`
   ? `${Head}${Capitalize<CamelCase<Tail>>}`
   : Name
 
-type DataAttributeState<Names extends readonly string[]> = {
-  [Name in Names[number] as CamelCase<Name>]: MaybeAccessor<DataAttributeValue>
+/** Validated map from recipe slots to their allowed `data-*` attribute name unions (without `data-`). */
+export type DefineDataAttributes<
+  Slot extends string,
+  Map extends {
+    [K in keyof Map]: K extends Slot
+      ? Map[K] extends string
+        ? AttributeNameWithoutDataPrefix<Map[K]>
+        : never
+      : never
+  },
+> = Map
+
+export type DataAttributeContract<Slot extends string = string> = Partial<Record<Slot, string>>
+
+export type DataAttributeState<Names extends string> = {
+  readonly [Name in Names as CamelCase<Name>]: MaybeAccessor<DataAttributeValue>
 }
 
-type DataAttributeResult<Names extends readonly string[]> = {
-  readonly [Name in Names[number] as `data-${Name}`]: string | number | undefined
+export type PartialDataAttributeState<Names extends string> = {
+  readonly [Name in Names as CamelCase<Name>]?: MaybeAccessor<DataAttributeValue>
 }
 
-declare const DATA_ATTRIBUTE_RESOLVER: unique symbol
+export type DataAttributeInput = Readonly<Record<string, MaybeAccessor<DataAttributeValue>>>
 
-interface DataAttributeResolverMarker {
-  readonly [DATA_ATTRIBUTE_RESOLVER]: true
+export type DataAttributeResult<Names extends string> = {
+  readonly [Name in Names as `data-${Name}`]: string | number | undefined
 }
 
-/**
- * Resolves a fixed set of `data-*` getters. Pass the state as an accessor when it is defined
- * after the call site (for example, in `useRecipe({ data })`); it is read only on attribute reads.
- */
-export type DataAttributeResolver<Names extends readonly string[]> = ((
-  state: DataAttributeState<Names> | (() => DataAttributeState<Names>),
-) => DataAttributeResult<Names>) &
-  DataAttributeResolverMarker
-
-/** Resolved `data-*` getters, as returned by a `createDataAttributes` resolver. */
+/** Resolved `data-*` getters, as returned by `toDataAttributes`. */
 export type DataAttributeBag = { readonly [key: `data-${string}`]: string | number | undefined }
-
-export type DataAttributeContract<Slot extends string> = Partial<
-  Record<Slot, DataAttributeResolverMarker>
->
 
 function readSource(source: MaybeAccessor<DataAttributeValue>): DataAttributeValue {
   return typeof source === 'function' ? source() : source
@@ -54,32 +55,41 @@ function normalizeStyleContractValue(value: DataAttributeValue): string | number
   return value
 }
 
-function stateKey(attributeName: string): string {
-  return attributeName.replace(/-([a-z0-9])/gu, (_match, character: string) =>
-    character.toUpperCase(),
-  )
+function toKebabCase(name: string): string {
+  return name.replaceAll(/[A-Z]/gu, (character) => `-${character.toLowerCase()}`)
 }
 
-export function createDataAttributes<const Names extends readonly string[]>(
-  ...names: Names & {
-    [Index in keyof Names]: Names[Index] extends string
-      ? AttributeNameWithoutDataPrefix<Names[Index]>
-      : never
-  }
-): DataAttributeResolver<Names> {
-  const mappings = names.map((name) => [`data-${name}`, stateKey(name)] as const)
-  return ((state: DataAttributeState<Names> | (() => DataAttributeState<Names>)) => {
-    const result = {} as DataAttributeResult<Names>
-    const read = (typeof state === 'function' ? state : () => state) as () => Readonly<
-      Record<string, MaybeAccessor<DataAttributeValue>>
-    >
-    for (const [attributeName, sourceName] of mappings) {
-      Object.defineProperty(result, attributeName, {
-        enumerable: true,
-        configurable: false,
-        get: () => normalizeStyleContractValue(readSource(read()[sourceName])),
-      })
+/** Defines normalized `data-*` getters from a camelCase state object directly onto `target`. */
+export function defineDataAttributes(
+  target: object,
+  state: DataAttributeInput,
+  configurable = false,
+): void {
+  for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(state))) {
+    if (!descriptor.enumerable) {
+      continue
     }
-    return result
-  }) as DataAttributeResolver<Names>
+    const getter = descriptor.get
+    const source = getter ? undefined : (descriptor.value as MaybeAccessor<DataAttributeValue>)
+    Object.defineProperty(target, `data-${toKebabCase(key)}`, {
+      enumerable: true,
+      configurable,
+      get: () => {
+        const value = getter ? (getter.call(state) as MaybeAccessor<DataAttributeValue>) : source
+        return normalizeStyleContractValue(readSource(value))
+      },
+    })
+  }
+}
+
+/**
+ * Resolves a fixed set of `data-*` getters from a typed camelCase state object.
+ * Each property is read lazily on attribute access and normalized (`true` -> `''`, `false`/`null`/`undefined` -> `undefined`).
+ */
+export function toDataAttributes<Names extends string>(
+  state: Names extends `data-${string}` ? never : DataAttributeState<Names>,
+): DataAttributeResult<AttributeNameWithoutDataPrefix<Names>> {
+  const result = {} as DataAttributeResult<AttributeNameWithoutDataPrefix<Names>>
+  defineDataAttributes(result, state)
+  return result
 }

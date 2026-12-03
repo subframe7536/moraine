@@ -1,4 +1,5 @@
-import type { Component, JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { Component } from 'solid-js'
 
 import type { ElementProps } from '../../../../shared/types'
 import type { ListVirtualizer } from '../../../../virtualizer/virtualizer.types'
@@ -6,7 +7,6 @@ import type { BaseSelectT, BaseSelectValue } from '../../../base-select/base-sel
 import type { IconT } from '../../../icon/index'
 
 import type { SelectControlStyleVariants, SelectItemStyleSlot } from './style-types'
-
 export interface SelectItem<
   V extends BaseSelectValue = BaseSelectValue,
 > extends BaseSelectT.Item<V> {
@@ -35,7 +35,7 @@ export interface SelectGroup<T extends string | BaseSelectT.Item> {
    * group: a repeated value is ignored (the first occurrence wins). A group with no remaining
    * items, or none matching the current search, renders nothing.
    */
-  children: T[]
+  children: Array<T>
 }
 export interface SelectSeparator {
   /** Structural separator discriminator. */
@@ -44,12 +44,12 @@ export interface SelectSeparator {
 }
 export type SelectEntry<T extends string | BaseSelectT.Item> = T | SelectGroup<T> | SelectSeparator
 export type SelectRow<T extends BaseSelectT.Item> =
-  | { type: 'label'; key: string; label: JSX.Element; values: T['value'][] }
+  | { type: 'label'; key: string; label: JSX.Element; values: Array<T['value']> }
   | { type: 'item'; key: string; item: T }
   | { type: 'separator'; key: string }
 export interface SelectView<T extends BaseSelectT.Item> {
-  items: T[]
-  rows: SelectRow<T>[]
+  items: Array<T>
+  rows: Array<SelectRow<T>>
   byValue?: ReadonlyMap<T['value'], T>
 }
 export type SelectVirtualizer<T extends BaseSelectT.Item> = ListVirtualizer<SelectRow<T>>
@@ -145,7 +145,7 @@ export interface ContentProps<T extends BaseSelectT.Item> extends BaseSelectT.Po
    * Returns extra attributes spread on each item row, computed per item from the same state as
    * `itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`
    * handlers are merged with the component's own; calling `event.preventDefault()` in `onClick`
-   * stops the selection. `id`, `tabIndex`, `aria-selected`, and `aria-disabled` stay
+   * stops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay
    * component-owned.
    * @example
    * ```tsx
@@ -161,7 +161,7 @@ export interface ContentProps<T extends BaseSelectT.Item> extends BaseSelectT.Po
   /**
    * Extra attributes spread on the listbox `div` inside the popup, such as `aria-label`, `data-*`
    * or an `onScroll` handler (calling `event.preventDefault()` there skips `onBottomReached`).
-   * `id` and `tabIndex` stay component-owned.
+   * `id` and `tabindex` stay component-owned.
    */
   listboxProps?: ElementProps<HTMLDivElement>
   /**

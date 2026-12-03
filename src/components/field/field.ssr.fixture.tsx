@@ -1,10 +1,9 @@
+import { renderToString } from '@solidjs/web'
 import { Show } from 'solid-js'
-import { renderToString } from 'solid-js/web'
 
 import { Input } from '../input'
 
 import { Field } from './field'
-
 export function renderFieldFixture(): string {
   return renderToString(() => (
     <Field label="Value" required description="Enter a value" help="Helpful text">
@@ -13,14 +12,19 @@ export function renderFieldFixture(): string {
   ))
 }
 
+// An accessor, like the client test's signal, keeps `Show` reactive on both sides.
+const isVisible = () => true
+
 export function renderConditionalFieldFixture(): string {
-  return renderToString(() => (
-    <Field label="Value">
-      <Show when={true}>
-        <span data-testid="conditional-child">Visible</span>
-      </Show>
-    </Field>
-  ))
+  return renderToString(() => {
+    return (
+      <Field label="Value">
+        <Show when={isVisible()}>
+          <span data-testid="conditional-child">Visible</span>
+        </Show>
+      </Field>
+    )
+  })
 }
 
 export function renderFieldRenderPropFixture(): string {

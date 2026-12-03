@@ -1,15 +1,15 @@
-import type { JSX } from 'solid-js'
-import { Show, createMemo, splitProps } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { formatLocaleNumber } from '../../provider/locale/number'
 import { hasContent } from '../../shared/jsx-content'
+import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { defaultProgressMessages } from './progress.messages'
-import { progressDataAttributes, progressRecipe } from './progress.recipe'
+import { progressRecipe } from './progress.recipe'
 import type { ProgressProps } from './progress.types'
-
 function resolveMaxValue(max: number | undefined): number {
   if (typeof max === 'number' && Number.isFinite(max) && max >= 0) {
     return max
@@ -32,30 +32,39 @@ function clamp(value: number, min: number, max: number): number {
  * @example
  * ```tsx
  * import { Progress } from 'moraine'
+
  *
  * <Progress value={40} max={100} label="Uploading design.fig" valueLabel />
  * ```
  */
 export function Progress(props: ProgressProps): JSX.Element {
-  const [local, style, rest] = splitProps(
+  const rest = omit(
     props,
-    ['value', 'max', 'label', 'valueLabel', 'formatOptions', 'translations'],
-    ['orientation', 'animation', 'size', 'classes', 'styles', 'class', 'style'],
+    ...ROOT_STYLE_OMIT_KEYS,
+    'value',
+    'max',
+    'label',
+    'valueLabel',
+    'formatOptions',
+    'translations',
+    'orientation',
+    'animation',
+    'size',
   )
-  const messages = useMessages('progress', defaultProgressMessages, () => local.translations)
+  const messages = useMessages('progress', defaultProgressMessages, () => props.translations)
   const { locale } = useLocale()
-  const labelContent = createMemo(() => local.label)
+  const labelContent = createMemo(() => props.label)
   const hasLabel = () => hasContent(labelContent())
   const isIndeterminate = createMemo(
-    () => local.value === undefined || !Number.isFinite(local.value),
+    () => props.value === undefined || !Number.isFinite(props.value),
   )
-  const showValueSlot = () => !isIndeterminate() && Boolean(local.valueLabel)
+  const showValueSlot = () => !isIndeterminate() && Boolean(props.valueLabel)
   const showHeader = () => hasLabel() || showValueSlot()
 
-  const resolvedMax = createMemo(() => resolveMaxValue(local.max))
+  const resolvedMax = createMemo(() => resolveMaxValue(props.max))
   const minValue = 0
   const resolvedValue = createMemo(() =>
-    isIndeterminate() ? minValue : clamp(local.value as number, minValue, resolvedMax()),
+    isIndeterminate() ? minValue : clamp(props.value as number, minValue, resolvedMax()),
   )
   const percent = createMemo<number | undefined>(() => {
     if (isIndeterminate()) {
@@ -67,7 +76,7 @@ export function Progress(props: ProgressProps): JSX.Element {
       return 0
     }
 
-    return Math.round(((resolvedValue() - minValue) / range) * 10000) / 100
+    return Math.round(((resolvedValue() - minValue) / range) * 10_000) / 100
   })
   const {
     slots: {
@@ -77,10 +86,18 @@ export function Progress(props: ProgressProps): JSX.Element {
       track: trackSlot,
       indicator: indicatorSlot,
     },
-  } = useRecipe(progressRecipe, style, {
+  } = useRecipe(progressRecipe, props, {
     data: {
-      root: progressDataAttributes.root(() => progressState),
-      indicator: progressDataAttributes.indicator(() => progressState),
+      root: {
+        indeterminate: () => isIndeterminate(),
+        progress: () =>
+          isIndeterminate() ? undefined : resolvedValue() >= resolvedMax() ? 'complete' : 'loading',
+      },
+      indicator: {
+        indeterminate: () => isIndeterminate(),
+        progress: () =>
+          isIndeterminate() ? undefined : resolvedValue() >= resolvedMax() ? 'complete' : 'loading',
+      },
     },
     own: {
       root: () => {
@@ -101,17 +118,12 @@ export function Progress(props: ProgressProps): JSX.Element {
     },
   })
 
-  const progressState = {
-    indeterminate: isIndeterminate,
-    progress: () =>
-      isIndeterminate() ? undefined : resolvedValue() >= resolvedMax() ? 'complete' : 'loading',
-  }
   const displayText = createMemo(() => {
     const next = percent() ?? 0
-    if (typeof local.valueLabel === 'function') {
-      return local.valueLabel({ percent: next, value: resolvedValue(), max: resolvedMax() })
+    if (typeof props.valueLabel === 'function') {
+      return props.valueLabel({ percent: next, value: resolvedValue(), max: resolvedMax() })
     }
-    const options = local.formatOptions
+    const options = props.formatOptions
     if (!options) {
       return `${next}%`
     }

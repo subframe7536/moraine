@@ -1,4 +1,6 @@
-import { onCleanup } from 'solid-js'
+import { isServer } from '@solidjs/web'
+import { createEffect, getOwner } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 type EventMapForTarget<TTarget extends EventTarget> = TTarget extends Window
   ? WindowEventMap
@@ -19,6 +21,12 @@ type EventTypeForTarget<TTarget extends EventTarget> = Extract<
   string
 >
 
+export type EventTargetInput<TTarget extends EventTarget> =
+  | TTarget
+  | null
+  | undefined
+  | Accessor<TTarget | null | undefined>
+
 export type EventListenerEntry<TEvent = Event> =
   | ((event: TEvent) => void)
   | readonly [listener: (event: TEvent) => void, options?: boolean | AddEventListenerOptions]
@@ -26,6 +34,12 @@ export type EventListenerEntry<TEvent = Event> =
 export type EventListenerMap<TTarget extends EventTarget> = Partial<{
   [TType in EventTypeForTarget<TTarget>]: EventListenerEntry<EventMapForTarget<TTarget>[TType]>
 }>
+
+function resolveTarget<TTarget extends EventTarget>(
+  target: EventTargetInput<TTarget>,
+): TTarget | null | undefined {
+  return typeof target === 'function' ? target() : target
+}
 
 export function attachEventListener<
   TTarget extends EventTarget,
@@ -95,18 +109,85 @@ export function createEventListener<
   TTarget extends EventTarget,
   TType extends EventTypeForTarget<TTarget>,
 >(
-  target: TTarget | null | undefined,
+  target: EventTargetInput<TTarget>,
   type: TType,
   listener: (event: EventMapForTarget<TTarget>[TType]) => void,
   options?: boolean | AddEventListenerOptions,
-): void {
-  onCleanup(attachEventListener(target, type, listener, options))
+): VoidFunction {
+  let stopped = false
+  let currentDetach: VoidFunction | undefined
+
+  const detach: VoidFunction = () => {
+    stopped = true
+    currentDetach?.()
+    currentDetach = undefined
+  }
+
+  // Effect callbacks and element binds run ownerless in Solid 2; attach once and let callers return `detach`.
+  if (getOwner() === null) {
+    if (!isServer) {
+      currentDetach = attachEventListener(resolveTarget(target), type, listener, options)
+    }
+    return detach
+  }
+
+  createEffect(
+    () => (isServer || stopped ? undefined : resolveTarget(target)),
+    (resolvedTarget) => {
+      if (stopped || !resolvedTarget) {
+        return
+      }
+      const cleanup = attachEventListener(resolvedTarget, type, listener, options)
+      currentDetach = cleanup
+      return () => {
+        if (currentDetach === cleanup) {
+          currentDetach = undefined
+        }
+        cleanup()
+      }
+    },
+  )
+
+  return detach
 }
 
 export function createEventListenerMap<TTarget extends EventTarget>(
-  target: TTarget | null | undefined,
+  target: EventTargetInput<TTarget>,
   listeners: EventListenerMap<TTarget>,
   options?: boolean | AddEventListenerOptions,
-): void {
-  onCleanup(attachEventListenerMap(target, listeners, options))
+): VoidFunction {
+  let stopped = false
+  let currentDetach: VoidFunction | undefined
+
+  const detach: VoidFunction = () => {
+    stopped = true
+    currentDetach?.()
+    currentDetach = undefined
+  }
+
+  if (getOwner() === null) {
+    if (!isServer) {
+      currentDetach = attachEventListenerMap(resolveTarget(target), listeners, options)
+    }
+    return detach
+  }
+
+  createEffect(
+    () => (isServer || stopped ? undefined : resolveTarget(target)),
+    (resolvedTarget) => {
+      if (stopped || !resolvedTarget) {
+        return
+      }
+      const cleanup = attachEventListenerMap(resolvedTarget, listeners, options)
+      currentDetach = cleanup
+      return () => {
+        if (currentDetach === cleanup) {
+          currentDetach = undefined
+        }
+        cleanup()
+      }
+    },
+  )
+
+  return detach
 }

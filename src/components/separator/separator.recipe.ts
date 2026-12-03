@@ -1,16 +1,18 @@
 import { defineRecipe } from '../../theme/recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { SeparatorStyleSlot, SeparatorStyleVariants } from './separator.style-types'
-
-export const separatorDataAttributes = {
-  root: /* @__PURE__ */ createDataAttributes('orientation'),
-} satisfies DataAttributeContract<keyof SeparatorStyleSlot>
+export type SeparatorDataAttributes = DefineDataAttributes<
+  keyof SeparatorStyleSlot,
+  {
+    root: 'orientation'
+  }
+>
 
 export const separatorRecipe = /* @__PURE__ */ defineRecipe<
   SeparatorStyleSlot,
-  SeparatorStyleVariants
+  SeparatorStyleVariants,
+  SeparatorDataAttributes
 >('separator', {
   base: {
     root: 'bg-border shrink-0',

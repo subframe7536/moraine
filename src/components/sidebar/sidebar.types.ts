@@ -1,17 +1,13 @@
-import type { Accessor, JSX, Ref } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { Accessor, Ref } from 'solid-js'
 
 import type { ComponentMessages } from '../../provider/locale/messages.types'
-import type {
-  BaseProps,
-  TriggerBase as SharedTriggerBase,
-  ValidComponent,
-} from '../../shared/types'
+import type { BaseProps, ValidComponent } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
 import type { IconT } from '../icon'
 
 import type { defaultSidebarMessages } from './sidebar.messages'
 import type { SidebarStyleSlot, SidebarStyleVariants } from './sidebar.style-types'
-
 export namespace SidebarT {
   export type Kind = 'composite'
   export type Slot<T = unknown> = SidebarStyleSlot<T>
@@ -233,7 +229,13 @@ export namespace SidebarT {
     'main'
   >
 
-  export type TriggerBase<T extends ValidComponent = 'button'> = SharedTriggerBase<T> & {
+  export interface TriggerBase<T extends ValidComponent = 'button'> {
+    /** Element or component to render as. */
+    as?: T
+    /** Whether this trigger is disabled. */
+    disabled?: boolean
+    /** Trigger label and visual content. */
+    children?: JSX.Element
     ref?: Ref<T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : HTMLElement>
   }
 
@@ -301,7 +303,13 @@ export namespace SidebarT {
     'li'
   >
 
-  export type MenuButtonBase<T extends ValidComponent = 'button'> = SharedTriggerBase<T> & {
+  export interface MenuButtonBase<T extends ValidComponent = 'button'> {
+    /** Element or component to render as. */
+    as?: T
+    /** Whether this button is disabled. */
+    disabled?: boolean
+    /** Button label and visual content. */
+    children?: JSX.Element
     ref?: Ref<T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : HTMLElement>
     /**
      * Link target. Makes the button render as an `<a>` (unless `as` picks another element or
@@ -391,7 +399,13 @@ export namespace SidebarT {
 
   export type MenuSubProps = BaseProps<'div', MenuSubBase, never, never, never>
 
-  export type MenuSubTriggerBase<T extends ValidComponent = 'button'> = SharedTriggerBase<T> & {
+  export interface MenuSubTriggerBase<T extends ValidComponent = 'button'> {
+    /** Element or component to render as. */
+    as?: T
+    /** Whether this trigger is disabled. */
+    disabled?: boolean
+    /** Trigger label and visual content. */
+    children?: JSX.Element
     ref?: Ref<T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : HTMLElement>
     /** Icon rendered before the label. */
     leading?: IconT.Name

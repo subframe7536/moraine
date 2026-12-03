@@ -1,21 +1,23 @@
 import { defineRecipe } from '../../theme/recipe'
 import { FOCUS_VISIBLE_RING_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { splitterDataAttributes } from '../shared/splitter/splitter.recipe'
+import type { DefineDataAttributes } from '../../theme/style-contract'
+import type { SplitterDataAttributes } from '../shared/splitter/splitter.recipe'
 
 import type { ResizableStyleSlot, ResizableStyleVariants } from './resizable.style-types'
-
-export const resizableDataAttributes = {
-  root: splitterDataAttributes.root,
-  panel: /* @__PURE__ */ createDataAttributes('collapsed', 'expanded', 'resizing', 'transitioning'),
-  handle: /* @__PURE__ */ createDataAttributes('active', 'cross', 'dragging'),
-  intersection: splitterDataAttributes.intersection,
-} satisfies DataAttributeContract<keyof ResizableStyleSlot>
+export type ResizableDataAttributes = DefineDataAttributes<
+  keyof ResizableStyleSlot,
+  {
+    root: SplitterDataAttributes['root']
+    panel: 'collapsed' | 'expanded' | 'resizing' | 'transitioning'
+    handle: 'active' | 'cross' | 'dragging'
+    intersection: SplitterDataAttributes['intersection']
+  }
+>
 
 export const resizableRecipe = /* @__PURE__ */ defineRecipe<
   ResizableStyleSlot,
-  ResizableStyleVariants
+  ResizableStyleVariants,
+  ResizableDataAttributes
 >('resizable', {
   base: {
     root: 'flex h-full min-h-0 min-w-0 w-full',

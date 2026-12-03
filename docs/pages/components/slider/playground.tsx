@@ -2,7 +2,6 @@ import { Slider } from '@src'
 import { createSignal } from 'solid-js'
 
 import { DocsPlayground } from '../../../routes/components/markdown/playground'
-
 export default function SliderPlayground() {
   return (
     <DocsPlayground
@@ -18,8 +17,8 @@ export default function SliderPlayground() {
             { label: 'Large', value: 'lg' },
           ],
         },
-        { kind: 'switch', prop: 'step', label: 'Step', defaultValue: true },
-        { kind: 'switch', prop: 'markers', label: 'Markers', defaultValue: true },
+        { kind: 'switch', prop: 'step', label: 'Step', defaultValue: false },
+        { kind: 'switch', prop: 'markers', label: 'Markers', defaultValue: false },
         { kind: 'switch', prop: 'vertical', label: 'Vertical', defaultValue: false },
         { kind: 'switch', prop: 'disabled', label: 'Disabled', defaultValue: false },
         { kind: 'switch', prop: 'reversed', label: 'Reversed', defaultValue: false },
@@ -34,9 +33,10 @@ export default function SliderPlayground() {
             }
           >
             <div
-              class={`text-xs text-muted-foreground flex items-center justify-between ${
-                props.vertical ? 'flex-col gap-1' : 'w-full'
-              }`}
+              class={[
+                'text-xs text-muted-foreground flex items-center justify-between',
+                props.vertical ? 'flex-col gap-1' : 'w-full',
+              ]}
             >
               <span>Volume</span>
               <span class="text-foreground font-medium font-mono">{value().toFixed(2)}%</span>

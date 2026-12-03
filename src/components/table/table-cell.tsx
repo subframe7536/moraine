@@ -1,10 +1,11 @@
-import type { JSX } from 'solid-js'
-import { splitProps } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { omit } from 'solid-js'
+
+import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { useTablePart } from './table-part'
 import { TABLE_TEXT_ALIGN_CLASS } from './table.recipe'
 import type { TableT } from './table.types'
-
 /**
  * Data cell of the surrounding `Table`; renders a `td`. Place it in a `Table.Row` inside
  * `Table.Body` or `Table.Footer`. Text is start-aligned by default; use `align="end"` for numeric
@@ -25,10 +26,10 @@ import type { TableT } from './table.types'
  * ```
  */
 export function TableCell(props: TableT.CellProps): JSX.Element {
-  const [local, rest] = splitProps(props, ['align', 'class', 'style'])
-  const { cell: cellSlot } = useTablePart('cell', local, {
+  const rest = omit(props, ...STYLE_OMIT_KEYS, 'align')
+  const { cell: cellSlot } = useTablePart('cell', props, {
     own: () => ({
-      class: TABLE_TEXT_ALIGN_CLASS[local.align ?? 'start'],
+      class: TABLE_TEXT_ALIGN_CLASS[props.align ?? 'start'],
     }),
   })
 

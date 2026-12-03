@@ -1,18 +1,21 @@
 import { defineRecipe } from '../../theme/recipe'
-import type { DataAttributeContract } from '../../theme/style-contract'
-import { avatarDataAttributes } from '../avatar/avatar.recipe'
+import type { DefineDataAttributes } from '../../theme/style-contract'
+import type { AvatarDataAttributes } from '../avatar/avatar.recipe'
 
 import type { AvatarGroupStyleSlot, AvatarGroupStyleVariants } from './avatar-group.style-types'
-
-export const avatarGroupDataAttributes = {
-  item: avatarDataAttributes.root,
-  image: avatarDataAttributes.image,
-  fallback: avatarDataAttributes.fallback,
-} satisfies DataAttributeContract<keyof AvatarGroupStyleSlot>
+export type AvatarGroupDataAttributes = DefineDataAttributes<
+  keyof AvatarGroupStyleSlot,
+  {
+    item: AvatarDataAttributes['root']
+    image: AvatarDataAttributes['image']
+    fallback: AvatarDataAttributes['fallback']
+  }
+>
 
 export const avatarGroupRecipe = /* @__PURE__ */ defineRecipe<
   AvatarGroupStyleSlot,
-  AvatarGroupStyleVariants
+  AvatarGroupStyleVariants,
+  AvatarGroupDataAttributes
 >('avatarGroup', {
   base: {
     root: 'inline-flex flex-row items-center',

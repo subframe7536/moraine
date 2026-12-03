@@ -1,15 +1,14 @@
 import { PinInput } from '@src'
 import { createSignal, Show } from 'solid-js'
-
 export function CustomSeparator() {
   const [value, setValue] = createSignal('')
 
   return (
     <div class="flex flex-col gap-3">
       <PinInput
-        length={6}
-        groupSize={3}
-        separator={() => <span class="text-muted-foreground font-semibold px-1">-</span>}
+        length={12}
+        groupSize={4}
+        separator={() => <span class="text-muted-foreground font-semibold px-1">/</span>}
         onComplete={(val) => setValue(val)}
       />
       <Show when={value()}>

@@ -1,16 +1,15 @@
+import type { JSX } from '@solidjs/web'
 import type { ClassValue } from 'cn'
-import type { Accessor, Component, JSX } from 'solid-js'
-import { Show, createSignal, onCleanup, onMount } from 'solid-js'
+import type { Accessor, Component } from 'solid-js'
+import { Show, createEffect, createSignal, onFlush, onSettled } from 'solid-js'
 
 import { createControllableValue } from '../../../../shared/controllable-value'
 import { createLazyMemo } from '../../../../shared/create-lazy-memo'
-import { bindElement } from '../../../../shared/element-binding'
 import { attachEventListenerMap } from '../../../../shared/event-listener'
 import { createKeyDownHandler } from '../../../../shared/keyboard'
-import { renderWithProps } from '../../../../shared/render-with-props'
 import { createId } from '../../../../shared/utils'
 import type { Cn } from '../../../../theme/cn'
-import type { DataAttributeBag } from '../../../../theme/style-contract'
+import type { DataAttributeState } from '../../../../theme/style-contract'
 import type { SlotBinding } from '../../../../theme/use-recipe'
 import { mergeSlotBindingData } from '../../../../theme/use-recipe'
 import { Icon } from '../../../icon'
@@ -18,7 +17,7 @@ import type { IconT } from '../../../icon'
 import { KbdGroup } from '../../../kbd-group'
 
 import type { MenuRadioGroupState } from './menu-radio'
-import { overlayMenuDataAttributes } from './menu.recipe'
+import type { OverlayMenuDataAttributes } from './menu.recipe'
 import { focusElement, getOverlayMenuTextValue } from './menu.utils'
 import type { OverlayMenuCloseOptions, OverlayMenuLayerState } from './menu.utils'
 import type {
@@ -147,8 +146,11 @@ export function bindSelectableItemHandlers(
   element: Accessor<HTMLDivElement | undefined>,
   handlers: ReturnType<typeof createSelectableItemHandlers>,
 ): void {
-  bindElement(element, (current) =>
-    attachEventListenerMap(current, {
+  createEffect(element, (current) => {
+    if (!current) {
+      return
+    }
+    return attachEventListenerMap(current, {
       click: handlers.onClick,
       focus: handlers.onFocus,
       keydown: handlers.onKeyDown,
@@ -156,8 +158,8 @@ export function bindSelectableItemHandlers(
       pointerenter: handlers.onPointerEnter,
       pointermove: handlers.onPointerMove,
       pointerleave: handlers.onPointerLeave,
-    } as Record<string, ((event: Event) => void) | undefined>),
-  )
+    } as Record<string, ((event: Event) => void) | undefined>)
+  })
 }
 
 interface MenuItemRenderers<TItem extends OverlayMenuItem = OverlayMenuItem> {
@@ -182,7 +184,7 @@ interface MenuItemRenderers<TItem extends OverlayMenuItem = OverlayMenuItem> {
 export interface MenuItemSlotOptions {
   class?: ClassValue
   style?: JSX.CSSProperties
-  data: DataAttributeBag
+  data: DataAttributeState<OverlayMenuDataAttributes['item']>
 }
 
 export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayMenuItem>(options: {
@@ -210,7 +212,9 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
   ): OverlayMenuItemRenderProps<TItem> {
     return {
       item,
-      depth: props.depth,
+      get depth() {
+        return props.depth
+      },
       hasChildren,
     }
   }
@@ -225,17 +229,23 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
     const kbds = createLazyMemo(() =>
       'kbds' in contentProps.item ? contentProps.item.kbds : undefined,
     )
+    const itemRenderProps: OverlayMenuItemRenderProps<TItem> = {
+      get item() {
+        return contentProps.item
+      },
+      get depth() {
+        return props.depth
+      },
+      get hasChildren() {
+        return contentProps.hasChildren
+      },
+    }
     return (
       <Show
         when={itemRender() === undefined}
         fallback={
           <Show when={itemRender()} keyed>
-            {(render) =>
-              renderWithProps(
-                render,
-                getItemRenderProps(contentProps.item, contentProps.hasChildren),
-              )
-            }
+            {(ItemRender) => <ItemRender {...itemRenderProps} />}
           </Show>
         }
       >
@@ -297,21 +307,19 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
     element: Accessor<HTMLDivElement | undefined>,
     itemId: Accessor<string>,
   ): void {
-    onMount(() => {
-      onCleanup(
-        layer.registerItem({
-          disabled: () => Boolean(item().disabled),
-          element,
-          hasSubmenu: false,
-          id: itemId(),
-          textValue: () => getOverlayMenuTextValue(item()) ?? element()?.textContent,
-        }),
-      )
-    })
+    onSettled(() =>
+      layer.registerItem({
+        disabled: () => Boolean(item().disabled),
+        element,
+        hasSubmenu: false,
+        id: itemId(),
+        textValue: () => getOverlayMenuTextValue(item()) ?? element()?.textContent,
+      }),
+    )
   }
 
   function LeafItem(itemProps: { item: OverlayMenuEntry<TItem> }): JSX.Element {
-    const itemId = createId(undefined, `${props.id}-item`)
+    const itemId = createId(undefined, () => `${props.id}-item`)
     const [element, setElement] = createSignal<HTMLDivElement | undefined>(undefined)
 
     useItemRegistration(() => itemProps.item, element, itemId)
@@ -321,10 +329,10 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
         return
       }
 
+      onFlush(() => closeRoot({ restoreFocus: true }))
       if ('onSelect' in itemProps.item) {
         itemProps.item.onSelect?.()
       }
-      closeRoot({ restoreFocus: true })
     }
 
     const handlers = createSelectableItemHandlers(layer, {
@@ -342,13 +350,13 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
       get style() {
         return itemProps.item.style
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         disabled: () => itemProps.item.disabled,
         expanded: undefined,
         highlighted: () => layer.isHighlighted(itemId()),
         selected: undefined,
-      }),
+      },
     })
 
     return (
@@ -356,7 +364,7 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
         id={itemId()}
         data-slot={slotName('item')}
         role="menuitem"
-        tabIndex={layer.isHighlighted(itemId()) ? 0 : -1}
+        tabindex={layer.isHighlighted(itemId()) ? 0 : -1}
         aria-disabled={itemProps.item.disabled ? 'true' : undefined}
         {...itemSlot}
         ref={setElement}
@@ -367,7 +375,7 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
   }
 
   function CheckboxMenuItem(itemProps: { item: OverlayMenuEntry<TItem> }): JSX.Element {
-    const itemId = createId(undefined, `${props.id}-checkbox`)
+    const itemId = createId(undefined, () => `${props.id}-checkbox`)
     const [element, setElement] = createSignal<HTMLDivElement | undefined>(undefined)
     const [checked, setCheckedState] = createControllableValue<boolean>({
       value: () => ('checked' in itemProps.item ? itemProps.item.checked : undefined),
@@ -412,13 +420,13 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
       get style() {
         return itemProps.item.style
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         selected: checked,
         disabled: () => itemProps.item.disabled,
         expanded: undefined,
         highlighted: () => layer.isHighlighted(itemId()),
-      }),
+      },
     })
 
     return (
@@ -426,7 +434,7 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
         id={itemId()}
         data-slot={slotName('item')}
         role="menuitemcheckbox"
-        tabIndex={layer.isHighlighted(itemId()) ? 0 : -1}
+        tabindex={layer.isHighlighted(itemId()) ? 0 : -1}
         aria-checked={checked() ? 'true' : 'false'}
         aria-disabled={itemProps.item.disabled ? 'true' : undefined}
         {...itemSlot}
@@ -441,7 +449,7 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
     item: OverlayMenuRadioItem
     radioGroup: MenuRadioGroupState
   }): JSX.Element {
-    const itemId = createId(undefined, `${props.id}-radio`)
+    const itemId = createId(undefined, () => `${props.id}-radio`)
     const [element, setElement] = createSignal<HTMLDivElement | undefined>(undefined)
     const checked = () => itemProps.radioGroup.value() === itemProps.item.value
 
@@ -471,13 +479,13 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
       get style() {
         return itemProps.item.style
       },
-      data: overlayMenuDataAttributes.item({
+      data: {
         danger: () => itemProps.item.danger,
         selected: checked,
         disabled: () => itemProps.item.disabled,
         expanded: undefined,
         highlighted: () => layer.isHighlighted(itemId()),
-      }),
+      },
     })
 
     return (
@@ -485,7 +493,7 @@ export function createMenuItemRenderers<TItem extends OverlayMenuItem = OverlayM
         id={itemId()}
         data-slot={slotName('item')}
         role="menuitemradio"
-        tabIndex={layer.isHighlighted(itemId()) ? 0 : -1}
+        tabindex={layer.isHighlighted(itemId()) ? 0 : -1}
         aria-checked={checked() ? 'true' : 'false'}
         aria-disabled={itemProps.item.disabled ? 'true' : undefined}
         {...itemSlot}

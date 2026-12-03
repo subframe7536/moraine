@@ -1,33 +1,21 @@
 import { defineRecipe } from '../../theme/recipe'
 import { DATA_DISABLED_CLASS, TREE_DROP_TARGET_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 import { CHECKBOX_CONTROL_CLASS, CHECKBOX_CONTROL_SIZE_CLASS } from '../checkbox/checkbox.recipe'
-import { checkControlDataAttributes } from '../shared/check-control/check-control.recipe'
+import type { CheckControlDataAttributes } from '../shared/check-control/check-control.recipe'
 
 import type { TreeStyleSlot, TreeStyleVariants } from './tree.style-types'
-
-export const treeDataAttributes = {
-  item: /* @__PURE__ */ createDataAttributes(
-    'checked',
-    'disabled',
-    'expanded',
-    'indeterminate',
-    'leaf',
-    'loading',
-    'selected',
-  ),
-  row: /* @__PURE__ */ createDataAttributes('disabled', 'expanded', 'leaf', 'selected'),
-  trigger: /* @__PURE__ */ createDataAttributes('expanded', 'leaf', 'loading'),
-  icon: /* @__PURE__ */ createDataAttributes('expanded', 'leaf'),
-  checkbox: checkControlDataAttributes,
-  content: /* @__PURE__ */ createDataAttributes(
-    'closed',
-    'expanded',
-    'transition',
-    'transitioning',
-  ),
-} satisfies DataAttributeContract<keyof TreeStyleSlot>
+export type TreeDataAttributes = DefineDataAttributes<
+  keyof TreeStyleSlot,
+  {
+    item: 'checked' | 'disabled' | 'expanded' | 'indeterminate' | 'leaf' | 'loading' | 'selected'
+    row: 'disabled' | 'expanded' | 'leaf' | 'selected'
+    trigger: 'expanded' | 'leaf' | 'loading'
+    icon: 'expanded' | 'leaf'
+    checkbox: CheckControlDataAttributes
+    content: 'closed' | 'expanded' | 'transition' | 'transitioning'
+  }
+>
 
 /** Resets list styling on the `tree` root and nested `group` lists. */
 export const TREE_LIST_CLASS = 'm-0 p-0 list-none'
@@ -50,7 +38,11 @@ export const TREE_ROW_PADDING_STYLE = {
  * Geometry variables live on the root so `tree.Tree` `style` overrides reach every item. Items
  * only declare `--mo-tree-level`, which per-item classes combine with the inherited values.
  */
-export const treeRecipe = /* @__PURE__ */ defineRecipe<TreeStyleSlot, TreeStyleVariants>('tree', {
+export const treeRecipe = /* @__PURE__ */ defineRecipe<
+  TreeStyleSlot,
+  TreeStyleVariants,
+  TreeDataAttributes
+>('tree', {
   base: {
     '--mo-tree-indent': '1.25rem',
     '--mo-tree-gutter': '0.25rem',

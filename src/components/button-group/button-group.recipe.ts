@@ -1,17 +1,19 @@
 import { defineRecipe } from '../../theme/recipe'
 import { TONE_CLASS } from '../../theme/recipe-common.recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { ButtonGroupStyleSlot, ButtonGroupRecipeVariants } from './button-group.style-types'
-
-export const buttonGroupDataAttributes = {
-  separator: /* @__PURE__ */ createDataAttributes('orientation'),
-} satisfies DataAttributeContract<keyof ButtonGroupStyleSlot>
+export type ButtonGroupDataAttributes = DefineDataAttributes<
+  keyof ButtonGroupStyleSlot,
+  {
+    separator: 'orientation'
+  }
+>
 
 export const buttonGroupRecipe = /* @__PURE__ */ defineRecipe<
   ButtonGroupStyleSlot,
-  ButtonGroupRecipeVariants
+  ButtonGroupRecipeVariants,
+  ButtonGroupDataAttributes
 >('buttonGroup', {
   base: {
     root: 'inline-flex size-fit items-stretch *:focus-visible:(relative z-sticky)',

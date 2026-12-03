@@ -2,8 +2,7 @@ import { MultiSelect } from '@src'
 import type { MultiSelectT } from '@src'
 
 import { DocsPlayground } from '../../../routes/components/markdown/playground'
-
-const TOPICS: MultiSelectT.Entry[] = [
+const TOPICS: Array<MultiSelectT.Entry> = [
   {
     type: 'group',
     label: 'Product',
@@ -56,6 +55,13 @@ export default function MultiSelectPlayground() {
             { label: 'Large', value: 'lg' },
           ],
         },
+        {
+          kind: 'input',
+          prop: 'maxVisible',
+          label: 'Max visible',
+          defaultValue: -1,
+          inputType: 'number',
+        },
         { kind: 'switch', prop: 'empty', label: 'Empty list', defaultValue: false },
         { kind: 'switch', prop: 'searchable', label: 'Searchable', defaultValue: true },
         {
@@ -73,7 +79,7 @@ export default function MultiSelectPlayground() {
           defaultValue={['design', 'dev']}
           leading="i-lucide:tags"
           clearable
-          maxVisible={1}
+          maxVisible={props.maxVisible}
           placeholder="Select topics..."
           variant={props.variant}
           size={props.size}

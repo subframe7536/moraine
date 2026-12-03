@@ -1,12 +1,13 @@
 import { defineRecipe } from '../../theme/recipe'
-import { createDataAttributes } from '../../theme/style-contract'
-import type { DataAttributeContract } from '../../theme/style-contract'
+import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { TableStyleSlot, TableStyleVariants } from './table.style-types'
-
-export const tableDataAttributes = {
-  row: /* @__PURE__ */ createDataAttributes('selected'),
-} satisfies DataAttributeContract<keyof TableStyleSlot>
+export type TableDataAttributes = DefineDataAttributes<
+  keyof TableStyleSlot,
+  {
+    row: 'selected'
+  }
+>
 
 export const TABLE_TEXT_ALIGN_CLASS = {
   start: 'text-start',
@@ -44,60 +45,61 @@ export const TABLE_SIZE_LG = {
   cell: 'text-base p-4',
 } as const
 
-export const tableRecipe = /* @__PURE__ */ defineRecipe<TableStyleSlot, TableStyleVariants>(
-  'table',
-  {
-    base: {
-      container: 'w-full relative overflow-x-auto',
-      root: `${TABLE_ROOT_CLASS} caption-bottom`,
-      header: TABLE_HEADER_CLASS,
-      body: '[&_tr:last-child]:border-0',
-      footer: `${TABLE_FOOTER_CLASS} [&>tr]:last:border-b-0`,
-      row: TABLE_ROW_CLASS,
-      head: TABLE_HEAD_CLASS,
-      cell: TABLE_CELL_CLASS,
-      caption: 'text-muted-foreground my-4',
+export const tableRecipe = /* @__PURE__ */ defineRecipe<
+  TableStyleSlot,
+  TableStyleVariants,
+  TableDataAttributes
+>('table', {
+  base: {
+    container: 'w-full relative overflow-x-auto',
+    root: `${TABLE_ROOT_CLASS} caption-bottom`,
+    header: TABLE_HEADER_CLASS,
+    body: '[&_tr:last-child]:border-0',
+    footer: `${TABLE_FOOTER_CLASS} [&>tr]:last:border-b-0`,
+    row: TABLE_ROW_CLASS,
+    head: TABLE_HEAD_CLASS,
+    cell: TABLE_CELL_CLASS,
+    caption: 'text-muted-foreground my-4',
+  },
+  defaultVariants: {
+    size: 'md',
+    striped: false,
+    highlightOnHover: false,
+    border: 'row',
+  },
+  variants: {
+    size: {
+      sm: { ...TABLE_SIZE_SM, caption: 'text-xs' },
+      md: { ...TABLE_SIZE_MD, caption: 'text-sm' },
+      lg: { ...TABLE_SIZE_LG, caption: 'text-base' },
     },
-    defaultVariants: {
-      size: 'md',
-      striped: false,
-      highlightOnHover: false,
-      border: 'row',
+    striped: {
+      true: {
+        row: TABLE_STRIPED_ROW_CLASS,
+      },
     },
-    variants: {
-      size: {
-        sm: { ...TABLE_SIZE_SM, caption: 'text-xs' },
-        md: { ...TABLE_SIZE_MD, caption: 'text-sm' },
-        lg: { ...TABLE_SIZE_LG, caption: 'text-base' },
+    highlightOnHover: {
+      true: {
+        row: TABLE_HOVER_ROW_CLASS,
       },
-      striped: {
-        true: {
-          row: TABLE_STRIPED_ROW_CLASS,
-        },
+    },
+    border: {
+      row: {
+        header: '[&_tr]:border-b',
+        row: 'border-b',
+        footer: 'border-t',
       },
-      highlightOnHover: {
-        true: {
-          row: TABLE_HOVER_ROW_CLASS,
-        },
+      col: {
+        head: TABLE_COLUMN_BORDER_CLASS,
+        cell: TABLE_COLUMN_BORDER_CLASS,
       },
-      border: {
-        row: {
-          header: '[&_tr]:border-b',
-          row: 'border-b',
-          footer: 'border-t',
-        },
-        col: {
-          head: TABLE_COLUMN_BORDER_CLASS,
-          cell: TABLE_COLUMN_BORDER_CLASS,
-        },
-        both: {
-          header: '[&_tr]:border-b',
-          row: 'border-b',
-          footer: 'border-t',
-          head: TABLE_COLUMN_BORDER_CLASS,
-          cell: TABLE_COLUMN_BORDER_CLASS,
-        },
+      both: {
+        header: '[&_tr]:border-b',
+        row: 'border-b',
+        footer: 'border-t',
+        head: TABLE_COLUMN_BORDER_CLASS,
+        cell: TABLE_COLUMN_BORDER_CLASS,
       },
     },
   },
-)
+})

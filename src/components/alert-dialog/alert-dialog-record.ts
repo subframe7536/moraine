@@ -1,4 +1,5 @@
-import type { Component, JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type { Component } from 'solid-js'
 import { createMemo, createSignal, createUniqueId } from 'solid-js'
 
 import { createActionRunner } from '../shared/overlay/feedback/action-runner'
@@ -7,7 +8,6 @@ import { createCloseResult } from '../shared/overlay/feedback/handle'
 import { mergeDefined, pickDefined } from '../shared/overlay/feedback/merge-defined'
 
 import type { AlertDialogT } from './alert-dialog.types'
-
 export interface AlertDialogHostDefaults {
   closable?: boolean
   transition?: boolean
@@ -30,6 +30,7 @@ export interface AlertDialogRecord {
   render?: JSX.Element | Component<AlertDialogT.DialogRenderProps>
   options: () => AlertDialogT.Options
   open: () => boolean
+  isOpen: () => boolean
   pending: () => 'action' | 'cancel' | undefined
   presentation: AlertDialogT.DialogRenderProps
   handle: AlertDialogT.Handle
@@ -71,6 +72,8 @@ export function createAlertDialogRecord(
   const id = initial.id ?? `alert-dialog-${createUniqueId()}`
   const titleId = createUniqueId()
   const descriptionId = createUniqueId()
+  let latestOptions = initial
+  let closed = false
   const [current, setCurrent] = createSignal(initial)
   const [open, setOpen] = createSignal(true)
   const result = createCloseResult()
@@ -93,10 +96,10 @@ export function createAlertDialogRecord(
         return icon()
       },
       get action() {
-        return call.action
+        return current().action
       },
       get cancel() {
-        return call.cancel
+        return current().cancel
       },
       ariaLabel: call.ariaLabel,
       onClose: call.onClose,
@@ -120,24 +123,26 @@ export function createAlertDialogRecord(
     if (!result.settle(reason)) {
       return false
     }
-    const notify = options().onClose
+    closed = true
+    const notify = latestOptions.onClose
     setOpen(false)
     notify?.(reason)
     return true
   }
 
   const runner = createActionRunner({
-    closed: () => !open(),
+    closed: () => closed,
     onFinish: (kind) => {
       finish(kind)
     },
   })
 
   const update = (next: AlertDialogT.UpdateOptions): void => {
-    if (!open()) {
+    if (closed) {
       return
     }
-    setCurrent((call) => mergeDefined(call, next))
+    latestOptions = mergeDefined(latestOptions, next)
+    setCurrent(latestOptions)
   }
 
   const presentation: AlertDialogT.DialogRenderProps = {
@@ -162,6 +167,7 @@ export function createAlertDialogRecord(
     render,
     options,
     open,
+    isOpen: () => !closed,
     pending: runner.pending,
     presentation,
     handle: {

@@ -1,18 +1,17 @@
-import type { JSX } from 'solid-js'
-import { children as resolveChildren, createMemo, mergeProps, Show, splitProps } from 'solid-js'
-import { Dynamic } from 'solid-js/web'
+import type { JSX } from '@solidjs/web'
+import { dynamic } from '@solidjs/web'
+import { createMemo, merge, Show, omit } from 'solid-js'
 
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { hasContent } from '../../shared/jsx-content'
+import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
-import { callHandler } from '../../shared/utils'
+import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
-import { sidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
-
 function shouldCloseOnSelect(
   event: MouseEvent,
   options: {
@@ -46,6 +45,7 @@ function shouldCloseOnSelect(
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
+
  *
  * <Sidebar>
  *   <Sidebar.Panel>
@@ -64,19 +64,18 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
   props: SidebarT.MenuButtonProps<T>,
 ): JSX.Element {
   const context = useSidebarContext()
-  const [local, rest] = splitProps(props as SidebarT.MenuButtonProps<T> & { ref?: unknown }, [
-    'as',
-    'children',
-    'class',
+  const local = props as SidebarT.MenuButtonProps<T> & { ref?: unknown }
+  const rest = omit(
+    props as SidebarT.MenuButtonProps<T> & { ref?: unknown },
+    ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'closeOnSelect',
     'disabled',
     'href',
     'active',
     'leading',
     'ref',
-    'style',
     'trailing',
-  ])
+  )
 
   const {
     slots: {
@@ -97,11 +96,11 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
 
   const disabled = () => Boolean(local.disabled)
   const menuButtonSlot = slotWith('menuButton', {
-    data: sidebarDataAttributes.menuButton({
+    data: {
       active: () => Boolean(local.active),
       disabled,
       mobile: context.mobile,
-    }),
+    },
   })
 
   const root = createPolymorphicRoot({
@@ -109,7 +108,7 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
     ref: () => local.ref,
   })
 
-  const interactionRest = mergeProps(rest, {
+  const interactionRest = merge(rest, {
     get href() {
       return local.href
     },
@@ -142,7 +141,7 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
     interactionRest,
   )
 
-  const elementProps = mergeProps(interactionProps, {
+  const elementProps = merge(interactionProps, {
     get href() {
       return resolvedTag() === 'a' && disabled() ? null : local.href
     },
@@ -158,22 +157,18 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
   })
 
   const binding = root.bind(elementProps)
-  const children = resolveChildren(() => local.children)
+  const children = resolvePropsChildren(local)
   const hasChildren = () => hasContent(children())
+  const Root = dynamic(resolvedTag)
   return (
-    <Dynamic
-      component={resolvedTag()}
-      data-slot="sidebar-menu-button"
-      {...menuButtonSlot}
-      {...binding}
-    >
+    <Root data-slot="sidebar-menu-button" {...menuButtonSlot} {...binding}>
       <Show when={local.leading}>
         {(iconName) => (
           <Icon
             name={iconName()}
             data-slot="sidebar-menu-button-leading"
             {...menuButtonLeadingSlot}
-            aria-hidden={true}
+            aria-hidden={'true'}
           />
         )}
       </Show>
@@ -188,10 +183,10 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
             name={iconName()}
             data-slot="sidebar-menu-button-trailing"
             {...menuButtonTrailingSlot}
-            aria-hidden={true}
+            aria-hidden={'true'}
           />
         )}
       </Show>
-    </Dynamic>
+    </Root>
   )
 }

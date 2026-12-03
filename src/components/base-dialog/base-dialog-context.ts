@@ -4,7 +4,6 @@ import { createContextProvider } from '../../shared/create-context-provider'
 import type { createTransitionPresence } from '../../shared/transition-presence'
 
 import type { BaseDialogT } from './base-dialog.types'
-
 export interface BaseDialogContext {
   readonly slotOverrides: { classes?: BaseDialogT.Classes; styles?: BaseDialogT.Styles }
   open: Accessor<boolean>
@@ -15,9 +14,10 @@ export interface BaseDialogContext {
   setTriggerElement: (element: HTMLElement | undefined) => void
   contentElement: Accessor<HTMLDivElement | undefined>
   setContentElement: (element: HTMLDivElement | undefined) => void
-  setOverlayScroll: (enabled: boolean) => void
+  /** Registers whether a part scrolls inside the overlay; returns the release. */
+  registerOverlayScroll: (scrollable: Accessor<boolean>) => VoidFunction
   isModal: Accessor<boolean>
-  mount: Accessor<Node | undefined>
+  mount: Accessor<Element | ShadowRoot | undefined>
   transition: Accessor<boolean>
 }
 
