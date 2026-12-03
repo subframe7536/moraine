@@ -330,8 +330,8 @@ importers:
         specifier: ^4.4.3
         version: 4.6.0
       solid-file-router:
-        specifier: ^1.0.0-beta.6
-        version: 1.0.0-beta.7(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
+        specifier: ^1.0.0-beta.8
+        version: 1.0.0-beta.8(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
       solid-js:
         specifier: 'catalog:'
         version: 2.0.4
@@ -1692,8 +1692,8 @@ packages:
     resolution: {integrity: sha512-imjLsVHgPuWhvpU3P+zOekvMYqnel7QmKsFC4Sn0fCuAvaaalBsxwKEsrU8Ko5BdFnZA6Go/8a0RzahS634UgA==}
     engines: {node: '>=20'}
 
-  solid-file-router@1.0.0-beta.7:
-    resolution: {integrity: sha512-XRdknP3kp3KiATqSSth93gEKfJg3TO0fmEtqwlPRxx4dx8RXBEKsB54Bo+Y0shupxAYJIP43eISDcCcwjYo7EA==}
+  solid-file-router@1.0.0-beta.8:
+    resolution: {integrity: sha512-mRwgso9CbFUU8WdxckDP4PxrWl5XuWsy3bUdYk+N3Qw+RNWHb86/kwR1iP6FPcakbSRfV+KFzccmNj6A/D2rRA==}
     peerDependencies:
       '@solidjs/router': ^2
       '@solidjs/web': ^2
@@ -3173,7 +3173,7 @@ snapshots:
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
 
-  solid-file-router@1.0.0-beta.7(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1):
+  solid-file-router@1.0.0-beta.8(@solidjs/router@2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4))(@solidjs/web@2.0.4(solid-js@2.0.4))(satteri@0.11.7)(solid-js@2.0.4)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1):
     dependencies:
       '@solidjs/router': 2.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solidjs/web': 2.0.4(solid-js@2.0.4)

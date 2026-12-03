@@ -20,7 +20,7 @@
     "pathe": "*",
     "satteri": "^0.11.7",
     "shiki": "^4.4.3",
-    "solid-file-router": "^1.0.0-beta.6",
+    "solid-file-router": "^1.0.0-beta.8",
     "solid-js": "catalog:",
     "tailwindcss": "catalog:",
     "valibot": "catalog:",
