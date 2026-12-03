@@ -40,6 +40,7 @@ export default function FileUploadPlayground() {
           disabled={props.disabled}
           dropzone={props.dropzone}
           fileList={props.fileList}
+          multiple
         />
       )}
     </DocsPlayground>
