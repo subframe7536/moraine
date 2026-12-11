@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Tabs as UiTabs } from '@subf/ui/tabs'
 import {
   DEV,
   For,
@@ -177,16 +178,10 @@ export function Tabs(props: TabsProps): JSX.Element {
   })
   const selectedValue = createMemo(() => selectedItem()?.value)
   const selectedKey = createMemo(() => selectedItem()?.instanceKey)
-  // Registered trigger elements by item key. Reads in memos and effect computes track a key's
-  // registration, so no manual invalidation is needed when a trigger mounts or unmounts.
   const [triggers, setTriggers] = createStore<Record<string, HTMLButtonElement | undefined>>({})
   const [highlightedKey, setHighlightedKey] = createSignal<string | undefined>()
-  // DOM removal resets activeElement before owner cleanup runs, so the focused
-  // trigger is captured on focus instead.
   let lastFocusedTrigger: HTMLButtonElement | undefined
-  // The latest focus recovery request; it waits until its trigger mounts.
   const [focusRecovery, setFocusRecovery] = createSignal<{ key: string | undefined }>()
-  // The request already served, so later trigger changes do not replay it.
   let servedRecovery: { key: string | undefined } | undefined
   const effectiveHighlighted = createMemo<string | undefined>(() => {
     const focused = highlightedKey()
@@ -362,7 +357,6 @@ export function Tabs(props: TabsProps): JSX.Element {
     const { selectedTrigger, listElement } = targets
 
     const resizeObserver = new ResizeObserver(() => {
-      // Observer callbacks run unowned; settle the measured style write.
       computeIndicatorStyle(
         untrack(selectedKey),
         selectedTrigger,
@@ -371,7 +365,6 @@ export function Tabs(props: TabsProps): JSX.Element {
       )
     })
 
-    // Overlays may insert these nodes after the effect runs, so observe detached triggers too.
     resizeObserver.observe(selectedTrigger)
 
     if (listElement) {
@@ -384,14 +377,31 @@ export function Tabs(props: TabsProps): JSX.Element {
   })
 
   return (
-    <div data-slot="tabs" {...rootSlot} {...rest} id={rootId()}>
-      <div
-        ref={(e) => setListRef(e)}
-        role="tablist"
+    <UiTabs.Root
+      value={selectedKey() ?? null}
+      orientation={merged.orientation ?? undefined}
+      onValueChange={(nextKey) => {
+        const item = normalizedItems().find((candidate) => candidate.instanceKey === nextKey)
+        if (item) {
+          selectValue(item.value)
+        }
+      }}
+      data-slot="tabs"
+      {...rootSlot}
+      {...rest}
+      id={rootId()}
+    >
+      <UiTabs.List
+        ref={setListRef}
+        activateOnFocus={false}
+        loopFocus={merged.loop ?? true}
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
         aria-orientation={merged.orientation ?? undefined}
         data-slot="tabs-list"
+        onKeyDown={(event) => {
+          event.preventBaseUIHandler()
+        }}
         {...listSlot}
       >
         <div aria-hidden="true" data-slot="tabs-indicator" {...indicatorSlot} />
@@ -400,11 +410,12 @@ export function Tabs(props: TabsProps): JSX.Element {
           {(item) => {
             const selected = createMemo(() => selectedKey() === item.instanceKey)
             const highlighted = createMemo(() => effectiveHighlighted() === item.instanceKey)
+            const isDisabled = createMemo(() => Boolean(merged.disabled || item.disabled))
             const triggerSlot = slotWith('trigger', {
               data: {
                 selected,
                 highlighted,
-                disabled: () => Boolean(merged.disabled || item.disabled),
+                disabled: isDisabled,
               },
             })
             const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
@@ -437,21 +448,21 @@ export function Tabs(props: TabsProps): JSX.Element {
             )
 
             return (
-              <button
+              <UiTabs.Tab
+                value={item.instanceKey}
                 id={getTriggerId(item.instanceKey)}
                 ref={setTrigger}
-                type="button"
-                role="tab"
                 tabindex={highlighted() ? 0 : -1}
                 aria-controls={selected() ? getContentId(item.instanceKey) : undefined}
-                aria-selected={selected() ? 'true' : 'false'}
                 aria-label={item.ariaLabel}
-                disabled={Boolean(merged.disabled || item.disabled)}
+                disabled={isDisabled()}
+                render={(renderProps) => (
+                  <button {...renderProps} disabled={isDisabled()} aria-disabled={undefined} />
+                )}
                 data-slot="tabs-trigger"
                 {...triggerSlot}
                 onClick={() => {
                   setHighlightedKey(item.instanceKey)
-                  selectValue(item.value)
                 }}
                 onFocus={(event) => {
                   lastFocusedTrigger = event.currentTarget
@@ -477,36 +488,29 @@ export function Tabs(props: TabsProps): JSX.Element {
                     {item.label}
                   </span>
                 </Show>
-              </button>
+              </UiTabs.Tab>
             )
           }}
         </For>
-      </div>
+      </UiTabs.List>
 
       <For each={normalizedItems()}>
-        {(item) => {
-          const selected = createMemo(() => selectedKey() === item.instanceKey)
-
-          return (
-            <Show when={selected()}>
-              <div
-                id={getContentId(item.instanceKey)}
-                role="tabpanel"
-                tabindex={0}
-                aria-labelledby={getTriggerId(item.instanceKey)}
-                data-slot="tabs-content"
-                {...contentSlot}
-              >
-                {renderWithProps(item.content, {
-                  get value() {
-                    return item.value
-                  },
-                })}
-              </div>
-            </Show>
-          )
-        }}
+        {(item) => (
+          <UiTabs.Panel
+            value={item.instanceKey}
+            id={getContentId(item.instanceKey)}
+            aria-labelledby={getTriggerId(item.instanceKey)}
+            data-slot="tabs-content"
+            {...contentSlot}
+          >
+            {renderWithProps(item.content, {
+              get value() {
+                return item.value
+              },
+            })}
+          </UiTabs.Panel>
+        )}
       </For>
-    </div>
+    </UiTabs.Root>
   )
 }

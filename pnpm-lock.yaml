@@ -211,6 +211,9 @@ importers:
       '@solidjs/web':
         specifier: 'catalog:'
         version: 2.0.4(solid-js@2.0.4)
+      '@subf/ui':
+        specifier: ^0.5.0
+        version: 0.5.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       cn:
         specifier: 'catalog:'
         version: 0.5.2
@@ -937,6 +940,12 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  '@solidjs/compiler-linux-arm64-gnu@2.0.3':
+    resolution: {integrity: sha512-ZxXB/qtHDYlucbBfLRvjGXFjAv1dLs/3PvA0IgU2IjcF0YmBjzHvYp25o7UFi07HLrAsSRZXasND7R2VKMcBLw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
   '@solidjs/compiler-linux-x64-gnu@2.0.3':
     resolution: {integrity: sha512-xcJp6ApQu30uC+74lj8beulmaZsVo7kXjI+rPgH6SXhRcv74XXa7yvbAyO0v+66+dPXuUT6ztxy5q9zHrfMx+g==}
     cpu: [x64]
@@ -1009,6 +1018,12 @@ packages:
 
   '@subf/oxlint-plugin@0.4.1':
     resolution: {integrity: sha512-XVahEKTxnY7k2A71pSspJor534VGcyE3n1tO7qOsQc68JfsLac72PWWEc+dbqe4/yA7SOwp6aRhy2lEO/rEjRg==}
+
+  '@subf/ui@0.5.0':
+    resolution: {integrity: sha512-ce+YDzTor0N5x0FU6jkBJJtrHQSMhHi+zpkm8EF5zilwCqd7Cmt3yQn6YzgCqZAajEl2k8+2xzSp+5PPYyuDUA==}
+    peerDependencies:
+      '@solidjs/web': ^2
+      solid-js: ^2
 
   '@subf/unocss@0.4.0':
     resolution: {integrity: sha512-kpNxqa1pltr7tIf0dhjr16N0hSKHjwpjQ7lVTq4vwNF/DO7TIvF2/K67Wf+0Wvn8ieRQGpxc4O12owaY1+SyGw==}
@@ -1303,6 +1318,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -2428,6 +2444,9 @@ snapshots:
   '@solidjs/compiler-darwin-x64@2.0.3':
     optional: true
 
+  '@solidjs/compiler-linux-arm64-gnu@2.0.3':
+    optional: true
+
   '@solidjs/compiler-linux-x64-gnu@2.0.3':
     optional: true
 
@@ -2445,6 +2464,7 @@ snapshots:
     optionalDependencies:
       '@solidjs/compiler-darwin-arm64': 2.0.3
       '@solidjs/compiler-darwin-x64': 2.0.3
+      '@solidjs/compiler-linux-arm64-gnu': 2.0.3
       '@solidjs/compiler-linux-x64-gnu': 2.0.3
       '@solidjs/compiler-wasm32-wasi': 2.0.3
       '@solidjs/compiler-win32-x64-msvc': 2.0.3
@@ -2488,6 +2508,12 @@ snapshots:
     dependencies:
       parse5: 8.1.1
       validate-html-nesting: 1.2.4
+
+  '@subf/ui@0.5.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
+    dependencies:
+      '@floating-ui/dom': 1.8.0
+      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      solid-js: 2.0.4
 
   '@subf/unocss@0.4.0(@jridgewell/remapping@2.3.5)(magic-string@1.4.5)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:

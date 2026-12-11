@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Separator as UiSeparator } from '@subf/ui/separator'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -37,13 +38,5 @@ export function Separator(props: SeparatorProps): JSX.Element {
   })
   const orientation = (): 'horizontal' | 'vertical' => variants.orientation
 
-  return (
-    <div
-      data-slot="separator"
-      role="separator"
-      aria-orientation={orientation()}
-      {...rootSlot}
-      {...rest}
-    />
-  )
+  return <UiSeparator data-slot="separator" orientation={orientation()} {...rootSlot} {...rest} />
 }
