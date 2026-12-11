@@ -1,9 +1,9 @@
 import type { JSX } from '@solidjs/web'
+import { Pagination as UiPagination } from '@subf/ui/pagination'
 import { For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
-import { createControllableValue } from '../../shared/controllable-value'
 import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_TONE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { mergeDefinedProps } from '../../shared/utils'
@@ -29,10 +29,6 @@ const END_ELLIPSIS = { kind: 'ellipsis' } as const
 
 type EllipsisEntry = typeof START_ELLIPSIS | typeof END_ELLIPSIS
 type PaginationEntry = number | EllipsisEntry
-
-function clampPage(page: number, count: number): number {
-  return Math.min(Math.max(page, 1), Math.max(count, 1))
-}
 
 function normalizeInteger(value: number | undefined, fallback: number, min: number, max: number) {
   if (value === undefined || !Number.isFinite(value)) {
@@ -170,44 +166,12 @@ export function Pagination(props: PaginationProps): JSX.Element {
     props,
   )
 
-  const [page, setPage] = createControllableValue<number>({
-    value: () =>
-      merged.page !== undefined
-        ? normalizeInteger(merged.page, 1, 1, Number.MAX_SAFE_INTEGER)
-        : undefined,
-    defaultValue: () => normalizeInteger(merged.defaultPage, 1, 1, Number.MAX_SAFE_INTEGER),
-  })
-
-  const pageCount = createMemo(() => {
-    const safePageSize = normalizeInteger(merged.pageSize, 10, 1, Number.MAX_SAFE_INTEGER)
-    const safeTotal = normalizeInteger(merged.total, 0, 0, Number.MAX_SAFE_INTEGER)
-    return Math.max(1, Math.ceil(safeTotal / safePageSize))
-  })
-
-  const currentPage = createMemo(() => clampPage(page(), pageCount()))
-
-  const items = createMemo((previous: Array<PaginationEntry> | undefined) => {
-    const next = getPaginationItems(
-      currentPage(),
-      pageCount(),
-      normalizeInteger(merged.siblingCount, 2, 0, MAX_SIBLING_COUNT),
-    )
-    if (
-      previous &&
-      previous.length === next.length &&
-      previous.every((item, index) => item === next[index])
-    ) {
-      return previous
-    }
-    return next
-  })
-
-  const getItemProps = (target: number): InteractiveProps => {
+  const getItemProps = (target: number, currentPage: number): InteractiveProps => {
     if (merged.disabled) {
       return { as: 'button', type: 'button', disabled: true }
     }
 
-    const isCurrent = target === currentPage()
+    const isCurrent = target === currentPage
     const href = isCurrent ? undefined : merged.getPageHref?.(target)
     if (merged.itemRender) {
       return href ? { as: merged.itemRender, href } : { as: merged.itemRender }
@@ -227,156 +191,226 @@ export function Pagination(props: PaginationProps): JSX.Element {
     return href ? { as: 'a', href, rel } : { as: 'button', type: 'button' }
   }
 
-  const selectPage = (targetPage: number, event?: MouseEvent): void => {
-    if (event?.defaultPrevented || merged.disabled) {
-      return
-    }
-
-    const next = clampPage(targetPage, pageCount())
-    if (next === currentPage()) {
-      return
-    }
-
-    setPage(next)
-    merged.onPageChange?.(next)
-  }
-
-  const getPageLabel = (page: number, isCurrent: boolean): string => {
-    const count = pageCount()
+  const getPageLabel = (page: number, pageCount: number, isCurrent: boolean): string => {
     const pagination = messages()
     return isCurrent
-      ? pagination.currentPage({ page, pageCount: count })
-      : pagination.page({ page, pageCount: count })
+      ? pagination.currentPage({ page, pageCount })
+      : pagination.page({ page, pageCount })
   }
 
-  const getPrevLabel = (): string => {
-    const current = currentPage()
-    return messages().prev({ page: current <= 1 ? undefined : current - 1 })
-  }
+  const getPrevLabel = (current: number): string =>
+    messages().prev({ page: current <= 1 ? undefined : current - 1 })
 
-  const getNextLabel = (): string => {
-    const current = currentPage()
-    const total = pageCount()
-    return messages().next({ page: current >= total ? undefined : current + 1 })
-  }
+  const getNextLabel = (current: number, total: number): string =>
+    messages().next({ page: current >= total ? undefined : current + 1 })
 
   return (
-    <nav
+    <UiPagination.Root
+      total={merged.total}
+      pageSize={merged.pageSize}
+      page={merged.page}
+      defaultPage={merged.defaultPage}
+      siblingCount={merged.siblingCount}
+      boundaryCount={1}
+      disabled={merged.disabled}
+      onPageChange={(nextPage) => merged.onPageChange?.(nextPage)}
       data-slot="pagination"
       role={merged.role}
       {...rootSlot}
       {...rest}
       ref={props.ref}
       aria-label={props['aria-label'] ?? messages().label}
+      render={(navProps, rootState) => (
+        <nav {...navProps}>
+          {navProps.children}
+          <div
+            data-slot="pagination-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            class={VISUALLY_HIDDEN_CLASS}
+          >
+            {messages().status({ page: rootState.page, pageCount: rootState.totalPages })}
+          </div>
+        </nav>
+      )}
     >
-      <ul data-slot="pagination-list" {...listSlot}>
-        <Show when={merged.controls}>
-          <li data-slot="pagination-list-item" {...listItemSlot}>
-            <Button
-              data-slot="pagination-prev"
-              variant={variants.controlVariant}
-              tone={variants.tone}
-              size={getSize(variants.size, merged.prevText)}
-              aria-label={merged.prevText ? undefined : getPrevLabel()}
-              {...prevSlot}
-              {...(merged.prevText ? overrides({ label: 'controlLabel' }) : undefined)}
-              onClick={(event) => selectPage(currentPage() - 1, event)}
-              {...getControlProps(currentPage() - 1, currentPage() <= 1, 'prev')}
-              leading={merged.prevText ? merged.prevIcon : undefined}
-            >
-              <Show when={merged.prevText} fallback={<Icon name={merged.prevIcon} />}>
-                {merged.prevText}
-              </Show>
-            </Button>
-          </li>
-        </Show>
-
-        <For each={items()}>
-          {(item) => {
-            const itemListItemSlot = slotWith('listItem', {
-              data: {
-                ellipsis: () => typeof item !== 'number',
-              },
-            })
-            return (
-              <li
-                data-slot="pagination-list-item"
-                aria-hidden={typeof item === 'number' ? undefined : 'true'}
-                {...itemListItemSlot}
-              >
-                <Show
-                  when={typeof item === 'number' ? item : undefined}
-                  fallback={
-                    <Icon
-                      data-slot="pagination-ellipsis"
-                      name={merged.ellipsisIcon}
-                      {...ellipsisSlot}
-                    />
-                  }
-                >
-                  {(pageNumber) => {
-                    const isActive = () => pageNumber() === currentPage()
-                    const itemSlot = slotWith('item', {
-                      data: {
-                        current: isActive,
-                        disabled: undefined,
-                        loading: undefined,
-                      },
-                    })
-                    return (
-                      <Button
-                        data-slot="pagination-item"
-                        variant={isActive() ? variants.activeVariant : variants.variant}
-                        tone={variants.tone}
-                        size={getSize(variants.size)}
-                        aria-current={isActive() ? 'page' : undefined}
-                        aria-label={getPageLabel(pageNumber(), isActive())}
-                        pressEffect="none"
-                        {...itemSlot}
-                        onClick={(event) => selectPage(pageNumber(), event)}
-                        {...getItemProps(pageNumber())}
-                      >
-                        {pageNumber()}
-                      </Button>
-                    )
-                  }}
-                </Show>
-              </li>
+      <UiPagination.List
+        data-slot="pagination-list"
+        {...listSlot}
+        render={(listProps, listState) => {
+          const items = createMemo((previous: Array<PaginationEntry> | undefined) => {
+            const next = getPaginationItems(
+              listState.page,
+              listState.totalPages,
+              normalizeInteger(merged.siblingCount, 2, 0, MAX_SIBLING_COUNT),
             )
-          }}
-        </For>
+            if (
+              previous &&
+              previous.length === next.length &&
+              previous.every((item, index) => item === next[index])
+            ) {
+              return previous
+            }
+            return next
+          })
 
-        <Show when={merged.controls}>
-          <li data-slot="pagination-list-item" {...listItemSlot}>
-            <Button
-              data-slot="pagination-next"
-              variant={variants.controlVariant}
-              tone={variants.tone}
-              size={getSize(variants.size, merged.nextText)}
-              aria-label={merged.nextText ? undefined : getNextLabel()}
-              {...nextSlot}
-              {...(merged.nextText ? overrides({ label: 'controlLabel' }) : undefined)}
-              onClick={(event) => selectPage(currentPage() + 1, event)}
-              trailing={merged.nextText ? merged.nextIcon : undefined}
-              {...getControlProps(currentPage() + 1, currentPage() >= pageCount(), 'next')}
-            >
-              <Show when={merged.nextText} fallback={<Icon name={merged.nextIcon} />}>
-                {merged.nextText}
+          return (
+            <ul {...listProps}>
+              <Show when={merged.controls}>
+                <li data-slot="pagination-list-item" {...listItemSlot}>
+                  <UiPagination.Previous
+                    onClick={(event) => {
+                      if (event.defaultPrevented) {
+                        event.preventBaseUIHandler()
+                      }
+                    }}
+                    render={(prevProps) => (
+                      <Button
+                        data-slot="pagination-prev"
+                        variant={variants.controlVariant}
+                        tone={variants.tone}
+                        size={getSize(variants.size, merged.prevText)}
+                        aria-label={merged.prevText ? undefined : getPrevLabel(listState.page)}
+                        {...prevSlot}
+                        {...(merged.prevText ? overrides({ label: 'controlLabel' }) : undefined)}
+                        onClick={
+                          prevProps.onClick as JSX.EventHandlerUnion<HTMLElement, MouseEvent>
+                        }
+                        {...getControlProps(listState.page - 1, listState.page <= 1, 'prev')}
+                        leading={merged.prevText ? merged.prevIcon : undefined}
+                      >
+                        <Show when={merged.prevText} fallback={<Icon name={merged.prevIcon} />}>
+                          {merged.prevText}
+                        </Show>
+                      </Button>
+                    )}
+                  />
+                </li>
               </Show>
-            </Button>
-          </li>
-        </Show>
-      </ul>
 
-      <div
-        data-slot="pagination-status"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        class={VISUALLY_HIDDEN_CLASS}
-      >
-        {messages().status({ page: currentPage(), pageCount: pageCount() })}
-      </div>
-    </nav>
+              <For each={items()}>
+                {(item) => {
+                  const isEllipsis = () => typeof item !== 'number'
+                  const itemListItemSlot = slotWith('listItem', {
+                    data: {
+                      ellipsis: isEllipsis,
+                    },
+                  })
+                  return (
+                    <li
+                      data-slot="pagination-list-item"
+                      aria-hidden={isEllipsis() ? 'true' : undefined}
+                      {...itemListItemSlot}
+                    >
+                      <Show
+                        when={typeof item === 'number' ? item : undefined}
+                        fallback={
+                          <UiPagination.Ellipsis
+                            render={() => (
+                              <Icon
+                                data-slot="pagination-ellipsis"
+                                name={merged.ellipsisIcon}
+                                {...ellipsisSlot}
+                              />
+                            )}
+                          />
+                        }
+                      >
+                        {(pageNumber) => {
+                          const isActive = () => pageNumber() === listState.page
+                          const itemSlot = slotWith('item', {
+                            data: {
+                              current: isActive,
+                              disabled: undefined,
+                              loading: undefined,
+                            },
+                          })
+                          return (
+                            <UiPagination.Item
+                              page={pageNumber()}
+                              onClick={(event) => {
+                                if (event.defaultPrevented) {
+                                  event.preventBaseUIHandler()
+                                }
+                              }}
+                              render={(itemProps) => (
+                                <Button
+                                  data-slot="pagination-item"
+                                  variant={isActive() ? variants.activeVariant : variants.variant}
+                                  tone={variants.tone}
+                                  size={getSize(variants.size)}
+                                  aria-current={isActive() ? 'page' : undefined}
+                                  aria-label={getPageLabel(
+                                    pageNumber(),
+                                    listState.totalPages,
+                                    isActive(),
+                                  )}
+                                  pressEffect="none"
+                                  {...itemSlot}
+                                  onClick={
+                                    itemProps.onClick as JSX.EventHandlerUnion<
+                                      HTMLElement,
+                                      MouseEvent
+                                    >
+                                  }
+                                  {...getItemProps(pageNumber(), listState.page)}
+                                >
+                                  {pageNumber()}
+                                </Button>
+                              )}
+                            />
+                          )
+                        }}
+                      </Show>
+                    </li>
+                  )
+                }}
+              </For>
+
+              <Show when={merged.controls}>
+                <li data-slot="pagination-list-item" {...listItemSlot}>
+                  <UiPagination.Next
+                    onClick={(event) => {
+                      if (event.defaultPrevented) {
+                        event.preventBaseUIHandler()
+                      }
+                    }}
+                    render={(nextProps) => (
+                      <Button
+                        data-slot="pagination-next"
+                        variant={variants.controlVariant}
+                        tone={variants.tone}
+                        size={getSize(variants.size, merged.nextText)}
+                        aria-label={
+                          merged.nextText
+                            ? undefined
+                            : getNextLabel(listState.page, listState.totalPages)
+                        }
+                        {...nextSlot}
+                        {...(merged.nextText ? overrides({ label: 'controlLabel' }) : undefined)}
+                        onClick={
+                          nextProps.onClick as JSX.EventHandlerUnion<HTMLElement, MouseEvent>
+                        }
+                        trailing={merged.nextText ? merged.nextIcon : undefined}
+                        {...getControlProps(
+                          listState.page + 1,
+                          listState.page >= listState.totalPages,
+                          'next',
+                        )}
+                      >
+                        <Show when={merged.nextText} fallback={<Icon name={merged.nextIcon} />}>
+                          {merged.nextText}
+                        </Show>
+                      </Button>
+                    )}
+                  />
+                </li>
+              </Show>
+            </ul>
+          )
+        }}
+      />
+    </UiPagination.Root>
   )
 }
