@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Input as UiInput } from '@subf/ui/input'
 import { onSettled, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -188,7 +189,7 @@ export function Input<TModifiers extends InputModifiers | undefined = InputModif
   })
 
   return (
-    <input
+    <UiInput
       data-slot="input"
       {...rootSlot}
       {...rest}

@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { CheckboxGroup as UiCheckboxGroup } from '@subf/ui/checkbox-group'
 import {
   DEV,
   For,
@@ -315,17 +316,19 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
 
   return (
     <div data-slot="checkbox-group" {...rootSlot} {...rest} id={`${groupId()}-root`}>
-      <fieldset
+      <UiCheckboxGroup
         data-slot="checkbox-group-fieldset"
         {...fieldsetSlot}
         id={groupId()}
+        value={selectedValues()}
         disabled={field.disabled()}
         aria-labelledby={
           field.ariaAttrs()['aria-labelledby'] ?? (legend() ? legendId() : undefined)
         }
         {...field.ariaAttrs()}
+        render={(groupProps) => <fieldset {...groupProps} disabled={field.disabled()} />}
         ref={(element) => {
-          fieldsetEl = element
+          fieldsetEl = element as unknown as HTMLFieldSetElement
         }}
         onFocusIn={onFieldsetFocusIn}
         onFocusOut={onFieldsetFocusOut}
@@ -377,7 +380,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
             )
           }}
         </For>
-      </fieldset>
+      </UiCheckboxGroup>
     </div>
   )
 }

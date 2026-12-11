@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Field as UiField } from '@subf/ui/field'
 import { createMemo, createSignal, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -214,23 +215,28 @@ export function Field<T extends ValidComponent = 'div'>(
     })
 
     return (
-      <Root data-slot="field" {...rootSlot} {...(rest as Record<string, unknown>)}>
+      <UiField.Root
+        data-slot="field"
+        {...rootSlot}
+        {...(rest as Record<string, unknown>)}
+        disabled={props.disabled}
+        invalid={shouldShowError()}
+        name={typeof props.name === 'string' ? props.name : undefined}
+        render={
+          props.as ? (rootProps) => <Root {...(rootProps as Record<string, unknown>)} /> : undefined
+        }
+      >
         <div data-slot="field-wrapper" {...wrapperSlot}>
           <Show when={showLabel()}>
             <div data-slot="field-label-wrapper" {...labelWrapperSlot}>
-              <label
+              <UiField.Label
                 id={`${ariaId()}-label`}
                 for={selectedControlId()}
                 data-slot="field-label"
                 {...labelSlot}
-                onMouseDown={(event) => {
-                  if (event.detail > 1) {
-                    event.preventDefault()
-                  }
-                }}
               >
                 {label()}
-              </label>
+              </UiField.Label>
               <Show when={showHint()}>
                 <span id={`${ariaId()}-hint`} data-slot="field-hint" {...hintSlot}>
                   {hint()}
@@ -239,9 +245,13 @@ export function Field<T extends ValidComponent = 'div'>(
             </div>
           </Show>
           <Show when={showDescription()}>
-            <p id={`${ariaId()}-description`} data-slot="field-description" {...descriptionSlot}>
+            <UiField.Description
+              id={`${ariaId()}-description`}
+              data-slot="field-description"
+              {...descriptionSlot}
+            >
               {description()}
-            </p>
+            </UiField.Description>
           </Show>
         </div>
         <div data-slot="field-container" {...containerSlot}>
@@ -256,12 +266,17 @@ export function Field<T extends ValidComponent = 'div'>(
               </Show>
             }
           >
-            <div id={`${ariaId()}-error`} data-slot="field-error" {...errorSlot}>
+            <UiField.Error
+              forceShow
+              id={`${ariaId()}-error`}
+              data-slot="field-error"
+              {...errorSlot}
+            >
               {resolvedError()}
-            </div>
+            </UiField.Error>
           </Show>
         </div>
-      </Root>
+      </UiField.Root>
     )
   }
 
