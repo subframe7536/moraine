@@ -1440,10 +1440,6 @@ function sidebarWidth(container: HTMLElement): string {
 interface RailFrameProps {
   width?: number
   defaultWidth?: number
-  minWidth?: number
-  maxWidth?: number
-  onWidthChange?: (width: number) => void
-  onWidthCommit?: (width: number) => void
   onOpenChange?: (open: boolean) => void
   side?: 'start' | 'end'
   railDisabled?: boolean
@@ -1458,10 +1454,6 @@ function RailFrame(props: RailFrameProps): JSX.Element {
       side={props.side}
       width={props.width}
       defaultWidth={props.defaultWidth}
-      minWidth={props.minWidth}
-      maxWidth={props.maxWidth}
-      onWidthChange={props.onWidthChange}
-      onWidthCommit={props.onWidthCommit}
       onOpenChange={props.onOpenChange}
     >
       <Sidebar.Panel>Navigation</Sidebar.Panel>
@@ -1482,7 +1474,7 @@ describe('sidebar.Rail', () => {
     expect(rail.tagName).toBe('BUTTON')
     expect(rail.getAttribute('type')).toBe('button')
     expect(rail.getAttribute('aria-expanded')).toBe('true')
-    expect(rail.getAttribute('aria-label')).toBe('Resize sidebar')
+    expect(rail.getAttribute('aria-label')).toBe('Toggle sidebar')
     expect(rail.getAttribute('aria-controls')).toBe(panelOf(screen.container).id)
     expect(rail.tabIndex).toBe(0)
   })

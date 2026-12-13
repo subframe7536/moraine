@@ -108,7 +108,7 @@ export function SidebarRail<T extends ValidComponent = 'button'>(
         {...rest}
         aria-controls={context.panelId()}
         aria-expanded={context.open() ? 'true' : 'false'}
-        aria-label={local['aria-label'] ?? messages().resize}
+        aria-label={local['aria-label'] ?? messages().toggle}
         disabled={isButton() ? disabled() : undefined}
         aria-disabled={disabled() ? 'true' : undefined}
         tabindex={disabled() ? -1 : 0}

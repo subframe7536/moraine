@@ -745,9 +745,9 @@ defineTheme({ empty: { defaultVariants: { size: 'huge' } } })
   <Resizable.Panel>Main</Resizable.Panel>
 </Resizable>
 
-;<Sidebar width={280} defaultWidth={240} minWidth={200} maxWidth={400}>
+;<Sidebar width={280} defaultWidth={240}>
   <Sidebar.Panel />
-  <Sidebar.Rail aria-label="Resize sidebar" />
+  <Sidebar.Rail aria-label="Toggle sidebar" />
   <Sidebar.Inset />
 </Sidebar>
 
