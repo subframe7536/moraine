@@ -234,7 +234,7 @@ export function Stepper(props: StepperProps): JSX.Element {
       disabled={Boolean(merged.disabled)}
       linear={false}
       loopFocus={merged.loop}
-      activateOnFocus={false}
+      navigationMode="manual"
       data-slot="stepper"
       {...rootSlot}
       {...rest}

@@ -191,7 +191,7 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
             }
       }
       {...rootSlot}
-      {...(isNativeButton() ? (binding as Record<string, unknown>) : undefined)}
+      {...(isNativeButton() ? binding : undefined)}
     >
       <Show when={resolvedLeading()}>
         {(leading) => (

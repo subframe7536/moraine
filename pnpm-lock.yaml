@@ -212,8 +212,8 @@ importers:
         specifier: 'catalog:'
         version: 2.0.4(solid-js@2.0.4)
       '@subf/ui':
-        specifier: ^0.5.0
-        version: 0.5.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+        specifier: ^0.5.1
+        version: 0.5.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       cn:
         specifier: 'catalog:'
         version: 0.5.2
@@ -1019,8 +1019,8 @@ packages:
   '@subf/oxlint-plugin@0.4.1':
     resolution: {integrity: sha512-XVahEKTxnY7k2A71pSspJor534VGcyE3n1tO7qOsQc68JfsLac72PWWEc+dbqe4/yA7SOwp6aRhy2lEO/rEjRg==}
 
-  '@subf/ui@0.5.0':
-    resolution: {integrity: sha512-ce+YDzTor0N5x0FU6jkBJJtrHQSMhHi+zpkm8EF5zilwCqd7Cmt3yQn6YzgCqZAajEl2k8+2xzSp+5PPYyuDUA==}
+  '@subf/ui@0.5.1':
+    resolution: {integrity: sha512-kuK3O+KIXx28mKcVGHgn3JgCd6593qZ5kTZpMEkOEUiSQZrm+lpwEkIFQbQgKB3lLoeJube+RLttTrAS1fLiSg==}
     peerDependencies:
       '@solidjs/web': ^2
       solid-js: ^2
@@ -2509,7 +2509,7 @@ snapshots:
       parse5: 8.1.1
       validate-html-nesting: 1.2.4
 
-  '@subf/ui@0.5.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
+  '@subf/ui@0.5.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@solidjs/web': 2.0.4(solid-js@2.0.4)

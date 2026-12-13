@@ -122,6 +122,7 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
             ref={setPositionerElement}
           >
             <UITooltip.Popup
+              id={rest.id ?? behavior.contentId()}
               hidden={isHidden()}
               render={(uiProps, state) => {
                 const contentSlot = slotWith('content', {
@@ -155,8 +156,6 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
                 return (
                   <div
                     data-slot="tooltip-content"
-                    role="tooltip"
-                    id={behavior.contentId()}
                     {...uiRest}
                     {...contentSlot}
                     {...rest}
