@@ -174,7 +174,6 @@ describe('docs route metadata', () => {
     const scanned = scanDocsRoutes(process.cwd()).filter((r) => r.info.surface === 'hooks')
     expect(scanned.map((r) => r.info.key)).toEqual([
       'hooks',
-      'create-base-select-search-input',
       'create-controllable-value',
       'create-copy',
       'create-disclosure-state',

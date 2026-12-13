@@ -215,7 +215,7 @@
           "name": "onCloseRequest",
           "optional": true,
           "type": "() => void",
-          "description": "Called when the palette asks to be closed: when the close button is clicked, and after an\nenabled item is selected when `closeOnSelect` is `true`. It is a request only; the palette\nnever hides itself, so use it to close the surrounding `Dialog`, `BaseDialog`, or your own\ncontainer. Escape is not handled here."
+          "description": "Called when the palette asks to be closed: when the close button is clicked, and after an\nenabled item is selected when `closeOnSelect` is `true`. It is a request only; the palette\nnever hides itself, so use it to close the surrounding `Dialog` or your own\ncontainer. Escape is not handled here."
         },
         {
           "name": "onSearchValueChange",
