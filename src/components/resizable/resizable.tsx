@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { isServer } from '@solidjs/web'
+import { Resizable as UiResizable } from '@subf/ui/resizable'
+import type { Ref } from 'solid-js'
 import {
   createEffect,
   createMemo,
@@ -760,22 +762,48 @@ export function Resizable(props: ResizableProps): JSX.Element {
   }
 
   return (
-    <ResizableProvider value={context}>
-      <div
-        data-slot="resizable"
-        {...rootSlot}
-        {...rest}
-        ref={(element) => {
-          const ref = untrack(() => props.ref)
-          if (typeof ref === 'function') {
-            ref(element)
-          }
-        }}
-        id={props.id}
-      >
-        {props.children}
-      </div>
-    </ResizableProvider>
+    <UiResizable.Root
+      id={props.id}
+      orientation={orientation()}
+      step={step()}
+      disabled={disabled()}
+      render={(uiRootProps) => {
+        const uiRootRest = omit(
+          uiRootProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'id',
+          'data-orientation',
+          'data-disabled',
+          'data-resizing',
+          'data-splitter-root',
+        )
+        return (
+          <ResizableProvider value={context}>
+            <div
+              data-slot="resizable"
+              {...rootSlot}
+              {...uiRootRest}
+              {...rest}
+              ref={[
+                uiRootProps.ref as Ref<HTMLDivElement>,
+                (element) => {
+                  const ref = untrack(() => props.ref)
+                  if (typeof ref === 'function') {
+                    ref(element)
+                  }
+                },
+              ]}
+              id={props.id}
+            >
+              {props.children}
+            </div>
+          </ResizableProvider>
+        )
+      }}
+    />
   )
 }
 

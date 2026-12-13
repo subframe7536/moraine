@@ -1,4 +1,6 @@
 import type { JSX } from '@solidjs/web'
+import { Resizable as UiResizable } from '@subf/ui/resizable'
+import type { Ref } from 'solid-js'
 import { createSignal, onCleanup, omit, untrack } from 'solid-js'
 
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -129,38 +131,67 @@ export function ResizablePanel(props: ResizableT.PanelProps): JSX.Element {
   }
 
   return (
-    <div
-      data-slot="resizable-panel"
-      {...panelSlot}
-      {...rest}
-      ref={[
-        setElement,
-        (node) => {
-          const ref = untrack(() => props.ref)
-          if (typeof ref === 'function') {
-            ref(node)
-          }
-        },
-      ]}
+    <UiResizable.Panel
       id={panelId()}
-      onTransitionEnd={(event) => {
-        const result = callHandler(event, props.onTransitionEnd)
-        if (
-          !result.defaultPrevented &&
-          event.propertyName === 'flex-basis' &&
-          event.target === event.currentTarget
-        ) {
-          ctx.clearPanelTransition(panelId())
-        }
+      min={min()}
+      max={max()}
+      resizable={props.resizable !== false}
+      collapsible={props.collapsible === true}
+      collapsedSize={collapsedSize()}
+      render={(uiPanelProps) => {
+        const uiPanelRest = omit(
+          uiPanelProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'id',
+          'data-orientation',
+          'data-collapsed',
+          'data-expanded',
+          'data-resizing',
+          'data-transitioning',
+          'onTransitionEnd',
+          'onTransitionCancel',
+        )
+        return (
+          <div
+            data-slot="resizable-panel"
+            {...panelSlot}
+            {...uiPanelRest}
+            {...rest}
+            ref={[
+              uiPanelProps.ref as Ref<HTMLDivElement>,
+              setElement,
+              (node) => {
+                const ref = untrack(() => props.ref)
+                if (typeof ref === 'function') {
+                  ref(node)
+                }
+              },
+            ]}
+            id={panelId()}
+            onTransitionEnd={(event) => {
+              const result = callHandler(event, props.onTransitionEnd)
+              if (
+                !result.defaultPrevented &&
+                event.propertyName === 'flex-basis' &&
+                event.target === event.currentTarget
+              ) {
+                ctx.clearPanelTransition(panelId())
+              }
+            }}
+            onTransitionCancel={(event) => {
+              const result = callHandler(event, props.onTransitionCancel)
+              if (!result.defaultPrevented && event.target === event.currentTarget) {
+                ctx.clearPanelTransition(panelId())
+              }
+            }}
+          >
+            <ResizablePanelProvider value={panelContext}>{props.children}</ResizablePanelProvider>
+          </div>
+        )
       }}
-      onTransitionCancel={(event) => {
-        const result = callHandler(event, props.onTransitionCancel)
-        if (!result.defaultPrevented && event.target === event.currentTarget) {
-          ctx.clearPanelTransition(panelId())
-        }
-      }}
-    >
-      <ResizablePanelProvider value={panelContext}>{props.children}</ResizablePanelProvider>
-    </div>
+    />
   )
 }

@@ -1,4 +1,6 @@
 import type { JSX } from '@solidjs/web'
+import { Resizable as UiResizable } from '@subf/ui/resizable'
+import type { Ref } from 'solid-js'
 import { Show, createMemo, createSignal, onCleanup, omit, untrack } from 'solid-js'
 
 import { CONTENT_STYLE_OMIT_KEYS, FOCUS_EVENT_OMIT_KEYS } from '../../shared/omit-keys'
@@ -212,58 +214,102 @@ export function ResizableHandle(props: ResizableT.HandleProps): JSX.Element {
   })
 
   return (
-    <div
-      data-slot="resizable-handle"
-      {...handleSlot}
-      {...rest}
-      role="separator"
-      aria-orientation={ctx.orientation() === 'horizontal' ? 'vertical' : 'horizontal'}
-      aria-controls={aria().controls}
-      aria-valuenow={aria().valueNow}
-      aria-valuemin={aria().valueMin}
-      aria-valuemax={aria().valueMax}
-      aria-disabled={handleDisabled() ? 'true' : undefined}
-      tabindex={handleDisabled() ? -1 : 0}
-      ref={[
-        setElement,
-        bindings.setElement,
-        (node) => {
-          const ref = untrack(() => Reflect.get(props, 'ref'))
-          if (typeof ref === 'function') {
-            ref(node)
-          }
-        },
-      ]}
-      onMouseEnter={(event) => callHandleEvent(event, props.onMouseEnter, bindings.onMouseEnter)}
-      onMouseLeave={(event) => callHandleEvent(event, props.onMouseLeave, bindings.onMouseLeave)}
-      onFocus={(event) => callHandleEvent(event, props.onFocus, bindings.onFocus)}
-      onBlur={(event) => callHandleEvent(event, props.onBlur, bindings.onBlur)}
-      onKeyDown={(event) => callHandleEvent(event, props.onKeyDown, bindings.onKeyDown)}
-      onPointerDown={(event) => callHandleEvent(event, props.onPointerDown, bindings.onPointerDown)}
-    >
-      <Show when={bindings.startIntersectionVisible()}>
-        <div
-          data-slot="resizable-intersection"
-          {...startIntersectionSlot}
-          onMouseEnter={() => bindings.onIntersectionMouseEnter('start')}
-          onMouseLeave={bindings.onIntersectionMouseLeave}
-        />
-      </Show>
-      <Show when={content() !== false}>
-        <div data-slot="resizable-grip" aria-hidden="true" {...gripSlot}>
-          <Show when={content() !== undefined}>
-            {renderWithProps(content(), handleRenderProps)}
-          </Show>
-        </div>
-      </Show>
-      <Show when={bindings.endIntersectionVisible()}>
-        <div
-          data-slot="resizable-intersection"
-          {...endIntersectionSlot}
-          onMouseEnter={() => bindings.onIntersectionMouseEnter('end')}
-          onMouseLeave={bindings.onIntersectionMouseLeave}
-        />
-      </Show>
-    </div>
+    <UiResizable.Handle
+      intersection={props.intersection}
+      disabled={handleDisabled()}
+      render={(uiHandleProps) => {
+        const uiHandleRest = omit(
+          uiHandleProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'role',
+          'tabindex',
+          'aria-orientation',
+          'aria-controls',
+          'aria-valuenow',
+          'aria-valuemin',
+          'aria-valuemax',
+          'aria-disabled',
+          'data-orientation',
+          'data-disabled',
+          'data-active',
+          'data-dragging',
+          'data-cross-hovered',
+          'data-can-collapse',
+          'data-collapsed',
+          'onMouseEnter',
+          'onMouseLeave',
+          'onFocus',
+          'onBlur',
+          'onKeyDown',
+          'onPointerDown',
+        )
+        return (
+          <div
+            data-slot="resizable-handle"
+            {...handleSlot}
+            {...uiHandleRest}
+            {...rest}
+            role="separator"
+            aria-orientation={ctx.orientation() === 'horizontal' ? 'vertical' : 'horizontal'}
+            aria-controls={aria().controls}
+            aria-valuenow={aria().valueNow}
+            aria-valuemin={aria().valueMin}
+            aria-valuemax={aria().valueMax}
+            aria-disabled={handleDisabled() ? 'true' : undefined}
+            tabindex={handleDisabled() ? -1 : 0}
+            ref={[
+              uiHandleProps.ref as Ref<HTMLDivElement>,
+              setElement,
+              bindings.setElement,
+              (node) => {
+                const ref = untrack(() => Reflect.get(props, 'ref'))
+                if (typeof ref === 'function') {
+                  ref(node)
+                }
+              },
+            ]}
+            onMouseEnter={(event) =>
+              callHandleEvent(event, props.onMouseEnter, bindings.onMouseEnter)
+            }
+            onMouseLeave={(event) =>
+              callHandleEvent(event, props.onMouseLeave, bindings.onMouseLeave)
+            }
+            onFocus={(event) => callHandleEvent(event, props.onFocus, bindings.onFocus)}
+            onBlur={(event) => callHandleEvent(event, props.onBlur, bindings.onBlur)}
+            onKeyDown={(event) => callHandleEvent(event, props.onKeyDown, bindings.onKeyDown)}
+            onPointerDown={(event) =>
+              callHandleEvent(event, props.onPointerDown, bindings.onPointerDown)
+            }
+          >
+            <Show when={bindings.startIntersectionVisible()}>
+              <div
+                data-slot="resizable-intersection"
+                {...startIntersectionSlot}
+                onMouseEnter={() => bindings.onIntersectionMouseEnter('start')}
+                onMouseLeave={bindings.onIntersectionMouseLeave}
+              />
+            </Show>
+            <Show when={content() !== false}>
+              <div data-slot="resizable-grip" aria-hidden="true" {...gripSlot}>
+                <Show when={content() !== undefined}>
+                  {renderWithProps(content(), handleRenderProps)}
+                </Show>
+              </div>
+            </Show>
+            <Show when={bindings.endIntersectionVisible()}>
+              <div
+                data-slot="resizable-intersection"
+                {...endIntersectionSlot}
+                onMouseEnter={() => bindings.onIntersectionMouseEnter('end')}
+                onMouseLeave={bindings.onIntersectionMouseLeave}
+              />
+            </Show>
+          </div>
+        )
+      }}
+    />
   )
 }
