@@ -2,7 +2,6 @@ import {
   AlertDialog,
   Avatar,
   Badge,
-  BaseSelect,
   Card,
   Icon,
   Input,
@@ -17,8 +16,6 @@ import {
 ;<Badge>Badge text</Badge>
 ;<Card>Card content</Card>
 ;<Slider>Slider content</Slider>
-;<BaseSelect.Control>Control content</BaseSelect.Control>
-;<BaseSelect.Content>Popup content</BaseSelect.Content>
 
 // @ts-expect-error Avatar renders its own image and fallback.
 ;<Avatar children="Unexpected" />

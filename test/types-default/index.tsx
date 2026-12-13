@@ -1,4 +1,4 @@
-import './base-select'
+import './select-family'
 import './children'
 import './composite-styling'
 import './component-namespaces'
@@ -28,7 +28,6 @@ import {
   Kbd,
   KbdGroup,
   List,
-  BaseDialog,
   MoraineProvider,
   MultiSelect,
   Popover,
@@ -63,7 +62,6 @@ import type {
   FormT,
   InputGroupT,
   InputT,
-  BaseDialogT,
   MultiSelectT,
   SelectT,
   SidebarT,
@@ -246,8 +244,6 @@ const TypedCustomRoot: Component<{
   type?: 'special'
   children?: JSX.Element
 }> = (props) => <div data-type={props.type}>{props.children}</div>
-const modalContentRenderProps: BaseDialogT.ContentRenderProps = { close: () => undefined }
-modalContentRenderProps.close()
 
 const acceptSpan = (element: HTMLSpanElement) => element.focus()
 const acceptAnchor = (element: HTMLAnchorElement) => element.focus()
@@ -613,16 +609,10 @@ defineTheme({ empty: { defaultVariants: { size: 'huge' } } })
 
 ;<List id="items" items={[1, 2]} itemRender={(context) => context.item} />
 
-;<BaseDialog defaultOpen>
-  <BaseDialog.Portal>
-    <BaseDialog.Overlay />
-    <BaseDialog.Content aria-label="Type fixture">Modal content</BaseDialog.Content>
-  </BaseDialog.Portal>
-</BaseDialog>
 // @ts-expect-error String root style is rejected
 ;<Button style="color: red" />
 // @ts-expect-error String slot style is rejected
-;<BaseDialog defaultOpen styles={{ content: 'color: red' }} />
+;<Dialog defaultOpen styles={{ content: 'color: red' }} />
 
 ;<Dialog>
   <Dialog.Trigger as={CustomRoot} data-testid="dialog-trigger" required="dialog">
@@ -805,20 +795,20 @@ defineTheme({ empty: { defaultVariants: { size: 'huge' } } })
   Toggle
 </Sidebar.Trigger>
 
-;<BaseDialog.Trigger
+;<Dialog.Trigger
   ref={(element) => {
     const button: HTMLButtonElement = element
     void button
   }}
 />
-;<BaseDialog.Trigger
+;<Dialog.Trigger
   as="a"
   ref={(element) => {
     const anchor: HTMLAnchorElement = element
     void anchor
   }}
 />
-;<BaseDialog.Trigger
+;<Dialog.Trigger
   as="svg"
   ref={(element) => {
     const svg: SVGSVGElement = element
@@ -1037,7 +1027,6 @@ const theme = defineTheme({
   field: { base: { root: 'space-y-2' }, defaultVariants: { size: 'sm' } },
   icon: { base: { root: 'size-4' } },
   kbd: { base: { root: 'px-1' } },
-  baseDialog: { base: { content: 'p-4' } },
   combobox: { base: { control: 'min-w-48' } },
   multiSelect: { defaultVariants: { size: 'sm' } },
   select: { defaultVariants: { size: 'sm' } },

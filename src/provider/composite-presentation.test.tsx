@@ -2,13 +2,13 @@ import { render, within } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
-import { BaseDialog } from '../components/base-dialog'
-import { BaseSelect } from '../components/base-select'
 import { Collapsible } from '../components/collapsible'
 import { ContextMenu } from '../components/context-menu'
 import { Dialog } from '../components/dialog'
 import { DropdownMenu } from '../components/dropdown-menu'
 import { Popover } from '../components/popover'
+import { BaseSelect } from '../components/shared/form/select/base'
+import { BaseDialog } from '../components/shared/overlay/dialog'
 import { Sheet } from '../components/sheet'
 import { Sidebar } from '../components/sidebar'
 import { Tooltip } from '../components/tooltip'
@@ -224,14 +224,12 @@ describe('composite family presentation', () => {
     }
   })
 
-  it('sidebar and BaseSelect parts resolve nested Provider themes locally', () => {
+  it('sidebar parts resolve nested Provider themes locally', () => {
     const outer = defineTheme({
       sidebar: { base: { inset: 'sidebar-theme-outer' } },
-      baseSelect: { base: { trigger: 'select-theme-outer' } },
     })
     const inner = defineTheme({
       sidebar: { base: { inset: 'sidebar-theme-inner' } },
-      baseSelect: { base: { trigger: 'select-theme-inner' } },
     })
     render(() => (
       <MoraineProvider theme={outer}>
@@ -240,11 +238,6 @@ describe('composite family presentation', () => {
             <Sidebar.Inset data-testid="scoped-sidebar" />
           </MoraineProvider>
         </Sidebar>
-        <BaseSelect classes={{ trigger: 'select-instance' }}>
-          <MoraineProvider theme={inner}>
-            <BaseSelect.Trigger data-testid="scoped-select">Select</BaseSelect.Trigger>
-          </MoraineProvider>
-        </BaseSelect>
       </MoraineProvider>
     ))
 
@@ -256,15 +249,6 @@ describe('composite family presentation', () => {
     )
     expect(within(document.body).getByTestId('scoped-sidebar').className).not.toContain(
       'sidebar-theme-outer',
-    )
-    expect(within(document.body).getByTestId('scoped-select').className).toContain(
-      'select-theme-inner',
-    )
-    expect(within(document.body).getByTestId('scoped-select').className).toContain(
-      'select-instance',
-    )
-    expect(within(document.body).getByTestId('scoped-select').className).not.toContain(
-      'select-theme-outer',
     )
   })
 

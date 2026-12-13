@@ -3,9 +3,10 @@ import type { JSX } from '@solidjs/web'
 import { createComponent, createSignal, flush, omit, onCleanup, untrack } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
+import { BaseSelect } from '../components/shared/form/select/base'
+import { BaseDialog } from '../components/shared/overlay/dialog'
 import {
   AlertDialog,
-  BaseSelect,
   Breadcrumb,
   Button,
   Combobox,
@@ -14,7 +15,6 @@ import {
   DropdownMenu,
   KbdGroup,
   List,
-  BaseDialog,
   MultiSelect,
   Popover,
   Select,

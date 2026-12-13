@@ -123,7 +123,6 @@ if (Object.keys(unocss).join(',') !== 'presetMoraine') {
 
 const utils = await import('moraine/utils')
 const utilityNames = [
-  'createBaseSelectSearchInput',
   'createControllableValue',
   'createCopy',
   'createDisclosureState',

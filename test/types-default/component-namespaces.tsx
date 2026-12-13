@@ -5,7 +5,6 @@ import type {
   AvatarGroupT,
   AvatarT,
   BadgeT,
-  BaseSelectT,
   BreadcrumbT,
   ButtonGroupT,
   ButtonT,
@@ -31,7 +30,6 @@ import type {
   KbdGroupT,
   KbdT,
   ListT,
-  BaseDialogT,
   MultiSelectT,
   PaginationT,
   PinInputT,
@@ -80,13 +78,6 @@ export type ComponentNamespaceHeaders = {
   >
   Avatar: Header<AvatarT.Kind, AvatarT.Slot, AvatarT.Variants, AvatarT.Classes, AvatarT.Styles>
   Badge: Header<BadgeT.Kind, BadgeT.Slot, BadgeT.Variants, BadgeT.Classes, BadgeT.Styles>
-  BaseSelect: Header<
-    BaseSelectT.Kind,
-    BaseSelectT.Slot,
-    BaseSelectT.Variants,
-    BaseSelectT.Classes,
-    BaseSelectT.Styles
-  >
   Breadcrumb: Header<
     BreadcrumbT.Kind,
     BreadcrumbT.Slot,
@@ -208,13 +199,6 @@ export type ComponentNamespaceHeaders = {
   >
   Kbd: Header<KbdT.Kind, KbdT.Slot, KbdT.Variants, KbdT.Classes, KbdT.Styles>
   List: Header<ListT.Kind, ListT.Slot, ListT.Variants, ListT.Classes, ListT.Styles>
-  BaseDialog: Header<
-    BaseDialogT.Kind,
-    BaseDialogT.Slot,
-    BaseDialogT.Variants,
-    BaseDialogT.Classes,
-    BaseDialogT.Styles
-  >
   MultiSelect: Header<
     MultiSelectT.Kind,
     MultiSelectT.Slot,
@@ -400,9 +384,6 @@ export type RetainedNamespaceMembers = [
   SidebarT.Context,
   FieldT.ChildrenRenderProps,
   ResizableT.HandleRenderProps,
-  BaseDialogT.ContentRenderProps,
-  BaseSelectT.TriggerRenderProps,
-  BaseSelectT.ItemRenderProps,
 ]
 
 export type CompositePartContracts = [
@@ -432,14 +413,6 @@ export type CompositePartContracts = [
   SidebarT.InsetProps,
   SidebarT.TriggerBase,
   SidebarT.TriggerProps,
-  BaseDialogT.TriggerBase,
-  BaseDialogT.TriggerProps,
-  BaseDialogT.OverlayBase,
-  BaseDialogT.OverlayProps,
-  BaseDialogT.ContentBase,
-  BaseDialogT.ContentProps,
-  BaseDialogT.CloseBase,
-  BaseDialogT.CloseProps,
   DialogT.TriggerBase,
   DialogT.TriggerProps,
   DialogT.ContentBase,
@@ -488,14 +461,6 @@ export type CompositePartContracts = [
   ContextMenuT.TriggerProps,
   ContextMenuT.ContentBase,
   ContextMenuT.ContentProps,
-  BaseSelectT.TriggerBase,
-  BaseSelectT.TriggerProps,
-  BaseSelectT.ControlBase,
-  BaseSelectT.ControlProps,
-  BaseSelectT.ContentBase,
-  BaseSelectT.ContentProps,
-  BaseSelectT.ItemBase,
-  BaseSelectT.ItemProps,
   TableT.HeaderProps,
   TableT.BodyProps,
   TableT.FooterProps,
