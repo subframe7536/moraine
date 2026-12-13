@@ -1,8 +1,8 @@
 import { fireEvent } from '@solidjs/testing-library'
 import { describe, expect, it } from 'vitest'
 
-import { hydrateFixture } from '../../test-util/ssr-test'
-import { Button } from '../button'
+import { hydrateFixture } from '../../../../test-util/ssr-test'
+import { Button } from '../../../button'
 
 import { BaseDialog } from './base-dialog'
 describe('baseDialog SSR Hydration', () => {
@@ -14,7 +14,7 @@ describe('baseDialog SSR Hydration', () => {
     }
 
     const { container } = hydrateFixture(
-      '/src/components/base-dialog/base-dialog.ssr.fixture.tsx',
+      '/src/components/shared/overlay/dialog/base-dialog.ssr.fixture.tsx',
       'renderModalFixture',
       () => (
         <BaseDialog>

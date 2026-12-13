@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 
 import type { ValidComponent } from '../../shared/types'
-import { BaseDialog } from '../base-dialog/base-dialog'
+import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
 
 import type { SheetT } from './sheet.types'
 /**

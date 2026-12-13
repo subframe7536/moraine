@@ -3,14 +3,14 @@ import type { JSX } from '@solidjs/web'
 import { Show, createSignal, flush, onCleanup } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { MoraineProvider } from '../../provider'
-import { callHandler } from '../../shared/utils'
-import { finishExitMotion } from '../../test-util/overlay-test'
-import { defineTheme } from '../../theme'
-import { Button } from '../button'
-import { Dialog } from '../dialog/dialog'
-import { pushOverlayLayer } from '../shared/overlay/overlay-stack'
-import { Sheet } from '../sheet/sheet'
+import { MoraineProvider } from '../../../../provider'
+import { callHandler } from '../../../../shared/utils'
+import { finishExitMotion } from '../../../../test-util/overlay-test'
+import { defineTheme } from '../../../../theme'
+import { Button } from '../../../button'
+import { Dialog } from '../../../dialog/dialog'
+import { Sheet } from '../../../sheet/sheet'
+import { pushOverlayLayer } from '../overlay-stack'
 
 import { BaseDialog } from './base-dialog'
 describe('baseDialog primitives', () => {
@@ -436,36 +436,33 @@ describe('baseDialog primitives', () => {
   it('replaces modal Design without replacing the focused surface', () => {
     const [design, setDesign] = createSignal(
       defineTheme({
-        baseDialog: { base: { content: 'first-surface', overlay: 'first-overlay' } },
+        dialog: { base: { content: 'first-surface', overlay: 'first-overlay' } },
       }),
     )
     render(() => (
       <MoraineProvider theme={design()}>
-        <BaseDialog defaultOpen>
-          <BaseDialog.Portal>
-            <BaseDialog.Overlay />
-            <BaseDialog.Content>Content</BaseDialog.Content>
-          </BaseDialog.Portal>
-        </BaseDialog>
+        <Dialog defaultOpen>
+          <Dialog.Content>Content</Dialog.Content>
+        </Dialog>
       </MoraineProvider>
     ))
-    const surface = document.querySelector<HTMLElement>('[data-slot="base-dialog-content"]')!
+    const surface = document.querySelector<HTMLElement>('[data-slot="dialog-content"]')!
     surface.focus()
     flush(() =>
       setDesign(
         defineTheme({
-          baseDialog: { base: { content: 'second-surface', overlay: 'second-overlay' } },
+          dialog: { base: { content: 'second-surface', overlay: 'second-overlay' } },
         }),
       ),
     )
-    expect(document.querySelector('[data-slot="base-dialog-content"]')).toBe(surface)
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBe(surface)
     expect(document.activeElement).toBe(surface)
     expect(surface.className).toContain('second-surface')
     expect(surface.className).not.toContain('first-surface')
-    expect(document.querySelector('[data-slot="base-dialog-overlay"]')?.className).toContain(
+    expect(document.querySelector('[data-slot="dialog-overlay"]')?.className).toContain(
       'second-overlay',
     )
-    expect(document.querySelector('[data-slot="base-dialog-overlay"]')?.className).not.toContain(
+    expect(document.querySelector('[data-slot="dialog-overlay"]')?.className).not.toContain(
       'first-overlay',
     )
   })
@@ -594,54 +591,6 @@ describe('baseDialog primitives', () => {
     expect(trigger.className).toContain('modal-instance-class')
     expect(trigger.style.color).toBe('green')
     expect(trigger.style.border).toBe('1px solid green')
-    screen.unmount()
-  })
-
-  it('composed overlays use their own Design without inheriting BaseDialog presentation', () => {
-    const screen = render(() => (
-      <MoraineProvider
-        theme={defineTheme({
-          baseDialog: { base: { content: 'modal-provider-class' } },
-          dialog: { base: { content: 'dialog-design-surface' } },
-          sheet: { base: { content: 'sheet-design-surface' } },
-        })}
-      >
-        <Dialog open>
-          <Dialog.Trigger as="button" type="button">
-            Dialog trigger
-          </Dialog.Trigger>
-          <Dialog.Content>
-            <Dialog.Body>Dialog body</Dialog.Body>
-          </Dialog.Content>
-        </Dialog>
-        <Sheet open>
-          <Sheet.Trigger as="button" type="button">
-            Sheet trigger
-          </Sheet.Trigger>
-          <Sheet.Content>
-            <Sheet.Body>Sheet body</Sheet.Body>
-          </Sheet.Content>
-        </Sheet>
-      </MoraineProvider>
-    ))
-
-    const triggers = screen.container.querySelectorAll(
-      '[data-slot="dialog-trigger"], [data-slot="sheet-trigger"]',
-    )
-    expect(triggers).toHaveLength(2)
-    expect(triggers[0]?.className).not.toContain('modal-provider')
-    expect(triggers[1]?.className).not.toContain('modal-provider')
-
-    const contents = document.body.querySelectorAll(
-      '[data-slot="dialog-content"], [data-slot="sheet-content"]',
-    )
-    expect(contents).toHaveLength(2)
-    expect((contents[0] as HTMLElement).className).not.toContain('modal-provider-class')
-    expect((contents[0] as HTMLElement).className).not.toContain('modal-provider-trigger')
-    expect((contents[0] as HTMLElement).className).toContain('dialog-design-surface')
-    expect((contents[1] as HTMLElement).className).not.toContain('modal-provider-class')
-    expect((contents[1] as HTMLElement).className).not.toContain('modal-provider-trigger')
-    expect((contents[1] as HTMLElement).className).toContain('sheet-design-surface')
     screen.unmount()
   })
 

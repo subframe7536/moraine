@@ -1,8 +1,8 @@
 import { defineRecipe } from '../../theme/recipe'
 import { OVERLAY_CLOSE_BUTTON_CLASS } from '../../theme/recipe-common.recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import { BASE_DIALOG_OVERLAY_CLASS } from '../base-dialog/base-dialog.recipe'
-import type { BaseDialogDataAttributes } from '../base-dialog/base-dialog.recipe'
+import { BASE_DIALOG_OVERLAY_CLASS } from '../shared/overlay/dialog/base-dialog.recipe'
+import type { BaseDialogDataAttributes } from '../shared/overlay/dialog/base-dialog.recipe'
 import { OVERLAY_TRIGGER_CLASS } from '../shared/overlay/trigger.recipe'
 import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 

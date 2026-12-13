@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { merge, omit } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { BaseDialog } from '../base-dialog/base-dialog'
-import { BASE_DIALOG_ROOT_KEYS } from '../base-dialog/base-dialog-context'
+import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
+import { BASE_DIALOG_ROOT_KEYS } from '../shared/overlay/dialog/base-dialog-context'
 
 import { SheetBody } from './sheet-body'
 import { SheetClose } from './sheet-close'
@@ -19,8 +19,7 @@ import type { SheetProps } from './sheet.types'
 /**
  * Focused panel that slides in from a viewport edge, such as mobile navigation or an inspector. Use
  * `Drawer` when the surface needs swipe-to-dismiss gestures or snap points, `Dialog` for a centered
- * labeled task, `Popover` for anchored content that should not take over the page, and `BaseDialog` to
- * compose backdrop and content yourself. It renders no element of its own; open state is controlled
+ * labeled task, and `Popover` for anchored content that should not take over the page. It renders no element of its own; open state is controlled
  * with `open`/`onOpenChange` or uncontrolled with `defaultOpen`.
  *
  * @example

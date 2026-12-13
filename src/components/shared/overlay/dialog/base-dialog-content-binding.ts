@@ -1,9 +1,9 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal } from 'solid-js'
 
-import { createKeyDownHandler } from '../../shared/keyboard'
-import { publishElement } from '../../shared/utils'
-import { containFocusInContainer } from '../shared/overlay/focus'
+import { createKeyDownHandler } from '../../../../shared/keyboard'
+import { publishElement } from '../../../../shared/utils'
+import { containFocusInContainer } from '../focus'
 
 import type { BaseDialogContext } from './base-dialog-context'
 export interface BaseDialogContentBindingOptions {

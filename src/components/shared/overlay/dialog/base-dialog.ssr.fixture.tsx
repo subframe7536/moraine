@@ -1,6 +1,6 @@
 import { renderToString } from '@solidjs/web'
 
-import { Button } from '../button'
+import { Button } from '../../../button'
 
 import { BaseDialog } from './base-dialog'
 export function renderModalFixture(): string {

@@ -2,7 +2,7 @@ import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, onFlush, untrack } from 'solid-js'
 
 import { attachEventListener, attachEventListenerMap } from '../../shared/event-listener'
-import type { BaseDialogContext } from '../base-dialog/base-dialog-context'
+import type { BaseDialogContext } from '../shared/overlay/dialog/base-dialog-context'
 import { containsComposed, getActiveElement, isElement } from '../shared/overlay/dom'
 import { containsOverlayContentAbove } from '../shared/overlay/overlay-stack'
 

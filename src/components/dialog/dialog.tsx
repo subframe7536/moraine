@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { merge, omit } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { BaseDialog } from '../base-dialog/base-dialog'
-import { BASE_DIALOG_ROOT_KEYS } from '../base-dialog/base-dialog-context'
+import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
+import { BASE_DIALOG_ROOT_KEYS } from '../shared/overlay/dialog/base-dialog-context'
 
 import { DialogBody } from './dialog-body'
 import { DialogClose } from './dialog-close'
@@ -20,7 +20,7 @@ import type { DialogProps } from './dialog.types'
  * Labeled modal task with an optional title, description, body, and footer. Pass `title` and
  * `description` to `Dialog.Content` for the default header, or compose `Dialog.Header`, `Dialog.Title`,
  * and `Dialog.Description` yourself. Use `AlertDialog` for confirmations, `Sheet` or `Drawer` for edge
- * panels, and `BaseDialog` for a bare modal without dialog presentation.
+ * panels.
  *
  * @example
  * ```tsx

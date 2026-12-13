@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit, onSettled } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+import { useRecipe } from '../../../../provider'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../../../shared/omit-keys'
 
 import { useBaseDialogContext } from './base-dialog-context'
 import { baseDialogRecipe } from './base-dialog.recipe'

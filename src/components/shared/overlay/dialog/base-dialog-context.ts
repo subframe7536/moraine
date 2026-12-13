@@ -1,7 +1,7 @@
 import type { Accessor } from 'solid-js'
 
-import { createContextProvider } from '../../shared/create-context-provider'
-import type { createTransitionPresence } from '../../shared/transition-presence'
+import { createContextProvider } from '../../../../shared/create-context-provider'
+import type { createTransitionPresence } from '../../../../shared/transition-presence'
 
 import type { BaseDialogT } from './base-dialog.types'
 export interface BaseDialogContext {

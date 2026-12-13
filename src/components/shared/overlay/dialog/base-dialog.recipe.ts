@@ -1,5 +1,5 @@
-import { defineRecipe } from '../../theme/recipe'
-import type { DefineDataAttributes } from '../../theme/style-contract'
+import { defineRecipe } from '../../../../theme/recipe'
+import type { DefineDataAttributes } from '../../../../theme/style-contract'
 
 import type { BaseDialogStyleSlot } from './base-dialog.style-types'
 export type BaseDialogDataAttributes = DefineDataAttributes<

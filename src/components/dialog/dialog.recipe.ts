@@ -6,8 +6,8 @@ import {
   BASE_DIALOG_CONTENT_DEFAULT_CLASS,
   BASE_DIALOG_CONTENT_FRAME_CLASS,
   BASE_DIALOG_OVERLAY_CLASS,
-} from '../base-dialog/base-dialog.recipe'
-import type { BaseDialogDataAttributes } from '../base-dialog/base-dialog.recipe'
+} from '../shared/overlay/dialog/base-dialog.recipe'
+import type { BaseDialogDataAttributes } from '../shared/overlay/dialog/base-dialog.recipe'
 import { OVERLAY_TRIGGER_CLASS } from '../shared/overlay/trigger.recipe'
 import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 

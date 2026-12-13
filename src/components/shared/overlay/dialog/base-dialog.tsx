@@ -4,21 +4,16 @@ import type { DialogRootChangeEventDetails } from '@subf/ui/dialog'
 import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { pickSlotOverrides } from '../../provider'
-import { createControllableValue } from '../../shared/controllable-value'
-import { createEventListenerMap } from '../../shared/event-listener'
-import { createTransitionPresence } from '../../shared/transition-presence'
-import { createId } from '../../shared/utils'
-import { acquireAriaHideOutside } from '../shared/overlay/aria-hide'
-import { containsComposed, getActiveElement, isHTMLElement, isNode } from '../shared/overlay/dom'
-import {
-  focusContent,
-  focusTrigger,
-  focusWithoutScrolling,
-  resolveFocusTarget,
-} from '../shared/overlay/focus'
-import { useOverlayInteraction } from '../shared/overlay/interaction'
-import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
+import { pickSlotOverrides } from '../../../../provider'
+import { createControllableValue } from '../../../../shared/controllable-value'
+import { createEventListenerMap } from '../../../../shared/event-listener'
+import { createTransitionPresence } from '../../../../shared/transition-presence'
+import { createId } from '../../../../shared/utils'
+import { acquireAriaHideOutside } from '../aria-hide'
+import { containsComposed, getActiveElement, isHTMLElement, isNode } from '../dom'
+import { focusContent, focusTrigger, focusWithoutScrolling, resolveFocusTarget } from '../focus'
+import { useOverlayInteraction } from '../interaction'
+import { acquireBodyScrollLock } from '../scroll-lock'
 
 import { BaseDialogClose } from './base-dialog-close'
 import { BaseDialogContent } from './base-dialog-content'

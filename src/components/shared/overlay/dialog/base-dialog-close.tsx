@@ -4,9 +4,9 @@ import { Dialog as UiDialog } from '@subf/ui/dialog'
 import type { Accessor } from 'solid-js'
 import { merge, omit } from 'solid-js'
 
-import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
-import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
+import { createPolymorphicRoot } from '../../../../shared/create-polymorphic-root'
+import type { ValidComponent } from '../../../../shared/types'
+import { useButtonInteraction } from '../../../../shared/use-button-interaction'
 
 import { useBaseDialogContext } from './base-dialog-context'
 import type { BaseDialogT } from './base-dialog.types'

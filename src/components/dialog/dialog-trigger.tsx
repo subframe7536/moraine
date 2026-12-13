@@ -4,7 +4,7 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { BaseDialog } from '../base-dialog/base-dialog'
+import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
 
 import { useDialogContext } from './dialog-context'
 import { dialogRecipe } from './dialog.recipe'

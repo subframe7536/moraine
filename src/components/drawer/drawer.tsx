@@ -3,8 +3,8 @@ import { merge, omit } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
-import { BaseDialog } from '../base-dialog/base-dialog'
-import { BASE_DIALOG_ROOT_KEYS } from '../base-dialog/base-dialog-context'
+import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
+import { BASE_DIALOG_ROOT_KEYS } from '../shared/overlay/dialog/base-dialog-context'
 
 import { DrawerBody } from './drawer-body'
 import { DrawerClose } from './drawer-close'
@@ -23,8 +23,7 @@ import { DrawerTrigger } from './drawer-trigger'
 import type { DrawerProps, DrawerT } from './drawer.types'
 /**
  * Edge surface the user dismisses with a swipe along its edge, optionally resting at snap points.
- * Use `Sheet` for an edge panel without gestures, `Dialog` for a centered labeled task, and `BaseDialog`
- * to compose backdrop and content yourself. Open state is controlled with `open`/`onOpenChange` or
+ * Use `Sheet` for an edge panel without gestures and `Dialog` for a centered labeled task. Open state is controlled with `open`/`onOpenChange` or
  * uncontrolled with `defaultOpen`, and `side` defaults to `bottom`.
  *
  * @example

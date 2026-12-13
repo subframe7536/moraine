@@ -1,19 +1,15 @@
 import type { JSX } from '@solidjs/web'
 import type { Component, Ref } from 'solid-js'
 
-import type { BaseProps, ValidComponent } from '../../shared/types'
-import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
+import type { BaseProps, ValidComponent } from '../../../../shared/types'
+import type { SlotClassValue, SlotStyleValue } from '../../../../theme/style-types'
 import type {
   OverlayCloseBase,
   OverlayCloseComponentProps,
   OverlayTriggerBase,
   OverlayTriggerComponentProps,
-} from '../shared/overlay/trigger'
-import type {
-  OverlayDisclosureProps,
-  OverlayDismissProps,
-  OverlayPortalProps,
-} from '../shared/overlay/types'
+} from '../trigger'
+import type { OverlayDisclosureProps, OverlayDismissProps, OverlayPortalProps } from '../types'
 
 import type { BaseDialogStyleSlot, BaseDialogStyleVariants } from './base-dialog.style-types'
 export namespace BaseDialogT {
@@ -86,9 +82,8 @@ export namespace BaseDialogT {
     modal?: boolean
 
     /**
-     * DOM node that `BaseDialog.Portal`, and the content of `Dialog`, `Sheet` and `Drawer`, render into,
-     * for example a container element or a shadow root. A `mount` on `BaseDialog.Portal` takes
-     * precedence. Defaults to the `body` of the trigger's document.
+     * DOM node that the content of `Dialog`, `Sheet`, and `Drawer` renders into,
+     * for example a container element or a shadow root. Defaults to the `body` of the trigger's document.
      * @example
      * ```tsx
      * import { Button, Dialog } from 'moraine'
