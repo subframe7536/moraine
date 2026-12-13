@@ -6,7 +6,19 @@ import { Icon } from '../icon'
 import type { IconT } from '../icon'
 
 import { FILE_UPLOAD_PREVIEW_IMAGE_CLASS } from './file-upload.recipe'
-import { formatFileSize } from './file-validation'
+
+const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
+
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 B'
+  }
+  const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), SIZE_UNITS.length - 1)
+  const scaled = bytes / 1024 ** unitIndex
+  const formatted = unitIndex === 0 ? String(Math.round(scaled)) : scaled.toFixed(1)
+  return `${formatted.replace(/\.0$/, '')} ${SIZE_UNITS[unitIndex]}`
+}
+
 export interface FileUploadItemProps {
   file: File
   previewUrl: string | undefined

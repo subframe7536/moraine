@@ -1,12 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { FileField as UiFileField } from '@subf/ui/file-field'
-import type { Ref } from 'solid-js'
-import { For, Show, createMemo, createSignal, untrack, omit } from 'solid-js'
+import type { FileFieldRoot } from '@subf/ui/file-field'
+import { For, Show, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
-import { HiddenInput } from '../../shared/hidden-input'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -21,13 +19,12 @@ import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
 import { useHiddenInputValidation } from '../shared/form/use-hidden-input-validation'
 
-import { createFileDropzone } from './create-file-dropzone'
 import { createFilePreviews } from './create-file-previews'
-import { createFileSelection } from './create-file-selection'
 import { FileUploadItem } from './file-upload-item'
 import { defaultFileUploadMessages } from './file-upload.messages'
 import { fileUploadRecipe } from './file-upload.recipe'
 import type { FileUploadProps, FileUploadT } from './file-upload.types'
+
 function isSameFileValue(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((file, i) => file === b[i])
@@ -35,29 +32,60 @@ function isSameFileValue(a: unknown, b: unknown): boolean {
   return a === b
 }
 
+function toFileArray(value: File | Array<File> | null | undefined): Array<File> {
+  if (!value) {
+    return []
+  }
+  return Array.isArray(value) ? value : [value]
+}
+
+function mapRejectionReason(reason: FileFieldRoot.RejectionReason): FileUploadT.Reason | undefined {
+  switch (reason) {
+    case 'file-too-large':
+      return 'rangeOverflow'
+
+    case 'file-too-small':
+      return 'rangeUnderflow'
+
+    case 'file-invalid-type':
+      return 'typeMismatch'
+
+    case 'too-many-files':
+      return 'tooLong'
+
+    case 'duplicate':
+      return 'duplicate'
+
+    default:
+      return undefined
+  }
+}
+
+function groupRejections(
+  rejections: ReadonlyArray<FileFieldRoot.FileRejection>,
+): Array<FileUploadT.Rejection> {
+  const byFile = new Map<File, Array<FileUploadT.Reason>>()
+  for (const entry of rejections) {
+    const mapped = mapRejectionReason(entry.reason)
+    if (!mapped) {
+      continue
+    }
+    const list = byFile.get(entry.file)
+    if (list) {
+      if (!list.includes(mapped)) {
+        list.push(mapped)
+      }
+    } else {
+      byFile.set(entry.file, [mapped])
+    }
+  }
+  return [...byFile.entries()].map(([file, reasons]) => ({ file, reasons }))
+}
+
 /**
  * Drag-and-drop file upload control that collects local files, validates them, and lists the
- * selection. Selection and validation (`accept`, `minSize`, `maxSize`, `maxFiles`) happen in the
- * component; sending files to a server belongs to the caller. Use `multiple` for several files,
- * `variant="button"` for a compact picker, and `onValueChange` / `onValueInvalid` to react to accepted
- * and refused files. Wrap it in `Field` or `form.Field` for a label and validation message.
- *
- * @example
- * ```tsx
- * import { FileUpload } from 'moraine'
-
- *
- * <FileUpload
- *   multiple
- *   accept="image/png,image/jpeg"
- *   maxFiles={3}
- *   maxSize={1024 * 1024}
- *   label="Drop images here"
- *   description="PNG or JPEG up to 1 MB each"
- *   onValueChange={(files) => console.log(files)}
- *   onValueInvalid={({ rejections }) => console.warn(rejections)}
- * />
- * ```
+ * selection. Selection and validation (`accept`, `minSize`, `maxSize`, `maxFiles`) are delegated to
+ * `@subf/ui/file-field`.
  */
 export function FileUpload<TMultiple extends boolean = false>(
   props: FileUploadProps<TMultiple>,
@@ -96,38 +124,6 @@ export function FileUpload<TMultiple extends boolean = false>(
   )
   const messages = useMessages('fileUpload', defaultFileUploadMessages, () => props.translations)
   const themeField = useFieldContext()
-  const {
-    slots: {
-      root: rootSlot,
-      control: controlSlot,
-      wrapper: wrapperSlot,
-      icon: iconSlot,
-      label: labelSlot,
-      description: descriptionSlot,
-      files: filesSlot,
-      file: fileSlot,
-      filePreview: filePreviewSlot,
-      fileMeta: fileMetaSlot,
-      fileName: fileNameSlot,
-      fileSize: fileSizeSlot,
-      fileRemove: fileRemoveSlot,
-    },
-    variants,
-  } = useRecipe(fileUploadRecipe, props, {
-    data: {
-      root: {
-        disabled: () => field.disabled(),
-        readonly: () => field.readOnly(),
-        required: () => field.required(),
-        invalid: () => invalid(),
-      },
-      control: {
-        dragging: () => (dropzone() ? dragging() : undefined),
-        invalid: () => invalid(),
-      },
-    },
-    context: () => ({ variants: { size: themeField?.size } }),
-  })
 
   const merged = mergeDefinedProps(
     {
@@ -153,6 +149,38 @@ export function FileUpload<TMultiple extends boolean = false>(
   })
 
   const generatedId = createId(() => merged.id, 'file-upload')
+  const [controlElement, setControlElement] = createSignal<HTMLElement | undefined>(undefined)
+  const [hiddenInput, setHiddenInput] = createSignal<HTMLInputElement | undefined>(undefined)
+
+  const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
+    focusTarget: controlElement,
+  })
+
+  const {
+    slots: {
+      root: rootSlot,
+      control: controlSlot,
+      wrapper: wrapperSlot,
+      icon: iconSlot,
+      label: labelSlot,
+      description: descriptionSlot,
+      files: filesSlot,
+      file: fileSlot,
+      filePreview: filePreviewSlot,
+      fileMeta: fileMetaSlot,
+      fileName: fileNameSlot,
+      fileSize: fileSizeSlot,
+      fileRemove: fileRemoveSlot,
+    },
+    variants,
+  } = useRecipe(fileUploadRecipe, props, {
+    data: {
+      root: { invalid: () => invalid() },
+      control: { invalid: () => invalid() },
+    },
+    context: () => ({ variants: { size: themeField?.size } }),
+  })
+
   const field = useFormField(
     {
       get id() {
@@ -190,51 +218,13 @@ export function FileUpload<TMultiple extends boolean = false>(
     isEqual: isSameFileValue,
   })
 
-  const [hiddenInput, setHiddenInput] = createSignal<HTMLInputElement | undefined>(undefined)
-  const [controlElement, setControlElement] = createSignal<HTMLElement | undefined>(undefined)
-
-  const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
-    focusTarget: controlElement,
-  })
-
-  const { selectedFiles, interactive, addFiles, removeFileAt } = createFileSelection({
-    value: formValue,
-    multiple: () => merged.multiple,
-    accept: () => merged.accept,
-    maxFiles: () => merged.maxFiles,
-    minSize: () => merged.minSize,
-    maxSize: () => merged.maxSize,
-    disabled: field.disabled,
-    readOnly: field.readOnly,
-    input: hiddenInput,
-    commit: (value) => {
-      resetNativeInvalid()
-      setFormValue(value as FileUploadT.Value<TMultiple>)
-    },
-    onValueInvalid: (details) => merged.onValueInvalid?.(details),
-  })
-
-  const {
-    dragging,
-    resetDragging,
-    onDragOver: onDropzoneDragOver,
-    onDragLeave: onDropzoneDragLeave,
-    onDrop: onDropzoneDrop,
-  } = createFileDropzone({
-    dropzone,
-    interactive,
-    onDragOver: () => merged.onDragOver,
-    onDragLeave: () => merged.onDragLeave,
-    onDrop: () => merged.onDrop,
-    onFiles: addFiles,
-  })
-
+  const selectedFiles = createMemo(() => toFileArray(formValue()))
+  const interactive = () => !field.disabled() && !field.readOnly()
   const previewUrls = createFilePreviews({ files: selectedFiles, enabled: fileList })
 
   useFormReset(
     () => hiddenInput()?.form,
     () => {
-      resetDragging()
       resetNativeInvalid()
       resetFormValue()
     },
@@ -243,42 +233,26 @@ export function FileUpload<TMultiple extends boolean = false>(
   const labelId = () => `${field.id()}-label`
   const descriptionId = () => (description() ? `${field.id()}-description` : undefined)
   const invalid = createMemo(() => field.invalid() || nativeInvalid())
-  const labelling = createMemo<{ 'aria-labelledby'?: string; 'aria-label'?: string }>(
-    () => {
-      const labelledBy = field.ariaAttrs()['aria-labelledby'] || (label() ? labelId() : undefined)
 
-      return labelledBy
-        ? { 'aria-labelledby': labelledBy }
-        : { 'aria-label': props['aria-label'] || messages().label }
-    },
-    {
-      equals: (prev, next) =>
-        prev['aria-labelledby'] === next['aria-labelledby'] &&
-        prev['aria-label'] === next['aria-label'],
-    },
-  )
-  const controlAriaAttrs = createMemo(
-    () => {
-      const attrs = { ...field.ariaAttrs() }
-      const describedBy = [attrs['aria-describedby'], descriptionId()].filter(Boolean).join(' ')
+  const labelling = createMemo<{ 'aria-labelledby'?: string; 'aria-label'?: string }>(() => {
+    const labelledBy = field.ariaAttrs()['aria-labelledby'] || (label() ? labelId() : undefined)
+    return labelledBy
+      ? { 'aria-labelledby': labelledBy }
+      : { 'aria-label': props['aria-label'] || messages().label }
+  })
 
-      if (describedBy) {
-        attrs['aria-describedby'] = describedBy
-      }
-      Object.assign(attrs, labelling())
-      if (invalid()) {
-        attrs['aria-invalid'] = 'true'
-      }
-
-      return attrs
-    },
-    {
-      equals: (prev, next) => {
-        const keys = Object.keys(next) as Array<keyof typeof next>
-        return Object.keys(prev).length === keys.length && keys.every((k) => prev[k] === next[k])
-      },
-    },
-  )
+  const controlAriaAttrs = createMemo(() => {
+    const attrs = { ...field.ariaAttrs() }
+    const describedBy = [attrs['aria-describedby'], descriptionId()].filter(Boolean).join(' ')
+    if (describedBy) {
+      attrs['aria-describedby'] = describedBy
+    }
+    Object.assign(attrs, labelling())
+    if (invalid()) {
+      attrs['aria-invalid'] = 'true'
+    }
+    return attrs
+  })
 
   const itemSlots = {
     file: fileSlot,
@@ -290,16 +264,14 @@ export function FileUpload<TMultiple extends boolean = false>(
     fileRemove: fileRemoveSlot,
   }
 
-  function openFileDialog(): void {
-    if (interactive()) {
-      hiddenInput()?.click()
+  function removeFileAt(index: number): void {
+    if (!interactive()) {
+      return
     }
+    const next = selectedFiles().filter((_, i) => i !== index)
+    resetNativeInvalid()
+    setFormValue((merged.multiple ? next : (next[0] ?? null)) as FileUploadT.Value<TMultiple>)
   }
-
-  const onControlKeyDown = createKeyDownHandler<HTMLButtonElement>({
-    onKeyDown: () => merged.onKeyDown,
-    keys: { Enter: openFileDialog, ' ': openFileDialog },
-  })
 
   return (
     <UiFileField.Root
@@ -307,7 +279,7 @@ export function FileUpload<TMultiple extends boolean = false>(
       name={field.name()}
       form={props.form}
       value={selectedFiles()}
-      accept={merged.accept}
+      accept={merged.accept === '*' ? undefined : merged.accept}
       multiple={merged.multiple}
       maxFiles={merged.maxFiles}
       minSize={merged.minSize}
@@ -316,184 +288,164 @@ export function FileUpload<TMultiple extends boolean = false>(
       readOnly={field.readOnly()}
       required={field.required()}
       announcement={() => null}
-      render={(uiRootProps) => {
-        const uiRootRest = omit(
-          uiRootProps,
-          'children',
-          'class',
-          'style',
-          'ref',
-          'data-disabled',
-          'data-readonly',
-          'data-required',
-          'data-empty',
-          'data-dragging',
-          'data-valid',
-          'data-invalid',
-          'data-touched',
-          'data-dirty',
-          'data-filled',
-          'data-focused',
-        )
-        return (
-          <div
-            role="group"
-            data-slot="file-upload"
-            {...rootSlot}
-            {...uiRootRest}
-            {...rest}
-            id={`${field.id()}-root`}
-            ref={[uiRootProps.ref as Ref<HTMLDivElement>, props.ref]}
-            aria-labelledby={labelling()['aria-labelledby']}
-            aria-label={labelling()['aria-label']}
-            aria-disabled={field.disabled() ? 'true' : undefined}
-          >
-            <UiFileField.Dropzone
-              nativeButton
-              noDrag
-              onClick={(event) => {
-                callHandler(event as unknown as MouseEvent, merged.onClick)
-                if (event.defaultPrevented) {
-                  event.preventBaseUIHandler()
-                }
-              }}
-              onKeyDown={(event) => {
-                onControlKeyDown(event)
-              }}
-              onFocus={(event) => {
-                callHandler(event as unknown as FocusEvent, props.onFocus)
-                field.emit('focus', event)
-              }}
-              onBlur={(event) => {
-                callHandler(event as unknown as FocusEvent, props.onBlur)
-                field.emit('blur', event)
-              }}
-              render={(dropzoneProps) => {
-                const dropzoneRest = omit(
-                  dropzoneProps,
-                  'children',
-                  'class',
-                  'style',
-                  'ref',
-                  'aria-invalid',
-                  'aria-describedby',
-                  'aria-labelledby',
-                  'data-dragging',
-                  'data-drag-valid',
-                  'data-drag-invalid',
-                  'data-disabled',
-                  'data-readonly',
-                  'data-empty',
-                  'onDragEnter',
-                  'onDragOver',
-                  'onDragLeave',
-                  'onDrop',
-                  'onPaste',
-                )
-                return (
-                  <button
-                    type="button"
-                    data-slot="file-upload-control"
-                    {...controlSlot}
-                    {...dropzoneRest}
-                    {...controlAriaAttrs()}
-                    ref={[
-                      dropzoneProps.ref as Ref<HTMLButtonElement>,
-                      setControlElement,
-                      field.setControlRef,
-                    ]}
-                    disabled={field.disabled()}
-                    onDragOver={onDropzoneDragOver}
-                    onDragLeave={onDropzoneDragLeave}
-                    onDrop={onDropzoneDrop}
-                  >
-                    <div data-slot="file-upload-wrapper" {...wrapperSlot}>
-                      <Icon name={merged.icon} data-slot="file-upload-icon" {...iconSlot} />
-
-                      <Show when={label()}>
-                        <span id={labelId()} data-slot="file-upload-label" {...labelSlot}>
-                          {label()}
-                        </span>
-                      </Show>
-
-                      <Show when={description()}>
-                        <span
-                          id={descriptionId()}
-                          data-slot="file-upload-description"
-                          {...descriptionSlot}
-                        >
-                          {description()}
-                        </span>
-                      </Show>
-                    </div>
-                  </button>
-                )
-              }}
-            />
-
-            <UiFileField.HiddenInput
-              render={(inputProps) => {
-                const inputRest = omit(inputProps, 'children', 'class', 'style', 'ref', 'onChange')
-                return (
-                  <HiddenInput
-                    {...inputRest}
-                    type="file"
-                    id={field.id()}
-                    ref={[inputProps.ref as Ref<HTMLInputElement>, setHiddenInput, props.inputRef]}
-                    form={props.form}
-                    name={field.name()}
-                    accept={merged.accept}
-                    multiple={merged.multiple}
-                    required={field.required()}
-                    disabled={field.disabled()}
-                    readonly={field.readOnly()}
-                    tabindex={-1}
-                    aria-hidden="true"
-                    onChange={(event) => {
-                      addFiles(Array.from(event.currentTarget.files ?? []))
-                    }}
-                    onInvalid={onInvalid}
-                  />
-                )
-              }}
-            />
-
-            <Show when={fileList() && selectedFiles().length > 0}>
-              <ul data-slot="file-upload-files" {...filesSlot}>
-                <For each={selectedFiles()}>
-                  {(file, index) => (
-                    <Show
-                      when={merged.itemRender}
-                      keyed
-                      fallback={
-                        <FileUploadItem
-                          file={file}
-                          previewUrl={previewUrls().get(file)}
-                          fileIcon={merged.fileIcon}
-                          removeLabel={messages().remove({ name: file.name })}
-                          disabled={!interactive()}
-                          slots={itemSlots}
-                          onRemove={() => removeFileAt(index())}
-                        />
-                      }
-                    >
-                      {(ItemRender) => (
-                        <ItemRender
-                          file={file}
-                          index={index()}
-                          previewUrl={previewUrls().get(file)}
-                          remove={() => removeFileAt(index())}
-                          disabled={!interactive()}
-                        />
-                      )}
-                    </Show>
-                  )}
-                </For>
-              </ul>
-            </Show>
-          </div>
-        )
+      onValueChange={(files, details) => {
+        resetNativeInvalid()
+        if (details.reason === 'form-reset') {
+          resetFormValue()
+          return
+        }
+        setFormValue((merged.multiple ? files : (files[0] ?? null)) as FileUploadT.Value<TMultiple>)
       }}
+      onReject={(rejections) => {
+        const grouped = groupRejections(rejections)
+        if (grouped.length > 0) {
+          merged.onValueInvalid?.({ rejections: grouped })
+        }
+      }}
+      render={(uiRootProps) => (
+        <div
+          role="group"
+          data-slot="file-upload"
+          {...uiRootProps}
+          {...rootSlot}
+          {...rest}
+          id={`${field.id()}-root`}
+          ref={(el) => {
+            if (typeof uiRootProps.ref === 'function') {
+              uiRootProps.ref(el)
+            }
+            const userRef = untrack(() => props.ref)
+            if (typeof userRef === 'function') {
+              userRef(el)
+            }
+          }}
+          aria-labelledby={labelling()['aria-labelledby']}
+          aria-label={labelling()['aria-label']}
+          aria-disabled={field.disabled() ? 'true' : undefined}
+        >
+          <UiFileField.Dropzone
+            nativeButton
+            noDrag={!dropzone()}
+            onClick={(event) => {
+              callHandler(event as unknown as MouseEvent, merged.onClick)
+              if (event.defaultPrevented) {
+                event.preventBaseUIHandler()
+              }
+            }}
+            onKeyDown={(event) => {
+              callHandler(event as unknown as KeyboardEvent, merged.onKeyDown)
+              if (event.defaultPrevented) {
+                event.preventBaseUIHandler()
+              }
+            }}
+            onDragOver={(event) => {
+              callHandler(event as unknown as DragEvent, merged.onDragOver)
+              if (event.defaultPrevented) {
+                event.preventBaseUIHandler()
+              }
+            }}
+            onDragLeave={(event) => {
+              callHandler(event as unknown as DragEvent, merged.onDragLeave)
+            }}
+            onDrop={(event) => {
+              callHandler(event as unknown as DragEvent, merged.onDrop)
+              if (event.defaultPrevented) {
+                event.preventBaseUIHandler()
+              }
+            }}
+            onFocus={(event) => {
+              callHandler(event as unknown as FocusEvent, props.onFocus)
+              field.emit('focus', event)
+            }}
+            onBlur={(event) => {
+              callHandler(event as unknown as FocusEvent, props.onBlur)
+              field.emit('blur', event)
+            }}
+            render={(dropzoneProps) => (
+              <button
+                type="button"
+                data-slot="file-upload-control"
+                {...dropzoneProps}
+                {...controlSlot}
+                {...controlAriaAttrs()}
+                ref={(el) => {
+                  if (typeof dropzoneProps.ref === 'function') {
+                    dropzoneProps.ref(el)
+                  }
+                  setControlElement(el)
+                  field.setControlRef(el)
+                }}
+                disabled={field.disabled()}
+              >
+                <div data-slot="file-upload-wrapper" {...wrapperSlot}>
+                  <Icon name={merged.icon} data-slot="file-upload-icon" {...iconSlot} />
+
+                  <Show when={label()}>
+                    <span id={labelId()} data-slot="file-upload-label" {...labelSlot}>
+                      {label()}
+                    </span>
+                  </Show>
+
+                  <Show when={description()}>
+                    <span
+                      id={descriptionId()}
+                      data-slot="file-upload-description"
+                      {...descriptionSlot}
+                    >
+                      {description()}
+                    </span>
+                  </Show>
+                </div>
+              </button>
+            )}
+          />
+
+          <UiFileField.HiddenInput
+            onInvalid={onInvalid}
+            ref={(el) => {
+              setHiddenInput(el)
+              const userInputRef = untrack(() => props.inputRef)
+              if (typeof userInputRef === 'function') {
+                userInputRef(el)
+              }
+            }}
+          />
+
+          <Show when={fileList() && selectedFiles().length > 0}>
+            <ul data-slot="file-upload-files" {...filesSlot}>
+              <For each={selectedFiles()}>
+                {(file, index) => (
+                  <Show
+                    when={merged.itemRender}
+                    keyed
+                    fallback={
+                      <FileUploadItem
+                        file={file}
+                        previewUrl={previewUrls().get(file)}
+                        fileIcon={merged.fileIcon}
+                        removeLabel={messages().remove({ name: file.name })}
+                        disabled={!interactive()}
+                        slots={itemSlots}
+                        onRemove={() => removeFileAt(index())}
+                      />
+                    }
+                  >
+                    {(ItemRender) => (
+                      <ItemRender
+                        file={file}
+                        index={index()}
+                        previewUrl={previewUrls().get(file)}
+                        remove={() => removeFileAt(index())}
+                        disabled={!interactive()}
+                      />
+                    )}
+                  </Show>
+                )}
+              </For>
+            </ul>
+          </Show>
+        </div>
+      )}
     />
   )
 }

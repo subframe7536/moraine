@@ -12,8 +12,8 @@ export const FILE_UPLOAD_PREVIEW_IMAGE_CLASS = 'size-full object-cover'
 export type FileUploadDataAttributes = DefineDataAttributes<
   keyof FileUploadStyleSlot,
   {
-    root: 'disabled' | 'invalid' | 'readonly' | 'required'
-    control: 'dragging' | 'invalid'
+    root: 'invalid'
+    control: 'invalid'
   }
 >
 
