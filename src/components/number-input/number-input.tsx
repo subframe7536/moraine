@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { delegateEvents, registerDelegatedContainer } from '@solidjs/web'
+import { NumberField as UiNumberField } from '@subf/ui/number-field'
+import type { Ref } from 'solid-js'
 import {
   createEffect,
   createMemo,
@@ -351,6 +353,62 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     return controlProps as NumberInputControlProps
   }
 
+  function ControlButton(buttonProps: { kind: ControlKind }): JSX.Element {
+    const kind = () => buttonProps.kind
+    const isIncrement = () => kind() === 'increment'
+    const ButtonPrimitive = untrack(isIncrement) ? UiNumberField.Increment : UiNumberField.Decrement
+    return (
+      <ButtonPrimitive
+        disabled={!isControlInteractive(kind())}
+        render={(uiButtonProps) => {
+          const uiButtonRest = omit(
+            uiButtonProps,
+            'children',
+            'class',
+            'style',
+            'ref',
+            'type',
+            'tabindex',
+            'disabled',
+            'aria-label',
+            'aria-controls',
+            'aria-disabled',
+            'data-disabled',
+            'data-readonly',
+            'data-required',
+            'data-scrubbing',
+            'data-valid',
+            'data-invalid',
+            'data-touched',
+            'data-dirty',
+            'data-filled',
+            'data-focused',
+            'onClick',
+            'onPointerDown',
+            'onPointerUp',
+            'onPointerCancel',
+            'onPointerLeave',
+            'onPointerEnter',
+            'onMouseDown',
+            'onMouseUp',
+            'onMouseLeave',
+            'onKeyDown',
+            'onKeyUp',
+          )
+          const mergedButtonProps = merge(
+            uiButtonRest,
+            resolveControlProps(kind()),
+          ) as NumberInputControlProps
+          return (
+            <button {...mergedButtonProps} ref={uiButtonProps.ref as Ref<HTMLButtonElement>}>
+              <Icon name={isIncrement() ? incrementIcon() : decrementIcon()} />
+            </button>
+          )
+        }}
+      />
+    )
+  }
+
   const onBlur: JSX.FocusEventHandler<HTMLInputElement, FocusEvent> = (event) => {
     const { defaultPrevented } = callHandler(event, merged.onBlur)
     if (defaultPrevented) {
@@ -467,100 +525,178 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   })
 
   return (
-    <div
-      role="group"
-      data-slot="number-input"
-      {...rootSlot}
-      {...rest}
-      id={`${field.id()}-root`}
-      ref={props.ref}
-    >
-      <Show when={!isVertical() && showDecrement()}>
-        <button {...resolveControlProps('decrement')}>
-          <Icon name={decrementIcon()} />
-        </button>
-      </Show>
+    <UiNumberField.Root
+      id={field.id()}
+      value={state.currentValue()}
+      min={merged.min}
+      max={merged.max}
+      step={stepValue()}
+      largeStep={largeStepValue()}
+      snapOnStep={merged.stepSnapping !== false}
+      locale={locale()}
+      format={formatOptions()}
+      disabled={field.disabled()}
+      readOnly={readOnly()}
+      allowWheelScrub={Boolean(merged.wheel)}
+      render={(uiRootProps) => {
+        const uiRootRest = omit(
+          uiRootProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'data-disabled',
+          'data-readonly',
+          'data-required',
+          'data-scrubbing',
+          'data-valid',
+          'data-invalid',
+          'data-touched',
+          'data-dirty',
+          'data-filled',
+          'data-focused',
+        )
+        return (
+          <div
+            role="group"
+            data-slot="number-input"
+            {...rootSlot}
+            {...uiRootRest}
+            {...rest}
+            id={`${field.id()}-root`}
+            ref={[uiRootProps.ref as Ref<HTMLDivElement>, props.ref]}
+          >
+            <Show when={!isVertical() && showDecrement()}>
+              <ControlButton kind="decrement" />
+            </Show>
 
-      <Show when={field.name()}>
-        <HiddenInput
-          type="text"
-          tabindex={-1}
-          aria-hidden="true"
-          name={field.name()}
-          form={merged.form}
-          value={state.currentValue() !== null ? String(state.currentValue()) : ''}
-          required={field.required()}
-          disabled={field.disabled()}
-          readonly={readOnly()}
-          onInvalid={onInvalid}
-        />
-      </Show>
+            <Show when={field.name()}>
+              <HiddenInput
+                type="text"
+                tabindex={-1}
+                aria-hidden="true"
+                name={field.name()}
+                form={merged.form}
+                value={state.currentValue() !== null ? String(state.currentValue()) : ''}
+                required={field.required()}
+                disabled={field.disabled()}
+                readonly={readOnly()}
+                onInvalid={onInvalid}
+              />
+            </Show>
 
-      <input
-        data-slot="number-input-input"
-        type="text"
-        inputmode={isIOS() && min() < 0 ? 'text' : 'decimal'}
-        role="spinbutton"
-        placeholder={merged.placeholder}
-        {...inputSlot}
-        ref={[
-          (e) => {
-            inputEl = e
-          },
-          field.setControlRef,
-          props.inputRef,
-        ]}
-        id={field.id()}
-        form={merged.form}
-        value={state.draftText() ?? state.formattedValue()}
-        required={field.required()}
-        disabled={field.disabled()}
-        readonly={readOnly()}
-        aria-valuemin={merged.min}
-        aria-valuemax={merged.max}
-        aria-valuenow={state.currentValue() ?? undefined}
-        aria-valuetext={state.formattedValue()}
-        onInput={(event) => {
-          if (field.disabled() || readOnly()) {
-            event.currentTarget.value = state.draftText() ?? state.formattedValue()
-            return
-          }
-          state.handleInput(event.currentTarget.value)
-        }}
-        onChange={(event) => {
-          if (field.disabled() || readOnly()) {
-            event.currentTarget.value = state.draftText() ?? state.formattedValue()
-            return
-          }
-          state.handleChange(event.currentTarget.value)
-        }}
-        onKeyDown={onInputKeyDown}
-        onBlur={onBlur}
-        onFocus={onFocus}
-        onWheel={onWheel}
-        {...mergeFieldAriaAttributes(props, field.ariaAttrs())}
-      />
+            <UiNumberField.Input
+              render={(uiInputProps) => {
+                const uiInputRest = omit(
+                  uiInputProps,
+                  'children',
+                  'class',
+                  'style',
+                  'ref',
+                  'id',
+                  'type',
+                  'inputmode',
+                  'role',
+                  'value',
+                  'required',
+                  'disabled',
+                  'readonly',
+                  'aria-valuemin',
+                  'aria-valuemax',
+                  'aria-valuenow',
+                  'aria-valuetext',
+                  'aria-invalid',
+                  'aria-describedby',
+                  'aria-labelledby',
+                  'aria-required',
+                  'aria-disabled',
+                  'aria-readonly',
+                  'data-disabled',
+                  'data-readonly',
+                  'data-required',
+                  'data-scrubbing',
+                  'data-valid',
+                  'data-invalid',
+                  'data-touched',
+                  'data-dirty',
+                  'data-filled',
+                  'data-focused',
+                  'onInput',
+                  'onChange',
+                  'onKeyDown',
+                  'onBlur',
+                  'onFocus',
+                  'onWheel',
+                  'onBeforeInput',
+                  'onPaste',
+                )
+                return (
+                  <input
+                    data-slot="number-input-input"
+                    type="text"
+                    inputmode={isIOS() && min() < 0 ? 'text' : 'decimal'}
+                    role="spinbutton"
+                    placeholder={merged.placeholder}
+                    {...inputSlot}
+                    {...uiInputRest}
+                    ref={[
+                      (e) => {
+                        inputEl = e
+                      },
+                      field.setControlRef,
+                      props.inputRef,
+                    ]}
+                    id={field.id()}
+                    form={merged.form}
+                    value={state.draftText() ?? state.formattedValue()}
+                    required={field.required()}
+                    disabled={field.disabled()}
+                    readonly={readOnly()}
+                    aria-valuemin={merged.min}
+                    aria-valuemax={merged.max}
+                    aria-valuenow={state.currentValue() ?? undefined}
+                    aria-valuetext={state.formattedValue()}
+                    onInput={(event) => {
+                      if (field.disabled() || readOnly()) {
+                        event.currentTarget.value = state.draftText() ?? state.formattedValue()
+                        return
+                      }
+                      state.handleInput(event.currentTarget.value)
+                    }}
+                    onChange={(event) => {
+                      if (field.disabled() || readOnly()) {
+                        event.currentTarget.value = state.draftText() ?? state.formattedValue()
+                        return
+                      }
+                      state.handleChange(event.currentTarget.value)
+                    }}
+                    onKeyDown={onInputKeyDown}
+                    onBlur={onBlur}
+                    onFocus={onFocus}
+                    onWheel={onWheel}
+                    {...mergeFieldAriaAttributes(props, field.ariaAttrs())}
+                  />
+                )
+              }}
+            />
 
-      <Show when={isVertical() && (showIncrement() || showDecrement())}>
-        <div data-slot="number-input-controls" {...controlsSlot}>
-          <Show when={showIncrement()}>
-            <button {...resolveControlProps('increment')}>
-              <Icon name={incrementIcon()} />
-            </button>
-          </Show>
-          <Show when={showDecrement()}>
-            <button {...resolveControlProps('decrement')}>
-              <Icon name={decrementIcon()} />
-            </button>
-          </Show>
-        </div>
-      </Show>
+            <Show when={isVertical() && (showIncrement() || showDecrement())}>
+              <div data-slot="number-input-controls" {...controlsSlot}>
+                <Show when={showIncrement()}>
+                  <ControlButton kind="increment" />
+                </Show>
+                <Show when={showDecrement()}>
+                  <ControlButton kind="decrement" />
+                </Show>
+              </div>
+            </Show>
 
-      <Show when={!isVertical() && showIncrement()}>
-        <button {...resolveControlProps('increment')}>
-          <Icon name={incrementIcon()} />
-        </button>
-      </Show>
-    </div>
+            <Show when={!isVertical() && showIncrement()}>
+              <ControlButton kind="increment" />
+            </Show>
+          </div>
+        )
+      }}
+    />
   )
 }

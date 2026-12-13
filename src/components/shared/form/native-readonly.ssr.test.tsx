@@ -12,7 +12,7 @@ it.each([false, true])('preserves native readonly=%s before and after hydration'
   const serverInputs = server.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
     'input,textarea',
   )
-  expect(serverInputs).toHaveLength(9)
+  expect(serverInputs).toHaveLength(10)
   for (const input of serverInputs) {
     expect(input.readOnly, `${input.type} SSR readonly`).toBe(initial)
   }

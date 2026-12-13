@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Tree as UiTree } from '@subf/ui/tree'
 import { createEffect, createSignal, untrack, omit } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'
@@ -98,24 +99,51 @@ function TreeRoot<T>(props: TreeT.Props<T> & { state: TreeState<T> }): JSX.Eleme
   }
 
   return (
-    <ul
-      data-slot="tree"
-      role="tree"
-      aria-multiselectable={state.selectionMode() === 'multiple' ? 'true' : undefined}
-      {...rootSlot}
-      {...rest}
-      ref={[setScrollElement, props.ref]}
-    >
-      <TreeProvider value={context}>
-        <VirtualContent<TreeT.ItemInstance<T>>
-          virtualizer={props.virtualizer}
-          entries={state.flattenedItems()}
-          scrollElement={scrollElement()}
-          render={(item, _index, rowProps) => <RenderItem item={item} row={rowProps} />}
-          fallback={<TreeItemList items={state.rootItems()} />}
-        />
-      </TreeProvider>
-    </ul>
+    <UiTree.Root
+      items={state.options.items()}
+      itemToStringValue={state.options.getKey}
+      getItemChildren={state.options.getChildren}
+      selectionMode={state.selectionMode()}
+      checkable={Boolean(state.options.checkable)}
+      expandedValue={state.expandedKeys()}
+      checkedValue={state.checkedKeys()}
+      render={(uiRootProps) => {
+        const uiRootRest = omit(
+          uiRootProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'role',
+          'aria-multiselectable',
+          'aria-disabled',
+          'data-disabled',
+          'data-selection-mode',
+          'data-checkable',
+        )
+        return (
+          <ul
+            data-slot="tree"
+            role="tree"
+            aria-multiselectable={state.selectionMode() === 'multiple' ? 'true' : undefined}
+            {...rootSlot}
+            {...uiRootRest}
+            {...rest}
+            ref={[setScrollElement, props.ref]}
+          >
+            <TreeProvider value={context}>
+              <VirtualContent<TreeT.ItemInstance<T>>
+                virtualizer={props.virtualizer}
+                entries={state.flattenedItems()}
+                scrollElement={scrollElement()}
+                render={(item, _index, rowProps) => <RenderItem item={item} row={rowProps} />}
+                fallback={<TreeItemList items={state.rootItems()} />}
+              />
+            </TreeProvider>
+          </ul>
+        )
+      }}
+    />
   )
 }
 
