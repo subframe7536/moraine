@@ -6,6 +6,7 @@ import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { callHandler } from '../../shared/utils'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useHoverCardContext } from './hover-card-context'
 import { hoverCardRecipe } from './hover-card.recipe'
@@ -51,14 +52,7 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
     context: () => behavior.slotOverrides,
   })
 
-  const collisionAvoidance = () => {
-    const flip = behavior.options.flip !== false
-    const slide = behavior.options.slide !== false
-    return {
-      side: flip ? ('flip' as const) : ('none' as const),
-      align: slide ? ('shift' as const) : ('none' as const),
-    }
-  }
+  const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
 
   const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
   const isHidden = () =>

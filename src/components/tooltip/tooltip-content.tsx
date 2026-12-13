@@ -6,6 +6,7 @@ import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler } from '../../shared/utils'
 import { KbdGroup } from '../kbd-group'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useTooltipContext } from './tooltip-context'
 import {
@@ -88,14 +89,7 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
     context: () => ({ variants: { variant: behavior.options.variant }, ...behavior.slotOverrides }),
   })
 
-  const collisionAvoidance = () => {
-    const flip = behavior.options.flip !== false
-    const slide = behavior.options.slide !== false
-    return {
-      side: flip ? ('flip' as const) : ('none' as const),
-      align: slide ? ('shift' as const) : ('none' as const),
-    }
-  }
+  const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
 
   const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
   const isHidden = () =>

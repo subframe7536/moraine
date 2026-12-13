@@ -8,25 +8,12 @@ import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import type { ValidComponent } from '../../shared/types'
-import { callHandler } from '../../shared/utils'
+import { callHandler, invokeRef } from '../../shared/utils'
 import { focusContent, getFocusableElements } from '../shared/overlay/focus'
 
 import { usePopoverContext } from './popover-context'
 import { popoverRecipe } from './popover.recipe'
 import type { PopoverT } from './popover.types'
-
-function invokeRef(ref: unknown, el: HTMLElement | undefined): void {
-  if (!el) {
-    return
-  }
-  if (Array.isArray(ref)) {
-    for (const item of ref) {
-      invokeRef(item, el)
-    }
-  } else if (typeof ref === 'function') {
-    ;(ref as (node: HTMLElement) => void)(el)
-  }
-}
 
 /**
  * Element that toggles the surrounding `Popover` and anchors its content. It must be placed

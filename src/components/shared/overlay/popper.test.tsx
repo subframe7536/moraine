@@ -1,14 +1,60 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import type { JSX } from '@solidjs/web'
-import { Show, createSignal, flush, untrack } from 'solid-js'
+import { Show, createMemo, createSignal, flush, untrack } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
+import { createControllableValue } from '../../../shared/controllable-value'
+import { createTransitionPresence } from '../../../shared/transition-presence'
+import { createId } from '../../../shared/utils'
 import { finishExitMotion } from '../../../test-util/overlay-test'
+import { dataSlotName } from '../../../theme/data-slot'
 import { Popover } from '../../popover/popover'
 import { Tooltip } from '../../tooltip/tooltip'
 
-import { createPopper, PopperTrigger, PopperContent } from './popper'
+import { PopperTrigger, PopperContent } from './popper'
+import type { PopperContext } from './popper'
 import type { PopperProps } from './popper.types'
+/** Creates shared state for positioned overlay primitives in the current owner. */
+function createPopper(
+  props: PopperProps,
+  owner: 'popover' | 'tooltip' | 'hover-card',
+): PopperContext {
+  const rootId = createId(() => props.id, 'popper')
+  const contentId = () => `${rootId()}-content`
+  const [open, setControlledOpen] = createControllableValue<boolean>({
+    value: () => props.open,
+    defaultValue: () => props.defaultOpen ?? false,
+    onChange: (nextOpen) => props.onOpenChange?.(nextOpen),
+  })
+  const isOpen = createMemo(() => open() && !props.disabled)
+  const [contentElement, setContentElement] = createSignal<HTMLDivElement | undefined>()
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
+  const contentPresence = createTransitionPresence({
+    open: isOpen,
+    onExitComplete: () => props.onExitComplete?.(),
+  })
+
+  function setOpen(nextOpen: boolean): void {
+    // Outside dismissal and focus handlers run unowned; settle the write.
+    if (!props.disabled) {
+      setControlledOpen(nextOpen)
+    }
+  }
+
+  return {
+    slotName: (slot: string) => dataSlotName(owner, slot),
+    options: props,
+    contentId,
+    isOpen,
+    setOpen,
+    contentElement,
+    setContentElement,
+    triggerElement,
+    setTriggerElement,
+    contentPresence,
+  }
+}
+
 function PopperFixture(
   props: PopperProps & {
     contentRender: (context: ReturnType<typeof createPopper>) => JSX.Element

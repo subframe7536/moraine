@@ -2,25 +2,23 @@ import type { Placement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 import { Portal, dynamic } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
-import { Show, createEffect, createMemo, createSignal, untrack, omit } from 'solid-js'
+import { Show, createEffect, createSignal, untrack, omit } from 'solid-js'
 
 import { useCn } from '../../../provider/cn-context'
 import { useLocale } from '../../../provider/locale/locale-context'
-import { createControllableValue } from '../../../shared/controllable-value'
 import { createLazyMemo } from '../../../shared/create-lazy-memo'
 import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
 import { renderWithProps } from '../../../shared/render-with-props'
-import { createTransitionPresence } from '../../../shared/transition-presence'
+import type { createTransitionPresence } from '../../../shared/transition-presence'
 import type { ValidComponent } from '../../../shared/types'
 import { useButtonInteraction } from '../../../shared/use-button-interaction'
 import {
   callHandler,
-  createId,
+  invokeRef,
   mergeDefinedProps,
   resolvePropsChildren,
   publishElement,
 } from '../../../shared/utils'
-import { dataSlotName } from '../../../theme/data-slot'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import { useFloatingPosition, usePositionerZIndex } from './floating'
@@ -53,17 +51,8 @@ function composeElementRef<T extends HTMLElement>(
   let composed = inner.get(user) as ((element: T) => void) | undefined
   if (!composed) {
     composed = (element: T) => {
-      for (const ref of [internal.ref, user.ref]) {
-        if (Array.isArray(ref)) {
-          for (const entry of ref.flat(Infinity)) {
-            if (typeof entry === 'function') {
-              entry(element)
-            }
-          }
-        } else if (typeof ref === 'function') {
-          ref(element)
-        }
-      }
+      invokeRef(internal.ref, element)
+      invokeRef(user.ref, element)
     }
     inner.set(user, composed)
   }
@@ -111,7 +100,7 @@ export function mergePopperElementProps<T extends HTMLElement>(
   return contentProps as JSX.HTMLAttributes<T>
 }
 
-interface PopperContext {
+export interface PopperContext {
   slotName: (slot: string) => string
   options: PopperProps
   contentId: Accessor<string>
@@ -133,47 +122,6 @@ type PopperTriggerState = Pick<
 }
 
 type PopperContentState = Omit<PopperContext, 'setTriggerElement'>
-
-/** Creates shared state for positioned overlay primitives in the current owner. */
-export function createPopper(
-  props: PopperProps,
-  owner: 'popover' | 'tooltip' | 'hover-card',
-): PopperContext {
-  const rootId = createId(() => props.id, 'popper')
-  const contentId = () => `${rootId()}-content`
-  const [open, setControlledOpen] = createControllableValue<boolean>({
-    value: () => props.open,
-    defaultValue: () => props.defaultOpen ?? false,
-    onChange: (nextOpen) => props.onOpenChange?.(nextOpen),
-  })
-  const isOpen = createMemo(() => open() && !props.disabled)
-  const [contentElement, setContentElement] = createSignal<HTMLDivElement | undefined>()
-  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
-  const contentPresence = createTransitionPresence({
-    open: isOpen,
-    onExitComplete: () => props.onExitComplete?.(),
-  })
-
-  function setOpen(nextOpen: boolean): void {
-    // Outside dismissal and focus handlers run unowned; settle the write.
-    if (!props.disabled) {
-      setControlledOpen(nextOpen)
-    }
-  }
-
-  return {
-    slotName: (slot: string) => dataSlotName(owner, slot),
-    options: props,
-    contentId,
-    isOpen,
-    setOpen,
-    contentElement,
-    setContentElement,
-    triggerElement,
-    setTriggerElement,
-    contentPresence,
-  }
-}
 
 export function PopperTrigger<T extends ValidComponent = 'button'>(
   props: PopperTriggerProps<T> & { context: PopperTriggerState },

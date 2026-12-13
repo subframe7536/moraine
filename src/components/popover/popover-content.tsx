@@ -10,6 +10,7 @@ import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { toDataAttributes } from '../../theme/style-contract'
 import { getFocusableElements } from '../shared/overlay/focus'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { usePopoverContext } from './popover-context'
 import { popoverRecipe } from './popover.recipe'
@@ -147,14 +148,7 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
     },
   })
 
-  const collisionAvoidance = () => {
-    const flip = behavior.options.flip !== false
-    const slide = behavior.options.slide !== false
-    return {
-      side: flip ? ('flip' as const) : ('none' as const),
-      align: slide ? ('shift' as const) : ('none' as const),
-    }
-  }
+  const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
 
   const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
   const isHidden = () =>

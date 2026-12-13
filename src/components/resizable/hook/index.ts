@@ -1,10 +1,4 @@
-export {
-  clamp,
-  fixToPrecision,
-  nearlyEqual,
-  normalizePanelSizes,
-  normalizeSizeVector,
-} from './size'
+export { fixToPrecision, nearlyEqual, normalizePanelSizes, normalizeSizeVector } from './size'
 
 export {
   RESIZE_FLAG_BOTH,

@@ -5,7 +5,11 @@ import { createMemo, createSignal, createUniqueId } from 'solid-js'
 import { createActionRunner } from '../shared/overlay/feedback/action-runner'
 import type { FeedbackAction, FeedbackCloseReason } from '../shared/overlay/feedback/feedback.types'
 import { createCloseResult } from '../shared/overlay/feedback/handle'
-import { mergeDefined, pickDefined } from '../shared/overlay/feedback/merge-defined'
+import {
+  mergeDefined,
+  mergeDefinedOptional,
+  pickDefined,
+} from '../shared/overlay/feedback/merge-defined'
 
 import type { AlertDialogT } from './alert-dialog.types'
 export interface AlertDialogHostDefaults {
@@ -37,19 +41,6 @@ export interface AlertDialogRecord {
   /** Settles with `api` and calls `onClose` without playing an exit. Used when the host unmounts. */
   abandon: () => void
   remove: () => void
-}
-
-function mergeSlots<T extends object>(
-  fallback: T | undefined,
-  override: T | undefined,
-): T | undefined {
-  if (fallback === undefined) {
-    return override
-  }
-  if (override === undefined) {
-    return fallback
-  }
-  return mergeDefined(fallback, override)
 }
 
 function actionOf(value: AlertDialogT.Options['action']): FeedbackAction | undefined {
@@ -112,10 +103,10 @@ export function createAlertDialogRecord(
       variant: pickDefined(call.variant, defaults.variant),
       maxWidth: pickDefined(call.maxWidth, defaults.maxWidth),
       class: pickDefined(call.class, defaults.class),
-      classes: mergeSlots(defaults.classes, call.classes),
+      classes: mergeDefinedOptional(defaults.classes, call.classes),
       style: pickDefined(call.style, defaults.style),
-      styles: mergeSlots(defaults.styles, call.styles),
-      translations: mergeSlots(defaults.translations, call.translations),
+      styles: mergeDefinedOptional(defaults.styles, call.styles),
+      translations: mergeDefinedOptional(defaults.translations, call.translations),
     }
   }
 

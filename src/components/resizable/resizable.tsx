@@ -16,13 +16,13 @@ import {
 import { createKeyDownHandler } from '../../shared/keyboard'
 import type { KeyBinding } from '../../shared/keyboard'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
+import { clamp } from '../../shared/utils'
 import { pickSlotOverrides, useRecipe } from '../../theme/use-recipe'
 import { resolveDirection } from '../shared/overlay/direction'
 
 import {
   EPSILON,
   RESIZE_FLAG_FOLLOWING,
-  clamp,
   collapsePanel as collapsePanelSizes,
   expandPanel as expandPanelSizes,
   fixToPrecision,

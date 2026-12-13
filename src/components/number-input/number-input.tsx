@@ -25,7 +25,7 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
+import { callHandler, clamp, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFormField, useFieldContext } from '../field/field-context'
 import type { IconT } from '../icon'
 import { Icon } from '../icon'
@@ -36,7 +36,7 @@ import { getActiveElement } from '../shared/overlay/dom'
 
 import type { ControlKind, RepeatConfig } from './number-input-press'
 import { createNumberInputPress } from './number-input-press'
-import { clamp, createNumberInput } from './number-input-state'
+import { createNumberInput } from './number-input-state'
 import { defaultNumberInputMessages } from './number-input.messages'
 import { numberInputRecipe } from './number-input.recipe'
 import type { NumberInputProps, NumberInputT } from './number-input.types'

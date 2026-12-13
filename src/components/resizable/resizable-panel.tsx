@@ -4,10 +4,10 @@ import type { Ref } from 'solid-js'
 import { createSignal, onCleanup, omit, untrack } from 'solid-js'
 
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { callHandler, createId } from '../../shared/utils'
+import { callHandler, clamp, createId } from '../../shared/utils'
 import { useRecipe } from '../../theme/use-recipe'
 
-import { clamp, fixToPrecision } from './hook'
+import { fixToPrecision } from './hook'
 import {
   ResizablePanelProvider,
   useResizableContext,

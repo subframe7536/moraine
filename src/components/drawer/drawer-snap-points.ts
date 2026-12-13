@@ -1,12 +1,10 @@
+import { clamp } from '../../shared/utils'
+
 import type { DrawerT } from './drawer.types'
 export interface ResolvedDrawerSnapPoint {
   value: DrawerT.SnapPoint
   height: number
   offset: number
-}
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max)
 }
 
 /**

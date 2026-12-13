@@ -7,6 +7,7 @@ import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { formatLocaleNumber } from '../../provider/locale/number'
 import { hasContent } from '../../shared/jsx-content'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+import { clamp } from '../../shared/utils'
 
 import { defaultProgressMessages } from './progress.messages'
 import { progressRecipe } from './progress.recipe'
@@ -17,10 +18,6 @@ function resolveMaxValue(max: number | undefined): number {
   }
 
   return 100
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
 }
 
 /**

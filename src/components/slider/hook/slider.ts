@@ -7,12 +7,11 @@ import { formatLocaleNumber } from '../../../provider/locale/number'
 import { createControllableValue } from '../../../shared/controllable-value'
 import type { KeyBindingOptions } from '../../../shared/keyboard'
 import { createKeyDownHandler, createKeyUpHandler } from '../../../shared/keyboard'
-import { mergeDefinedProps } from '../../../shared/utils'
+import { clamp, mergeDefinedProps } from '../../../shared/utils'
 import type { Orientation } from '../../../theme/style-types'
 import { defaultSliderMessages } from '../slider.messages'
 import type { SliderT } from '../slider.types'
 import {
-  clamp,
   getClosestValueIndex,
   getNextSortedValues,
   hasMinStepsBetweenValues,

@@ -2,6 +2,7 @@ import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, onFlush, untrack } from 'solid-js'
 
 import { attachEventListener, attachEventListenerMap } from '../../shared/event-listener'
+import { clamp } from '../../shared/utils'
 import type { BaseDialogContext } from '../shared/overlay/dialog/base-dialog-context'
 import { containsComposed, getActiveElement, isElement } from '../shared/overlay/dom'
 import { containsOverlayContentAbove } from '../shared/overlay/overlay-stack'
@@ -9,7 +10,6 @@ import { containsOverlayContentAbove } from '../shared/overlay/overlay-stack'
 import type { DrawerContextValue } from './drawer-context'
 import type { ResolvedDrawerSnapPoint } from './drawer-snap-points'
 import {
-  clamp,
   closestSnapPointIndex,
   resolveSnapPointValue,
   resolveSnapPoints,

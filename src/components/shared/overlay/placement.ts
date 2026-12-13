@@ -16,3 +16,16 @@ export function parseFloatingPlacement(placement: string): {
   const [side, align] = placement.split('-') as [OverlayPlacement, OverlayAlign?]
   return { side, align: align ?? 'center' }
 }
+
+export function resolveCollisionAvoidance(options: {
+  flip?: boolean | ReadonlyArray<Placement>
+  slide?: boolean
+}): {
+  side: 'flip' | 'none'
+  align: 'shift' | 'none'
+} {
+  return {
+    side: options.flip !== false ? 'flip' : 'none',
+    align: options.slide !== false ? 'shift' : 'none',
+  }
+}

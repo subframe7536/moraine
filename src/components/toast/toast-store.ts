@@ -7,7 +7,11 @@ import type { FeedbackCloseReason } from '../shared/overlay/feedback/feedback.ty
 import { createCloseResult } from '../shared/overlay/feedback/handle'
 import { createHostRegistry } from '../shared/overlay/feedback/host-registry'
 import type { FeedbackHost, HostRegistry } from '../shared/overlay/feedback/host-registry'
-import { assignDefined, mergeDefined, pickDefined } from '../shared/overlay/feedback/merge-defined'
+import {
+  assignDefined,
+  mergeDefinedOptional,
+  pickDefined,
+} from '../shared/overlay/feedback/merge-defined'
 
 import type { ToastT } from './toast.types'
 export interface ToastHostDefaults {
@@ -50,19 +54,6 @@ interface ToastSession {
   onClose?: (reason: FeedbackCloseReason) => void
 }
 
-function mergeSlots<T extends object>(
-  fallback: T | undefined,
-  override: T | undefined,
-): T | undefined {
-  if (fallback === undefined) {
-    return override
-  }
-  if (override === undefined) {
-    return fallback
-  }
-  return mergeDefined(fallback, override)
-}
-
 export function resolveToastOptions(call: ToastT.Options, host: ToastHostDefaults): ToastT.Options {
   return {
     id: call.id,
@@ -93,10 +84,10 @@ export function resolveToastOptions(call: ToastT.Options, host: ToastHostDefault
     progress: pickDefined(call.progress, host.progress),
     preventDuplicate: pickDefined(call.preventDuplicate, host.preventDuplicate),
     class: pickDefined(call.class, host.class),
-    classes: mergeSlots(host.classes, call.classes),
+    classes: mergeDefinedOptional(host.classes, call.classes),
     style: pickDefined(call.style, host.style),
-    styles: mergeSlots(host.styles, call.styles),
-    translations: mergeSlots(host.translations, call.translations),
+    styles: mergeDefinedOptional(host.styles, call.styles),
+    translations: mergeDefinedOptional(host.translations, call.translations),
   }
 }
 

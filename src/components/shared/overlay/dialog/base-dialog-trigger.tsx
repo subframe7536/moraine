@@ -6,25 +6,13 @@ import { merge, onSettled, omit } from 'solid-js'
 import { createPolymorphicRoot } from '../../../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../../../shared/types'
 import { useButtonInteraction } from '../../../../shared/use-button-interaction'
+import { invokeRef } from '../../../../shared/utils'
 import { toDataAttributes } from '../../../../theme/style-contract'
 import { validateOverlayTrigger } from '../trigger'
 import type { OverlayTriggerDataAttributes } from '../trigger.recipe'
 
 import { useBaseDialogContext } from './base-dialog-context'
 import type { BaseDialogT } from './base-dialog.types'
-
-function invokeRef(ref: unknown, el: HTMLElement | undefined): void {
-  if (!el) {
-    return
-  }
-  if (Array.isArray(ref)) {
-    for (const item of ref) {
-      invokeRef(item, el)
-    }
-  } else if (typeof ref === 'function') {
-    ;(ref as (node: HTMLElement) => void)(el)
-  }
-}
 
 /**
  * Element that opens the surrounding `BaseDialog`; when `modal` is `false` it toggles the open state

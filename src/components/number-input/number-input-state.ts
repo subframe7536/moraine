@@ -8,10 +8,8 @@ import {
   toNumber,
 } from '../../provider/locale/number'
 import { createControllableValue } from '../../shared/controllable-value'
+import { clamp } from '../../shared/utils'
 import { snapValueToStep } from '../slider/utils'
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
 
 export function getDecimalPrecision(value: number): number {
   const [coefficient = '', exponentText] = String(value).toLowerCase().split('e')

@@ -4,7 +4,7 @@ import { createMemo, omit, untrack } from 'solid-js'
 import { useRecipe } from '../../../../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../../../../shared/omit-keys'
 import { renderWithProps } from '../../../../../shared/render-with-props'
-import { callHandler, resolvePropsChildren } from '../../../../../shared/utils'
+import { callHandler, invokeRef, resolvePropsChildren } from '../../../../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'
@@ -92,16 +92,10 @@ export function BaseSelectItem<T extends BaseSelectT.Item>(
       {...itemSlot}
       {...rest}
       ref={(element) => {
-        const ref = untrack(() => props.ref)
-        if (Array.isArray(ref)) {
-          for (const entry of (ref as Array<unknown>).flat(Infinity)) {
-            if (typeof entry === 'function') {
-              entry(element)
-            }
-          }
-        } else if (typeof ref === 'function') {
-          ref(element)
-        }
+        invokeRef(
+          untrack(() => props.ref),
+          element,
+        )
       }}
       id={state.itemId(item().value)}
       tabindex={-1}

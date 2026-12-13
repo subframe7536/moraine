@@ -5,35 +5,11 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { callHandler } from '../../shared/utils'
+import { callHandler, invokeRef } from '../../shared/utils'
 
 import { useTooltipContext } from './tooltip-context'
 import { tooltipRecipe } from './tooltip.recipe'
 import type { TooltipT } from './tooltip.types'
-
-function composeRefs<T>(...refs: Array<unknown>): (el: T) => void {
-  const flat: Array<(el: T) => void> = []
-  const push = (ref: unknown) => {
-    if (!ref) {
-      return
-    }
-    if (Array.isArray(ref)) {
-      for (const item of ref) {
-        push(item)
-      }
-    } else if (typeof ref === 'function') {
-      flat.push(ref as (el: T) => void)
-    }
-  }
-  for (const r of refs) {
-    push(r)
-  }
-  return (el: T) => {
-    for (const fn of flat) {
-      fn(el)
-    }
-  }
-}
 
 /**
  * Element that the surrounding `Tooltip` is anchored to; it opens the tooltip on pointer hover
@@ -86,7 +62,10 @@ export function TooltipTrigger<T extends ValidComponent = 'button'>(
       aria-describedby={
         context.open() ? context.contentId() : (rest['aria-describedby'] as string | undefined)
       }
-      ref={composeRefs<HTMLElement>(context.setTriggerElement, local.ref)}
+      ref={(el: HTMLElement) => {
+        context.setTriggerElement(el)
+        invokeRef(local.ref, el)
+      }}
       onPointerDown={(event: PointerEvent) => {
         callHandler(event, rest.onPointerDown)
         context.dismiss()

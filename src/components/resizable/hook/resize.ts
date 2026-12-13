@@ -1,8 +1,7 @@
-import { clamp, fixToPrecision, nearlyEqual, normalizeSizeVector } from './size'
+import { clamp } from '../../../shared/utils'
+
+import { fixToPrecision, isFiniteNumber, nearlyEqual, normalizeSizeVector } from './size'
 import type { ResizableResolvedPanel } from './types'
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
 
 interface IndexSpan {
   start: number

@@ -236,3 +236,26 @@ export function mergeDefinedProps<T extends Array<object>>(
     },
   ) as ReturnType<typeof solidMerge<T>>
 }
+
+/** Clamps `value` to the inclusive range `[min, max]`. */
+export function clamp(
+  value: number,
+  min = Number.NEGATIVE_INFINITY,
+  max = Number.POSITIVE_INFINITY,
+): number {
+  return Math.min(Math.max(value, min), max)
+}
+
+/** Invokes a Solid ref callback or nested array of ref callbacks with `element`. */
+export function invokeRef<T>(ref: unknown, element: T): void {
+  if (!ref) {
+    return
+  }
+  if (Array.isArray(ref)) {
+    for (const item of ref) {
+      invokeRef(item, element)
+    }
+  } else if (typeof ref === 'function') {
+    ;(ref as (el: T) => void)(element)
+  }
+}
