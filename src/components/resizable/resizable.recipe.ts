@@ -1,17 +1,12 @@
 import { defineRecipe } from '../../theme/recipe'
 import { FOCUS_VISIBLE_RING_CLASS } from '../../theme/recipe-common.recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import type { SplitterDataAttributes } from '../shared/splitter/splitter.recipe'
 
 import type { ResizableStyleSlot, ResizableStyleVariants } from './resizable.style-types'
+
 export type ResizableDataAttributes = DefineDataAttributes<
   keyof ResizableStyleSlot,
-  {
-    root: SplitterDataAttributes['root']
-    panel: 'collapsed' | 'expanded' | 'resizing' | 'transitioning'
-    handle: 'active' | 'cross' | 'dragging'
-    intersection: SplitterDataAttributes['intersection']
-  }
+  Record<never, never>
 >
 
 export const resizableRecipe = /* @__PURE__ */ defineRecipe<
@@ -36,15 +31,13 @@ export const resizableRecipe = /* @__PURE__ */ defineRecipe<
         root: 'flex-row',
         handle: 'w-px cursor-ew-resize after:(w-1.5 inset-y-0 left-1/2 -translate-x-1/2)',
         grip: 'h-6 w-1',
-        intersection:
-          'left-1/2 -translate-x-1/2 data-splitter-end-target:bottom-0 data-splitter-start-target:top-0',
+        intersection: 'left-1/2 -translate-x-1/2',
       },
       vertical: {
         root: 'flex-col',
         handle: 'h-px w-full cursor-ns-resize after:(h-1.5 inset-x-0 top-1/2 -translate-y-1/2)',
         grip: 'h-1 w-6',
-        intersection:
-          'top-1/2 -translate-y-1/2 data-splitter-end-target:right-0 data-splitter-start-target:left-0',
+        intersection: 'top-1/2 -translate-y-1/2',
       },
     },
   },
