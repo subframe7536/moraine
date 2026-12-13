@@ -1,4 +1,3 @@
-import type { ComponentStyleConfig } from '../../../../theme/types'
 export interface BaseDialogStyleSlot<T = unknown> {
   /** Fixed backdrop that contains the modal shell. */
   overlay?: T
@@ -8,5 +7,3 @@ export interface BaseDialogStyleSlot<T = unknown> {
 }
 
 export type BaseDialogStyleVariants = never
-
-export type BaseDialogStyleConfig = ComponentStyleConfig<BaseDialogStyleSlot>

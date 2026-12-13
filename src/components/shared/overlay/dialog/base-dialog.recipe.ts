@@ -21,7 +21,7 @@ export const BASE_DIALOG_CONTENT_CLASS =
 export const BASE_DIALOG_CONTENT_FRAME_CLASS =
   'border border-border flex flex-col max-w-lg w-[calc(100vw-2rem)]'
 
-export const BASE_DIALOG_CONTENT_CENTERED_CLASS = 'm-auto h-fit inset-0 fixed'
+const BASE_DIALOG_CONTENT_CENTERED_CLASS = 'm-auto h-fit inset-0 fixed'
 
 export const BASE_DIALOG_CONTENT_DEFAULT_CLASS = `${BASE_DIALOG_CONTENT_FRAME_CLASS}  ${BASE_DIALOG_CONTENT_CENTERED_CLASS} max-h-[calc(100dvh-2rem)] overflow-hidden sm:max-h-[calc(100dvh-4rem)]`
 

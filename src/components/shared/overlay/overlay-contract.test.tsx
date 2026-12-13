@@ -6,7 +6,7 @@ import { Combobox } from '../../combobox'
 import { ContextMenu } from '../../context-menu'
 import { DropdownMenu } from '../../dropdown-menu'
 import { Popover } from '../../popover'
-import { BaseSelect } from '../form/select/base'
+import { BaseSelect } from '../form/select/base/base-select'
 async function finishExit(selector: string, root: ParentNode = document.body): Promise<void> {
   await Promise.resolve()
   const element = root.querySelector<HTMLElement>(selector)
