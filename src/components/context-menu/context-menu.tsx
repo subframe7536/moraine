@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { ContextMenu as UiContextMenu } from '@subf/ui/context-menu'
 
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'
@@ -28,7 +29,14 @@ import type { ContextMenuProps } from './context-menu.types'
  */
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
   const context = createContextMenu(props)
-  return <ContextMenuProvider value={context}>{props.children}</ContextMenuProvider>
+  return (
+    <UiContextMenu.Root
+      open={context.isOpen() && (props.preventScroll ?? true)}
+      disabled={context.disabled()}
+    >
+      <ContextMenuProvider value={context}>{props.children}</ContextMenuProvider>
+    </UiContextMenu.Root>
+  )
 }
 
 ContextMenu.Trigger = ContextMenuTrigger

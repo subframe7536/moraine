@@ -1,4 +1,6 @@
 import type { JSX } from '@solidjs/web'
+import { NavigationMenu as UiNavigationMenu } from '@subf/ui/navigation-menu'
+import type { Ref } from 'solid-js'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -92,12 +94,40 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
     rest,
   )
   return (
-    <NavigationMenuProvider value={context}>
-      <nav data-slot="navigation-menu" {...rootSlot} {...attributes} id={context.id()}>
-        {props.children}
-        <NavigationMenuPanel />
-      </nav>
-    </NavigationMenuProvider>
+    <UiNavigationMenu.Root
+      value={context.activeItem()?.value() ?? null}
+      orientation={context.orientation()}
+      delay={props.openDelay}
+      closeDelay={props.closeDelay}
+      render={(uiRootProps) => {
+        const uiRootRest = omit(
+          uiRootProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'data-open',
+          'data-closed',
+          'data-nested',
+          'data-orientation',
+        )
+        return (
+          <NavigationMenuProvider value={context}>
+            <nav
+              data-slot="navigation-menu"
+              {...rootSlot}
+              {...uiRootRest}
+              {...attributes}
+              ref={[uiRootProps.ref as Ref<HTMLElement>, attributes.ref]}
+              id={context.id()}
+            >
+              {props.children}
+              <NavigationMenuPanel />
+            </nav>
+          </NavigationMenuProvider>
+        )
+      }}
+    />
   )
 }
 

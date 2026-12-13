@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Select as UiSelect } from '@subf/ui/select'
 
 import { BaseSelectContent } from './base-select-content'
 import { SelectProvider, createSelectState, useSelectContext } from './base-select-context'
@@ -52,10 +53,20 @@ export function BaseSelectRoot<T extends BaseSelectT.Item = BaseSelectT.Item>(
 ): JSX.Element {
   const state = createSelectState(props, () => props.slotOwner)
   return (
-    <SelectProvider value={state}>
-      {props.children}
-      {state.formControls()}
-    </SelectProvider>
+    <UiSelect.Root
+      multiple
+      open={state.open()}
+      value={state.value()}
+      disabled={state.disabled()}
+      readOnly={state.readOnly()}
+      required={state.required()}
+      modal={false}
+    >
+      <SelectProvider value={state}>
+        {props.children}
+        {state.formControls()}
+      </SelectProvider>
+    </UiSelect.Root>
   )
 }
 

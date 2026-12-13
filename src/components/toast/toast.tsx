@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Portal, isServer } from '@solidjs/web'
+import { isServer } from '@solidjs/web'
+import { Toast as UiToast } from '@subf/ui/toast'
 import type { Component } from 'solid-js'
 import { createEffect, createMemo, createSignal, For, omit, createStore } from 'solid-js'
 
@@ -152,37 +153,39 @@ function ToastRoot(props: ToastProps): JSX.Element {
   }
 
   return (
-    <Portal>
-      <section
-        data-slot="toast"
-        role="region"
-        tabindex={-1}
-        {...rootSlot}
-        {...rest}
-        aria-live="polite"
-        aria-relevant="additions text"
-        aria-atomic="false"
-        aria-label={props['aria-label'] ?? messages().label}
-      >
-        <For each={possiblePositions()}>
-          {(positionKey) => (
-            <ToastList
-              positionKey={positionKey}
-              filteredToasts={filteredToasts()}
-              host={hostDefaults()}
-              store={store}
-              expanded={props.expanded}
-              hostPaused={isDocumentHidden() || !isWindowFocused()}
-              heights={heights}
-              gap={props.gap ?? DEFAULT_TOAST_GAP}
-              maxVisible={props.maxVisible ?? 3}
-              itemRender={props.itemRender}
-              onHeight={updateHeight}
-            />
-          )}
-        </For>
-      </section>
-    </Portal>
+    <UiToast.Provider timeout={props.duration} limit={props.maxVisible ?? 3}>
+      <UiToast.Portal>
+        <section
+          data-slot="toast"
+          role="region"
+          tabindex={-1}
+          {...rootSlot}
+          {...rest}
+          aria-live="polite"
+          aria-relevant="additions text"
+          aria-atomic="false"
+          aria-label={props['aria-label'] ?? messages().label}
+        >
+          <For each={possiblePositions()}>
+            {(positionKey) => (
+              <ToastList
+                positionKey={positionKey}
+                filteredToasts={filteredToasts()}
+                host={hostDefaults()}
+                store={store}
+                expanded={props.expanded}
+                hostPaused={isDocumentHidden() || !isWindowFocused()}
+                heights={heights}
+                gap={props.gap ?? DEFAULT_TOAST_GAP}
+                maxVisible={props.maxVisible ?? 3}
+                itemRender={props.itemRender}
+                onHeight={updateHeight}
+              />
+            )}
+          </For>
+        </section>
+      </UiToast.Portal>
+    </UiToast.Provider>
   )
 }
 

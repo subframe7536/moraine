@@ -550,7 +550,7 @@ export function createContextMenu(props: ContextMenuProps) {
         return autoFocusStrategy()
       },
       get preventScroll() {
-        return merged.preventScroll
+        return false
       },
       get overflowPadding() {
         return merged.overflowPadding

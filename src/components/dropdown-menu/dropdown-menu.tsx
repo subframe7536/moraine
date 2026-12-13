@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Menu as UiMenu } from '@subf/ui/menu'
 
 import { DropdownMenuContent } from './dropdown-menu-content'
 import { DropdownMenuProvider, createDropdownMenu } from './dropdown-menu-context'
@@ -28,7 +29,11 @@ import type { DropdownMenuProps } from './dropdown-menu.types'
  */
 export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
   const context = createDropdownMenu(props)
-  return <DropdownMenuProvider value={context}>{props.children}</DropdownMenuProvider>
+  return (
+    <UiMenu.Root open={context.isOpen()} modal={false} disabled={context.disabled()}>
+      <DropdownMenuProvider value={context}>{props.children}</DropdownMenuProvider>
+    </UiMenu.Root>
+  )
 }
 
 DropdownMenu.Trigger = DropdownMenuTrigger
