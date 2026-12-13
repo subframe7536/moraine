@@ -1,4 +1,6 @@
 import type { JSX } from '@solidjs/web'
+import { Dialog as UiDialog } from '@subf/ui/dialog'
+import type { DialogRootChangeEventDetails } from '@subf/ui/dialog'
 import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
@@ -328,6 +330,14 @@ export function BaseDialog(props: BaseDialogProps): JSX.Element {
     },
   })
 
+  function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
+    if (details.reason === 'trigger-press' && !nextOpen && isModal()) {
+      details.cancel()
+      return
+    }
+    updateOpen(nextOpen)
+  }
+
   const context: BaseDialogContext = {
     get slotOverrides() {
       return pickSlotOverrides(props)
@@ -352,7 +362,17 @@ export function BaseDialog(props: BaseDialogProps): JSX.Element {
     mount: () => props.mount,
   }
 
-  return <BaseDialogProvider value={context}>{props.children}</BaseDialogProvider>
+  return (
+    <UiDialog.Root
+      open={open()}
+      modal={isModal()}
+      preventScroll={false}
+      trapFocus={false}
+      onOpenChange={handleUiOpenChange}
+    >
+      <BaseDialogProvider value={context}>{props.children}</BaseDialogProvider>
+    </UiDialog.Root>
+  )
 }
 
 BaseDialog.Content = BaseDialogContent

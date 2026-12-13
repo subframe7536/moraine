@@ -1,4 +1,6 @@
 import type { JSX } from '@solidjs/web'
+import { FileField as UiFileField } from '@subf/ui/file-field'
+import type { Ref } from 'solid-js'
 import { For, Show, createMemo, createSignal, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -69,6 +71,7 @@ export function FileUpload<TMultiple extends boolean = false>(
     ...FOCUS_EVENT_OMIT_KEYS,
     'id',
     'form',
+    'ref',
     'inputRef',
     'onClick',
     'onKeyDown',
@@ -293,120 +296,204 @@ export function FileUpload<TMultiple extends boolean = false>(
     }
   }
 
-  const onControlClick: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (event) => {
-    callHandler(event, merged.onClick)
-
-    if (!event.defaultPrevented) {
-      openFileDialog()
-    }
-  }
-
   const onControlKeyDown = createKeyDownHandler<HTMLButtonElement>({
     onKeyDown: () => merged.onKeyDown,
     keys: { Enter: openFileDialog, ' ': openFileDialog },
   })
 
   return (
-    <div
-      role="group"
-      data-slot="file-upload"
-      {...rootSlot}
-      {...rest}
-      id={`${field.id()}-root`}
-      aria-labelledby={labelling()['aria-labelledby']}
-      aria-label={labelling()['aria-label']}
-      aria-disabled={field.disabled() ? 'true' : undefined}
-    >
-      <button
-        type="button"
-        data-slot="file-upload-control"
-        {...controlAriaAttrs()}
-        {...controlSlot}
-        ref={[setControlElement, field.setControlRef]}
-        disabled={field.disabled()}
-        onFocus={(event) => {
-          callHandler(event, props.onFocus)
-          field.emit('focus', event)
-        }}
-        onBlur={(event) => {
-          callHandler(event, props.onBlur)
-          field.emit('blur', event)
-        }}
-        onClick={onControlClick}
-        onKeyDown={onControlKeyDown}
-        onDragOver={onDropzoneDragOver}
-        onDragLeave={onDropzoneDragLeave}
-        onDrop={onDropzoneDrop}
-      >
-        <div data-slot="file-upload-wrapper" {...wrapperSlot}>
-          <Icon name={merged.icon} data-slot="file-upload-icon" {...iconSlot} />
-
-          <Show when={label()}>
-            <span id={labelId()} data-slot="file-upload-label" {...labelSlot}>
-              {label()}
-            </span>
-          </Show>
-
-          <Show when={description()}>
-            <span id={descriptionId()} data-slot="file-upload-description" {...descriptionSlot}>
-              {description()}
-            </span>
-          </Show>
-        </div>
-      </button>
-
-      <HiddenInput
-        type="file"
-        id={field.id()}
-        ref={[setHiddenInput, props.inputRef]}
-        form={props.form}
-        name={field.name()}
-        accept={merged.accept}
-        multiple={merged.multiple}
-        required={field.required()}
-        disabled={field.disabled()}
-        readonly={field.readOnly()}
-        tabindex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          addFiles(Array.from(event.currentTarget.files ?? []))
-        }}
-        onInvalid={onInvalid}
-      />
-
-      <Show when={fileList() && selectedFiles().length > 0}>
-        <ul data-slot="file-upload-files" {...filesSlot}>
-          <For each={selectedFiles()}>
-            {(file, index) => (
-              <Show
-                when={merged.itemRender}
-                keyed
-                fallback={
-                  <FileUploadItem
-                    file={file}
-                    previewUrl={previewUrls().get(file)}
-                    fileIcon={merged.fileIcon}
-                    removeLabel={messages().remove({ name: file.name })}
-                    disabled={!interactive()}
-                    slots={itemSlots}
-                    onRemove={() => removeFileAt(index())}
-                  />
+    <UiFileField.Root
+      id={field.id()}
+      name={field.name()}
+      form={props.form}
+      value={selectedFiles()}
+      accept={merged.accept}
+      multiple={merged.multiple}
+      maxFiles={merged.maxFiles}
+      minSize={merged.minSize}
+      maxSize={merged.maxSize}
+      disabled={field.disabled()}
+      readOnly={field.readOnly()}
+      required={field.required()}
+      announcement={() => null}
+      render={(uiRootProps) => {
+        const uiRootRest = omit(
+          uiRootProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'data-disabled',
+          'data-readonly',
+          'data-required',
+          'data-empty',
+          'data-dragging',
+          'data-valid',
+          'data-invalid',
+          'data-touched',
+          'data-dirty',
+          'data-filled',
+          'data-focused',
+        )
+        return (
+          <div
+            role="group"
+            data-slot="file-upload"
+            {...rootSlot}
+            {...uiRootRest}
+            {...rest}
+            id={`${field.id()}-root`}
+            ref={[uiRootProps.ref as Ref<HTMLDivElement>, props.ref]}
+            aria-labelledby={labelling()['aria-labelledby']}
+            aria-label={labelling()['aria-label']}
+            aria-disabled={field.disabled() ? 'true' : undefined}
+          >
+            <UiFileField.Dropzone
+              nativeButton
+              noDrag
+              onClick={(event) => {
+                callHandler(event as unknown as MouseEvent, merged.onClick)
+                if (event.defaultPrevented) {
+                  event.preventBaseUIHandler()
                 }
-              >
-                {(ItemRender) => (
-                  <ItemRender
-                    file={file}
-                    index={index()}
-                    previewUrl={previewUrls().get(file)}
-                    remove={() => removeFileAt(index())}
-                    disabled={!interactive()}
+              }}
+              onKeyDown={(event) => {
+                onControlKeyDown(event)
+              }}
+              onFocus={(event) => {
+                callHandler(event as unknown as FocusEvent, props.onFocus)
+                field.emit('focus', event)
+              }}
+              onBlur={(event) => {
+                callHandler(event as unknown as FocusEvent, props.onBlur)
+                field.emit('blur', event)
+              }}
+              render={(dropzoneProps) => {
+                const dropzoneRest = omit(
+                  dropzoneProps,
+                  'children',
+                  'class',
+                  'style',
+                  'ref',
+                  'aria-invalid',
+                  'aria-describedby',
+                  'aria-labelledby',
+                  'data-dragging',
+                  'data-drag-valid',
+                  'data-drag-invalid',
+                  'data-disabled',
+                  'data-readonly',
+                  'data-empty',
+                  'onDragEnter',
+                  'onDragOver',
+                  'onDragLeave',
+                  'onDrop',
+                  'onPaste',
+                )
+                return (
+                  <button
+                    type="button"
+                    data-slot="file-upload-control"
+                    {...controlSlot}
+                    {...dropzoneRest}
+                    {...controlAriaAttrs()}
+                    ref={[
+                      dropzoneProps.ref as Ref<HTMLButtonElement>,
+                      setControlElement,
+                      field.setControlRef,
+                    ]}
+                    disabled={field.disabled()}
+                    onDragOver={onDropzoneDragOver}
+                    onDragLeave={onDropzoneDragLeave}
+                    onDrop={onDropzoneDrop}
+                  >
+                    <div data-slot="file-upload-wrapper" {...wrapperSlot}>
+                      <Icon name={merged.icon} data-slot="file-upload-icon" {...iconSlot} />
+
+                      <Show when={label()}>
+                        <span id={labelId()} data-slot="file-upload-label" {...labelSlot}>
+                          {label()}
+                        </span>
+                      </Show>
+
+                      <Show when={description()}>
+                        <span
+                          id={descriptionId()}
+                          data-slot="file-upload-description"
+                          {...descriptionSlot}
+                        >
+                          {description()}
+                        </span>
+                      </Show>
+                    </div>
+                  </button>
+                )
+              }}
+            />
+
+            <UiFileField.HiddenInput
+              render={(inputProps) => {
+                const inputRest = omit(inputProps, 'children', 'class', 'style', 'ref', 'onChange')
+                return (
+                  <HiddenInput
+                    {...inputRest}
+                    type="file"
+                    id={field.id()}
+                    ref={[inputProps.ref as Ref<HTMLInputElement>, setHiddenInput, props.inputRef]}
+                    form={props.form}
+                    name={field.name()}
+                    accept={merged.accept}
+                    multiple={merged.multiple}
+                    required={field.required()}
+                    disabled={field.disabled()}
+                    readonly={field.readOnly()}
+                    tabindex={-1}
+                    aria-hidden="true"
+                    onChange={(event) => {
+                      addFiles(Array.from(event.currentTarget.files ?? []))
+                    }}
+                    onInvalid={onInvalid}
                   />
-                )}
-              </Show>
-            )}
-          </For>
-        </ul>
-      </Show>
-    </div>
+                )
+              }}
+            />
+
+            <Show when={fileList() && selectedFiles().length > 0}>
+              <ul data-slot="file-upload-files" {...filesSlot}>
+                <For each={selectedFiles()}>
+                  {(file, index) => (
+                    <Show
+                      when={merged.itemRender}
+                      keyed
+                      fallback={
+                        <FileUploadItem
+                          file={file}
+                          previewUrl={previewUrls().get(file)}
+                          fileIcon={merged.fileIcon}
+                          removeLabel={messages().remove({ name: file.name })}
+                          disabled={!interactive()}
+                          slots={itemSlots}
+                          onRemove={() => removeFileAt(index())}
+                        />
+                      }
+                    >
+                      {(ItemRender) => (
+                        <ItemRender
+                          file={file}
+                          index={index()}
+                          previewUrl={previewUrls().get(file)}
+                          remove={() => removeFileAt(index())}
+                          disabled={!interactive()}
+                        />
+                      )}
+                    </Show>
+                  )}
+                </For>
+              </ul>
+            </Show>
+          </div>
+        )
+      }}
+    />
   )
 }

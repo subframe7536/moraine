@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Dialog as UiDialog } from '@subf/ui/dialog'
 import type { Accessor } from 'solid-js'
-import { omit } from 'solid-js'
+import { merge, omit } from 'solid-js'
 
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../shared/types'
@@ -36,10 +37,11 @@ export function BaseDialogClose<T extends ValidComponent = 'button'>(
   const rest = omit(props as BaseDialogT.CloseProps, 'as', 'disabled', 'ref')
   const context = useBaseDialogContext()
   const tag: Accessor<ValidComponent> = () => local.as ?? 'button'
+  const disabled = () => Boolean(local.disabled)
   const root = createPolymorphicRoot({ tag, ref: () => local.ref })
   const interaction = useButtonInteraction(
     {
-      disabled: () => Boolean(local.disabled),
+      disabled,
       disabledForComponent: true,
       element: root.element,
       onPress: () => context.updateOpen(false),
@@ -50,5 +52,28 @@ export function BaseDialogClose<T extends ValidComponent = 'button'>(
   const binding = root.bind(interaction)
   const Root = dynamic(tag)
 
-  return <Root data-slot="base-dialog-close" {...binding} />
+  return (
+    <UiDialog.Close
+      nativeButton={tag() === 'button'}
+      disabled={disabled()}
+      render={(uiProps) => {
+        const uiRest = omit(
+          uiProps,
+          'children',
+          'ref',
+          'type',
+          'role',
+          'tabindex',
+          'disabled',
+          'aria-disabled',
+          'data-disabled',
+          'onClick',
+          'onKeyDown',
+          'onKeyUp',
+        )
+        const mergedProps = merge(uiRest, binding)
+        return <Root data-slot="base-dialog-close" {...mergedProps} />
+      }}
+    />
+  )
 }
