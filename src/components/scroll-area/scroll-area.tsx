@@ -1,4 +1,7 @@
 import type { JSX } from '@solidjs/web'
+import { CSPProvider } from '@subf/ui/csp-provider'
+import { ScrollArea as UiScrollArea } from '@subf/ui/scroll-area'
+import type { Ref } from 'solid-js'
 import {
   For,
   Show,
@@ -296,32 +299,8 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
     setDragging(undefined)
   }
 
-  return (
-    <div
-      data-slot="scroll-area"
-      {...rootSlot}
-      {...rest}
-      ref={props.ref}
-      onPointerEnter={(event) => {
-        hovering.hold()
-        callHandler(event, props.onPointerEnter)
-      }}
-      onPointerLeave={(event) => {
-        hovering.release()
-        callHandler(event, props.onPointerLeave)
-      }}
-    >
-      <div
-        data-slot="scroll-area-viewport"
-        {...viewportSlot}
-        tabindex={props.tabindex ?? (canScroll() ? 0 : -1)}
-        ref={[setViewport, props.viewportRef]}
-        onScroll={(event) => callHandler(event, props.onScroll)}
-      >
-        <div data-slot="scroll-area-content" {...contentSlot}>
-          {props.children}
-        </div>
-      </div>
+  function CustomScrollbars(): JSX.Element {
+    return (
       <Show when={customScrollbar()}>
         <For each={axes()}>
           {(axis) => {
@@ -336,7 +315,9 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
                 class: SCROLL_AREA_SCROLLBAR_CLASS[axis][scrollbarWidth()],
               }),
             })
-            const thumbSlot = slotWith('thumb', { enforced: () => ({ style: thumbStyle(axis) }) })
+            const thumbSlot = slotWith('thumb', {
+              enforced: () => ({ style: thumbStyle(axis) }),
+            })
             return (
               <div
                 data-slot="scroll-area-scrollbar"
@@ -408,6 +389,128 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
           <div data-slot="scroll-area-corner" aria-hidden="true" {...cornerSlot} />
         </Show>
       </Show>
-    </div>
+    )
+  }
+
+  return (
+    <CSPProvider disableStyleElements>
+      <UiScrollArea.Root
+        scrollHideDelay={hideDelay()}
+        scrollbarMode={scrollbarMode() === 'native' ? 'native' : 'custom'}
+        overflowEdgeThreshold={props.scrollThreshold}
+        render={(uiRootProps) => {
+          const uiRootRest = omit(
+            uiRootProps,
+            'children',
+            'class',
+            'style',
+            'ref',
+            'role',
+            'data-hovering',
+            'data-scrolling',
+            'data-dragging',
+            'data-scrollbar-mode',
+            'data-has-overflow-x',
+            'data-has-overflow-y',
+            'data-overflow-x-start',
+            'data-overflow-x-end',
+            'data-overflow-y-start',
+            'data-overflow-y-end',
+            'onPointerEnter',
+            'onPointerMove',
+            'onPointerDown',
+            'onPointerLeave',
+          )
+          return (
+            <div
+              data-slot="scroll-area"
+              {...rootSlot}
+              {...uiRootRest}
+              {...rest}
+              ref={[uiRootProps.ref as Ref<HTMLDivElement>, props.ref]}
+              onPointerEnter={(event) => {
+                hovering.hold()
+                callHandler(event, props.onPointerEnter)
+              }}
+              onPointerLeave={(event) => {
+                hovering.release()
+                callHandler(event, props.onPointerLeave)
+              }}
+            >
+              <UiScrollArea.Viewport
+                render={(uiViewportProps) => {
+                  const uiViewportRest = omit(
+                    uiViewportProps,
+                    'children',
+                    'class',
+                    'style',
+                    'ref',
+                    'tabindex',
+                    'data-id',
+                    'data-scrolling',
+                    'data-has-overflow-x',
+                    'data-has-overflow-y',
+                    'data-overflow-x-start',
+                    'data-overflow-x-end',
+                    'data-overflow-y-start',
+                    'data-overflow-y-end',
+                    'onScroll',
+                    'onWheel',
+                    'onPointerMove',
+                    'onPointerEnter',
+                    'onKeyDown',
+                  )
+                  return (
+                    <div
+                      data-slot="scroll-area-viewport"
+                      {...viewportSlot}
+                      {...uiViewportRest}
+                      tabindex={props.tabindex ?? (canScroll() ? 0 : -1)}
+                      ref={[
+                        uiViewportProps.ref as Ref<HTMLDivElement>,
+                        setViewport,
+                        props.viewportRef,
+                      ]}
+                      onScroll={(event) => callHandler(event, props.onScroll)}
+                    >
+                      <UiScrollArea.Content
+                        render={(uiContentProps) => {
+                          const uiContentRest = omit(
+                            uiContentProps,
+                            'children',
+                            'class',
+                            'style',
+                            'ref',
+                            'role',
+                            'data-scrolling',
+                            'data-has-overflow-x',
+                            'data-has-overflow-y',
+                            'data-overflow-x-start',
+                            'data-overflow-x-end',
+                            'data-overflow-y-start',
+                            'data-overflow-y-end',
+                          )
+                          return (
+                            <div
+                              data-slot="scroll-area-content"
+                              {...contentSlot}
+                              {...uiContentRest}
+                              ref={uiContentProps.ref as Ref<HTMLDivElement>}
+                            >
+                              {props.children}
+                            </div>
+                          )
+                        }}
+                      />
+                    </div>
+                  )
+                }}
+              />
+              <CustomScrollbars />
+            </div>
+          )
+        }}
+      />
+    </CSPProvider>
   )
 }
