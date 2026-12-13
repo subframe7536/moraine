@@ -1,31 +1,37 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, merge, onSettled, omit } from 'solid-js'
+import { Drawer as UiDrawer } from '@subf/ui/drawer'
+import { Show, createMemo, createSignal, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
-import { attachEventListenerMap } from '../../shared/event-listener'
 import { hasContent } from '../../shared/jsx-content'
 import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
-import { isAndroidUserAgent, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
+import { invokeRef, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
-import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
-import { createBaseDialogContentBinding } from '../shared/overlay/dialog/base-dialog-content-binding'
-import { useBaseDialogContext } from '../shared/overlay/dialog/base-dialog-context'
-import { BaseDialogPortal } from '../shared/overlay/dialog/base-dialog-portal'
 import { createKeyboardInset } from '../shared/overlay/keyboard-inset'
 import { createShorthandContent } from '../shared/overlay/shorthand-content'
 
 import { createDrawerContentRegistration, DrawerProvider, useDrawerContext } from './drawer-context'
 import { DrawerDescription } from './drawer-description'
 import { DrawerShorthandHeader } from './drawer-header'
-import { createDrawerSwipe } from './drawer-swipe'
 import { DrawerTitle } from './drawer-title'
 import { defaultDrawerMessages } from './drawer.messages'
 import { DRAWER_MOTION, drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
+
+function resolveFocusTarget(target: DrawerT.Base['initialFocus']) {
+  if (typeof target === 'boolean') {
+    return target
+  }
+  if (typeof target === 'function') {
+    return () => target() ?? null
+  }
+  return target ?? undefined
+}
+
 /**
  * Portaled surface of the surrounding `Drawer`, rendered with `role="dialog"` together with its
  * overlay and, for `top` and `bottom` sides, a grab handle. Pass `title` and `description` for the
@@ -36,7 +42,6 @@ import type { DrawerT } from './drawer.types'
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
-
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>
@@ -49,25 +54,32 @@ import type { DrawerT } from './drawer.types'
 export function DrawerContent<T extends ValidComponent = 'div'>(
   props: DrawerT.ContentProps<T>,
 ): JSX.Element {
-  const local = props as DrawerT.ContentProps<T> & { ref?: unknown; dir?: unknown }
+  const local = props as DrawerT.ContentProps<T> & {
+    ref?: unknown
+    dir?: 'ltr' | 'rtl' | 'auto'
+    id?: string
+  }
   const rest = omit(
-    props as DrawerT.ContentProps<T> & { ref?: unknown; dir?: unknown },
+    props as DrawerT.ContentProps<T> & { ref?: unknown; dir?: 'ltr' | 'rtl' | 'auto'; id?: string },
     ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'ref',
     'title',
     'description',
     'dir',
+    'id',
   )
   const drawer = useDrawerContext()
   const messages = useMessages('drawer', defaultDrawerMessages, () => drawer.translations)
   const direction = useLocale().dir
-  const family = useBaseDialogContext()
   const merged = mergeDefinedProps(
     { overlay: true, closable: true, closeIcon: 'icon-close' as const, handle: true },
     drawer,
   )
   const isOverlay = () => merged.overlay !== false
-  const keyboardInset = createKeyboardInset(family.open, family.contentElement)
+  const hasTransition = () => drawer.transition !== false
+  const [contentElement, setContentElement] = createSignal<HTMLElement>()
+  const keyboardInset = createKeyboardInset(drawer.open, contentElement)
+
   const {
     slots: {
       content: contentSlot,
@@ -80,47 +92,31 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
     slot: 'content',
     data: {
       content: {
-        closed: () => !family.open(),
-        expanded: family.open,
-        swiping: () => swipe.swiping(),
-        nestedOpen: () => drawer.nested.openCount() > 0,
-        nestedSwiping: drawer.nested.swiping,
         handle: () => hasHandle(),
-        transition: family.transition,
+        transition: hasTransition,
       },
       overlay: {
-        closed: () => !family.open(),
-        expanded: family.open,
-        swiping: () => swipe.swiping(),
-        transition: family.transition,
+        transition: hasTransition,
       },
     },
     context: () => ({ variants: { side: drawer.side }, ...drawer.slotOverrides }),
     own: {
       content: () => ({
         style: {
-          '--drawer-swipe-movement': `${swipe.movement()}px`,
-          '--drawer-snap-point-offset': swipe.snapPointOffsetCss(),
           '--drawer-keyboard-inset': `${keyboardInset()}px`,
-          '--drawer-nested-num': `${drawer.nested.activeCount()}`,
-          '--drawer-nested-progress': `${drawer.nested.progress()}`,
-          '--drawer-frontmost-height': `${drawer.nested.frontmostHeight()}px`,
         },
       }),
-      overlay: () => {
-        const progress = swipe.progress()
-        return {
-          style: {
-            ...DRAWER_MOTION,
-            opacity: progress > 0 ? 1 - progress : undefined,
-          },
-        }
-      },
+      overlay: () => ({
+        style: {
+          ...DRAWER_MOTION,
+          opacity: 'calc(1 - var(--drawer-swipe-progress, 0))',
+        },
+      }),
     },
   })
+
   const vertical = (): boolean => variants.side === 'bottom' || variants.side === 'top'
   const hasHandle = () => merged.handle !== false && vertical()
-  const swipe = createDrawerSwipe(drawer, family, () => variants.side)
   const registration = createDrawerContentRegistration()
 
   const ariaLabel = () => (rest as { 'aria-label'?: string })['aria-label']
@@ -128,131 +124,33 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
     ariaLabel() === undefined ? registration.titleIds().join(' ') || undefined : undefined
   const ariaDescribedBy = () => registration.descriptionIds().join(' ') || undefined
 
-  function RenderDrawerOverlay(): JSX.Element {
-    const [overlay, setOverlay] = createSignal<HTMLDivElement>()
-    // The backdrop must be a sibling: its swipe opacity would fade the content too.
-    createEffect(
-      () => (isOverlay() ? overlay() : undefined),
-      (node) => {
-        if (!node) {
-          return
-        }
-        return family.presence.registerElement(node)
-      },
-    )
-    return <div data-slot="drawer-overlay" {...overlaySlot} ref={setOverlay} />
-  }
-
-  function RenderDrawerContent(): JSX.Element {
-    // The portal branch owns the content binding, so it releases when the content unmounts.
-    const binding = createBaseDialogContentBinding(family, {
-      ref: () => local.ref as ((element: HTMLDivElement) => void) | HTMLDivElement | undefined,
-      onKeyDown: () =>
-        rest.onKeyDown as JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> | undefined,
-    })
-    // The gesture binds in this owner and releases with the content.
-    createEffect(family.contentElement, (element) => {
-      if (!element) {
-        return
-      }
-      return swipe.attach(element)
-    })
-
-    // While mounted (open or exiting) this drawer reports its state to the
-    // ambient parent drawer so ancestors recede into the stack visual. The
-    // mounted count keeps ancestors marked stacked for the whole exit; the
-    // open reports drop as soon as this drawer starts closing so ancestors
-    // settle toward the next frontmost popup concurrently with the exit.
-    const parent = drawer.nested.parent
-    if (parent) {
-      createEffect(
-        () => [
-          drawer.nested.openCount(),
-          drawer.nested.activeCount(),
-          drawer.nested.frontmostHeight(),
-          family.open(),
-        ],
-        ([openCount, activeCount, frontmostHeight, isOpen]) => {
-          parent.report(
-            {
-              open: openCount + 1,
-              active: isOpen ? activeCount + 1 : 0,
-              frontmostHeight: isOpen ? frontmostHeight : 0,
-            },
-            drawer.nested,
-          )
-        },
-      )
-      createEffect(
-        () => [family.open(), swipe.swiping(), swipe.progress()],
-        ([isOpen, swiping, progress]) => {
-          parent.reportSwipe(isOpen && swiping, isOpen ? progress : 0)
-        },
-      )
-      onSettled(() => () => {
-        parent.release(drawer.nested)
-        parent.reportSwipe(false, 0)
-      })
-    }
-
-    // Android back gesture: CloseWatcher mirrors native <dialog> dismissal. Each open
-    // drawer owns a watcher, so the browser's stack hands the gesture to the topmost one.
-    createEffect(
-      () => [family.open(), family.contentElement()],
-      ([isOpen, element]) => {
-        const ownerWindow = element?.ownerDocument.defaultView
-        const CloseWatcherCtor = (
-          ownerWindow as
-            | (Window & { CloseWatcher?: new () => EventTarget & { destroy: () => void } })
-            | null
-        )?.CloseWatcher
-        if (!isOpen || !element || !isAndroidUserAgent() || !CloseWatcherCtor) {
-          return
-        }
-
-        const watcher = new CloseWatcherCtor()
-        const detach = attachEventListenerMap(watcher, {
-          cancel: (event) => {
-            if (drawer.closeOnEscape === false && event.cancelable) {
-              // Keeps the watcher active for the next close request.
-              event.preventDefault()
-              drawer.onClosePrevented?.()
-            }
-          },
-          close: () => {
-            family.updateOpen(false)
-          },
-        })
-        return () => {
-          detach()
-          watcher.destroy()
-        }
-      },
-    )
+  function RenderDrawerPopup(): JSX.Element {
     const contentShorthand = createShorthandContent(local)
     const child = resolvePropsChildren(local as { children?: JSX.Element })
     const explicitChildren = createMemo(() =>
       renderWithProps(child(), {
-        close: () => family.updateOpen(false),
+        close: () => drawer.close(),
       }),
     )
     const tag = (): ValidComponent => local.as ?? 'div'
     const Root = dynamic(tag)
 
     return (
-      <Root
+      <UiDrawer.Popup
         data-slot="drawer-content"
-        role="dialog"
         dir={local.dir ?? direction()}
-        id={family.contentId()}
-        tabindex={binding.tabIndex}
-        aria-modal={binding.ariaModal()}
+        id={local.id ?? (drawer.id ? `${drawer.id}-content` : undefined)}
+        initialFocus={resolveFocusTarget(drawer.initialFocus)}
+        finalFocus={resolveFocusTarget(drawer.finalFocus)}
         aria-labelledby={ariaLabelledBy()}
         aria-describedby={ariaDescribedBy()}
         {...contentSlot}
-        {...rest}
-        ref={binding.ref}
-        onKeyDown={binding.onKeyDown}
+        {...(rest as Record<string, unknown>)}
+        ref={(el: HTMLElement) => {
+          setContentElement(el)
+          invokeRef(local.ref, el)
+        }}
+        render={local.as ? (uiProps) => <Root {...uiProps} /> : undefined}
       >
         <Show when={hasHandle()}>
           <div data-slot="drawer-handle" aria-hidden="true" {...handleSlot} />
@@ -268,16 +166,16 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
           </DrawerShorthandHeader>
         </Show>
         <Show when={merged.closable}>
-          <BaseDialog.Close
+          <UiDrawer.Close
             data-slot="drawer-content-close"
             aria-label={messages().close}
             {...contentCloseSlot}
           >
             <Icon name={merged.closeIcon} />
-          </BaseDialog.Close>
+          </UiDrawer.Close>
         </Show>
         {explicitChildren()}
-      </Root>
+      </UiDrawer.Popup>
     )
   }
 
@@ -292,12 +190,14 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
 
   return (
     <DrawerProvider value={drawerWithContent}>
-      <BaseDialogPortal>
+      <UiDrawer.Portal container={drawer.mount as HTMLElement | null | undefined}>
         <Show when={isOverlay()}>
-          <RenderDrawerOverlay />
+          <UiDrawer.Backdrop data-slot="drawer-overlay" forceRender {...overlaySlot} />
         </Show>
-        <RenderDrawerContent />
-      </BaseDialogPortal>
+        <UiDrawer.Viewport class="contents">
+          <RenderDrawerPopup />
+        </UiDrawer.Viewport>
+      </UiDrawer.Portal>
     </DrawerProvider>
   )
 }

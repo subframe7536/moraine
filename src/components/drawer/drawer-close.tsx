@@ -1,9 +1,12 @@
 import type { JSX } from '@solidjs/web'
+import { dynamic } from '@solidjs/web'
+import { Drawer as UiDrawer } from '@subf/ui/drawer'
+import { omit } from 'solid-js'
 
 import type { ValidComponent } from '../../shared/types'
-import { BaseDialog } from '../shared/overlay/dialog/base-dialog'
 
 import type { DrawerT } from './drawer.types'
+
 /**
  * Control that closes the surrounding `Drawer`. Place it inside `Drawer.Content` (or anywhere under
  * the `Drawer` root). Renders a `button`; pass `as` to render another component such as `Button`.
@@ -24,5 +27,17 @@ import type { DrawerT } from './drawer.types'
 export function DrawerClose<T extends ValidComponent = 'button'>(
   props: DrawerT.CloseProps<T>,
 ): JSX.Element {
-  return <BaseDialog.Close data-slot="drawer-close" {...props} />
+  const local = props as DrawerT.CloseProps
+  const rest = omit(props as DrawerT.CloseProps, 'as')
+  const tag = () => local.as ?? 'button'
+  const Root = dynamic<ValidComponent>(tag)
+
+  return (
+    <UiDrawer.Close
+      data-slot="drawer-close"
+      nativeButton={tag() === 'button'}
+      {...(rest as Record<string, unknown>)}
+      render={local.as ? (uiProps) => <Root {...uiProps} /> : undefined}
+    />
+  )
 }
