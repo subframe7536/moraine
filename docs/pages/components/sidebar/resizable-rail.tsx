@@ -64,17 +64,11 @@ function FileExplorerContent() {
 }
 
 export function ResizableRail() {
-  const [width, setWidth] = createSignal(240)
+  const [open, setOpen] = createSignal(true)
 
   return (
     <div class="border border-border rounded-xl bg-background h-96 w-full shadow-xs overflow-hidden">
-      <Sidebar
-        width={width()}
-        onWidthChange={setWidth}
-        minWidth={200}
-        maxWidth={320}
-        class="h-full"
-      >
+      <Sidebar open={open()} onOpenChange={setOpen} width={240} class="h-full">
         <Sidebar.Panel class="bg-card/40">
           <FileExplorerContent />
         </Sidebar.Panel>
@@ -88,11 +82,10 @@ export function ResizableRail() {
             <Sidebar.Trigger aria-label="Toggle sidebar" />
           </div>
           <div class="text-xs font-mono p-4 flex-1">
-            <div class="text-muted-foreground/60">// Drag the rail or use the arrow keys</div>
+            <div class="text-muted-foreground/60">// Click the rail edge or press Enter</div>
             <div>
-              <span class="text-purple-500">width</span> ={' '}
-              <span class="text-blue-500 font-semibold">{width()}</span>
-              <span class="text-muted-foreground">px</span>
+              <span class="text-purple-500">open</span> ={' '}
+              <span class="text-blue-500 font-semibold">{String(open())}</span>
             </div>
           </div>
         </Sidebar.Inset>
