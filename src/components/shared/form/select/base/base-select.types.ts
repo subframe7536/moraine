@@ -2,19 +2,19 @@ import type { Placement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 import type { Accessor, Component } from 'solid-js'
 
-import type { BaseProps, ElementProps, ValidComponent } from '../../shared/types'
+import type { BaseProps, ElementProps, ValidComponent } from '../../../../../shared/types'
 import type {
   OverlayAlign,
   OverlayPlacement,
   SlotClassValue,
   SlotStyleValue,
-} from '../../theme/style-types'
-import type { FieldT } from '../field'
+} from '../../../../../theme/style-types'
+import type { FieldT } from '../../../../field'
 import type {
   OverlayDisclosureProps,
   OverlayDismissProps,
   OverlayPositionProps,
-} from '../shared/overlay/types'
+} from '../../../overlay/types'
 
 import type { BaseSelectStyleSlot, BaseSelectStyleVariants } from './base-select.style-types'
 export type BaseSelectValue = string | number

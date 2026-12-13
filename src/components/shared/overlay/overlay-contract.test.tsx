@@ -2,11 +2,11 @@ import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { BaseSelect } from '../../base-select'
 import { Combobox } from '../../combobox'
 import { ContextMenu } from '../../context-menu'
 import { DropdownMenu } from '../../dropdown-menu'
 import { Popover } from '../../popover'
+import { BaseSelect } from '../form/select/base'
 async function finishExit(selector: string, root: ParentNode = document.body): Promise<void> {
   await Promise.resolve()
   const element = root.querySelector<HTMLElement>(selector)

@@ -1,9 +1,9 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { publishElement } from '../../shared/utils'
+import { useRecipe } from '../../../../../provider'
+import { STYLE_OMIT_KEYS } from '../../../../../shared/omit-keys'
+import { publishElement } from '../../../../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'

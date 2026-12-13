@@ -13,25 +13,25 @@ import {
   createProjection,
 } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { createControllableValue } from '../../shared/controllable-value'
-import { createContextProvider } from '../../shared/create-context-provider'
-import { HiddenInput } from '../../shared/hidden-input'
-import { createKeyDownHandler } from '../../shared/keyboard'
-import type { KeyEvent } from '../../shared/keyboard'
-import { createTypeahead } from '../../shared/typeahead'
-import { createId } from '../../shared/utils'
-import { dataSlotName } from '../../theme/data-slot'
-import { useFormField } from '../field/field-context'
+import { useRecipe } from '../../../../../provider'
+import { createControllableValue } from '../../../../../shared/controllable-value'
+import { createContextProvider } from '../../../../../shared/create-context-provider'
+import { HiddenInput } from '../../../../../shared/hidden-input'
+import { createKeyDownHandler } from '../../../../../shared/keyboard'
+import type { KeyEvent } from '../../../../../shared/keyboard'
+import { createTypeahead } from '../../../../../shared/typeahead'
+import { createId } from '../../../../../shared/utils'
+import { dataSlotName } from '../../../../../theme/data-slot'
+import { useFormField } from '../../../../field/field-context'
+import { useFormReset } from '../../use-form-reset'
+import { useHiddenInputValidation } from '../../use-hidden-input-validation'
 import {
   diagnoseDuplicateItems,
   labelString,
   normalizeSelection,
   sameValue,
   selectionEqual,
-} from '../shared/form/select/collection'
-import { useFormReset } from '../shared/form/use-form-reset'
-import { useHiddenInputValidation } from '../shared/form/use-hidden-input-validation'
+} from '../collection'
 
 import { baseSelectRecipe } from './base-select.recipe'
 import type { BaseSelectProps, BaseSelectT, BaseSelectValue } from './base-select.types'

@@ -4,14 +4,14 @@ import type { Component, Ref } from 'solid-js'
 import type { ComponentMessages } from '../../provider/locale/messages.types'
 import type { BaseProps } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
+import type { FieldT } from '../field'
+import type { IconT } from '../icon/index'
 import type {
   BaseSelectDisclosureProps,
   BaseSelectItemBehaviorProps,
   BaseSelectResetProps,
   BaseSelectT,
-} from '../base-select/base-select.types'
-import type { FieldT } from '../field'
-import type { IconT } from '../icon/index'
+} from '../shared/form/select/base/base-select.types'
 import type { defaultTagsFieldMessages } from '../shared/form/select/tags-field.messages'
 import type {
   SearchProps,

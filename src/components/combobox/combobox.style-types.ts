@@ -1,5 +1,5 @@
 import type { ComponentStyleConfig } from '../../theme/types'
-import type { BaseSelectStyleSlot } from '../base-select/base-select.style-types'
+import type { BaseSelectStyleSlot } from '../shared/form/select/base/base-select.style-types'
 import type {
   SelectControlStyleVariants,
   SelectItemStyleSlot,

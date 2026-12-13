@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, omit } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+import { useRecipe } from '../../../../../provider'
+import { STYLE_OMIT_KEYS } from '../../../../../shared/omit-keys'
 
 import { useSelectContext } from './base-select-context'
 import { GroupProvider } from './base-select-group-context'

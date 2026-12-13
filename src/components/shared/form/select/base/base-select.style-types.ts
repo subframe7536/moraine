@@ -1,5 +1,5 @@
-import type { ComponentSize } from '../../theme/style-types'
-import type { ComponentStyleConfig } from '../../theme/types'
+import type { ComponentSize } from '../../../../../theme/style-types'
+import type { ComponentStyleConfig } from '../../../../../theme/types'
 export interface BaseSelectStyleSlot<T = unknown> {
   /** Optional non-interactive layout container and floating anchor. */
   control?: T

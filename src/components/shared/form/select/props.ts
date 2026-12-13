@@ -5,7 +5,8 @@ import {
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../../../shared/omit-keys'
 import type { SlotBinding } from '../../../../theme/use-recipe'
-import type { BaseSelectT } from '../../../base-select/base-select.types'
+
+import type { BaseSelectT } from './base/base-select.types'
 type SharedBaseSelectForwardProp = keyof Pick<
   BaseSelectT.Base,
   | 'getItemLabel'

@@ -1,10 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, onFlush, omit } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { sameValue } from '../shared/form/select/collection'
-import { scrollIntoViewWithin } from '../shared/overlay/scroll-into-view'
+import { useRecipe } from '../../../../../provider'
+import { STYLE_OMIT_KEYS } from '../../../../../shared/omit-keys'
+import { scrollIntoViewWithin } from '../../../overlay/scroll-into-view'
+import { sameValue } from '../collection'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'

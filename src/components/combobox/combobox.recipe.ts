@@ -1,6 +1,6 @@
 import { defineRecipe } from '../../theme/recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import type { BaseSelectDataAttributes } from '../base-select/base-select.recipe'
+import type { BaseSelectDataAttributes } from '../shared/form/select/base/base-select.recipe'
 import {
   FIELD_INPUT_CLASS,
   FIELD_SIZES,

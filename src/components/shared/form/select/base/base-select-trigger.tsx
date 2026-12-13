@@ -2,14 +2,17 @@ import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { createMemo, omit } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
-import { createKeyDownHandler } from '../../shared/keyboard'
-import { FOCUS_EVENT_OMIT_KEYS, POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
-import { renderWithProps } from '../../shared/render-with-props'
-import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
-import { callHandler, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
+import { useRecipe } from '../../../../../provider'
+import { createPolymorphicRoot } from '../../../../../shared/create-polymorphic-root'
+import { createKeyDownHandler } from '../../../../../shared/keyboard'
+import {
+  FOCUS_EVENT_OMIT_KEYS,
+  POLYMORPHIC_CONTENT_OMIT_KEYS,
+} from '../../../../../shared/omit-keys'
+import { renderWithProps } from '../../../../../shared/render-with-props'
+import type { ValidComponent } from '../../../../../shared/types'
+import { useButtonInteraction } from '../../../../../shared/use-button-interaction'
+import { callHandler, mergeDefinedProps, resolvePropsChildren } from '../../../../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'

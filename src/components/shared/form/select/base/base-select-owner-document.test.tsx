@@ -2,10 +2,10 @@ import { fireEvent, render } from '@solidjs/testing-library'
 import type { JSX } from '@solidjs/web'
 import { describe, expect, it } from 'vitest'
 
-import { MoraineProvider } from '../../provider/index'
-import { Combobox } from '../combobox/combobox'
-import { MultiSelect } from '../multi-select/multi-select'
-import { Select } from '../select/select'
+import { MoraineProvider } from '../../../../../provider/index'
+import { Combobox } from '../../../../combobox/combobox'
+import { MultiSelect } from '../../../../multi-select/multi-select'
+import { Select } from '../../../../select/select'
 const ITEMS = [
   { label: 'Apple', value: 'apple' },
   { label: 'Banana', value: 'banana' },

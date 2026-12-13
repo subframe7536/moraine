@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+import { useRecipe } from '../../../../../provider'
+import { STYLE_OMIT_KEYS } from '../../../../../shared/omit-keys'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'

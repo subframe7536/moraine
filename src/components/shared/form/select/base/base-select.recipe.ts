@@ -1,11 +1,11 @@
-import { defineRecipe } from '../../theme/recipe'
-import { DATA_DISABLED_CLASS, TEXT_SIZE_VARIANT } from '../../theme/recipe-common.recipe'
-import type { DefineDataAttributes } from '../../theme/style-contract'
+import { defineRecipe } from '../../../../../theme/recipe'
+import { DATA_DISABLED_CLASS, TEXT_SIZE_VARIANT } from '../../../../../theme/recipe-common.recipe'
+import type { DefineDataAttributes } from '../../../../../theme/style-contract'
 import {
   POPPER_CONTENT_MAX_HEIGHT_CLASS,
   POPPER_CONTENT_MAX_WIDTH_CLASS,
   POPPER_SIDE_Y_CLASS,
-} from '../shared/overlay/popper.recipe'
+} from '../../../overlay/popper.recipe'
 
 import type { BaseSelectStyleSlot, BaseSelectStyleVariants } from './base-select.style-types'
 export const BASE_SELECT_POSITIONER_CLASS = 'z-floating'

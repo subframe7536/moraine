@@ -2,12 +2,12 @@ import { fireEvent } from '@solidjs/testing-library'
 import { Show, createSignal, flush } from 'solid-js'
 import { expect, it } from 'vitest'
 
-import { hydrateFixture } from '../../test-util/ssr-test'
+import { hydrateFixture } from '../../../../../test-util/ssr-test'
 
 import { BaseSelect } from './base-select'
 it('hydrates the standard BaseSelect Control and Trigger anatomy', () => {
   const { container } = hydrateFixture(
-    '/src/components/base-select/base-select.ssr.fixture.tsx',
+    '/src/components/shared/form/select/base/base-select.ssr.fixture.tsx',
     'renderBaseSelectFixture',
     () => (
       <BaseSelect
@@ -44,7 +44,7 @@ it('hydrates the standard BaseSelect Control and Trigger anatomy', () => {
 it('hydrates a conditional Trigger child without replacing it', () => {
   const [visible, setVisible] = createSignal(true)
   const { container } = hydrateFixture(
-    '/src/components/base-select/base-select.ssr.fixture.tsx',
+    '/src/components/shared/form/select/base/base-select.ssr.fixture.tsx',
     'renderBaseSelectShowTriggerFixture',
     () => (
       <BaseSelect items={[{ value: 1, label: 'One' }]} defaultValue={[1]}>
@@ -66,7 +66,7 @@ it('hydrates Item item prop and preserves its JSX label on updates', () => {
     return <span>One</span>
   }
   const { container } = hydrateFixture(
-    '/src/components/base-select/base-select.ssr.fixture.tsx',
+    '/src/components/shared/form/select/base/base-select.ssr.fixture.tsx',
     'renderBaseSelectItemFixture',
     () => {
       const item = {

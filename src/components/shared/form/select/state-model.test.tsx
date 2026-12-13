@@ -2,10 +2,11 @@ import { fireEvent, render, within } from '@solidjs/testing-library'
 import { For } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { BaseSelect } from '../../../base-select/base-select'
-import { useSelectContext } from '../../../base-select/base-select-context'
 import { Combobox } from '../../../combobox/combobox'
 import { MultiSelect } from '../../../multi-select/multi-select'
+
+import { BaseSelect } from './base/base-select'
+import { useSelectContext } from './base/base-select-context'
 const items = [
   { value: 'US', label: 'United States' },
   { value: 'GB', label: 'United Kingdom' },

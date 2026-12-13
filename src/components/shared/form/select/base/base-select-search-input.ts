@@ -2,9 +2,9 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, onSettled } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
-import { createKeyDownHandler } from '../../shared/keyboard'
-import { isAndroidUserAgent, publishElement } from '../../shared/utils'
-import { createCompositionState } from '../shared/overlay/composition'
+import { createKeyDownHandler } from '../../../../../shared/keyboard'
+import { isAndroidUserAgent, publishElement } from '../../../../../shared/utils'
+import { createCompositionState } from '../../../overlay/composition'
 
 import type { BaseSelectT } from './base-select.types'
 export interface BaseSelectSearchInputOptions<TItem extends BaseSelectT.Item = BaseSelectT.Item> {

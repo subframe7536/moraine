@@ -3,8 +3,8 @@ import type { Accessor } from 'solid-js'
 
 import { collatorMatches, createSearchCollator } from '../../../../provider/locale/collator'
 import { useLocale } from '../../../../provider/locale/locale-context'
-import type { BaseSelectT } from '../../../base-select/base-select.types'
 
+import type { BaseSelectT } from './base/base-select.types'
 import { filterView, labelString } from './collection'
 import { useSearchQuery } from './search-query'
 import type { SearchProps, SelectView } from './types'

@@ -8,11 +8,11 @@ import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import { renderWithProps } from '../../shared/render-with-props'
 import { VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
-import { BaseSelect, BaseSelectRoot } from '../base-select/base-select'
-import { useSelectContext } from '../base-select/base-select-context'
-import { createBaseSelectSearchInput } from '../base-select/base-select-search-input'
 import { useFieldContext } from '../field/field-context'
 import { Icon } from '../icon/index'
+import { BaseSelect, BaseSelectRoot } from '../shared/form/select/base/base-select'
+import { useSelectContext } from '../shared/form/select/base/base-select-context'
+import { createBaseSelectSearchInput } from '../shared/form/select/base/base-select-search-input'
 import {
   createSource,
   labelString,
@@ -41,7 +41,7 @@ import type { MultiSelectProps, MultiSelectT } from './multi-select.types'
  * Collection-backed multiple selection that shows the selected items as tags, with optional
  * search and creation of free-form tags. Use it for several selected values and creatable tags,
  * `Select` for one non-editable choice, `Combobox` for editable single selection, and
- * `BaseSelect` to compose the listbox yourself. `value` is the array of selected item values,
+ * `value` is the array of selected item values,
  * controlled with `value` / `onValueChange` or uncontrolled with `defaultValue`. Wrap it in
  * `Field` for a label and validation message.
  *

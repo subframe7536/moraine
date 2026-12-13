@@ -1,10 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { createMemo, omit, untrack } from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { renderWithProps } from '../../shared/render-with-props'
-import { callHandler, resolvePropsChildren } from '../../shared/utils'
+import { useRecipe } from '../../../../../provider'
+import { CONTENT_STYLE_OMIT_KEYS } from '../../../../../shared/omit-keys'
+import { renderWithProps } from '../../../../../shared/render-with-props'
+import { callHandler, resolvePropsChildren } from '../../../../../shared/utils'
 
 import { useSelectContext } from './base-select-context'
 import { baseSelectRecipe } from './base-select.recipe'

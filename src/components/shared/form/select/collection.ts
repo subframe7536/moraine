@@ -1,7 +1,6 @@
 import { DEV } from 'solid-js'
 
-import type { BaseSelectT, BaseSelectValue } from '../../../base-select/base-select.types'
-
+import type { BaseSelectT, BaseSelectValue } from './base/base-select.types'
 import type {
   SelectEntry,
   SelectGroup,

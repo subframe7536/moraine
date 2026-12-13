@@ -3,10 +3,10 @@ import { createMemo, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider/index'
 import { useMessages } from '../../provider/locale/locale-context'
-import { BaseSelect, BaseSelectRoot } from '../base-select/base-select'
-import { useSelectContext } from '../base-select/base-select-context'
 import { useFieldContext } from '../field/field-context'
 import { Icon } from '../icon/index'
+import { BaseSelect, BaseSelectRoot } from '../shared/form/select/base/base-select'
+import { useSelectContext } from '../shared/form/select/base/base-select-context'
 import {
   createSource,
   normalizeSelectEntries,
@@ -27,8 +27,7 @@ import type { SelectProps, SelectT } from './select.types'
 /**
  * Single, non-editable collection selection from a popup list. Items may be strings or
  * `{ value, label }` objects, optionally grouped. Use `Combobox` when users need to type a query
- * or virtualize a large collection, `MultiSelect` for several values, and `BaseSelect` to
- * compose the listbox yourself. Wrap it in `Field` for a label, description, and validation
+ * or virtualize a large collection, and `MultiSelect` for several values. Wrap it in `Field` for a label, description, and validation
  * message.
  *
  * @example
