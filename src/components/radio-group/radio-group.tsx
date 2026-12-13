@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { RadioGroup as UiRadioGroup } from '@subf/ui/radio-group'
+import type { Ref } from 'solid-js'
 import {
   For,
   Show,
@@ -384,164 +386,199 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
 
   return (
     <div data-slot="radio-group" {...rootSlot} {...rest} id={`${groupId()}-root`} ref={props.ref}>
-      <fieldset
-        role="radiogroup"
-        data-slot="radio-group-fieldset"
-        {...fieldsetSlot}
+      <UiRadioGroup
         id={groupId()}
+        name={field.name()}
+        form={merged.form}
+        value={selectedValue()}
         disabled={field.disabled()}
-        aria-orientation={merged.orientation}
+        readOnly={field.readOnly()}
+        required={field.required()}
+        orientation={merged.orientation}
+        loop={merged.loop}
         aria-labelledby={
           field.ariaAttrs()['aria-labelledby'] ?? (legend() ? legendId() : undefined)
         }
-        {...field.ariaAttrs()}
-        ref={(element) => {
-          groupEl = element
-        }}
-        onFocusIn={onGroupFocusIn}
-        onFocusOut={onGroupFocusOut}
-      >
-        <Show when={legend()}>
-          <legend id={legendId()} data-slot="radio-group-legend" {...legendSlot}>
-            {legend()}
-          </legend>
-        </Show>
+        render={(groupProps) => {
+          const groupRest = omit(
+            groupProps,
+            'children',
+            'class',
+            'style',
+            'ref',
+            'onKeyDown',
+            'onBlur',
+            'data-orientation',
+            'data-disabled',
+            'data-readonly',
+            'data-required',
+            'data-valid',
+            'data-invalid',
+            'data-touched',
+            'data-dirty',
+            'data-filled',
+            'data-focused',
+          )
+          return (
+            <fieldset
+              data-slot="radio-group-fieldset"
+              {...fieldsetSlot}
+              {...groupRest}
+              {...field.ariaAttrs()}
+              disabled={field.disabled()}
+              ref={[
+                groupProps.ref as Ref<HTMLFieldSetElement>,
+                (element) => {
+                  groupEl = element
+                },
+              ]}
+              onFocusIn={onGroupFocusIn}
+              onFocusOut={onGroupFocusOut}
+            >
+              <Show when={legend()}>
+                <legend id={legendId()} data-slot="radio-group-legend" {...legendSlot}>
+                  {legend()}
+                </legend>
+              </Show>
 
-        <For each={normalizedItems()} keyed={(item) => item.id}>
-          {(item) => {
-            // The row is keyed by `id`, so it is fixed for this row's lifetime.
-            const itemId = untrack(() => item().id)
-            const disabled = createMemo(() => item().disabled || field.disabled())
-            const selected = createMemo(() => isSelected(item()))
-            const itemSlot = slotWith('item', {
-              data: {
-                checked: selected,
-                disabled,
-              },
-            })
-            const controlSlot = slotWith('control', {
-              data: {
-                checked: selected,
-                invalid: field.invalid,
-                disabled,
-                readonly: field.readOnly,
-                required: field.required,
-              },
-            })
-            const indicatorSlot = slotWith('indicator', {
-              data: { checked: selected },
-            })
+              <For each={normalizedItems()} keyed={(item) => item.id}>
+                {(item) => {
+                  // The row is keyed by `id`, so it is fixed for this row's lifetime.
+                  const itemId = untrack(() => item().id)
+                  const disabled = createMemo(() => item().disabled || field.disabled())
+                  const selected = createMemo(() => isSelected(item()))
+                  const itemSlot = slotWith('item', {
+                    data: {
+                      checked: selected,
+                      disabled,
+                    },
+                  })
+                  const controlSlot = slotWith('control', {
+                    data: {
+                      checked: selected,
+                      invalid: field.invalid,
+                      disabled,
+                      readonly: field.readOnly,
+                      required: field.required,
+                    },
+                  })
+                  const indicatorSlot = slotWith('indicator', {
+                    data: { checked: selected },
+                  })
 
-            let input: HTMLInputElement | undefined
-            onCleanup(() => {
-              // Owners dispose asynchronously — a recreated item may already
-              // have registered its new input, so only delete this item's own.
-              const shouldRestoreFocus =
-                input !== undefined && getActiveElement(input.ownerDocument) === input
-              if (inputRefs.get(itemId) === input) {
-                inputRefs.delete(itemId)
-              }
-
-              if (shouldRestoreFocus) {
-                queueMicrotask(() => {
-                  if (!disposed) {
-                    inputRefs.get(tabbableItemId() ?? '')?.focus()
-                  }
-                })
-              }
-            })
-
-            return (
-              <ItemTag id={item().id} data-slot="radio-group-item" {...itemSlot}>
-                <div data-slot="radio-group-container" {...containerSlot}>
-                  <HiddenInput
-                    ref={[
-                      (element) => {
-                        input = element
-                      },
-                      (element) => inputRefs.set(itemId, element),
-                    ]}
-                    id={item().inputId}
-                    type="radio"
-                    name={field.name()}
-                    form={merged.form}
-                    value={item().value}
-                    checked={selected()}
-                    required={field.required()}
-                    disabled={disabled()}
-                    readonly={field.readOnly()}
-                    aria-required={field.required() ? 'true' : undefined}
-                    aria-disabled={disabled() ? 'true' : undefined}
-                    aria-readonly={field.readOnly() ? 'true' : undefined}
-                    aria-labelledby={item().label ? item().labelId : undefined}
-                    aria-describedby={
-                      [item().descriptionId, field.ariaAttrs()['aria-describedby']]
-                        .filter(Boolean)
-                        .join(' ') || undefined
+                  let input: HTMLInputElement | undefined
+                  onCleanup(() => {
+                    // Owners dispose asynchronously — a recreated item may already
+                    // have registered its new input, so only delete this item's own.
+                    const shouldRestoreFocus =
+                      input !== undefined && getActiveElement(input.ownerDocument) === input
+                    if (inputRefs.get(itemId) === input) {
+                      inputRefs.delete(itemId)
                     }
-                    tabindex={isTabbable(item()) ? 0 : -1}
-                    class={PEER_CLASS}
-                    data-slot="radio-group-input"
-                    onChange={(event) => {
-                      event.stopPropagation()
-                      onChange(item().value)
-                    }}
-                    onKeyDown={(event) => {
-                      onItemKeyDown(event, item())
-                    }}
-                    onKeyUp={(event) => onItemKeyUp(event, item())}
-                    onBlur={() => {
-                      if (pressedSpaceItemId === itemId) {
-                        pressedSpaceItemId = undefined
-                      }
-                    }}
-                  />
 
-                  <div data-slot="radio-group-control" {...controlSlot}>
-                    <Show when={selected()}>
-                      <div data-slot="radio-group-indicator" {...indicatorSlot} />
-                    </Show>
-                  </div>
-                </div>
-
-                <Show when={item().label || item().description}>
-                  <div data-slot="radio-group-wrapper" {...wrapperSlot}>
-                    <Show when={item().label}>
-                      <Show
-                        when={variants.variant === 'list'}
-                        fallback={
-                          <p id={item().labelId} data-slot="radio-group-label" {...labelSlot}>
-                            {item().label}
-                          </p>
+                    if (shouldRestoreFocus) {
+                      queueMicrotask(() => {
+                        if (!disposed) {
+                          inputRefs.get(tabbableItemId() ?? '')?.focus()
                         }
-                      >
-                        <label
-                          id={item().labelId}
-                          for={item().inputId}
-                          data-slot="radio-group-label"
-                          {...labelSlot}
-                        >
-                          {item().label}
-                        </label>
-                      </Show>
-                    </Show>
+                      })
+                    }
+                  })
 
-                    <Show when={item().description}>
-                      <p
-                        id={item().descriptionId}
-                        data-slot="radio-group-description"
-                        {...descriptionSlot}
-                      >
-                        {item().description}
-                      </p>
-                    </Show>
-                  </div>
-                </Show>
-              </ItemTag>
-            )
-          }}
-        </For>
-      </fieldset>
+                  return (
+                    <ItemTag id={item().id} data-slot="radio-group-item" {...itemSlot}>
+                      <div data-slot="radio-group-container" {...containerSlot}>
+                        <HiddenInput
+                          ref={[
+                            (element) => {
+                              input = element
+                            },
+                            (element) => inputRefs.set(itemId, element),
+                          ]}
+                          id={item().inputId}
+                          type="radio"
+                          name={field.name()}
+                          form={merged.form}
+                          value={item().value}
+                          checked={selected()}
+                          required={field.required()}
+                          disabled={disabled()}
+                          readonly={field.readOnly()}
+                          aria-required={field.required() ? 'true' : undefined}
+                          aria-disabled={disabled() ? 'true' : undefined}
+                          aria-readonly={field.readOnly() ? 'true' : undefined}
+                          aria-labelledby={item().label ? item().labelId : undefined}
+                          aria-describedby={
+                            [item().descriptionId, field.ariaAttrs()['aria-describedby']]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          tabindex={isTabbable(item()) ? 0 : -1}
+                          class={PEER_CLASS}
+                          data-slot="radio-group-input"
+                          onChange={(event) => {
+                            event.stopPropagation()
+                            onChange(item().value)
+                          }}
+                          onKeyDown={(event) => {
+                            onItemKeyDown(event, item())
+                          }}
+                          onKeyUp={(event) => onItemKeyUp(event, item())}
+                          onBlur={() => {
+                            if (pressedSpaceItemId === itemId) {
+                              pressedSpaceItemId = undefined
+                            }
+                          }}
+                        />
+
+                        <div data-slot="radio-group-control" {...controlSlot}>
+                          <Show when={selected()}>
+                            <div data-slot="radio-group-indicator" {...indicatorSlot} />
+                          </Show>
+                        </div>
+                      </div>
+
+                      <Show when={item().label || item().description}>
+                        <div data-slot="radio-group-wrapper" {...wrapperSlot}>
+                          <Show when={item().label}>
+                            <Show
+                              when={variants.variant === 'list'}
+                              fallback={
+                                <p id={item().labelId} data-slot="radio-group-label" {...labelSlot}>
+                                  {item().label}
+                                </p>
+                              }
+                            >
+                              <label
+                                id={item().labelId}
+                                for={item().inputId}
+                                data-slot="radio-group-label"
+                                {...labelSlot}
+                              >
+                                {item().label}
+                              </label>
+                            </Show>
+                          </Show>
+
+                          <Show when={item().description}>
+                            <p
+                              id={item().descriptionId}
+                              data-slot="radio-group-description"
+                              {...descriptionSlot}
+                            >
+                              {item().description}
+                            </p>
+                          </Show>
+                        </div>
+                      </Show>
+                    </ItemTag>
+                  )
+                }}
+              </For>
+            </fieldset>
+          )
+        }}
+      />
     </div>
   )
 }
