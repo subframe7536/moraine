@@ -1,4 +1,6 @@
 import type { JSX } from '@solidjs/web'
+import { Slider as UiSlider } from '@subf/ui/slider'
+import type { Ref } from 'solid-js'
 import { createMemo, For, Repeat, merge, onSettled, Show, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -204,155 +206,258 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   })
 
   return (
-    <div
-      role="group"
-      data-slot="slider"
-      {...rootSlot}
-      {...rest}
-      ref={(element) => {
-        const ref = untrack(() => props.ref)
-        if (typeof ref === 'function') {
-          ref(element)
-        }
-      }}
+    <UiSlider.Root
       id={`${field.id()}-root`}
-      aria-label={props['aria-label']}
-      {...field.ariaAttrs()}
-    >
-      <div
-        ref={(element) => {
-          slider.setTrackRef(element)
-        }}
-        data-slot="slider-track"
-        {...trackSlot}
-        onPointerDown={slider.onTrackPointerDown}
-        onPointerMove={slider.onTrackPointerMove}
-        onPointerUp={slider.onTrackPointerUp}
-        onPointerCancel={slider.onPointerCancel}
-        onLostPointerCapture={slider.onPointerCancel}
-      >
-        <div data-slot="slider-range" {...rangeSlot} />
-
-        <Show when={merged.markers}>
-          <For each={slider.markerIndexes()}>
-            {(markerIndex) => {
-              const markerSlot = slotWith('marker', {
-                enforced: () => ({ style: slider.getMarkerStyle(markerIndex) }),
-                data: {
-                  active: () => slider.isMarkerInRange(markerIndex),
-                },
-              })
-
-              return <div data-slot="slider-marker" {...markerSlot} />
-            }}
-          </For>
-        </Show>
-      </div>
-
-      <Repeat count={thumbCount()}>
-        {(thumbIndex) => {
-          const thumbSlot = slotWith('thumb', {
-            enforced: () => ({
-              style: {
-                left: slider.thumbStyles()[thumbIndex]?.left,
-                right: slider.thumbStyles()[thumbIndex]?.right,
-                top: slider.thumbStyles()[thumbIndex]?.top,
-                bottom: slider.thumbStyles()[thumbIndex]?.bottom,
+      value={slider.currentValues()}
+      min={merged.min}
+      max={merged.max}
+      step={slider.definedStep() ?? 1}
+      orientation={merged.orientation}
+      disabled={field.disabled()}
+      readOnly={field.readOnly()}
+      render={(uiRootProps) => {
+        const uiRootRest = omit(
+          uiRootProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'id',
+          'role',
+          'aria-label',
+          'aria-labelledby',
+          'aria-describedby',
+          'aria-invalid',
+          'aria-required',
+          'aria-readonly',
+          'aria-disabled',
+          'data-dragging',
+          'data-disabled',
+          'data-readonly',
+          'data-required',
+          'data-valid',
+          'data-invalid',
+          'data-touched',
+          'data-dirty',
+          'data-filled',
+          'data-focused',
+          'data-orientation',
+        )
+        return (
+          <div
+            role="group"
+            data-slot="slider"
+            {...rootSlot}
+            {...uiRootRest}
+            {...rest}
+            ref={[
+              uiRootProps.ref as Ref<HTMLDivElement>,
+              (element) => {
+                const ref = untrack(() => props.ref)
+                if (typeof ref === 'function') {
+                  ref(element)
+                }
               },
-            }),
-            data: {
-              reversed: () => merged.reversed,
-              dragging: () => slider.dragging() && slider.activeThumbIndexState() === thumbIndex,
-              focusVisible: () => slider.focusVisibleThumbIndex() === thumbIndex,
-              disabled: field.disabled,
-              invalid: field.invalid,
-              readonly: field.readOnly,
-              required: field.required,
-            },
-          })
+            ]}
+            id={`${field.id()}-root`}
+            aria-label={props['aria-label']}
+            {...field.ariaAttrs()}
+          >
+            <UiSlider.Track
+              render={(uiTrackProps) => {
+                const uiTrackRest = omit(
+                  uiTrackProps,
+                  'children',
+                  'class',
+                  'style',
+                  'ref',
+                  'data-dragging',
+                  'data-disabled',
+                  'data-readonly',
+                  'data-required',
+                  'data-valid',
+                  'data-invalid',
+                  'data-touched',
+                  'data-dirty',
+                  'data-filled',
+                  'data-focused',
+                  'data-orientation',
+                )
+                return (
+                  <div
+                    ref={[
+                      uiTrackProps.ref as Ref<HTMLDivElement>,
+                      (element) => {
+                        slider.setTrackRef(element)
+                      },
+                    ]}
+                    data-slot="slider-track"
+                    {...trackSlot}
+                    {...uiTrackRest}
+                    onPointerDown={slider.onTrackPointerDown}
+                    onPointerMove={slider.onTrackPointerMove}
+                    onPointerUp={slider.onTrackPointerUp}
+                    onPointerCancel={slider.onPointerCancel}
+                    onLostPointerCapture={slider.onPointerCancel}
+                  >
+                    <UiSlider.Indicator
+                      render={(uiIndicatorProps) => {
+                        const uiIndicatorRest = omit(
+                          uiIndicatorProps,
+                          'children',
+                          'class',
+                          'style',
+                          'ref',
+                          'data-dragging',
+                          'data-disabled',
+                          'data-readonly',
+                          'data-required',
+                          'data-valid',
+                          'data-invalid',
+                          'data-touched',
+                          'data-dirty',
+                          'data-filled',
+                          'data-focused',
+                          'data-orientation',
+                        )
+                        return (
+                          <div
+                            data-slot="slider-range"
+                            {...rangeSlot}
+                            {...uiIndicatorRest}
+                            ref={uiIndicatorProps.ref as Ref<HTMLDivElement>}
+                          />
+                        )
+                      }}
+                    />
 
-          return (
-            <div
-              ref={[
-                (element) => {
-                  slider.setThumbRefs((previous) => {
-                    const next = [...previous]
-                    next[thumbIndex] = element
-                    return next
-                  })
-                },
-                thumbIndex === 0 ? field.setControlRef : undefined,
-              ]}
-              data-slot="slider-thumb"
-              {...thumbSlot}
-              role="slider"
-              tabindex={field.disabled() ? undefined : 0}
-              aria-valuemin={slider.getThumbMinValue(thumbIndex)}
-              aria-valuenow={slider.currentValues()[thumbIndex] ?? merged.min}
-              aria-valuemax={slider.getThumbMaxValue(thumbIndex)}
-              aria-valuetext={slider.getThumbValueText(thumbIndex)}
-              aria-orientation={merged.orientation ?? undefined}
-              aria-label={messages().thumb({
-                index: thumbIndex,
-                total: slider.currentValues().length,
-              })}
-              {...field.ariaAttrs()}
-              onPointerDown={(event) => {
-                slider.onThumbPointerDown(thumbIndex, event)
+                    <Show when={merged.markers}>
+                      <For each={slider.markerIndexes()}>
+                        {(markerIndex) => {
+                          const markerSlot = slotWith('marker', {
+                            enforced: () => ({ style: slider.getMarkerStyle(markerIndex) }),
+                            data: {
+                              active: () => slider.isMarkerInRange(markerIndex),
+                            },
+                          })
+
+                          return <div data-slot="slider-marker" {...markerSlot} />
+                        }}
+                      </For>
+                    </Show>
+                  </div>
+                )
               }}
-              onPointerMove={(event) => {
-                slider.onThumbPointerMove(event)
-              }}
-              onPointerUp={(event) => {
-                slider.onThumbPointerUp(event)
-              }}
-              onPointerCancel={slider.onPointerCancel}
-              onLostPointerCapture={slider.onPointerCancel}
-              onKeyDown={(event) => {
-                slider.onThumbKeyDown(thumbIndex, event)
-              }}
-              onKeyUp={slider.onThumbKeyUp}
-              onFocus={(event) => {
-                slider.onThumbFocus(thumbIndex, event)
-              }}
-              onBlur={slider.onThumbBlur}
-            >
-              <HiddenInput
-                ref={[
-                  (element) => {
-                    inputEls[thumbIndex] = element
+            />
+
+            <Repeat count={thumbCount()}>
+              {(thumbIndex) => {
+                const thumbSlot = slotWith('thumb', {
+                  enforced: () => ({
+                    style: {
+                      left: slider.thumbStyles()[thumbIndex]?.left,
+                      right: slider.thumbStyles()[thumbIndex]?.right,
+                      top: slider.thumbStyles()[thumbIndex]?.top,
+                      bottom: slider.thumbStyles()[thumbIndex]?.bottom,
+                    },
+                  }),
+                  data: {
+                    reversed: () => merged.reversed,
+                    dragging: () =>
+                      slider.dragging() && slider.activeThumbIndexState() === thumbIndex,
+                    focusVisible: () => slider.focusVisibleThumbIndex() === thumbIndex,
+                    disabled: field.disabled,
+                    invalid: field.invalid,
+                    readonly: field.readOnly,
+                    required: field.required,
                   },
-                  thumbIndex === 0
-                    ? (element) => {
-                        const ref = untrack(() => Reflect.get(props, 'inputRef'))
-                        if (typeof ref === 'function') {
-                          ref(element)
-                        }
-                      }
-                    : undefined,
-                ]}
-                type="range"
-                id={field.id() + (thumbIndex === 0 ? '' : `-${thumbIndex + 1}`)}
-                name={field.name()}
-                form={merged.form}
-                min={slider.getThumbMinValue(thumbIndex)}
-                max={slider.getThumbMaxValue(thumbIndex)}
-                step={slider.definedStep() ?? 'any'}
-                value={slider.currentValues()[thumbIndex] ?? merged.min}
-                required={field.required()}
-                disabled={field.disabled()}
-                readonly={field.readOnly()}
-                tabindex={field.disabled() ? undefined : -1}
-                aria-valuetext={slider.getThumbValueText(thumbIndex)}
-                aria-orientation={merged.orientation ?? undefined}
-                {...field.ariaAttrs()}
-              />
-            </div>
-          )
-        }}
-      </Repeat>
+                })
 
-      {resolvedChildren()}
-    </div>
+                return (
+                  <div
+                    ref={[
+                      (element) => {
+                        slider.setThumbRefs((previous) => {
+                          const next = [...previous]
+                          next[thumbIndex] = element
+                          return next
+                        })
+                      },
+                      thumbIndex === 0 ? field.setControlRef : undefined,
+                    ]}
+                    data-slot="slider-thumb"
+                    {...thumbSlot}
+                    role="slider"
+                    tabindex={field.disabled() ? undefined : 0}
+                    aria-valuemin={slider.getThumbMinValue(thumbIndex)}
+                    aria-valuenow={slider.currentValues()[thumbIndex] ?? merged.min}
+                    aria-valuemax={slider.getThumbMaxValue(thumbIndex)}
+                    aria-valuetext={slider.getThumbValueText(thumbIndex)}
+                    aria-orientation={merged.orientation ?? undefined}
+                    aria-label={messages().thumb({
+                      index: thumbIndex,
+                      total: slider.currentValues().length,
+                    })}
+                    {...field.ariaAttrs()}
+                    onPointerDown={(event) => {
+                      slider.onThumbPointerDown(thumbIndex, event)
+                    }}
+                    onPointerMove={(event) => {
+                      slider.onThumbPointerMove(event)
+                    }}
+                    onPointerUp={(event) => {
+                      slider.onThumbPointerUp(event)
+                    }}
+                    onPointerCancel={slider.onPointerCancel}
+                    onLostPointerCapture={slider.onPointerCancel}
+                    onKeyDown={(event) => {
+                      slider.onThumbKeyDown(thumbIndex, event)
+                    }}
+                    onKeyUp={slider.onThumbKeyUp}
+                    onFocus={(event) => {
+                      slider.onThumbFocus(thumbIndex, event)
+                    }}
+                    onBlur={slider.onThumbBlur}
+                  >
+                    <HiddenInput
+                      ref={[
+                        (element) => {
+                          inputEls[thumbIndex] = element
+                        },
+                        thumbIndex === 0
+                          ? (element) => {
+                              const ref = untrack(() => Reflect.get(props, 'inputRef'))
+                              if (typeof ref === 'function') {
+                                ref(element)
+                              }
+                            }
+                          : undefined,
+                      ]}
+                      type="range"
+                      id={field.id() + (thumbIndex === 0 ? '' : `-${thumbIndex + 1}`)}
+                      name={field.name()}
+                      form={merged.form}
+                      min={slider.getThumbMinValue(thumbIndex)}
+                      max={slider.getThumbMaxValue(thumbIndex)}
+                      step={slider.definedStep() ?? 'any'}
+                      value={slider.currentValues()[thumbIndex] ?? merged.min}
+                      required={field.required()}
+                      disabled={field.disabled()}
+                      readonly={field.readOnly()}
+                      tabindex={field.disabled() ? undefined : -1}
+                      aria-valuetext={slider.getThumbValueText(thumbIndex)}
+                      aria-orientation={merged.orientation ?? undefined}
+                      {...field.ariaAttrs()}
+                    />
+                  </div>
+                )
+              }}
+            </Repeat>
+
+            {resolvedChildren()}
+          </div>
+        )
+      }}
+    />
   )
 }
