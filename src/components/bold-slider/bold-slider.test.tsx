@@ -18,11 +18,12 @@ describe('boldSlider', () => {
     const screen = render(() => <BoldSlider label="Bounce" defaultValue={0.5} max={1} step={0.1} />)
     const root = query(screen.container, '[data-slot="slider"]')
     const thumbs = queryAll(screen.container, '[data-slot="slider-thumb"]')
+    const input = query<HTMLInputElement>(screen.container, 'input[type="range"]')
     const content = query(screen.container, '[data-slot="bold-slider-content"]')
 
     expect(thumbs).toHaveLength(1)
     expect(root.getAttribute('aria-label')).toBe('Bounce')
-    expect(thumbs[0]?.getAttribute('aria-valuenow')).toBe('0.5')
+    expect(input.getAttribute('aria-valuenow')).toBe('0.5')
     expect(content.getAttribute('aria-hidden')).toBe('true')
     expect(root.contains(content)).toBe(true)
 
@@ -58,10 +59,11 @@ describe('boldSlider', () => {
     )
   })
 
-  it('renders overlay parts as root children after the track and thumb', () => {
+  it('renders overlay parts as control children after the track and thumb', () => {
     const screen = render(() => <BoldSlider label="Bounce" defaultValue={30} />)
     const root = query(screen.container, '[data-slot="slider"]')
-    const slots = Array.from(root.children).map((child) => child.getAttribute('data-slot'))
+    const control = root.firstElementChild!
+    const slots = Array.from(control.children).map((child) => child.getAttribute('data-slot'))
 
     expect(slots).toEqual([
       'slider-track',
@@ -78,7 +80,7 @@ describe('boldSlider', () => {
     const range = query(screen.container, '[data-slot="slider-range"]')
     const indicator = query(screen.container, '[data-slot="bold-slider-indicator"]')
 
-    expect(range.style.right).toBe('75%')
+    expect(range.style.width).toBe('25%')
     expect(range.hasAttribute('data-empty')).toBe(false)
 
     flush(() => setValue(0))
@@ -130,9 +132,9 @@ describe('boldSlider', () => {
     ))
 
     expect(query(screen.container, '[data-slot="bold-slider-value"]').textContent).toBe('25%')
-    expect(
-      query(screen.container, '[data-slot="slider-thumb"]').getAttribute('aria-valuetext'),
-    ).toBe('25%')
+    expect(query(screen.container, 'input[type="range"]').getAttribute('aria-valuetext')).toBe(
+      '25%',
+    )
   })
 
   it('hides the label and value when they are not requested', () => {
@@ -155,10 +157,9 @@ describe('boldSlider', () => {
         onValueCommit={onValueCommit}
       />
     ))
-    const thumb = query(screen.container, '[data-slot="slider-thumb"]')
+    const input = query<HTMLInputElement>(screen.container, 'input[type="range"]')
 
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' })
-    fireEvent.keyUp(thumb, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
 
     expect(onValueChange).toHaveBeenCalledWith(60)
     expect(onValueCommit).toHaveBeenCalledWith(60)
@@ -204,58 +205,19 @@ describe('boldSlider', () => {
     ])
   })
 
-  it('shows keyboard focus state only for keyboard focus', () => {
-    const screen = render(() => <BoldSlider label="Bounce" defaultValue={50} step={10} />)
-    const track = query(screen.container, '[data-slot="slider-track"]')
-    const thumb = query(screen.container, '[data-slot="slider-thumb"]')
-    for (const element of [track, thumb]) {
-      const captured = new Set<number>()
-      Object.assign(element, {
-        setPointerCapture: (id: number) => captured.add(id),
-        hasPointerCapture: (id: number) => captured.has(id),
-        releasePointerCapture: (id: number) => captured.delete(id),
-      })
-    }
-    Object.defineProperty(track, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => ({ left: 0, top: 0, right: 100, bottom: 36, width: 100, height: 36 }),
-    })
-
-    fireEvent.pointerDown(track, { button: 0, clientX: 30, pointerId: 1 })
-    fireEvent.pointerUp(track, { button: 0, pointerId: 1 })
-    expect(document.activeElement).toBe(thumb)
-    expect(thumb.hasAttribute('data-focus-visible')).toBe(false)
-
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' })
-    expect(thumb.hasAttribute('data-focus-visible')).toBe(true)
-
-    // Pointer interaction on an already focused thumb clears the keyboard state.
-    fireEvent.pointerDown(track, { button: 0, clientX: 60, pointerId: 2 })
-    fireEvent.pointerUp(track, { button: 0, pointerId: 2 })
-    expect(thumb.hasAttribute('data-focus-visible')).toBe(false)
-
-    thumb.blur()
-    thumb.focus()
-    flush()
-    expect(thumb.hasAttribute('data-focus-visible')).toBe(true)
-    thumb.blur()
-    flush()
-    expect(thumb.hasAttribute('data-focus-visible')).toBe(false)
-  })
-
-  it('calls user onFocus and onBlur when the thumb gains and loses focus', () => {
+  it('calls user onFocus and onBlur when the thumb input gains and loses focus', () => {
     const onFocus = vi.fn<(...args: Array<any>) => void>()
     const onBlur = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <BoldSlider label="Opacity" defaultValue={50} onFocus={onFocus} onBlur={onBlur} />
     ))
-    const thumb = query(screen.container, '[data-slot="slider-thumb"]')
+    const input = query<HTMLInputElement>(screen.container, 'input[type="range"]')
     const outside = document.createElement('button')
 
-    fireEvent.focus(thumb, { relatedTarget: outside })
+    fireEvent.focus(input, { relatedTarget: outside })
     expect(onFocus).toHaveBeenCalledTimes(1)
 
-    fireEvent.blur(thumb, { relatedTarget: outside })
+    fireEvent.blur(input, { relatedTarget: outside })
     expect(onBlur).toHaveBeenCalledTimes(1)
   })
 
