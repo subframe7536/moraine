@@ -6,25 +6,10 @@ import type { SliderStyleSlot, SliderStyleVariants } from './slider.style-types'
 export type SliderDataAttributes = DefineDataAttributes<
   keyof SliderStyleSlot,
   {
-    root:
-      | 'disabled'
-      | 'dragging'
-      | 'invalid'
-      | 'reversed'
-      | 'multiple'
-      | 'readonly'
-      | 'required'
-      | 'swipe-ignore'
-    range: 'empty' | 'reversed' | 'multiple'
+    root: 'invalid' | 'multiple' | 'required' | 'swipe-ignore'
+    range: 'empty' | 'multiple'
     marker: 'active'
-    thumb:
-      | 'disabled'
-      | 'dragging'
-      | 'focus-visible'
-      | 'invalid'
-      | 'reversed'
-      | 'readonly'
-      | 'required'
+    thumb: 'invalid' | 'required'
   }
 >
 
@@ -56,14 +41,14 @@ export const sliderRecipe = /* @__PURE__ */ defineRecipe<
         track: 'h-(--s-size) w-full',
         range: 'h-full',
         marker: 'h-full w-px top-1/2 -translate-x-1/2 -translate-y-1/2',
-        thumb: '-translate-x-1/2 data-reversed:translate-x-1/2',
+        thumb: '',
       },
       vertical: {
         root: 'flex-col h-full',
         track: 'h-full w-(--s-size)',
         range: 'w-full',
         marker: 'h-px w-full left-1/2 -translate-x-1/2 -translate-y-1/2',
-        thumb: 'translate-y-1/2 data-reversed:-translate-y-1/2',
+        thumb: '',
       },
     },
   },
