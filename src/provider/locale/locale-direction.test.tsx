@@ -14,9 +14,9 @@ describe('moraine direction', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     try {
       const screen = render(() => <Slider defaultValue={45} onValueChange={onValueChange} />)
-      const thumb = screen.container.querySelector('[data-slot="slider-thumb"]') as HTMLElement
+      const sliderInput = screen.getByRole('slider')
 
-      fireEvent.keyDown(thumb, { key: 'ArrowRight' })
+      fireEvent.keyDown(sliderInput, { key: 'ArrowRight' })
 
       expect(onValueChange).toHaveBeenLastCalledWith(44)
     } finally {
@@ -38,11 +38,11 @@ describe('moraine direction', () => {
           <Slider defaultValue={45} onValueChange={onValueChange} />
         </MoraineProvider>
       ))
-      const thumb = screen.container.querySelector('[data-slot="slider-thumb"]') as HTMLElement
+      const sliderInput = screen.getByRole('slider')
 
-      fireEvent.keyDown(thumb, { key: 'ArrowRight' })
+      fireEvent.keyDown(sliderInput, { key: 'ArrowRight' })
 
-      expect(thumb.closest('[dir]')).toBeNull()
+      expect(sliderInput.closest('[dir]')).toBeNull()
       expect(onValueChange).toHaveBeenLastCalledWith(44)
     } finally {
       if (previousDirection === null) {
@@ -61,7 +61,7 @@ describe('moraine direction', () => {
       </MoraineProvider>
     ))
 
-    fireEvent.keyDown(screen.container.querySelector('[data-slot="slider-thumb"]') as HTMLElement, {
+    fireEvent.keyDown(screen.getByRole('slider'), {
       key: 'ArrowRight',
     })
 
@@ -93,6 +93,7 @@ describe('moraine direction', () => {
         return item as HTMLElement
       })
       submenuTrigger.focus()
+      fireEvent.pointerMove(submenuTrigger)
       fireEvent.keyDown(submenuTrigger, { key: 'ArrowLeft' })
 
       await waitFor(() => {

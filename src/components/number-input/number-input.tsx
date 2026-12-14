@@ -70,6 +70,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     'textAlign',
     'orientation',
     'ref',
+    'aria-label',
   )
 
   const themeField = useFieldContext()
@@ -197,6 +198,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       id={field.id()}
       form={merged.form}
       placeholder={merged.placeholder}
+      aria-label={props['aria-label']}
       aria-invalid={field.invalid() ? 'true' : undefined}
       {...field.ariaAttrs()}
       ref={(el: HTMLInputElement) => {

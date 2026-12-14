@@ -319,9 +319,9 @@ describe('localized component text', () => {
 
     expect(screen.getByRole('slider', { name: 'Curseur 1/2' })).toBeTruthy()
     expect(screen.getByRole('slider', { name: 'Curseur 2/2' })).toBeTruthy()
-    const thumbs = screen.container.querySelectorAll('[data-slot="slider-thumb"]')
-    expect(thumbs[0]?.getAttribute('aria-valuetext')).toBe('20 plage 1/2')
-    expect(thumbs[1]?.getAttribute('aria-valuetext')).toBe('80 plage 2/2')
+    const sliders = screen.getAllByRole('slider')
+    expect(sliders[0]?.getAttribute('aria-valuetext')).toBe('20 plage 1/2')
+    expect(sliders[1]?.getAttribute('aria-valuetext')).toBe('80 plage 2/2')
   })
 
   it('uses breadcrumb message and lets aria-label win', () => {
@@ -518,7 +518,7 @@ describe('component translations prop', () => {
     expect(
       document.body.querySelector('[data-slot="dialog-content-close"]')?.getAttribute('aria-label'),
     ).toBe('Component close')
-    expect(screen.getByRole('navigation', { name: 'Explicit pages' })).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Explicit pages', hidden: true })).toBeTruthy()
   })
 
   it('translations prop updates reactively without remounting', () => {

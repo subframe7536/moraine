@@ -442,8 +442,8 @@ describe('form', () => {
 
     fireEvent.submit(screen.container.querySelector('form')!)
 
-    const thumb = screen.container.querySelector<HTMLElement>('[data-slot="slider-thumb"]')!
-    await waitFor(() => expect(document.activeElement).toBe(thumb))
+    const sliderInput = screen.getByRole('slider')
+    await waitFor(() => expect(document.activeElement).toBe(sliderInput))
   })
 
   it('focuses the first enabled radio in an invalid group', async () => {

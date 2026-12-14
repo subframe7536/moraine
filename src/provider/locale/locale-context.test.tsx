@@ -94,7 +94,7 @@ describe('moraine locale', () => {
       expect(probe.dataset.dir).toBe('')
       expect(probe.dataset.close).toBe(DEFAULT_MESSAGES.dialog.close)
       expect(screen.getByRole('navigation', { name: 'Pagination' })).toBeTruthy()
-      expect(controlValue(screen.getByRole('spinbutton', { name: 'Quantity' }))).toBe('12.5')
+      expect(controlValue(screen.getByRole('textbox', { name: 'Quantity' }))).toBe('12.5')
     } finally {
       language.mockRestore()
     }
@@ -251,9 +251,9 @@ describe('moraine locale', () => {
       </MoraineProvider>
     ))
 
-    expect(controlValue(screen.getByRole('spinbutton', { name: 'Inherited' }))).toBe('12,5')
-    expect(controlValue(screen.getByRole('spinbutton', { name: 'Replaced' }))).toBe('12.5')
-    expect(controlValue(screen.getByRole('spinbutton', { name: 'Explicit' }))).toBe('12.5')
+    expect(controlValue(screen.getByRole('textbox', { name: 'Inherited' }))).toBe('12,5')
+    expect(controlValue(screen.getByRole('textbox', { name: 'Replaced' }))).toBe('12.5')
+    expect(controlValue(screen.getByRole('textbox', { name: 'Explicit' }))).toBe('12.5')
   })
 
   it('updates an already rendered label when messages change', () => {

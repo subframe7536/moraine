@@ -6,7 +6,7 @@ import type { SliderStyleSlot, SliderStyleVariants } from './slider.style-types'
 export type SliderDataAttributes = DefineDataAttributes<
   keyof SliderStyleSlot,
   {
-    root: 'invalid' | 'multiple' | 'required' | 'swipe-ignore'
+    root: 'invalid' | 'multiple' | 'readonly' | 'required' | 'swipe-ignore'
     range: 'empty' | 'multiple'
     marker: 'active'
     thumb: 'invalid' | 'required'
