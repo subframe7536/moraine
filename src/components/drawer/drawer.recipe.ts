@@ -1,7 +1,7 @@
 import { defineRecipe } from '../../theme/recipe'
 import { OVERLAY_CLOSE_BUTTON_CLASS } from '../../theme/recipe-common.recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import { BASE_DIALOG_OVERLAY_CLASS } from '../shared/overlay/dialog/base-dialog.recipe'
+import { DIALOG_OVERLAY_CLASS } from '../shared/overlay/dialog-shell.recipe'
 import { OVERLAY_TRIGGER_CLASS } from '../shared/overlay/trigger.recipe'
 import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 
@@ -48,8 +48,8 @@ export const drawerRecipe = /* @__PURE__ */ defineRecipe<
     '--drawer-nested-offset':
       'calc(max(0px, var(--drawer-nested-depth) * (1.5rem - 1px)) + (1 - var(--drawer-nested-scale)) * var(--drawer-frontmost-height, 0px))',
     ...DRAWER_MOTION,
-    content: `text-sm text-popover-foreground outline-none border-border bg-popover flex flex-col min-h-0 min-w-0 shadow-overlay transition-[transform,height,width] duration-(--mo-anim-duration) ease-(--mo-anim-ease) fixed z-floating bg-clip-padding data-closed:pointer-events-none data-[nested-drawer-swiping]:(select-none transition-none) data-swiping:(select-none transition-none) motion-reduce:(transition-none animate-none) data-transition:data-closed:animate-mo-exit data-transition:data-open:animate-mo-enter`,
-    overlay: `${BASE_DIALOG_OVERLAY_CLASS} data-transition:data-open:animate-mo-fade-in data-transition:data-closed:animate-mo-fade-out transition-opacity data-swiping:transition-none`,
+    content: `text-sm text-popover-foreground outline-none border-border bg-popover flex flex-col min-h-0 min-w-0 shadow-overlay transition-[transform,height,width] duration-(--mo-anim-duration) ease-(--mo-anim-ease) fixed z-floating bg-clip-padding data-closed:pointer-events-none data-[nested-drawer-swiping]:(select-none transition-none) data-swiping:(select-none transition-none) motion-reduce:(transition-none animate-none) data-transition:data-[open]:animate-mo-enter data-transition:data-closed:animate-mo-exit`,
+    overlay: `${DIALOG_OVERLAY_CLASS} transition-opacity data-swiping:transition-none data-transition:data-[open]:(animate-mo-enter enter-opacity-0) data-transition:data-closed:(animate-mo-exit exit-opacity-0)`,
     handle: 'mx-auto rounded-full bg-input shrink-0 h-1 w-12 inset-x-0 absolute',
     header: 'p-6 shrink-0 gap-2 grid auto-rows-min min-w-0 data-body:pb-3 max-sm:pb-4',
     title: 'text-foreground font-medium',
