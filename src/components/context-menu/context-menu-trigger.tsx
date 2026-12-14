@@ -6,10 +6,10 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useCn } from '../../provider/cn-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler } from '../../shared/utils'
-import { mergeUiSlotProps } from '../shared/overlay/menu'
 
 import { useContextMenuContext } from './context-menu-context'
 import { CONTEXT_MENU_TRIGGER_CLASS, contextMenuRecipe } from './context-menu.recipe'

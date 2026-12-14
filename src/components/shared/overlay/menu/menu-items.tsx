@@ -4,9 +4,8 @@ import type { Component } from 'solid-js'
 import { createMemo, createUniqueId, For, Match, Show, Switch } from 'solid-js'
 
 import { useCn } from '../../../../provider/cn-context'
-import type { Cn } from '../../../../theme/cn'
+import { mergeUiSlotProps } from '../../../../shared/merge-ui-slot-props'
 import { dataSlotName } from '../../../../theme/data-slot'
-import type { SlotBinding } from '../../../../theme/use-recipe'
 import { mergeSlotBindingData } from '../../../../theme/use-recipe'
 import { Icon } from '../../../icon'
 import type { IconT } from '../../../icon'
@@ -23,45 +22,6 @@ import type {
   OverlayMenuSeparatorItem,
   OverlayMenuSlotBinding,
 } from './types'
-
-function mergeStyle(
-  base: JSX.CSSProperties | string | undefined,
-  override: JSX.CSSProperties | string | undefined,
-): JSX.CSSProperties | string | undefined {
-  if (!base) {
-    return override
-  }
-  if (!override) {
-    return base
-  }
-  if (typeof base === 'string' && typeof override === 'string') {
-    return `${base};${override}`
-  }
-  if (typeof base === 'object' && typeof override === 'object') {
-    return { ...base, ...override }
-  }
-  return override
-}
-
-export function mergeUiSlotProps(
-  uiProps: { class?: unknown; style?: unknown },
-  slot: SlotBinding,
-  cn: Cn,
-): Record<string, unknown> {
-  return {
-    get class() {
-      return cn(uiProps.class as string | undefined, slot.class)
-    },
-    get style() {
-      return mergeStyle(
-        typeof uiProps.style === 'boolean' || uiProps.style === null || uiProps.style === undefined
-          ? undefined
-          : (uiProps.style as JSX.CSSProperties | string),
-        slot.style,
-      )
-    },
-  }
-}
 
 type OverlayMenuEntry = Exclude<OverlayMenuItem, OverlayMenuSeparatorItem>
 

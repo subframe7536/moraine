@@ -1,4 +1,4 @@
-export { mergeUiSlotProps, OverlayMenuItems, resolveMenuGroups } from './menu-items'
+export { OverlayMenuItems, resolveMenuGroups } from './menu-items'
 export type { OverlayMenuItemsProps } from './menu-items'
 export type {
   OverlayMenuActionItem,

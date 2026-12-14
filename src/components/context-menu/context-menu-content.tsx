@@ -4,9 +4,10 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useCn } from '../../provider/cn-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergeDefinedProps } from '../../shared/utils'
-import { mergeUiSlotProps, OverlayMenuItems } from '../shared/overlay/menu'
+import { OverlayMenuItems } from '../shared/overlay/menu'
 
 import { useContextMenuContext } from './context-menu-context'
 import { contextMenuRecipe } from './context-menu.recipe'
