@@ -95,7 +95,7 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
             aria-labelledby={item.triggerId() || undefined}
             aria-hidden={!state.open ? 'true' : undefined}
             tabindex={-1}
-            ref={[uiProps.ref as Ref<HTMLDivElement>, props.ref as Ref<HTMLDivElement>]}
+            ref={[uiProps.ref as Ref<HTMLDivElement>, props.ref]}
             onKeyDown={(event) => {
               callHandler(event, rest.onKeyDown)
               if (!event.defaultPrevented) {

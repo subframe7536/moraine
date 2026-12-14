@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { isServer } from '@solidjs/web'
 import { Toast as UiToast } from '@subf/ui/toast'
 import type { Component } from 'solid-js'
-import { createEffect, createMemo, createSignal, For, omit, createStore } from 'solid-js'
+import { createEffect, createMemo, createSignal, createStore, For, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -17,6 +17,7 @@ import { defaultToastMessages } from './toast.messages'
 import { toastRecipe } from './toast.recipe'
 import { DEFAULT_TOAST_GAP } from './toast.types'
 import type { ToastProps, ToastT } from './toast.types'
+
 function showToast(
   options: ToastT.Options,
   render?: JSX.Element | Component<ToastT.ItemRenderProps>,
@@ -29,6 +30,10 @@ function showToast(
 
 function withType(type: ToastT.Variants['type'], options: ToastT.Options): ToastT.Options {
   return { ...options, type }
+}
+
+function RenderViewport(vpProps: JSX.HTMLAttributes<HTMLElement>): JSX.Element {
+  return <section {...vpProps} />
 }
 
 /**
@@ -54,9 +59,11 @@ function ToastRoot(props: ToastProps): JSX.Element {
     'gap',
     'aria-label',
     'translations',
+    'ref',
   )
   const messages = useMessages('toast', defaultToastMessages, () => props.translations)
   const store = getDefaultToastStore()
+  const toastManager = UiToast.createToastManager()
   const [isWindowFocused, setIsWindowFocused] = createSignal(true)
   const [isDocumentHidden, setIsDocumentHidden] = createSignal(false)
   const [heights, setHeights] = createStore<Record<string | number, number>>({})
@@ -153,17 +160,14 @@ function ToastRoot(props: ToastProps): JSX.Element {
   }
 
   return (
-    <UiToast.Provider timeout={props.duration} limit={props.maxVisible ?? 3}>
+    <UiToast.Provider timeout={0} limit={props.maxVisible ?? 3} toastManager={toastManager}>
       <UiToast.Portal>
-        <section
+        <UiToast.Viewport
+          render={RenderViewport}
+          ref={props.ref as JSX.Ref<HTMLDivElement>}
           data-slot="toast"
-          role="region"
-          tabindex={-1}
           {...rootSlot}
           {...rest}
-          aria-live="polite"
-          aria-relevant="additions text"
-          aria-atomic="false"
           aria-label={props['aria-label'] ?? messages().label}
         >
           <For each={possiblePositions()}>
@@ -173,6 +177,7 @@ function ToastRoot(props: ToastProps): JSX.Element {
                 filteredToasts={filteredToasts()}
                 host={hostDefaults()}
                 store={store}
+                toastManager={toastManager}
                 expanded={props.expanded}
                 hostPaused={isDocumentHidden() || !isWindowFocused()}
                 heights={heights}
@@ -183,7 +188,7 @@ function ToastRoot(props: ToastProps): JSX.Element {
               />
             )}
           </For>
-        </section>
+        </UiToast.Viewport>
       </UiToast.Portal>
     </UiToast.Provider>
   )

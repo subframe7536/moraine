@@ -125,7 +125,7 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
           value={isControlled() ? (disabled() ? null : props.value) : undefined}
           defaultValue={disabled() ? null : (props.defaultValue ?? null)}
           onValueChange={(nextValue, eventDetails) => {
-            const normalized = (nextValue ?? null) as string | null
+            const normalized = nextValue ?? null
             if (disabled() && normalized !== null) {
               eventDetails.cancel()
               return
@@ -159,7 +159,7 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
                 {...rootSlot}
                 {...uiRootRest}
                 {...rest}
-                ref={[uiRootProps.ref as Ref<HTMLElement>, props.ref as Ref<HTMLElement>]}
+                ref={[uiRootProps.ref as Ref<HTMLElement>, props.ref]}
                 id={id()}
               >
                 {props.children}

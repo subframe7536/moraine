@@ -103,7 +103,7 @@ export function NavigationMenuTrigger<T extends ValidComponent = 'button'>(
         )
         return (
           <Dynamic
-            component={(local.as ?? 'button') as ValidComponent}
+            component={local.as ?? 'button'}
             data-slot="navigation-menu-trigger"
             {...uiRest}
             {...triggerSlot}

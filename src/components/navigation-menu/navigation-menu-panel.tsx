@@ -59,7 +59,7 @@ export function NavigationMenuPanel(): JSX.Element {
                 {...popupRest}
                 class={NAVIGATION_MENU_PANEL_CLASS}
               >
-                <UiNavigationMenu.Viewport class="relative size-full overflow-hidden" />
+                <UiNavigationMenu.Viewport class="size-full relative overflow-hidden" />
               </div>
             )
           }}

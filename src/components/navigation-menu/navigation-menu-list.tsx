@@ -51,7 +51,7 @@ export function NavigationMenuList(props: NavigationMenuT.ListProps): JSX.Elemen
             {...listSlot}
             {...uiRest}
             {...rest}
-            ref={[uiProps.ref as Ref<HTMLUListElement>, props.ref as Ref<HTMLUListElement>]}
+            ref={[uiProps.ref as Ref<HTMLUListElement>, props.ref]}
           >
             {props.children}
           </ul>

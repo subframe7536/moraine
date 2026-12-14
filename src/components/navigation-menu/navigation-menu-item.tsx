@@ -77,7 +77,7 @@ export function NavigationMenuItem(props: NavigationMenuT.ItemProps): JSX.Elemen
               {...itemSlot}
               {...uiRest}
               {...rest}
-              ref={[uiProps.ref as Ref<HTMLLIElement>, props.ref as Ref<HTMLLIElement>]}
+              ref={[uiProps.ref as Ref<HTMLLIElement>, props.ref]}
             >
               {props.children}
             </li>
