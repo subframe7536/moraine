@@ -9,8 +9,8 @@ import type {
 } from './navigation-menu.style-types'
 
 export const NAVIGATION_MENU_POSITIONER_CLASS =
-  'transition-transform z-floating data-instant:transition-none'
-export const NAVIGATION_MENU_PANEL_CLASS = `text-popover-foreground border border-border rounded-md bg-popover h-(--popup-height,auto) w-(--popup-width,auto) shadow-overlay origin-(--transform-origin) transition-[width,height] relative overflow-hidden motion-reduce:transition-none data-closed:(animate-mo-exit exit-opacity-0 exit-scale-90) data-expanded:(animate-mo-enter enter-opacity-0 enter-scale-90)`
+  'transition-transform z-floating data-[instant]:transition-none'
+export const NAVIGATION_MENU_PANEL_CLASS = `text-popover-foreground border border-border rounded-md bg-popover h-[var(--popup-height,auto)] w-[var(--popup-width,auto)] shadow-overlay origin-(--transform-origin) transition-[width,height] relative overflow-hidden motion-reduce:transition-none data-closed:(animate-mo-exit exit-opacity-0 exit-scale-90) data-expanded:(animate-mo-enter enter-opacity-0 enter-scale-90)`
 
 export type NavigationMenuDataAttributes = DefineDataAttributes<
   keyof NavigationMenuStyleSlot,

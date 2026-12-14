@@ -4,6 +4,7 @@ import { Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
+import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
 import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
@@ -52,7 +53,7 @@ export function TreeItemTrigger<T extends ValidComponent = 'span'>(
   return (
     <Root
       data-slot="tree-trigger"
-      data-tree-trigger=""
+      {...uiDataAttrs({ 'tree-trigger': () => '' })}
       aria-hidden={'true'}
       {...triggerSlot}
       {...rest}

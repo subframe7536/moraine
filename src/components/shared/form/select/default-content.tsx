@@ -5,7 +5,7 @@ import type { Component } from 'solid-js'
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untrack } from 'solid-js'
 
 import { useCn } from '../../../../provider/cn-context'
-import { mergeUiSlotProps } from '../../../../shared/merge-ui-slot-props'
+import { mergeUiSlotProps, uiDataAttrs } from '../../../../shared/merge-ui-slot-props'
 import { renderWithProps } from '../../../../shared/render-with-props'
 import { callHandler } from '../../../../shared/utils'
 import type { DataAttributeState } from '../../../../theme/style-contract'
@@ -240,9 +240,11 @@ export function DefaultSelectContent<T extends SelectItem>(
           {...rowRest()}
           {...slotProps()}
           data-slot={props.state.slotName('item')}
-          data-highlighted={rowElProps.uiState.highlighted ? '' : undefined}
-          data-selected={rowElProps.uiState.selected ? '' : undefined}
-          data-disabled={rowElProps.uiState.disabled ? '' : undefined}
+          {...uiDataAttrs({
+            highlighted: () => rowElProps.uiState.highlighted,
+            selected: () => rowElProps.uiState.selected,
+            disabled: () => rowElProps.uiState.disabled,
+          })}
           aria-posinset={props.virtualizer ? positions().get(item().value) : undefined}
           aria-setsize={props.virtualizer ? props.view.items.length : undefined}
           class={cn(
@@ -481,11 +483,12 @@ export function DefaultSelectContent<T extends SelectItem>(
               render={(popupProps, popupState) => (
                 <div
                   {...popupProps}
-                  {...mergeUiSlotProps(popupProps, props.slot('content'), cn)}
+                  {...mergeUiSlotProps(popupProps, props.slot('content'), cn, {
+                    expanded: () => popupState.open,
+                    closed: () => !popupState.open,
+                    side: () => popupState.side,
+                  })}
                   data-slot={props.state.slotName('content')}
-                  data-expanded={popupState.open ? '' : undefined}
-                  data-closed={!popupState.open ? '' : undefined}
-                  data-side={popupState.side}
                 >
                   <UiSelect.List
                     id={props.state.listboxId()}
@@ -540,11 +543,12 @@ export function DefaultSelectContent<T extends SelectItem>(
             render={(popupProps, popupState) => (
               <div
                 {...popupProps}
-                {...mergeUiSlotProps(popupProps, props.slot('content'), cn)}
+                {...mergeUiSlotProps(popupProps, props.slot('content'), cn, {
+                  expanded: () => popupState.open,
+                  closed: () => !popupState.open,
+                  side: () => popupState.side,
+                })}
                 data-slot={props.state.slotName('content')}
-                data-expanded={popupState.open ? '' : undefined}
-                data-closed={!popupState.open ? '' : undefined}
-                data-side={popupState.side}
               >
                 <UiCombobox.List
                   id={props.state.listboxId()}

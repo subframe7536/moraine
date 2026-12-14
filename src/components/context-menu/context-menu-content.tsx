@@ -64,8 +64,7 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
             <div
               {...popupProps}
               {...rest}
-              {...mergeUiSlotProps(popupProps, slots.content, cn)}
-              data-expanded={state.open ? '' : undefined}
+              {...mergeUiSlotProps(popupProps, slots.content, cn, { expanded: () => state.open })}
             >
               <OverlayMenuItems
                 owner="context-menu"

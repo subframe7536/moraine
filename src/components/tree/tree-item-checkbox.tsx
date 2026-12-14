@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { CheckControl } from '../shared/check-control/check-control'
 
@@ -24,7 +25,7 @@ export function TreeItemCheckbox(props: TreeT.ItemCheckboxProps = {}): JSX.Eleme
     <Show when={context.options.checkable}>
       <CheckControl
         slotName="tree-checkbox"
-        data-tree-checkbox=""
+        {...uiDataAttrs({ 'tree-checkbox': () => '' })}
         aria-hidden={'true'}
         tabindex={-1}
         {...checkboxSlot}

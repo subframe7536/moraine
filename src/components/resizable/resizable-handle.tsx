@@ -2,6 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { Resizable as UiResizable } from '@subf/ui/resizable'
 import { Show, createMemo, omit } from 'solid-js'
 
+import { useCn } from '../../provider/cn-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { renderWithProps } from '../../shared/render-with-props'
 
 import { useResizableStyleContext } from './resizable-context'
@@ -9,6 +11,7 @@ import type { ResizableT } from './resizable.types'
 
 export function ResizableHandle(props: ResizableT.HandleProps): JSX.Element {
   const rest = omit(props, 'children', 'class', 'style', 'intersection')
+  const cn = useCn()
   const { slotWith } = useResizableStyleContext()
   const handleSlot = slotWith('handle', {
     own: () => ({ class: props.class, style: props.style }),
@@ -18,9 +21,6 @@ export function ResizableHandle(props: ResizableT.HandleProps): JSX.Element {
   return (
     <UiResizable.Handle
       intersection={props.intersection}
-      data-slot="resizable-handle"
-      {...handleSlot}
-      {...rest}
       render={(handleProps, uiState) => {
         const resolvedChildren = createMemo(() => {
           const children = props.children
@@ -61,7 +61,13 @@ export function ResizableHandle(props: ResizableT.HandleProps): JSX.Element {
         })
 
         return (
-          <div {...handleProps}>
+          <div
+            {...handleProps}
+            data-slot="resizable-handle"
+            {...handleSlot}
+            {...rest}
+            {...mergeUiSlotProps(handleProps, handleSlot, cn)}
+          >
             {handleProps.children}
             {resolvedChildren()}
           </div>

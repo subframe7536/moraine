@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { NavigationMenu as UiNavigationMenu } from '@subf/ui/navigation-menu'
 import { omit } from 'solid-js'
 
+import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
 import { callHandler } from '../../shared/utils'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
@@ -30,8 +31,7 @@ export function NavigationMenuPanel(): JSX.Element {
           return (
             <div
               data-slot="navigation-menu-positioner"
-              data-expanded={state.open ? '' : undefined}
-              data-closed={!state.open ? '' : undefined}
+              {...uiDataAttrs({ expanded: () => state.open, closed: () => !state.open })}
               {...posRest}
               class={NAVIGATION_MENU_POSITIONER_CLASS}
               onPointerEnter={(event: PointerEvent) => {
@@ -54,8 +54,7 @@ export function NavigationMenuPanel(): JSX.Element {
             return (
               <div
                 data-slot="navigation-menu-panel"
-                data-expanded={state.open ? '' : undefined}
-                data-closed={!state.open ? '' : undefined}
+                {...uiDataAttrs({ expanded: () => state.open, closed: () => !state.open })}
                 {...popupRest}
                 class={NAVIGATION_MENU_PANEL_CLASS}
               >

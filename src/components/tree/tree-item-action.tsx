@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { useTreeContext } from './tree-context'
@@ -19,7 +20,12 @@ export function TreeItemAction(props: TreeT.ItemActionProps): JSX.Element {
   })
 
   return (
-    <div data-slot="tree-action" data-tree-action="" {...actionSlot} {...rest}>
+    <div
+      data-slot="tree-action"
+      {...uiDataAttrs({ 'tree-action': () => '' })}
+      {...actionSlot}
+      {...rest}
+    >
       {props.children}
     </div>
   )

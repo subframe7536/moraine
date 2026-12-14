@@ -2,6 +2,9 @@ import type { JSX } from '@solidjs/web'
 import { Resizable as UiResizable } from '@subf/ui/resizable'
 import { omit } from 'solid-js'
 
+import { useCn } from '../../provider/cn-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
+
 import { useResizableStyleContext } from './resizable-context'
 import type { ResizableT } from './resizable.types'
 
@@ -20,6 +23,7 @@ export function ResizablePanel(props: ResizableT.PanelProps): JSX.Element {
     'onCollapse',
     'onExpand',
   )
+  const cn = useCn()
   const { slotWith } = useResizableStyleContext()
   const panelSlot = slotWith('panel', {
     own: () => ({ class: props.class, style: props.style }),
@@ -35,9 +39,17 @@ export function ResizablePanel(props: ResizableT.PanelProps): JSX.Element {
       collapsedSize={props.collapsedSize}
       onCollapse={props.onCollapse}
       onExpand={props.onExpand}
-      data-slot="resizable-panel"
-      {...panelSlot}
-      {...rest}
+      render={(panelProps) => (
+        <div
+          {...panelProps}
+          data-slot="resizable-panel"
+          {...panelSlot}
+          {...rest}
+          {...mergeUiSlotProps(panelProps, panelSlot, cn)}
+        >
+          {panelProps.children}
+        </div>
+      )}
     >
       {props.children}
     </UiResizable.Panel>

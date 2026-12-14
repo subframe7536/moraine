@@ -79,11 +79,12 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
             aria-controls={state.open ? context.contentId() : undefined}
             aria-disabled={!isNativeButton() && disabled() ? 'true' : undefined}
             tabindex={!isNativeButton() ? (disabled() ? -1 : 0) : undefined}
-            data-expanded={state.open ? '' : undefined}
-            data-closed={!state.open ? '' : undefined}
-            data-disabled={disabled() ? '' : undefined}
             {...rest}
-            {...mergeUiSlotProps(uiProps, triggerSlot, cn)}
+            {...mergeUiSlotProps(uiProps, triggerSlot, cn, {
+              expanded: () => state.open,
+              closed: () => !state.open,
+              disabled,
+            })}
             disabled={isNativeButton() ? disabled() : undefined}
             onContextMenu={(event: MouseEvent & { currentTarget: HTMLElement }) => {
               callHandler(event, local.onContextMenu)

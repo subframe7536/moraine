@@ -68,12 +68,13 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
             {...uiRest}
             id={context.id()}
             aria-controls={state.open ? context.contentId() : undefined}
-            data-expanded={state.open ? '' : undefined}
-            data-closed={!state.open ? '' : undefined}
             tabindex={!isNativeButton() ? (disabled() ? -1 : 0) : undefined}
-            data-disabled={state.disabled ? '' : undefined}
             {...rest}
-            {...mergeUiSlotProps(uiProps, triggerSlot, cn)}
+            {...mergeUiSlotProps(uiProps, triggerSlot, cn, {
+              expanded: () => state.open,
+              closed: () => !state.open,
+              disabled: () => state.disabled,
+            })}
             disabled={isNativeButton() ? disabled() : undefined}
             ref={[uiProps.ref as Ref<HTMLButtonElement>, local.ref]}
             onKeyDown={(event: KeyboardEvent) => {

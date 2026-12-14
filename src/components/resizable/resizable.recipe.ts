@@ -6,7 +6,10 @@ import type { ResizableStyleSlot, ResizableStyleVariants } from './resizable.sty
 
 export type ResizableDataAttributes = DefineDataAttributes<
   keyof ResizableStyleSlot,
-  Record<never, never>
+  {
+    panel: 'collapsed' | 'expanded' | 'resizing' | 'transitioning'
+    handle: 'active' | 'cross' | 'dragging'
+  }
 >
 
 export const resizableRecipe = /* @__PURE__ */ defineRecipe<

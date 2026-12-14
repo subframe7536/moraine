@@ -164,14 +164,15 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
             <button
               {...uiProps}
               {...state.ariaAttrs()}
-              {...mergeUiSlotProps(uiProps, triggerSlot, cn)}
+              {...mergeUiSlotProps(uiProps, triggerSlot, cn, {
+                expanded: state.open,
+                closed: () => !state.open(),
+                disabled: state.disabled,
+                invalid: state.invalid,
+              })}
               type="button"
               id={state.id()}
               data-slot="select-trigger"
-              data-expanded={state.open() ? '' : undefined}
-              data-closed={!state.open() ? '' : undefined}
-              data-disabled={state.disabled() ? '' : undefined}
-              data-invalid={state.invalid() ? '' : undefined}
               aria-busy={props.loading ? 'true' : undefined}
               aria-readonly={state.readOnly() ? 'true' : undefined}
               aria-required={state.required() ? 'true' : undefined}

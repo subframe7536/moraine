@@ -547,15 +547,16 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                 <button
                   {...uiProps}
                   {...state.ariaAttrs()}
-                  {...mergeUiSlotProps(uiProps, triggerSlot, cn)}
+                  {...mergeUiSlotProps(uiProps, triggerSlot, cn, {
+                    loading: () => Boolean(props.loading),
+                    expanded: state.open,
+                    closed: () => !state.open(),
+                    disabled: state.disabled,
+                    invalid: state.invalid,
+                  })}
                   type="button"
                   id={state.id()}
                   data-slot="multi-select-trigger"
-                  data-loading={props.loading ? '' : undefined}
-                  data-expanded={state.open() ? '' : undefined}
-                  data-closed={!state.open() ? '' : undefined}
-                  data-disabled={state.disabled() ? '' : undefined}
-                  data-invalid={state.invalid() ? '' : undefined}
                   aria-busy={props.loading ? 'true' : undefined}
                   aria-readonly={state.readOnly() ? 'true' : undefined}
                   aria-required={state.required() ? 'true' : undefined}
@@ -694,10 +695,9 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                 <input
                   {...uiProps}
                   {...state.ariaAttrs()}
-                  {...mergeUiSlotProps(uiProps, inputSlot, cn)}
+                  {...mergeUiSlotProps(uiProps, inputSlot, cn, { duplicate: isDuplicate })}
                   id={state.id()}
                   data-slot="multi-select-input"
-                  data-duplicate={isDuplicate() ? '' : undefined}
                   aria-autocomplete={state.readOnly() ? 'none' : 'list'}
                   maxlength={props.searchMaxLength}
                   autocomplete={props.autoComplete ?? 'off'}

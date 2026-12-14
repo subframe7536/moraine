@@ -64,8 +64,7 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
             <div
               {...popupProps}
               {...rest}
-              {...mergeUiSlotProps(popupProps, slots.content, cn)}
-              data-expanded={state.open ? '' : undefined}
+              {...mergeUiSlotProps(popupProps, slots.content, cn, { expanded: () => state.open })}
             >
               <OverlayMenuItems
                 owner="dropdown-menu"

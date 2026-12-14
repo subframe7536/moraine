@@ -267,8 +267,7 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
           <div
             {...uiProps}
             {...baseItemSlot}
-            {...mergeUiSlotProps(uiProps, baseItemSlot, cn)}
-            data-selected={state.checked ? '' : undefined}
+            {...mergeUiSlotProps(uiProps, baseItemSlot, cn, { selected: () => state.checked })}
           >
             <ItemContent item={entryProps.item} hasChildren={false} checked={state.checked} />
           </div>
@@ -310,8 +309,7 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
           <div
             {...uiProps}
             {...baseItemSlot}
-            {...mergeUiSlotProps(uiProps, baseItemSlot, cn)}
-            data-selected={state.checked ? '' : undefined}
+            {...mergeUiSlotProps(uiProps, baseItemSlot, cn, { selected: () => state.checked })}
           >
             <ItemContent item={entryProps.item} hasChildren={false} checked={state.checked} />
           </div>
@@ -388,8 +386,7 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
             <div
               {...uiProps}
               {...baseItemSlot}
-              {...mergeUiSlotProps(uiProps, baseItemSlot, cn)}
-              data-expanded={state.open ? '' : undefined}
+              {...mergeUiSlotProps(uiProps, baseItemSlot, cn, { expanded: () => state.open })}
             >
               <ItemContent item={entryProps.item} hasChildren />
             </div>
@@ -409,8 +406,9 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
                 return (
                   <div
                     {...popupProps}
-                    {...mergeUiSlotProps(popupProps, contentSlot, cn)}
-                    data-expanded={state.open ? '' : undefined}
+                    {...mergeUiSlotProps(popupProps, contentSlot, cn, {
+                      expanded: () => state.open,
+                    })}
                   >
                     <OverlayMenuItems
                       owner={props.owner}
