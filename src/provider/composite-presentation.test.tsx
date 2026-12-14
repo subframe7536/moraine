@@ -7,7 +7,6 @@ import { ContextMenu } from '../components/context-menu'
 import { Dialog } from '../components/dialog'
 import { DropdownMenu } from '../components/dropdown-menu'
 import { Popover } from '../components/popover'
-import { BaseSelect } from '../components/shared/form/select/base/base-select'
 import { BaseDialog } from '../components/shared/overlay/dialog/base-dialog'
 import { Sheet } from '../components/sheet'
 import { Sidebar } from '../components/sidebar'
@@ -194,24 +193,10 @@ describe('composite family presentation', () => {
             </Sidebar>
           </Sidebar.Inset>
         </Sidebar>
-        <BaseSelect classes={{ trigger: 'select-outer' }}>
-          <BaseSelect.Trigger data-testid="select-outer">Outer</BaseSelect.Trigger>
-          <BaseSelect classes={{ trigger: 'select-inner' }}>
-            <BaseSelect.Trigger data-testid="select-inner">Inner</BaseSelect.Trigger>
-          </BaseSelect>
-        </BaseSelect>
       </>
     ))
 
-    for (const family of [
-      'popover',
-      'tooltip',
-      'menu',
-      'context',
-      'collapsible',
-      'sidebar',
-      'select',
-    ]) {
+    for (const family of ['popover', 'tooltip', 'menu', 'context', 'collapsible', 'sidebar']) {
       expect(within(document.body).getByTestId(`${family}-outer`).className).toContain(
         `${family}-outer`,
       )

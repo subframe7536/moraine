@@ -12,7 +12,6 @@ import { iconRecipe } from '../components/icon/icon.recipe'
 import { inputGroupRecipe } from '../components/input-group/input-group.recipe'
 import { inputRecipe } from '../components/input/input.recipe'
 import { numberInputRecipe } from '../components/number-input/number-input.recipe'
-import { baseSelectRecipe } from '../components/shared/form/select/base/base-select.recipe'
 import { SELECT_FAMILY_SLOTS } from '../components/shared/form/select/select-field.recipe'
 import { overlayMenuRecipeOptions } from '../components/shared/overlay/menu/menu.recipe'
 
@@ -139,7 +138,7 @@ describe('presetMoraine', () => {
         commandPaletteRecipe.config.base.itemLeading,
         commandPaletteRecipe.config.base.itemDescription,
         commandPaletteRecipe.config.base.itemTrailing,
-        baseSelectRecipe.config.base.item,
+        SELECT_FAMILY_SLOTS.item,
         SELECT_FAMILY_SLOTS.itemDescription,
         overlayMenuRecipeOptions.base.item,
       ]

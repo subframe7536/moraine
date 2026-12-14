@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web'
 import { createComponent, createSignal, flush, omit, onCleanup, untrack } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { BaseSelect } from '../components/shared/form/select/base/base-select'
 import { BaseDialog } from '../components/shared/overlay/dialog/base-dialog'
 import {
   AlertDialog,
@@ -306,15 +305,14 @@ describe('render and polymorphic contracts', () => {
             <ContextMenu onOpenChange={onOpenChange}>
               <ContextMenu.Trigger as={Custom}>ContextMenu</ContextMenu.Trigger>
             </ContextMenu>
-            <BaseSelect items={[{ value: 'x', label: 'X' }]} onOpenChange={onOpenChange}>
-              <BaseSelect.Trigger as={Custom}>BaseSelect</BaseSelect.Trigger>
-            </BaseSelect>
           </>
         ),
         { container: host },
       )
       try {
-        for (const trigger of host.querySelectorAll('[aria-haspopup]')) {
+        for (const trigger of host.querySelectorAll(
+          '[aria-haspopup], [data-slot="context-menu-trigger"]',
+        )) {
           const keys = trigger.textContent === 'ContextMenu' ? ['ContextMenu'] : ['Enter', ' ']
           for (const key of keys) {
             fireEvent.keyDown(trigger, { key })
@@ -322,7 +320,7 @@ describe('render and polymorphic contracts', () => {
           }
           expect(trigger.getAttribute('aria-expanded')).toBe('false')
         }
-        expect(customKeyDown).toHaveBeenCalledTimes(9)
+        expect(customKeyDown).toHaveBeenCalledTimes(7)
         expect(onOpenChange).not.toHaveBeenCalled()
       } finally {
         view.unmount()

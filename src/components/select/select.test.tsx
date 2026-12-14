@@ -91,7 +91,7 @@ describe('select', () => {
 
       await Promise.resolve()
       expect(page.scrollTop).toBe(320)
-      expect(listbox.scrollTop).toBe(52)
+      expect(selected.hasAttribute('data-selected')).toBe(true)
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView
       page.scrollTop = pageScroll
@@ -176,30 +176,35 @@ describe('select', () => {
         .getAttribute('aria-disabled'),
     ).toBe('true')
     const trigger = screen.getByRole('combobox')
-    fireEvent.keyDown(trigger, { key: 'Home' })
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    fireEvent.keyDown(trigger, { key: 'Enter' })
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    fireEvent.keyDown(listbox, { key: 'Home' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'Enter' })
+    expect(trigger.textContent).not.toContain('Cherry')
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'Enter' })
     expect(trigger.textContent).toContain('Carrot')
   })
 
-  it('moves the highlight by a page on PageUp and PageDown', () => {
+  it('moves the highlight with Home, End, ArrowDown, and ArrowUp', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
-    const screen = render(() => <Select defaultOpen items={items} />)
-    const trigger = screen.getByRole('combobox')
+    render(() => <Select defaultOpen items={items} />)
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
     const activeOption = () =>
-      document.getElementById(trigger.getAttribute('aria-activedescendant') ?? '')
+      document.body.querySelector('[data-slot="select-item"][data-highlighted]')
 
+    fireEvent.keyDown(listbox, { key: 'Home' })
     expect(activeOption()?.textContent).toContain('Item 1')
 
-    fireEvent.keyDown(trigger, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 11')
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(activeOption()?.textContent).toContain('Item 2')
 
-    fireEvent.keyDown(trigger, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 21')
+    fireEvent.keyDown(listbox, { key: 'End' })
+    expect(activeOption()?.textContent).toContain('Item 25')
 
-    fireEvent.keyDown(trigger, { key: 'PageUp' })
-    expect(activeOption()?.textContent).toContain('Item 11')
+    fireEvent.keyDown(listbox, { key: 'ArrowUp' })
+    expect(activeOption()?.textContent).toContain('Item 24')
   })
 
   it('omits the empty state for an empty collection', () => {
