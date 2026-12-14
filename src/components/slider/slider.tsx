@@ -1,9 +1,11 @@
 import type { JSX } from '@solidjs/web'
+import { DirectionProvider } from '@subf/ui/direction-provider'
 import { Slider as UiSlider } from '@subf/ui/slider'
 import { createMemo, createSignal, For, onSettled, Repeat, Show, omit, untrack } from 'solid-js'
 
-import { useRecipe } from '../../provider'
+import { useCn, useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -65,6 +67,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     'translations',
     'formatOptions',
   )
+  const cn = useCn()
   const themeField = useFieldContext()
   const { locale, dir } = useLocale()
   const messages = useMessages('slider', defaultSliderMessages, () => props.translations)
@@ -78,6 +81,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
       root: {
         invalid: () => field.invalid(),
         required: () => field.required(),
+        readonly: () => field.readOnly(),
         multiple: () => isMultiple(),
         // The slider owns drags on its own axis, so a swipe-to-dismiss drawer
         // arbitrates touches that start on it like a native scroller.
@@ -183,8 +187,24 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   const getValuePercent = (value: number): number =>
     clamp((value - merged.min) / (merged.max - merged.min), 0, 1)
 
+  const effectiveDir = createMemo<'ltr' | 'rtl'>(() => {
+    const explicit = (props as { dir?: string }).dir
+    if (explicit === 'rtl' || explicit === 'ltr') {
+      return explicit
+    }
+    const providerDir = dir()
+    if (providerDir === 'rtl' || providerDir === 'ltr') {
+      return providerDir
+    }
+    if (typeof document !== 'undefined' && document.documentElement.getAttribute('dir') === 'rtl') {
+      return 'rtl'
+    }
+    return 'ltr'
+  })
+
   const startEdge = createMemo(
-    () => resolveSliderEdges(merged.orientation, merged.reversed, dir() === 'rtl').startEdge,
+    () =>
+      resolveSliderEdges(merged.orientation, merged.reversed, effectiveDir() === 'rtl').startEdge,
   )
 
   const markerStep = createMemo(() => {
@@ -269,158 +289,171 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   }
 
   return (
-    <UiSlider.Root
-      id={`${field.id()}-root`}
-      value={controlledPublicValue()}
-      defaultValue={initialDefaultValue}
-      min={merged.min}
-      max={merged.max}
-      step={definedStep() ?? 'any'}
-      largeStep={largeStep()}
-      minStepsBetweenValues={merged.minStepsBetweenThumbs}
-      orientation={merged.orientation}
-      disabled={field.disabled()}
-      readOnly={field.readOnly()}
-      reversed={merged.reversed}
-      name={field.name()}
-      form={merged.form}
-      format={merged.formatOptions}
-      locale={locale()}
-      thumbAlignment={merged.thumbAlignment === 'contain' ? 'edge' : 'center'}
-      thumbCollisionBehavior={thumbCollisionBehavior()}
-      onValueChange={(nextValue) => {
-        const nextArray = toArrayValue(nextValue)
-        if (merged.value === undefined) {
-          setUncontrolledValues(nextArray)
-        }
-        const pub = toPublicValue(nextArray)
-        field.setFormValue(pub)
-        merged.onValueChange?.(pub)
-        field.emit('input')
-      }}
-      onValueCommitted={(nextValue) => {
-        const nextArray = toArrayValue(nextValue)
-        const pub = toPublicValue(nextArray)
-        field.setFormValue(pub)
-        merged.onValueCommit?.(pub)
-        field.emit('change')
-      }}
-      data-slot="slider"
-      {...rootSlot}
-      {...rest}
-      ref={(element: HTMLDivElement) => {
-        rootEl = element
-        const ref = untrack(() => props.ref)
-        if (typeof ref === 'function') {
-          ref(element)
-        }
-      }}
-      aria-label={props['aria-label']}
-      {...field.ariaAttrs()}
-    >
-      <UiSlider.Control
-        class={
-          merged.orientation === 'vertical'
-            ? 'flex flex-col items-center relative h-full w-full rounded-[inherit]'
-            : 'flex items-center relative w-full h-full rounded-[inherit]'
-        }
-        render={(controlProps, uiState) => {
-          const resolvedChildren = createMemo(() => {
-            const value = child() as SliderT.Base<TValue>['children']
-            if (typeof value !== 'function') {
-              return value
-            }
-            return renderWithProps<SliderT.ChildrenRenderProps<TValue>>(value, {
-              get value() {
-                return toPublicValue(uiState.values)
-              },
-              get values() {
-                return [...uiState.values]
-              },
-              get percentages() {
-                return uiState.values.map(getValuePercent)
-              },
-              get dragging() {
-                return uiState.dragging
-              },
-              get startEdge() {
-                return startEdge()
-              },
-            })
-          })
-
-          return (
-            <div {...controlProps}>
-              <UiSlider.Track data-slot="slider-track" {...trackSlot}>
-                <UiSlider.Indicator data-slot="slider-range" {...rangeSlot} />
-
-                <Show when={merged.markers}>
-                  <For each={markerValues()}>
-                    {(markerValue) => {
-                      const markerSlot = slotWith('marker', {
-                        enforced: () => ({ style: getMarkerStyle(markerValue) }),
-                        data: {
-                          active: () => isMarkerInRange(markerValue),
-                        },
-                      })
-
-                      return <div data-slot="slider-marker" {...markerSlot} />
-                    }}
-                  </For>
-                </Show>
-              </UiSlider.Track>
-
-              <Repeat count={thumbCount()}>
-                {(thumbIndex) => {
-                  const thumbSlot = slotWith('thumb', {
-                    data: {
-                      invalid: field.invalid,
-                      required: field.required,
-                    },
-                  })
-
-                  return (
-                    <UiSlider.Thumb
-                      index={thumbIndex}
-                      data-slot="slider-thumb"
-                      {...thumbSlot}
-                      ref={thumbIndex === 0 ? field.setControlRef : undefined}
-                      inputRef={
-                        thumbIndex === 0
-                          ? (element) => {
-                              const ref = untrack(() => Reflect.get(props, 'inputRef'))
-                              if (typeof ref === 'function') {
-                                ref(element)
-                              }
-                            }
-                          : undefined
-                      }
-                      getAriaLabel={(index) =>
-                        messages().thumb({
-                          index,
-                          total: uiState.values.length,
-                        })
-                      }
-                      getAriaValueText={(formattedValue, value, index) =>
-                        messages().valueText({
-                          value,
-                          text: formattedValue,
-                          index,
-                          total: uiState.values.length,
-                        })
-                      }
-                      onFocus={handleThumbFocus}
-                      onBlur={handleThumbBlur}
-                    />
-                  )
-                }}
-              </Repeat>
-
-              {resolvedChildren()}
-            </div>
-          )
+    <DirectionProvider direction={effectiveDir()}>
+      <UiSlider.Root
+        id={`${field.id()}-root`}
+        value={controlledPublicValue()}
+        defaultValue={initialDefaultValue}
+        min={merged.min}
+        max={merged.max}
+        step={definedStep() ?? 'any'}
+        largeStep={largeStep()}
+        minStepsBetweenValues={merged.minStepsBetweenThumbs}
+        orientation={merged.orientation}
+        disabled={field.disabled()}
+        readOnly={field.readOnly()}
+        reversed={merged.reversed}
+        name={field.name()}
+        form={merged.form}
+        format={merged.formatOptions}
+        locale={locale()}
+        thumbAlignment={merged.thumbAlignment === 'contain' ? 'edge' : 'center'}
+        thumbCollisionBehavior={thumbCollisionBehavior()}
+        onValueChange={(nextValue) => {
+          const nextArray = toArrayValue(nextValue)
+          if (merged.value === undefined) {
+            setUncontrolledValues(nextArray)
+          }
+          const pub = toPublicValue(nextArray)
+          field.setFormValue(pub)
+          merged.onValueChange?.(pub)
+          field.emit('input')
         }}
-      />
-    </UiSlider.Root>
+        onValueCommitted={(nextValue) => {
+          const nextArray = toArrayValue(nextValue)
+          const pub = toPublicValue(nextArray)
+          field.setFormValue(pub)
+          merged.onValueCommit?.(pub)
+          field.emit('change')
+        }}
+        render={(uiRootProps) => (
+          <div
+            {...uiRootProps}
+            data-slot="slider"
+            {...rootSlot}
+            {...rest}
+            {...mergeUiSlotProps(uiRootProps, rootSlot, cn)}
+            aria-label={props['aria-label']}
+            {...field.ariaAttrs()}
+            ref={(element: HTMLDivElement) => {
+              if (typeof uiRootProps.ref === 'function') {
+                uiRootProps.ref(element)
+              }
+              rootEl = element
+              const ref = untrack(() => props.ref)
+              if (typeof ref === 'function') {
+                ref(element)
+              }
+            }}
+          >
+            {uiRootProps.children}
+          </div>
+        )}
+      >
+        <UiSlider.Control
+          class={
+            merged.orientation === 'vertical'
+              ? 'flex flex-col items-center relative h-full w-full rounded-[inherit]'
+              : 'flex items-center relative w-full h-full rounded-[inherit]'
+          }
+          render={(controlProps, uiState) => {
+            const resolvedChildren = createMemo(() => {
+              const value = child() as SliderT.Base<TValue>['children']
+              if (typeof value !== 'function') {
+                return value
+              }
+              return renderWithProps<SliderT.ChildrenRenderProps<TValue>>(value, {
+                get value() {
+                  return toPublicValue(uiState.values)
+                },
+                get values() {
+                  return [...uiState.values]
+                },
+                get percentages() {
+                  return uiState.values.map(getValuePercent)
+                },
+                get dragging() {
+                  return uiState.dragging
+                },
+                get startEdge() {
+                  return startEdge()
+                },
+              })
+            })
+
+            return (
+              <div {...controlProps}>
+                <UiSlider.Track data-slot="slider-track" {...trackSlot}>
+                  <UiSlider.Indicator data-slot="slider-range" {...rangeSlot} />
+
+                  <Show when={merged.markers}>
+                    <For each={markerValues()}>
+                      {(markerValue) => {
+                        const markerSlot = slotWith('marker', {
+                          enforced: () => ({ style: getMarkerStyle(markerValue) }),
+                          data: {
+                            active: () => isMarkerInRange(markerValue),
+                          },
+                        })
+
+                        return <div data-slot="slider-marker" {...markerSlot} />
+                      }}
+                    </For>
+                  </Show>
+                </UiSlider.Track>
+
+                <Repeat count={thumbCount()}>
+                  {(thumbIndex) => {
+                    const thumbSlot = slotWith('thumb', {
+                      data: {
+                        invalid: field.invalid,
+                        required: field.required,
+                      },
+                    })
+
+                    return (
+                      <UiSlider.Thumb
+                        index={thumbIndex}
+                        data-slot="slider-thumb"
+                        {...thumbSlot}
+                        inputRef={
+                          thumbIndex === 0
+                            ? (element) => {
+                                field.setControlRef(element)
+                                const ref = untrack(() => Reflect.get(props, 'inputRef'))
+                                if (typeof ref === 'function') {
+                                  ref(element)
+                                }
+                              }
+                            : undefined
+                        }
+                        getAriaLabel={(index) =>
+                          messages().thumb({
+                            index,
+                            total: uiState.values.length,
+                          })
+                        }
+                        getAriaValueText={(formattedValue, value, index) =>
+                          messages().valueText({
+                            value,
+                            text: formattedValue,
+                            index,
+                            total: uiState.values.length,
+                          })
+                        }
+                        onFocus={handleThumbFocus}
+                        onBlur={handleThumbBlur}
+                      />
+                    )
+                  }}
+                </Repeat>
+
+                {resolvedChildren()}
+              </div>
+            )
+          }}
+        />
+      </UiSlider.Root>
+    </DirectionProvider>
   )
 }
