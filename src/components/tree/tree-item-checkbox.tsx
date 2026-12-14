@@ -8,32 +8,7 @@ import { CheckControl } from '../shared/check-control/check-control'
 import { requireTreeItemContext, useTreeContext } from './tree-context'
 import { treeRecipe } from './tree.recipe'
 import type { TreeT } from './tree.types'
-/**
- * Checkbox bound to the check state of the surrounding `tree.Item`. It renders nothing unless
- * `createTree` has `checkable: true`. The `treeitem` announces the state through `aria-checked`
- * and toggles it with Space, so the control is hidden and out of the tab order.
- *
- * @example
- * ```tsx
- * import { createTree } from 'moraine'
- *
- * const tree = createTree<string>({
- *   items: () => ['Read', 'Write'],
- *   getKey: (name) => name,
- *   checkable: true,
- * })
- *
- * <tree.Tree
- *   aria-label="Permissions"
- *   itemRender={(item) => (
- *     <tree.Item item={item}>
- *       <tree.ItemCheckbox />
- *       <tree.ItemLabel />
- *     </tree.Item>
- *   )}
- * />
- * ```
- */
+
 export function TreeItemCheckbox(props: TreeT.ItemCheckboxProps = {}): JSX.Element {
   const rest = omit(props, ...STYLE_OMIT_KEYS, 'checkedIcon', 'indeterminateIcon')
   const context = useTreeContext()
@@ -49,6 +24,7 @@ export function TreeItemCheckbox(props: TreeT.ItemCheckboxProps = {}): JSX.Eleme
     <Show when={context.options.checkable}>
       <CheckControl
         slotName="tree-checkbox"
+        data-tree-checkbox=""
         aria-hidden={'true'}
         tabindex={-1}
         {...checkboxSlot}
@@ -61,7 +37,13 @@ export function TreeItemCheckbox(props: TreeT.ItemCheckboxProps = {}): JSX.Eleme
         disabled={itemContext.item.disabled}
         checkedIcon={props.checkedIcon}
         indeterminateIcon={props.indeterminateIcon}
-        onCheckedChange={(checked) => context.state.setChecked(itemContext.item.key, checked)}
+        onCheckedChange={(checked) => {
+          if (checked) {
+            context.actions()?.check(itemContext.item.key)
+          } else {
+            context.actions()?.uncheck(itemContext.item.key)
+          }
+        }}
       />
     </Show>
   )
