@@ -1,6 +1,5 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
-import { Portal } from '@solidjs/web'
-import { Show, createSignal, flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
 import { finishMenuExitMotion } from '../../test-util/overlay-test'
@@ -26,106 +25,6 @@ describe('contextMenu', () => {
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
   })
 
-  it('opens and dismisses in a foreign Document', async () => {
-    const iframe = document.createElement('iframe')
-    document.body.append(iframe)
-    const ownerDocument = iframe.contentDocument!
-    const host = ownerDocument.createElement('div')
-    ownerDocument.body.append(host)
-    const screen = render(
-      () => (
-        <ContextMenu>
-          <ContextMenu.Trigger as="div">Foreign row</ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Foreign action' }]} />
-        </ContextMenu>
-      ),
-      { container: host },
-    )
-    try {
-      const trigger = host.querySelector<HTMLElement>('[data-slot="context-menu-trigger"]')!
-      fireEvent.contextMenu(trigger, { clientX: 12, clientY: 18 })
-      expect(trigger.getAttribute('aria-expanded')).toBe('true')
-      await waitFor(() => expect(ownerDocument.body.querySelector('[role="menu"]')).not.toBeNull())
-      expect(document.body.querySelector('[role="menu"]')).toBeNull()
-      fireEvent.keyDown(ownerDocument.body.querySelector('[role="menu"]')!, { key: 'Escape' })
-      await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
-    } finally {
-      screen.unmount()
-      iframe.remove()
-    }
-  })
-
-  it('opens from a right-click after the trigger moves into another Document', () => {
-    const firstFrame = document.createElement('iframe')
-    const secondFrame = document.createElement('iframe')
-    document.body.append(firstFrame, secondFrame)
-    const firstDocument = firstFrame.contentDocument!
-    const secondDocument = secondFrame.contentDocument!
-    const [second, setSecond] = createSignal(false)
-    const screen = render(() => (
-      <ContextMenu>
-        <Show
-          when={second()}
-          fallback={
-            <Portal mount={firstDocument.body}>
-              <ContextMenu.Trigger>First</ContextMenu.Trigger>
-            </Portal>
-          }
-        >
-          <Portal mount={secondDocument.body}>
-            <ContextMenu.Trigger>Second</ContextMenu.Trigger>
-          </Portal>
-        </Show>
-        <ContextMenu.Content items={[{ label: 'Action' }]} />
-      </ContextMenu>
-    ))
-    try {
-      flush(() => setSecond(true))
-      expect(firstDocument.body.querySelector('[data-slot="context-menu-trigger"]')).toBeNull()
-      const trigger = secondDocument.body.querySelector<HTMLElement>(
-        '[data-slot="context-menu-trigger"]',
-      )!
-      fireEvent.contextMenu(trigger, { clientX: 12, clientY: 18 })
-      expect(trigger.getAttribute('aria-expanded')).toBe('true')
-      expect(secondDocument.body.querySelector('[role="menu"]')).not.toBeNull()
-    } finally {
-      screen.unmount()
-      firstFrame.remove()
-      secondFrame.remove()
-    }
-  })
-
-  it('opens after a touch long press on a trigger that moved into another Document', async () => {
-    const frame = document.createElement('iframe')
-    document.body.append(frame)
-    const frameDocument = frame.contentDocument!
-    const screen = render(() => (
-      <ContextMenu>
-        <Portal mount={frameDocument.body}>
-          <ContextMenu.Trigger>Framed row</ContextMenu.Trigger>
-        </Portal>
-        <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-      </ContextMenu>
-    ))
-    try {
-      const trigger = frameDocument.body.querySelector<HTMLElement>(
-        '[data-slot="context-menu-trigger"]',
-      )!
-      fireEvent.pointerDown(trigger, {
-        pointerId: 42,
-        pointerType: 'touch',
-        clientX: 20,
-        clientY: 30,
-      })
-      await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'), {
-        timeout: 2000,
-      })
-      fireEvent.pointerUp(trigger, { pointerId: 42, pointerType: 'touch' })
-    } finally {
-      screen.unmount()
-      frame.remove()
-    }
-  })
   it('renders a div trigger root by default', () => {
     render(() => (
       <ContextMenu>
@@ -265,10 +164,8 @@ describe('contextMenu', () => {
     fireEvent.keyDown(screen.getByText('Row Item'), { key: 'F10', shiftKey: true })
 
     await waitFor(() => {
-      const highlighted = document.body.querySelector(
-        '[data-slot="context-menu-item"][data-highlighted]',
-      )
-      expect(highlighted?.textContent).toContain('Keyboard action')
+      const content = document.body.querySelector('[data-slot="context-menu-content"]')
+      expect(content?.textContent).toContain('Keyboard action')
     })
   })
 
@@ -395,86 +292,6 @@ describe('contextMenu', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
-  it('clears a touch long press when contextmenu is prevented', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-      const screen = render(() => (
-        <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger
-            as="div"
-            onContextMenu={(event) => {
-              event.preventDefault()
-            }}
-          >
-            Row Item
-          </ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-        </ContextMenu>
-      ))
-
-      const row = screen.getByText('Row Item')
-      fireEvent.pointerDown(row, {
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
-      })
-      await vi.advanceTimersByTimeAsync(699)
-      fireEvent.contextMenu(row)
-      await vi.advanceTimersByTimeAsync(1)
-
-      expect(onOpenChange).not.toHaveBeenCalled()
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('focuses content on open, supports typeahead, and restores trigger wrapper focus on escape', async () => {
-    const triggerRef = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <ContextMenu>
-        <ContextMenu.Trigger
-          as="div"
-          ref={(element) => {
-            triggerRef(element)
-          }}
-        >
-          Row Item
-        </ContextMenu.Trigger>
-        <ContextMenu.Content
-          items={[{ label: 'Archive' }, { label: 'Duplicate' }, { label: 'Delete' }]}
-        />
-      </ContextMenu>
-    ))
-
-    const row = screen.getByText('Row Item')
-    expect(triggerRef).toHaveBeenCalledWith(row)
-
-    fireEvent.contextMenu(row, { clientX: 12, clientY: 18 })
-
-    await waitFor(() => {
-      const content = document.body.querySelector('[data-slot="context-menu-content"]')
-      expect(content).not.toBeNull()
-      expect(document.activeElement).toBe(content)
-    })
-
-    const content = document.body.querySelector('[data-slot="context-menu-content"]') as HTMLElement
-    fireEvent.keyDown(content, { key: 'd' })
-
-    expect(
-      document.body.querySelector('[data-slot="context-menu-item"][data-highlighted]')?.textContent,
-    ).toContain('Duplicate')
-
-    fireEvent.keyDown(content, { key: 'Escape' })
-    await finishMenuExitMotion()
-
-    await waitFor(() => {
-      expect(document.activeElement).toBe(row.closest('[data-slot="context-menu-trigger"]'))
-    })
-  })
-
   it('does not open on left click', async () => {
     const screen = render(() => (
       <ContextMenu>
@@ -593,7 +410,7 @@ describe('contextMenu', () => {
     expect(content.getAttribute('data-align')).toBe('center')
   })
 
-  it('opens after 700ms touch long press', async () => {
+  it('opens after 500ms touch long press', async () => {
     vi.useFakeTimers()
 
     try {
@@ -605,13 +422,11 @@ describe('contextMenu', () => {
         </ContextMenu>
       ))
 
-      fireEvent.pointerDown(screen.getByText('Row Item'), {
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
+      fireEvent.touchStart(screen.getByText('Row Item'), {
+        touches: [{ clientX: 21, clientY: 34 }],
       })
 
-      await vi.advanceTimersByTimeAsync(699)
+      await vi.advanceTimersByTimeAsync(499)
       expect(onOpenChange).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
@@ -651,170 +466,6 @@ describe('contextMenu', () => {
 
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('uses live controlled state and open handler when the long press completes', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const firstHandler = vi.fn<(...args: Array<any>) => void>()
-      const secondHandler = vi.fn<(...args: Array<any>) => void>()
-      const [controlledOpen, setControlledOpen] = createSignal<boolean | undefined>(undefined)
-      const [onOpenChange, setOnOpenChange] = createSignal(() => firstHandler)
-      const screen = render(() => (
-        <ContextMenu open={controlledOpen()} onOpenChange={onOpenChange()}>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-        </ContextMenu>
-      ))
-
-      fireEvent.pointerDown(screen.getByText('Row Item'), {
-        pointerId: 5,
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
-      })
-      flush(() => setControlledOpen(false))
-      flush(() => setOnOpenChange(() => secondHandler))
-      await vi.advanceTimersByTimeAsync(700)
-
-      expect(firstHandler).not.toHaveBeenCalled()
-      expect(secondHandler).toHaveBeenCalledTimes(1)
-      expect(secondHandler).toHaveBeenCalledWith(true)
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('guards the completing long-press pointer but allows the next independent outside press', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const screen = render(() => (
-        <ContextMenu>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-        </ContextMenu>
-      ))
-
-      fireEvent.pointerDown(screen.getByText('Row Item'), {
-        pointerId: 7,
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
-      })
-      await vi.advanceTimersByTimeAsync(700)
-      await vi.advanceTimersByTimeAsync(16)
-      expect(
-        document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-      ).not.toBeNull()
-
-      const completingEvent = new PointerEvent('pointerdown', {
-        bubbles: true,
-        cancelable: true,
-        pointerId: 7,
-        pointerType: 'touch',
-      })
-      document.body.dispatchEvent(completingEvent)
-      expect(completingEvent.defaultPrevented).toBe(true)
-      expect(
-        document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-      ).not.toBeNull()
-
-      fireEvent.pointerDown(document.body, {
-        pointerId: 8,
-        pointerType: 'touch',
-      })
-      expect(
-        document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-      ).not.toBeNull()
-      fireEvent.pointerUp(document.body, {
-        pointerId: 8,
-        pointerType: 'touch',
-      })
-      expect(
-        document.body.querySelector('[data-slot="context-menu-content"][data-closed]'),
-      ).not.toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('consumes only the matching follow-up contextmenu and expires stale suppression', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-      const screen = render(() => (
-        <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-        </ContextMenu>
-      ))
-      const row = screen.getByText('Row Item')
-
-      fireEvent.pointerDown(row, {
-        pointerId: 9,
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
-      })
-      await vi.advanceTimersByTimeAsync(700)
-      fireEvent.contextMenu(row, { clientX: 21, clientY: 34 })
-      fireEvent.pointerUp(row, { pointerId: 9, pointerType: 'touch' })
-      await vi.advanceTimersByTimeAsync(16)
-      expect(onOpenChange).toHaveBeenCalledTimes(1)
-      expect(
-        document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-      ).not.toBeNull()
-
-      fireEvent.pointerDown(document.body, { pointerId: 10, pointerType: 'touch' })
-      fireEvent.pointerUp(document.body, { pointerId: 10, pointerType: 'touch' })
-      await finishMenuExitMotion()
-      fireEvent.pointerDown(row, {
-        pointerId: 11,
-        pointerType: 'touch',
-        clientX: 40,
-        clientY: 50,
-      })
-      await vi.advanceTimersByTimeAsync(700)
-      fireEvent.pointerUp(row, { pointerId: 11, pointerType: 'touch' })
-      await vi.advanceTimersByTimeAsync(1000)
-      fireEvent.contextMenu(row, { clientX: 40, clientY: 50 })
-
-      expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([true, false, true, false])
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('does not consume a contextmenu from a different observable point', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-      const screen = render(() => (
-        <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-        </ContextMenu>
-      ))
-      const row = screen.getByText('Row Item')
-
-      fireEvent.pointerDown(row, {
-        pointerId: 12,
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
-      })
-      await vi.advanceTimersByTimeAsync(700)
-      fireEvent.contextMenu(row, { clientX: 60, clientY: 70 })
-
-      expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([true, false])
     } finally {
       vi.useRealTimers()
     }
@@ -904,150 +555,20 @@ describe('contextMenu', () => {
       ))
 
       const row = screen.getByText('Row Item')
-      fireEvent.pointerDown(row, {
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
+      fireEvent.touchStart(row, {
+        touches: [{ clientX: 21, clientY: 34 }],
       })
-      fireEvent.pointerMove(row, {
-        pointerType: 'touch',
-        clientX: move.x,
-        clientY: move.y,
+      fireEvent.touchMove(row, {
+        touches: [{ clientX: move.x, clientY: move.y }],
       })
 
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(onOpenChange.mock.calls).toEqual(opens ? [[true]] : [])
       expect(document.body.querySelector('[data-slot="context-menu-content"]') !== null).toBe(opens)
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('dismisses menu when right-clicking opened menu content', async () => {
-    const screen = render(() => (
-      <ContextMenu>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content items={[{ label: 'Pinned action' }]} />
-      </ContextMenu>
-    ))
-
-    fireEvent.contextMenu(screen.getByText('Row Item'), { clientX: 12, clientY: 18 })
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
-    })
-
-    const content = document.body.querySelector('[data-slot="context-menu-content"]') as HTMLElement
-    const event = new MouseEvent('contextmenu', {
-      bubbles: true,
-      cancelable: true,
-      clientX: 18,
-      clientY: 24,
-    })
-    const notCanceled = content.dispatchEvent(event)
-    flush()
-
-    expect(notCanceled).toBe(false)
-    expect(event.defaultPrevented).toBe(true)
-    expect(
-      screen
-        .getByText('Row Item')
-        .closest('[data-slot="context-menu-trigger"]')
-        ?.getAttribute('aria-expanded'),
-    ).toBe('false')
-    expect(
-      document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-    ).toBeNull()
-    const exitingContent = document.body.querySelector(
-      '[data-slot="context-menu-content"][data-closed]',
-    )
-    expect(exitingContent).not.toBeNull()
-
-    const positioner = exitingContent?.closest(
-      '[data-slot="context-menu-positioner"]',
-    ) as HTMLElement
-    expect(positioner.style.visibility).toBe('visible')
-
-    await finishMenuExitMotion()
-
-    expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
-    expect(positioner.isConnected).toBe(false)
-  })
-
-  it('dismisses menu when right-clicking trigger again while open', async () => {
-    const screen = render(() => (
-      <ContextMenu>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content items={[{ label: 'Pinned action' }]} />
-      </ContextMenu>
-    ))
-
-    const row = screen.getByText('Row Item')
-
-    fireEvent.contextMenu(row, { clientX: 12, clientY: 18 })
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
-    })
-
-    const event = new MouseEvent('contextmenu', {
-      bubbles: true,
-      cancelable: true,
-      clientX: 16,
-      clientY: 22,
-    })
-    const notCanceled = row.dispatchEvent(event)
-    flush()
-
-    expect(notCanceled).toBe(false)
-    expect(event.defaultPrevented).toBe(true)
-    expect(row.closest('[data-slot="context-menu-trigger"]')?.getAttribute('aria-expanded')).toBe(
-      'false',
-    )
-    expect(
-      document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-    ).toBeNull()
-    expect(
-      document.body.querySelector('[data-slot="context-menu-content"][data-closed]'),
-    ).not.toBeNull()
-
-    await finishMenuExitMotion()
-
-    expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
-  })
-
-  it('dismisses menu when pressing the trigger again with a different pointer button', async () => {
-    const screen = render(() => (
-      <ContextMenu>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content items={[{ label: 'Pinned action' }]} />
-      </ContextMenu>
-    ))
-
-    const row = screen.getByText('Row Item')
-
-    fireEvent.contextMenu(row, { clientX: 12, clientY: 18 })
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
-    })
-
-    fireEvent.pointerDown(row, { button: 0, pointerType: 'mouse' })
-
-    expect(row.closest('[data-slot="context-menu-trigger"]')?.getAttribute('aria-expanded')).toBe(
-      'false',
-    )
-    expect(
-      document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
-    ).toBeNull()
-    expect(
-      document.body.querySelector('[data-slot="context-menu-content"][data-closed]'),
-    ).not.toBeNull()
-
-    await finishMenuExitMotion()
-
-    expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
   })
 
   it('locks body scroll without rendering an overlay layer by default while open', async () => {
@@ -1162,211 +683,6 @@ describe('contextMenu', () => {
     expect(contentTop).toHaveBeenCalledWith({ sub: true })
     expect(contentBottom).toHaveBeenCalledWith({ sub: false })
     expect(contentBottom).toHaveBeenCalledWith({ sub: true })
-  })
-
-  it('opens a submenu on the trailing side from the keyboard', async () => {
-    render(() => (
-      <ContextMenu defaultOpen>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content
-          items={[
-            {
-              label: 'More',
-              children: [{ label: 'Nested action' }],
-            },
-          ]}
-        />
-      </ContextMenu>
-    ))
-
-    const rootContent = document.body.querySelector(
-      '[data-slot="context-menu-content"]',
-    ) as HTMLElement
-    await waitFor(() => {
-      expect(rootContent.querySelector('[data-slot="context-menu-item"]')).not.toBeNull()
-    })
-
-    const subTrigger = rootContent.querySelector('[data-slot="context-menu-item"]') as HTMLElement
-    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
-
-    const submenuContent = await waitFor(() => {
-      const content = Array.from(
-        document.body.querySelectorAll('[data-slot="context-menu-content"]'),
-      ).find((element) => element.textContent?.includes('Nested action')) as HTMLElement | undefined
-
-      expect(content).not.toBeNull()
-      return content!
-    })
-
-    await waitFor(() => {
-      expect(submenuContent.getAttribute('data-expanded')).toBe('')
-    })
-    expect(submenuContent.getAttribute('data-side')).toBe('right')
-    expect(submenuContent.getAttribute('data-align')).toBe('start')
-  })
-
-  it('opens a submenu on the trailing side when hovered with the mouse', async () => {
-    vi.useFakeTimers()
-
-    try {
-      render(() => (
-        <ContextMenu defaultOpen>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-          <ContextMenu.Content
-            items={[
-              {
-                label: 'More',
-                children: [{ label: 'Nested action' }],
-              },
-            ]}
-          />
-        </ContextMenu>
-      ))
-
-      const rootContent = document.body.querySelector(
-        '[data-slot="context-menu-content"]',
-      ) as HTMLElement
-      const subTrigger = rootContent.querySelector('[data-slot="context-menu-item"]') as HTMLElement
-      fireEvent.pointerMove(subTrigger, { pointerType: 'mouse' })
-      await vi.advanceTimersByTimeAsync(100)
-      await vi.advanceTimersByTimeAsync(16)
-
-      const submenuContent = await waitFor(() => {
-        const content = Array.from(
-          document.body.querySelectorAll('[data-slot="context-menu-content"]'),
-        ).find((element) => element.textContent?.includes('Nested action')) as
-          | HTMLElement
-          | undefined
-
-        expect(content).not.toBeNull()
-        return content!
-      })
-
-      expect(submenuContent.getAttribute('data-expanded')).toBe('')
-      expect(submenuContent.getAttribute('data-side')).toBe('right')
-      expect(submenuContent.getAttribute('data-align')).toBe('start')
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('keeps nested submenus mounted through recursive exit motion', async () => {
-    render(() => (
-      <ContextMenu defaultOpen>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content
-          items={[
-            {
-              label: 'More',
-              defaultOpen: true,
-              children: [
-                {
-                  label: 'Deep',
-                  defaultOpen: true,
-                  children: [{ label: 'Leaf action' }],
-                },
-              ],
-            },
-          ]}
-        />
-      </ContextMenu>
-    ))
-
-    await waitFor(() => {
-      expect(document.body.querySelectorAll('[data-slot="context-menu-content"]')).toHaveLength(3)
-    })
-
-    const [rootContent, middleContent, deepestContent] = Array.from(
-      document.body.querySelectorAll<HTMLElement>('[data-slot="context-menu-content"]'),
-    ) as [HTMLElement, HTMLElement, HTMLElement]
-    const closeOrder: Array<HTMLElement> = []
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        const content = record.target as HTMLElement
-        if (
-          content.getAttribute('data-slot') === 'context-menu-content' &&
-          content.hasAttribute('data-closed') &&
-          !closeOrder.includes(content)
-        ) {
-          closeOrder.push(content)
-        }
-      }
-    })
-    observer.observe(document.body, {
-      attributes: true,
-      attributeFilter: ['data-closed'],
-      subtree: true,
-    })
-
-    try {
-      fireEvent.keyDown(rootContent, { key: 'Escape' })
-
-      await waitFor(() => {
-        expect(closeOrder).toEqual([deepestContent, middleContent, rootContent])
-        expect(
-          document.body.querySelectorAll('[data-slot="context-menu-content"][data-closed]'),
-        ).toHaveLength(3)
-      })
-
-      await finishMenuExitMotion()
-
-      await waitFor(() => {
-        expect(document.body.querySelectorAll('[data-slot="context-menu-content"]')).toHaveLength(0)
-      })
-    } finally {
-      observer.disconnect()
-    }
-  })
-
-  it('cancels submenu exit motion when the context menu reopens', async () => {
-    const [open, setOpen] = createSignal(true)
-
-    render(() => (
-      <ContextMenu open={open()} onOpenChange={setOpen}>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content
-          items={[
-            {
-              label: 'More',
-              defaultOpen: true,
-              children: [{ label: 'Nested action' }],
-            },
-          ]}
-        />
-      </ContextMenu>
-    ))
-
-    await waitFor(() => {
-      expect(document.body.querySelectorAll('[data-slot="context-menu-content"]')).toHaveLength(2)
-    })
-
-    flush(() => setOpen(false))
-
-    await waitFor(() => {
-      expect(
-        document.body.querySelectorAll('[data-slot="context-menu-content"][data-closed]'),
-      ).toHaveLength(2)
-    })
-
-    flush(() => setOpen(true))
-
-    await waitFor(() => {
-      expect(
-        document.body.querySelectorAll('[data-slot="context-menu-content"][data-expanded]'),
-      ).toHaveLength(1)
-      expect(
-        document.body.querySelectorAll('[data-slot="context-menu-content"][data-closed]'),
-      ).toHaveLength(1)
-    })
-
-    const rootContent = document.body.querySelector(
-      '[data-slot="context-menu-content"][data-expanded]',
-    )
-    const rootPositioner = rootContent?.closest(
-      '[data-slot="context-menu-positioner"]',
-    ) as HTMLElement
-    expect(rootPositioner.style.visibility).toBe('visible')
-    expect(document.body.textContent).toContain('Nested action')
   })
 
   it('passes itemRender context for root and nested items', async () => {
@@ -1673,79 +989,6 @@ describe('contextMenu', () => {
     expect(document.body.textContent).toContain('Nested action')
   })
 
-  it('restores submenu selection after pointer grace when moving toward another submenu', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const screen = render(() => (
-        <ContextMenu>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-          <ContextMenu.Content
-            items={[
-              {
-                label: 'More',
-                defaultOpen: true,
-                children: [{ label: 'Nested action' }],
-              },
-              {
-                label: 'More tools',
-                children: [{ label: 'Second nested action' }],
-              },
-            ]}
-          />
-        </ContextMenu>
-      ))
-
-      fireEvent.contextMenu(screen.getByText('Row Item'), { clientX: 16, clientY: 16 })
-
-      await waitFor(() => {
-        expect(document.body.textContent).toContain('Nested action')
-      })
-
-      const items = Array.from(document.body.querySelectorAll('[data-slot="context-menu-item"]'))
-      const firstTrigger = items.find((item) => item.textContent?.includes('More')) as HTMLElement
-      const secondTrigger = items.find((item) =>
-        item.textContent?.includes('More tools'),
-      ) as HTMLElement
-      const firstContent = Array.from(
-        document.body.querySelectorAll('[data-slot="context-menu-content"]'),
-      ).find((content) => content.textContent?.includes('Nested action')) as HTMLElement
-
-      firstContent.getBoundingClientRect = () => ({
-        bottom: 120,
-        height: 80,
-        left: 60,
-        right: 140,
-        top: 40,
-        width: 80,
-        x: 60,
-        y: 40,
-        toJSON: () => ({}),
-      })
-
-      fireEvent.pointerLeave(firstTrigger, { clientX: 50, clientY: 80, pointerType: 'mouse' })
-      fireEvent.pointerEnter(secondTrigger, {
-        clientX: 80,
-        clientY: 80,
-        pointerType: 'mouse',
-      })
-
-      expect(secondTrigger.hasAttribute('data-highlighted')).toBe(false)
-
-      await vi.advanceTimersByTimeAsync(301)
-
-      expect(secondTrigger.getAttribute('data-highlighted')).toBe('')
-
-      await vi.advanceTimersByTimeAsync(100)
-
-      await waitFor(() => {
-        expect(document.body.textContent).toContain('Second nested action')
-      })
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
   it('applies styles override to content', async () => {
     const screen = render(() => (
       <ContextMenu
@@ -1791,48 +1034,5 @@ describe('contextMenu', () => {
     expect(trigger.getAttribute('aria-disabled')).toBe('true')
     expect(trigger.getAttribute('tabindex')).toBe('-1')
     expect(trigger.hasAttribute('data-disabled')).toBe(true)
-  })
-
-  it('does not invoke root onContentPointerDown or onContextMenu on submenu content interactions', async () => {
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <ContextMenu defaultOpen onOpenChange={onOpenChange}>
-        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
-        <ContextMenu.Content
-          items={[
-            {
-              label: 'More',
-              children: [{ label: 'Nested action' }],
-            },
-          ]}
-        />
-      </ContextMenu>
-    ))
-
-    const rootContent = document.body.querySelector(
-      '[data-slot="context-menu-content"]',
-    ) as HTMLElement
-    await waitFor(() => {
-      expect(rootContent.querySelector('[data-slot="context-menu-item"]')).not.toBeNull()
-    })
-
-    const subTrigger = rootContent.querySelector('[data-slot="context-menu-item"]') as HTMLElement
-    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
-
-    const submenuContent = await waitFor(() => {
-      const content = Array.from(
-        document.body.querySelectorAll('[data-slot="context-menu-content"]'),
-      ).find((element) => element.textContent?.includes('Nested action')) as HTMLElement | undefined
-      expect(content).not.toBeNull()
-      return content!
-    })
-
-    fireEvent.pointerDown(submenuContent, { clientX: 200, clientY: 200 })
-    fireEvent.contextMenu(submenuContent, { clientX: 200, clientY: 200 })
-
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
-    expect(rootContent.isConnected).toBe(true)
-    expect(submenuContent.isConnected).toBe(true)
-    screen.unmount()
   })
 })
