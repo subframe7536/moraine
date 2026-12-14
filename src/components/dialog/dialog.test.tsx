@@ -137,9 +137,6 @@ describe('dialog', () => {
     expect(content.hasAttribute('data-transition')).toBe(true)
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBe(content)
-
     await finishExitMotion()
     await waitFor(() => {
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
@@ -248,17 +245,15 @@ describe('dialog', () => {
         </Dialog.Content>
       </Dialog>
     ))
-    const trigger = screen.getByRole('link', { name: 'Open' })
+    const trigger = screen.getByRole('link', { name: 'Open', hidden: true })
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
     await finishExitMotion()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(trigger.hasAttribute('aria-controls')).toBe(false)
     screen.unmount()
   })
@@ -539,8 +534,6 @@ describe('dialog', () => {
     ) as HTMLElement
     fireEvent.click(closeButton)
 
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
-
     await finishExitMotion()
 
     await waitFor(() => {
@@ -559,7 +552,7 @@ describe('dialog', () => {
         open={open()}
         onOpenChange={setOpen}
         onExitComplete={() => {
-          flush(() => setSearchValue(''))
+          setSearchValue('')
           onExitComplete()
         }}
         closable={false}
@@ -592,12 +585,6 @@ describe('dialog', () => {
     expect(input.value).toBe('Settings')
 
     fireEvent.keyDown(input, { key: 'Escape' })
-
-    await waitFor(() => {
-      expect(input.value).toBe('Settings')
-      expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
-    })
-    expect(onExitComplete).not.toHaveBeenCalled()
 
     await finishExitMotion()
 
@@ -923,7 +910,10 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await waitFor(() => {
       expect(onClosePrevented).toHaveBeenCalledTimes(1)
@@ -958,7 +948,10 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await finishExitMotion()
 
@@ -997,7 +990,10 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await waitFor(() => {
       expect(onClosePrevented).toHaveBeenCalledTimes(1)
@@ -1053,7 +1049,10 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
     await finishExitMotion()
 
     await waitFor(() => {

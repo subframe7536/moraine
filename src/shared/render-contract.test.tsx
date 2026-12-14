@@ -3,9 +3,9 @@ import type { JSX } from '@solidjs/web'
 import { createComponent, createSignal, flush, omit, onCleanup, untrack } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { BaseDialog } from '../components/shared/overlay/dialog/base-dialog'
 import {
   AlertDialog,
+  Dialog,
   Breadcrumb,
   Button,
   Combobox,
@@ -293,9 +293,9 @@ describe('render and polymorphic contracts', () => {
       const view = render(
         () => (
           <>
-            <BaseDialog onOpenChange={onOpenChange}>
-              <BaseDialog.Trigger as={Custom}>Modal</BaseDialog.Trigger>
-            </BaseDialog>
+            <Dialog onOpenChange={onOpenChange}>
+              <Dialog.Trigger as={Custom}>Modal</Dialog.Trigger>
+            </Dialog>
             <Popover onOpenChange={onOpenChange}>
               <Popover.Trigger as={Custom}>Popover</Popover.Trigger>
             </Popover>

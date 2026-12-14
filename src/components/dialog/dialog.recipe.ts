@@ -2,29 +2,30 @@ import { defineRecipe } from '../../theme/recipe'
 import { OVERLAY_CLOSE_BUTTON_CLASS } from '../../theme/recipe-common.recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
 import {
-  BASE_DIALOG_CONTENT_CLASS,
-  BASE_DIALOG_CONTENT_DEFAULT_CLASS,
-  BASE_DIALOG_CONTENT_FRAME_CLASS,
-  BASE_DIALOG_OVERLAY_CLASS,
-} from '../shared/overlay/dialog/base-dialog.recipe'
-import type { BaseDialogDataAttributes } from '../shared/overlay/dialog/base-dialog.recipe'
+  DIALOG_CONTENT_BASE_CLASS,
+  DIALOG_CONTENT_DEFAULT_CLASS,
+  DIALOG_CONTENT_FRAME_CLASS,
+  DIALOG_OVERLAY_CLASS,
+} from '../shared/overlay/dialog-shell.recipe'
+import type { DialogShellDataAttributes } from '../shared/overlay/dialog-shell.recipe'
 import { OVERLAY_TRIGGER_CLASS } from '../shared/overlay/trigger.recipe'
 import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 
 import type { DialogStyleSlot, DialogStyleVariants } from './dialog.style-types'
+
 export type DialogDataAttributes = DefineDataAttributes<
   keyof DialogStyleSlot,
   {
     trigger: OverlayTriggerDataAttributes
-    overlay: BaseDialogDataAttributes['overlay']
-    content: BaseDialogDataAttributes['content']
+    overlay: DialogShellDataAttributes['overlay']
+    content: DialogShellDataAttributes['content']
     body: 'footer' | 'header' | 'scroll'
   }
 >
 
-export const DIALOG_CONTENT_CLASS = `${BASE_DIALOG_CONTENT_CLASS}  ${BASE_DIALOG_CONTENT_DEFAULT_CLASS}`
-export const DIALOG_CONTENT_SCROLLABLE_CLASS = `${BASE_DIALOG_CONTENT_CLASS}  ${BASE_DIALOG_CONTENT_FRAME_CLASS} mx-auto my-4 relative`
-export const DIALOG_CONTENT_FULLSCREEN_CLASS = `${BASE_DIALOG_CONTENT_CLASS} border-0 rounded-none flex flex-col size-full max-h-none max-w-none ring-0 inset-0 fixed overflow-hidden`
+export const DIALOG_CONTENT_CLASS = `${DIALOG_CONTENT_BASE_CLASS}  ${DIALOG_CONTENT_DEFAULT_CLASS}`
+export const DIALOG_CONTENT_SCROLLABLE_CLASS = `${DIALOG_CONTENT_BASE_CLASS}  ${DIALOG_CONTENT_FRAME_CLASS} mx-auto my-4 relative`
+export const DIALOG_CONTENT_FULLSCREEN_CLASS = `${DIALOG_CONTENT_BASE_CLASS} border-0 rounded-none flex flex-col size-full max-h-none max-w-none ring-0 inset-0 fixed overflow-hidden`
 export const DIALOG_HEADER_CLASS = 'p-6 shrink-0 gap-2 grid auto-rows-min'
 export const DIALOG_TITLE_CLASS = 'text-lg text-foreground leading-tight font-semibold'
 export const DIALOG_DESCRIPTION_CLASS = 'text-sm text-muted-foreground'
@@ -41,7 +42,7 @@ export const dialogRecipe = /* @__PURE__ */ defineRecipe<
   base: {
     trigger: OVERLAY_TRIGGER_CLASS,
     content: '',
-    overlay: `${BASE_DIALOG_OVERLAY_CLASS} data-overlay-scroll:(p-4 overflow-y-auto)`,
+    overlay: `${DIALOG_OVERLAY_CLASS} data-overlay-scroll:(p-4 overflow-y-auto)`,
     header: `${DIALOG_HEADER_CLASS} min-w-0`,
     title: DIALOG_TITLE_CLASS,
     description: DIALOG_DESCRIPTION_CLASS,
