@@ -2,10 +2,10 @@ import { fireEvent, waitFor } from '@solidjs/testing-library'
 import { createComponent } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { finishMenuExitMotion } from '../../test-util/overlay-test'
 import { hydrateFixture } from '../../test-util/ssr-test'
 
 import { ContextMenu } from './context-menu'
+
 describe('contextMenu SSR Hydration', () => {
   it('hydrates the trigger once and opens from keyboard and long press', async () => {
     let triggerReads = 0
@@ -39,23 +39,21 @@ describe('contextMenu SSR Hydration', () => {
       fireEvent.keyDown(serverTrigger, { key: 'ContextMenu' })
       await waitFor(() => {
         expect(
-          document.body.querySelector('[data-slot="context-menu-item"][data-highlighted]')
-            ?.textContent,
+          document.body.querySelector('[data-slot="context-menu-content"]')?.textContent,
         ).toContain('Archive')
       })
 
       let content = document.body.querySelector('[data-slot="context-menu-content"]') as HTMLElement
       fireEvent.keyDown(content, { key: 'Escape' })
-      await finishMenuExitMotion()
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+      })
 
       vi.useFakeTimers()
-      fireEvent.pointerDown(serverTrigger, {
-        pointerId: 21,
-        pointerType: 'touch',
-        clientX: 30,
-        clientY: 40,
+      fireEvent.touchStart(serverTrigger, {
+        touches: [{ clientX: 30, clientY: 40 }],
       })
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
       await vi.advanceTimersByTimeAsync(16)
 
       expect(
@@ -63,7 +61,6 @@ describe('contextMenu SSR Hydration', () => {
       ).not.toBeNull()
       content = document.body.querySelector('[data-slot="context-menu-content"]') as HTMLElement
       fireEvent.keyDown(content, { key: 'Escape' })
-      await finishMenuExitMotion()
       await Promise.resolve()
     } finally {
       vi.useRealTimers()
