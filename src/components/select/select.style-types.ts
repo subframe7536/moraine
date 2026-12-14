@@ -1,6 +1,6 @@
 import type { ComponentStyleConfig } from '../../theme/types'
-import type { BaseSelectStyleSlot } from '../shared/form/select/base/base-select.style-types'
 import type {
+  SelectBaseStyleSlot,
   SelectControlStyleVariants,
   SelectItemStyleSlot,
 } from '../shared/form/select/style-types'
@@ -26,7 +26,7 @@ export interface SelectControlStyleSlot<T = unknown> {
 }
 export interface SelectStyleSlot<T = unknown>
   extends
-    Omit<BaseSelectStyleSlot<T>, 'empty'>,
+    Omit<SelectBaseStyleSlot<T>, 'empty'>,
     SelectControlStyleSlot<T>,
     Omit<SelectItemStyleSlot<T>, 'empty'> {}
 export type SelectStyleVariants = SelectControlStyleVariants
