@@ -37,10 +37,7 @@
           "name": "defaultValue",
           "optional": true,
           "type": "Layout",
-          "description": "Initial layout keyed by panel id (percent 0-100) for uncontrolled usage.\nPanels without an entry share the remaining space.",
-          "examples": [
-            "import { Resizable } from 'moraine'\n\n<Resizable defaultValue={{ sidebar: 25, editor: 50, preview: 25 }}>\n  <Resizable.Panel id=\"sidebar\">Sidebar</Resizable.Panel>\n  <Resizable.Handle />\n  <Resizable.Panel id=\"editor\">Editor</Resizable.Panel>\n  <Resizable.Handle />\n  <Resizable.Panel id=\"preview\">Preview</Resizable.Panel>\n</Resizable>"
-          ]
+          "description": "Initial layout keyed by panel id (percent 0-100) for uncontrolled usage.\nPanels without an entry share the remaining space."
         },
         {
           "name": "disabled",
@@ -68,10 +65,7 @@
           "name": "onValueCommit",
           "optional": true,
           "type": "(layout: Layout) => void",
-          "description": "Called once per completed interaction with the final layout record:\nat drag end (only when the layout changed), on each keyboard step that\nchanged the layout, on collapse toggles, and on each\n`Resizable.usePanel()` collapse/expand/resize call.",
-          "examples": [
-            "import { Resizable } from 'moraine'\n\n<Resizable\n  defaultValue={{ nav: 30, main: 70 }}\n  onValueCommit={(layout) => localStorage.setItem('layout', JSON.stringify(layout))}\n>\n  <Resizable.Panel id=\"nav\">Nav</Resizable.Panel>\n  <Resizable.Handle />\n  <Resizable.Panel id=\"main\">Main</Resizable.Panel>\n</Resizable>"
-          ]
+          "description": "Called once per completed interaction with the final layout record:\nat drag end (only when the layout changed), on each keyboard step that\nchanged the layout, on collapse toggles, and on each\n`Resizable.usePanel()` collapse/expand/resize call."
         },
         {
           "name": "orientation",
@@ -143,10 +137,7 @@
           "default": {
             "kind": "literal",
             "value": 0
-          },
-          "examples": [
-            "import { Resizable } from 'moraine'\n\n<Resizable defaultValue={{ nav: 20, main: 80 }}>\n  <Resizable.Panel id=\"nav\" min={15} collapsible collapsedSize={4}>\n    Nav\n  </Resizable.Panel>\n  <Resizable.Handle />\n  <Resizable.Panel id=\"main\">Main</Resizable.Panel>\n</Resizable>"
-          ]
+          }
         },
         {
           "name": "collapsible",
@@ -228,10 +219,7 @@
           "name": "children",
           "optional": true,
           "type": "JSX.Element | Component<HandleRenderProps>",
-          "description": "Handle content. `false` hides the decorative grip; a function receives\n`HandleRenderProps` and mounts as a component, so it must declare its parameter.",
-          "examples": [
-            "import { Resizable } from 'moraine'\n\n<Resizable defaultValue={{ a: 50, b: 50 }}>\n  <Resizable.Panel id=\"a\">A</Resizable.Panel>\n  <Resizable.Handle>\n    {(state) => <span>{state.dragging ? 'Resizing' : 'Drag'}</span>}\n  </Resizable.Handle>\n  <Resizable.Panel id=\"b\">B</Resizable.Panel>\n</Resizable>"
-          ]
+          "description": "Handle content. `false` hides the decorative grip; a function receives\n`HandleRenderProps` and mounts as a component, so it must declare its parameter."
         },
         {
           "name": "class",
@@ -267,12 +255,6 @@
   ],
   "dataAttributes": [
     {
-      "target": "root",
-      "attributes": [
-        "data-splitter-root"
-      ]
-    },
-    {
       "target": "panel",
       "attributes": [
         "data-collapsed",
@@ -287,13 +269,6 @@
         "data-active",
         "data-cross",
         "data-dragging"
-      ]
-    },
-    {
-      "target": "intersection",
-      "attributes": [
-        "data-splitter-end-target",
-        "data-splitter-start-target"
       ]
     }
   ]

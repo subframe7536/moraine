@@ -88,10 +88,7 @@
           "name": "finalFocus",
           "optional": true,
           "type": "HTMLElement | (() => HTMLElement | undefined) | false",
-          "description": "Element (or accessor resolving to one) that receives focus after the shell closes, or\n`false` to skip the close-time focus restore. Defaults to the trigger, then the element\nfocused when the shell opened. An accessor that returns `undefined` restores no focus. Only\napplies while `modal` is `true`.",
-          "examples": [
-            "import { Button, Dialog } from 'moraine'\n\n<Dialog finalFocus={() => document.getElementById('search') ?? undefined}>\n  <Dialog.Trigger as={Button}>Open</Dialog.Trigger>\n  <Dialog.Content title=\"Settings\">Preferences</Dialog.Content>\n</Dialog>"
-          ]
+          "description": "Element (or accessor resolving to one) that receives focus after the shell closes, or\n`false` to skip the close-time focus restore. Defaults to the trigger, then the element\nfocused when the shell opened. An accessor that returns `undefined` restores no focus. Only\napplies while `modal` is `true`."
         },
         {
           "name": "handle",
@@ -113,10 +110,7 @@
           "name": "initialFocus",
           "optional": true,
           "type": "HTMLElement | (() => HTMLElement | undefined) | false",
-          "description": "Element (or accessor resolving to one) that receives focus when the shell opens, or `false`\nto skip the open-time focus move. Defaults to the first focusable element inside the\ncontent, preferring an `[autofocus]` or `[data-autofocus]` descendant, and to the content\nitself when opened by touch. An accessor that returns `undefined` falls back to the default.\nOnly applies while `modal` is `true`.",
-          "examples": [
-            "import { Button, Dialog } from 'moraine'\nimport { createSignal } from 'solid-js'\n\nconst [input, setInput] = createSignal<HTMLInputElement>()\n\n<Dialog initialFocus={() => input()}>\n  <Dialog.Trigger as={Button}>Rename</Dialog.Trigger>\n  <Dialog.Content title=\"Rename\">\n    <input ref={setInput} />\n  </Dialog.Content>\n</Dialog>"
-          ]
+          "description": "Element (or accessor resolving to one) that receives focus when the shell opens, or `false`\nto skip the open-time focus move. Defaults to the first focusable element inside the\ncontent, preferring an `[autofocus]` or `[data-autofocus]` descendant, and to the content\nitself when opened by touch. An accessor that returns `undefined` falls back to the default.\nOnly applies while `modal` is `true`."
         },
         {
           "name": "modal",
@@ -132,10 +126,7 @@
           "name": "mount",
           "optional": true,
           "type": "Element | ShadowRoot",
-          "description": "DOM node that the content of `Dialog`, `Sheet`, and `Drawer` renders into,\nfor example a container element or a shadow root. Defaults to the `body` of the trigger's document.",
-          "examples": [
-            "import { Button, Dialog } from 'moraine'\n\nconst container = document.getElementById('overlay-root') ?? document.body\n\n<Dialog mount={container}>\n  <Dialog.Trigger as={Button}>Open</Dialog.Trigger>\n  <Dialog.Content title=\"Settings\">Preferences</Dialog.Content>\n</Dialog>"
-          ]
+          "description": "DOM node that the content of `Dialog`, `Sheet`, and `Drawer` renders into,\nfor example a container element or a shadow root. Defaults to the `body` of the trigger's document."
         },
         {
           "name": "onClosePrevented",
@@ -153,10 +144,7 @@
           "name": "onOpenChange",
           "optional": true,
           "type": "(open: boolean) => void",
-          "description": "Called with the next open state when the trigger, a close part, Escape or an outside press\nrequests a change. It is not called when `open` is changed from outside, and it does not\napply the change itself when `open` is controlled: update `open` in the handler.",
-          "examples": [
-            "import { Button, Dialog } from 'moraine'\nimport { createSignal } from 'solid-js'\n\nconst [open, setOpen] = createSignal(false)\n\n<Dialog open={open()} onOpenChange={setOpen}>\n  <Dialog.Trigger as={Button}>Open</Dialog.Trigger>\n  <Dialog.Content title=\"Settings\">Preferences</Dialog.Content>\n</Dialog>"
-          ]
+          "description": "Called with the next open state when the trigger, a close part, Escape or an outside press\nrequests a change. It is not called when `open` is changed from outside, and it does not\napply the change itself when `open` is controlled: update `open` in the handler."
         },
         {
           "name": "onSnapPointChange",
@@ -688,21 +676,13 @@
     {
       "target": "overlay",
       "attributes": [
-        "data-closed",
-        "data-expanded",
-        "data-swiping",
         "data-transition"
       ]
     },
     {
       "target": "content",
       "attributes": [
-        "data-closed",
-        "data-expanded",
         "data-handle",
-        "data-nested-open",
-        "data-nested-swiping",
-        "data-swiping",
         "data-transition"
       ]
     },

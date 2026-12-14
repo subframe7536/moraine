@@ -416,13 +416,7 @@
     {
       "target": "item",
       "attributes": [
-        "data-checked",
-        "data-disabled",
-        "data-expanded",
-        "data-indeterminate",
-        "data-leaf",
-        "data-loading",
-        "data-selected"
+        "data-expanded"
       ]
     },
     {
