@@ -1,20 +1,21 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, Show, omit } from 'solid-js'
+import { Combobox as UiCombobox } from '@subf/ui/combobox'
+import { createMemo, createSignal, omit, Show } from 'solid-js'
 
+import { useCn } from '../../provider/cn-context'
 import { useRecipe } from '../../provider/index'
 import { useMessages } from '../../provider/locale/locale-context'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { createKeyDownHandler } from '../../shared/keyboard'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { renderWithProps } from '../../shared/render-with-props'
+import { callHandler } from '../../shared/utils'
 import { useFieldContext } from '../field/field-context'
 import { Icon } from '../icon/index'
-import { BaseSelect, BaseSelectRoot } from '../shared/form/select/base/base-select'
-import { useSelectContext } from '../shared/form/select/base/base-select-context'
-import { createBaseSelectSearchInput } from '../shared/form/select/base/base-select-search-input'
 import {
   createSource,
-  normalizeSelectEntries,
   labelString,
+  normalizeSelectEntries,
   serializeSourceValue,
   singleValueToSelection,
 } from '../shared/form/select/collection'
@@ -22,83 +23,38 @@ import { ClearButton, ToggleTrigger, useControlPress } from '../shared/form/sele
 import { DefaultSelectContent } from '../shared/form/select/default-content'
 import {
   COMBOBOX_LOCAL_PROP_KEYS,
-  createBaseSelectStyleProps,
-  SINGLE_SELECT_BASE_SELECT_FORWARD_PROP_KEYS,
+  SINGLE_SELECT_ROOT_FORWARD_PROP_KEYS,
 } from '../shared/form/select/props'
 import { useComboboxSearch } from '../shared/form/select/search'
+import { createSelectState } from '../shared/form/select/select-state'
 
 import { defaultComboboxMessages } from './combobox.messages'
 import { comboboxRecipe } from './combobox.recipe'
 import type { ComboboxProps, ComboboxT } from './combobox.types'
+
 /**
  * Single collection selection with an editable query input. Items may be strings or
- * `{ value, label }` objects, optionally grouped. Use `Combobox` when users should type to find one
- * item, `Select` for a non-editable choice, and `MultiSelect` for several values. Pair `value` with `onValueChange` for controlled selection (`null`
- * means empty); query text is never committed as a value. Wrap it in `Field` for a label,
- * description, and validation message.
- *
- * @example
- * ```tsx
- * import { createSignal } from 'solid-js'
-
- * import { Combobox, Field } from 'moraine'
-
- *
- * const [fruit, setFruit] = createSignal<string | null>(null)
- *
- * <Field label="Fruit">
- *   <Combobox
- *     items={[
- *       { label: 'Apple', value: 'apple' },
- *       { label: 'Pear', value: 'pear' },
- *     ]}
- *     value={fruit()}
- *     onValueChange={setFruit}
- *     placeholder="Search fruit"
- *   />
- * </Field>
- * ```
+ * `{ value, label }` objects, optionally grouped.
  */
+function isAndroid(): boolean {
+  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+}
+
 export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.Item>(
   props: ComboboxProps<T>,
 ): JSX.Element {
+  type Item = ComboboxT.NormalizedItem<T>
+  type Value = Item['value']
   const rootProps = omit(
     props,
     ...COMBOBOX_LOCAL_PROP_KEYS,
-    ...SINGLE_SELECT_BASE_SELECT_FORWARD_PROP_KEYS,
+    ...SINGLE_SELECT_ROOT_FORWARD_PROP_KEYS,
   )
+  const cn = useCn()
   const field = useFieldContext()
   const messages = useMessages('combobox', defaultComboboxMessages, () => props.translations)
-  const {
-    slots,
-    slots: {
-      control: controlSlot,
-      leading: leadingSlot,
-      input: inputSlot,
-      clear: clearSlot,
-      trigger: triggerSlot,
-    },
-    variants,
-  } = useRecipe(comboboxRecipe, props, {
-    slot: 'control',
-    data: {
-      control: {
-        closed: undefined,
-        disabled: undefined,
-        editable: true,
-        expanded: undefined,
-        invalid: undefined,
-        readonly: undefined,
-        required: undefined,
-      },
-      trigger: { loading: () => props.loading },
-    },
-    context: () => ({ variants: { size: field?.size } }),
-  })
-  const baseSelectStyles = createBaseSelectStyleProps(slots)
-  const source = createMemo(
-    (prev: ReturnType<typeof createSource<ComboboxT.NormalizedItem<T>>> | undefined) =>
-      createSource(normalizeSelectEntries<T>(props.items ?? []), undefined, prev),
+  const source = createMemo((prev: ReturnType<typeof createSource<Item>> | undefined) =>
+    createSource(normalizeSelectEntries<T>(props.items ?? []), undefined, prev),
   )
   const search = useComboboxSearch(
     props,
@@ -109,199 +65,309 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
   const selection = createMemo(() => singleValueToSelection(props.value))
   const defaultSelection = () => singleValueToSelection(props.defaultValue)
 
-  function Control(): JSX.Element {
-    const state = useSelectContext<ComboboxT.NormalizedItem<T>>()
-    const selectedItem = () => {
-      const first = state.value()[0]
-      return first !== undefined ? source().byValue.get(first) : undefined
-    }
-    const selectedLabel = () => {
-      const item = selectedItem()
-      return item
-        ? labelString(item, props.getItemLabel)
-        : state.value().length
-          ? String(state.value()[0])
-          : ''
-    }
-    const input = createBaseSelectSearchInput({
-      state,
-      searchValue: search.value,
-      setSearchValue: search.setValue,
-      get maxLength() {
-        return props.searchMaxLength
-      },
-      get autoComplete() {
-        return props.autoComplete
-      },
-      displayValue: () => (state.open() ? search.value() : selectedLabel()),
-    })
-    const canClear = () => state.value().length > 0 || Boolean(search.value())
-    function focusInput(): void {
-      state.focusOwner()?.focus()
-    }
-    function clear(): void {
-      if (state.locked()) {
-        return
-      }
-      input.discardComposition()
-      state.change([])
+  const state = createSelectState<Item>({
+    slotOwner: 'combobox',
+    multiple: false,
+    items: () => search.view().items,
+    getItemByValue: (value) => source().byValue.get(value),
+    serializeValue: (value) => serializeSourceValue(source(), value),
+    value: selection,
+    defaultValue: defaultSelection,
+    onValueChange: (values) => props.onValueChange?.(values[0] ?? null),
+    onReset: () => {
       search.setValue('')
-      props.onClear?.()
-      focusInput()
-    }
-    const dispatchInputKeyDown = createKeyDownHandler<HTMLInputElement>({
-      keys: {
-        Escape: {
-          when: () => Boolean(props.clearable) && canClear() && !state.open(),
-          handle: clear,
-        },
-        Delete: {
-          when: () => Boolean(props.clearable) && canClear() && !search.value(),
-          handle: clear,
-        },
-        Backspace: {
-          when: () => Boolean(props.clearable) && canClear() && !search.value(),
-          handle: clear,
-        },
-      },
-      onUnhandled: (event) => input.inputProps.onKeyDown(event),
-    })
+      props.onReset?.()
+    },
+    closeOnSelect: () => props.closeOnSelect ?? true,
+    props,
+  })
 
-    function onInputKeyDown(event: KeyboardEvent): void {
-      if (input.isComposing() || event.isComposing) {
-        return
-      }
-      if (state.locked()) {
-        input.inputProps.onKeyDown(event)
-        return
-      }
-      dispatchInputKeyDown(event)
-    }
-
-    const controlPress = useControlPress({
-      focusOwner: state.focusOwner,
-      focus: focusInput,
-      openOnControlClick: () => props.openOnControlClick ?? false,
-      setOpen: state.setOpen,
-      get onPointerDown() {
-        return rootProps.onPointerDown
+  const {
+    slots,
+    slots: {
+      control: controlSlot,
+      leading: leadingSlot,
+      input: inputSlot,
+      clear: clearSlot,
+      trigger: triggerSlot,
+    },
+  } = useRecipe(comboboxRecipe, props, {
+    slot: 'control',
+    data: {
+      control: {
+        closed: () => !state.open(),
+        disabled: state.disabled,
+        editable: true,
+        expanded: state.open,
+        invalid: state.invalid,
+        readonly: state.readOnly,
+        required: state.required,
       },
-      get onClick() {
-        return rootProps.onClick
-      },
-    })
+      trigger: { loading: () => props.loading },
+    },
+    context: () => ({ variants: { size: field?.size } }),
+  })
 
-    return (
-      <>
-        <BaseSelect.Control {...controlSlot} {...rootProps} {...controlPress} ref={props.ref}>
-          <Show when={props.leading}>
-            {(icon) => <Icon name={icon()} data-slot="combobox-leading" {...leadingSlot} />}
-          </Show>
-          <input
-            {...input.inputProps}
-            {...state.ariaAttrs()}
-            data-slot="combobox-input"
-            {...inputSlot}
-            placeholder={(props.placeholder ?? messages().placeholder) || undefined}
-            ref={[input.inputProps.ref, props.inputRef]}
-            onKeyDown={onInputKeyDown}
-          />
-          <Show when={!props.loading && props.clearable && canClear()}>
-            <ClearButton
-              dataSlot="combobox-clear"
-              ariaLabel={messages().clear}
-              slot={clearSlot}
-              disabled={state.locked()}
-              clearIcon={props.clearIcon}
-              onFocusOwner={focusInput}
-              onClear={clear}
-            />
-          </Show>
-          <ToggleTrigger
-            dataSlot="combobox-trigger"
-            ariaLabel={props.loading ? messages().loading : messages().toggle}
-            ariaControls={state.listboxId()}
-            expanded={state.open()}
-            loading={props.loading}
-            loadingIcon={props.loadingIcon}
-            slot={triggerSlot}
-            trailing={props.trailing}
-            disabled={state.disabled()}
-            onFocusOwner={focusInput}
-            onClick={() => state.setOpen(!state.open())}
-          />
-        </BaseSelect.Control>
-        <DefaultSelectContent
-          {...props}
-          view={search.view()}
-          slot={(slot) => slots[slot]}
-          emptyRender={(emptyProps) => {
-            const emptyRender = createLazyMemo(() => props.emptyRender)
-            return (
-              <Show when={emptyRender() !== undefined} fallback={messages().empty}>
-                {renderWithProps(emptyRender(), {
-                  get searchValue() {
-                    return search.value()
-                  },
-                  get selectedValue() {
-                    return emptyProps.selectedValue
-                  },
-                  close: emptyProps.close,
-                })}
-              </Show>
-            )
-          }}
-        />
-      </>
-    )
+  const selectedItem = () => {
+    const first = state.value()[0]
+    return first !== undefined ? source().byValue.get(first) : undefined
+  }
+  const selectedLabel = () => {
+    const item = selectedItem()
+    return item
+      ? labelString(item, props.getItemLabel)
+      : state.value().length
+        ? String(state.value()[0])
+        : ''
   }
 
+  const [composing, setComposing] = createSignal(false)
+  const [draft, setDraft] = createSignal('')
+  let compositionEndAt = -Infinity
+  const canClear = () => state.value().length > 0 || Boolean(search.value())
+
+  function truncate(next: string): string {
+    return props.searchMaxLength !== undefined && props.searchMaxLength >= 0
+      ? next.slice(0, props.searchMaxLength)
+      : next
+  }
+
+  function focusInput(): void {
+    state.focusOwner()?.focus()
+  }
+
+  function clear(): void {
+    if (state.locked()) {
+      return
+    }
+    setComposing(false)
+    setDraft('')
+    state.change([])
+    search.setValue('')
+    props.onClear?.()
+    focusInput()
+  }
+
+  const dispatchInputKeyDown = createKeyDownHandler<HTMLInputElement>({
+    keys: {
+      Escape: {
+        when: () => Boolean(props.clearable) && canClear() && !state.open(),
+        handle: clear,
+      },
+      Delete: {
+        when: () => Boolean(props.clearable) && canClear() && !search.value(),
+        handle: clear,
+      },
+      Backspace: {
+        when: () => Boolean(props.clearable) && canClear() && !search.value(),
+        handle: clear,
+      },
+    },
+  })
+
+  const controlPress = useControlPress({
+    focusOwner: state.focusOwner,
+    focus: focusInput,
+    openOnControlClick: () => props.openOnControlClick ?? false,
+    setOpen: state.setOpen,
+    get onPointerDown() {
+      return rootProps.onPointerDown
+    },
+    get onClick() {
+      return rootProps.onClick
+    },
+  })
+
+  const displayValue = () => {
+    if (composing()) {
+      return draft()
+    }
+    return state.open() ? search.value() : selectedLabel()
+  }
+
+  const uiItemValues = createMemo(() => search.view().items.map((item) => item.value))
+
   return (
-    <BaseSelectRoot<ComboboxT.NormalizedItem<T>>
-      slotOwner="combobox"
-      getItemLabel={props.getItemLabel}
-      id={props.id}
-      name={props.name}
-      form={props.form}
-      required={props.required}
-      disabled={props.disabled}
-      readOnly={props.readOnly}
-      open={props.open}
-      defaultOpen={props.defaultOpen}
-      onOpenChange={props.onOpenChange}
-      preventScroll={props.preventScroll}
-      isItemDisabled={props.isItemDisabled}
-      placement={props.placement}
-      align={props.align}
-      gutter={props.gutter}
-      shift={props.shift}
-      flip={props.flip}
-      slide={props.slide}
-      overflowPadding={props.overflowPadding}
-      closeOnEscape={props.closeOnEscape}
-      closeOnOutsideClick={props.closeOnOutsideClick}
-      onClosePrevented={props.onClosePrevented}
-      closeOnSelect={props.closeOnSelect}
-      onExitComplete={() => {
-        search.setValue('')
-        props.onExitComplete?.()
-      }}
-      items={search.view().items}
-      getItemByValue={(value) => source().byValue.get(value)}
-      serializeValue={(value) => serializeSourceValue(source(), value)}
-      value={selection()}
-      defaultValue={defaultSelection()}
-      onValueChange={(values) => props.onValueChange?.(values[0] ?? null)}
-      onReset={() => {
-        search.setValue('')
-        props.onReset?.()
-      }}
+    <UiCombobox.Root<Value>
+      id={state.id()}
       multiple={false}
-      size={variants.size ?? undefined}
-      classes={baseSelectStyles.classes()}
-      styles={baseSelectStyles.styles()}
+      value={state.value()[0] ?? null}
+      onValueChange={(next) => {
+        state.change(next === null ? [] : [next])
+      }}
+      inputValue={displayValue()}
+      onInputValueChange={(next, details) => {
+        if (details.reason === 'input-change') {
+          if (state.locked()) {
+            return
+          }
+          if (composing()) {
+            setDraft(next)
+            return
+          }
+          const truncated = truncate(next)
+          if (truncated !== next && details.event?.currentTarget instanceof HTMLInputElement) {
+            details.event.currentTarget.value = truncated
+          }
+          search.setValue(truncated)
+          if (!state.open()) {
+            state.setOpen(true)
+          }
+        }
+      }}
+      open={state.open()}
+      onOpenChange={(next, details) => state.handleOpenChange(next, details)}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) {
+          state.setHighlightedValue(undefined)
+          search.setValue('')
+          props.onExitComplete?.()
+        }
+      }}
+      onItemHighlighted={(val) => state.setHighlightedValue(val)}
+      items={uiItemValues()}
+      filter={null}
+      openOnInputClick={props.openOnControlClick ?? false}
+      modal={props.preventScroll ?? true}
+      disabled={state.disabled()}
+      readOnly={state.readOnly()}
+      required={state.required()}
+      itemToStringLabel={(val) => {
+        const item = source().byValue.get(val)
+        return item ? labelString(item, props.getItemLabel) : String(val)
+      }}
     >
-      <Control />
-    </BaseSelectRoot>
+      <div
+        data-slot="combobox-control"
+        {...controlSlot}
+        {...rootProps}
+        {...controlPress}
+        ref={[state.setAnchor, props.ref]}
+      >
+        <Show when={props.leading}>
+          {(icon) => <Icon name={icon()} data-slot="combobox-leading" {...leadingSlot} />}
+        </Show>
+        <UiCombobox.Input
+          disabled={state.disabled()}
+          render={(uiProps) => (
+            <input
+              {...uiProps}
+              {...state.ariaAttrs()}
+              {...mergeUiSlotProps(uiProps, inputSlot, cn)}
+              id={state.id()}
+              data-slot="combobox-input"
+              aria-autocomplete={state.readOnly() ? 'none' : 'list'}
+              maxlength={props.searchMaxLength}
+              autocomplete={props.autoComplete ?? 'off'}
+              readonly={state.readOnly()}
+              aria-readonly={state.readOnly() ? 'true' : undefined}
+              aria-required={state.required() ? 'true' : undefined}
+              placeholder={(props.placeholder ?? messages().placeholder) || undefined}
+              ref={[uiProps.ref, state.setFocusOwner, props.inputRef]}
+              onInput={(event) => {
+                if (event.isComposing && isAndroid()) {
+                  if (!state.locked()) {
+                    const truncated = truncate(event.currentTarget.value)
+                    event.currentTarget.value = truncated
+                    search.setValue(truncated)
+                    if (!state.open()) {
+                      state.setOpen(true)
+                    }
+                  }
+                  return
+                }
+                callHandler(event, uiProps.onInput)
+              }}
+              onCompositionStart={(event) => {
+                if (!isAndroid()) {
+                  setComposing(true)
+                  setDraft(event.currentTarget.value)
+                  callHandler(event, uiProps.onCompositionStart)
+                }
+              }}
+              onCompositionEnd={(event) => {
+                setComposing(false)
+                compositionEndAt = Date.now()
+                const committed = truncate(event.currentTarget.value)
+                setDraft('')
+                if (!state.locked()) {
+                  search.setValue(committed)
+                  if (!state.open()) {
+                    state.setOpen(true)
+                  }
+                }
+                callHandler(event, uiProps.onCompositionEnd)
+              }}
+              onKeyDown={(event) => {
+                if (composing() || event.isComposing) {
+                  return
+                }
+                if (event.key === 'Enter' && Date.now() - compositionEndAt < 50) {
+                  return
+                }
+                if (event.key === 'Enter' && state.open() && search.view().items.length === 0) {
+                  state.setOpen(false)
+                  return
+                }
+                if (!state.locked()) {
+                  dispatchInputKeyDown(event)
+                }
+                if (!event.defaultPrevented) {
+                  callHandler(event, uiProps.onKeyDown)
+                }
+              }}
+            />
+          )}
+        />
+        <Show when={!props.loading && props.clearable && canClear()}>
+          <ClearButton
+            dataSlot="combobox-clear"
+            ariaLabel={messages().clear}
+            slot={clearSlot}
+            disabled={state.locked()}
+            clearIcon={props.clearIcon}
+            onFocusOwner={focusInput}
+            onClear={clear}
+          />
+        </Show>
+        <ToggleTrigger
+          dataSlot="combobox-trigger"
+          ariaLabel={props.loading ? messages().loading : messages().toggle}
+          ariaControls={state.open() ? state.listboxId() : undefined}
+          expanded={state.open()}
+          loading={props.loading}
+          loadingIcon={props.loadingIcon}
+          slot={triggerSlot}
+          trailing={props.trailing}
+          disabled={state.disabled()}
+          onFocusOwner={focusInput}
+          onClick={() => state.setOpen(!state.open())}
+        />
+        <state.HiddenInputs />
+      </div>
+      <DefaultSelectContent
+        {...props}
+        mode="combobox"
+        state={state}
+        view={search.view()}
+        slot={(slot) => slots[slot]}
+        emptyRender={(emptyProps) => {
+          const emptyRender = createLazyMemo(() => props.emptyRender)
+          return (
+            <Show when={emptyRender() !== undefined} fallback={messages().empty}>
+              {renderWithProps(emptyRender(), {
+                get searchValue() {
+                  return search.value()
+                },
+                get selectedValue() {
+                  return emptyProps.selectedValue
+                },
+                close: emptyProps.close,
+              })}
+            </Show>
+          )
+        }}
+      />
+    </UiCombobox.Root>
   )
 }

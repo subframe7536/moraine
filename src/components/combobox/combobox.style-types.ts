@@ -1,6 +1,6 @@
 import type { ComponentStyleConfig } from '../../theme/types'
-import type { BaseSelectStyleSlot } from '../shared/form/select/base/base-select.style-types'
 import type {
+  SelectBaseStyleSlot,
   SelectControlStyleVariants,
   SelectItemStyleSlot,
 } from '../shared/form/select/style-types'
@@ -22,7 +22,7 @@ export interface ComboboxControlStyleSlot<T = unknown> {
   trigger?: T
 }
 export interface ComboboxStyleSlot<T = unknown>
-  extends BaseSelectStyleSlot<T>, ComboboxControlStyleSlot<T>, SelectItemStyleSlot<T> {}
+  extends SelectBaseStyleSlot<T>, ComboboxControlStyleSlot<T>, SelectItemStyleSlot<T> {}
 export type ComboboxStyleVariants = SelectControlStyleVariants
 
 export type ComboboxStyleConfig = ComponentStyleConfig<ComboboxStyleSlot, ComboboxStyleVariants>
