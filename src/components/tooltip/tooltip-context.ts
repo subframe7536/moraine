@@ -1,8 +1,8 @@
-import type { Coords } from '@floating-ui/dom'
 import type { Accessor } from 'solid-js'
 
 import { createContextProvider } from '../../shared/create-context-provider'
 import type { TransitionPresenceState } from '../../shared/transition-presence'
+import type { Coords } from '../shared/overlay/types'
 
 import type { TooltipProps, TooltipT } from './tooltip.types'
 

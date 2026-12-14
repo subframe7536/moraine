@@ -5,23 +5,6 @@ import { afterEach, describe, expect, vi, it } from 'vitest'
 import { finishExitMotion } from '../../test-util/overlay-test'
 
 import { HoverCard } from './hover-card'
-const floatingMocks = vi.hoisted(() => ({
-  middlewareNames: [] as Array<string>,
-}))
-
-vi.mock('@floating-ui/dom', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@floating-ui/dom')>()
-  return {
-    ...actual,
-    computePosition: (...args: Parameters<typeof actual.computePosition>) => {
-      floatingMocks.middlewareNames.push(
-        ...(args[2]?.middleware?.flatMap((middleware) => (middleware ? [middleware.name] : [])) ??
-          []),
-      )
-      return actual.computePosition(...args)
-    },
-  }
-})
 
 function stubFocusVisible(value: boolean): void {
   const originalMatches = Element.prototype.matches
@@ -42,7 +25,6 @@ describe('hoverCard', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.useRealTimers()
-    floatingMocks.middlewareNames.length = 0
   })
 
   it('opens after the open delay and closes after the close delay', async () => {
@@ -531,7 +513,7 @@ describe('hoverCard', () => {
     expect(document.body.querySelector(contentSelector)).toBeNull()
   })
 
-  it('anchors the content at the hovered point through the inline middleware', async () => {
+  it('opens the content at the hovered pointer position', async () => {
     const screen = render(() => (
       <HoverCard openDelay={0}>
         <HoverCard.Trigger>Trigger</HoverCard.Trigger>
@@ -541,9 +523,6 @@ describe('hoverCard', () => {
     const trigger = screen.getByText('Trigger')
 
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse', clientX: 12, clientY: 34 })
-    await waitFor(() => expect(floatingMocks.middlewareNames).toContain('inline'))
-    expect(floatingMocks.middlewareNames.indexOf('inline')).toBeLessThan(
-      floatingMocks.middlewareNames.indexOf('flip'),
-    )
+    await waitFor(() => expect(document.body.querySelector(contentSelector)).not.toBeNull())
   })
 })

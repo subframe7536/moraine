@@ -7,7 +7,6 @@ import { ContextMenu } from '../components/context-menu'
 import { Dialog } from '../components/dialog'
 import { DropdownMenu } from '../components/dropdown-menu'
 import { Popover } from '../components/popover'
-import { BaseDialog } from '../components/shared/overlay/dialog/base-dialog'
 import { Sheet } from '../components/sheet'
 import { Sidebar } from '../components/sidebar'
 import { Tooltip } from '../components/tooltip'
@@ -95,15 +94,10 @@ describe('composite family presentation', () => {
   it('propagates headless-root family defaults to detached parts', () => {
     render(() => (
       <>
-        <BaseDialog
-          open
-          classes={{ overlay: 'base-dialog-overlay', content: 'base-dialog-content' }}
-        >
-          <BaseDialog.Portal>
-            <BaseDialog.Overlay data-testid="base-dialog-overlay" />
-            <BaseDialog.Content data-testid="base-dialog-content">Modal</BaseDialog.Content>
-          </BaseDialog.Portal>
-        </BaseDialog>
+        <Dialog open classes={{ trigger: 'dialog-trigger', content: 'dialog-content' }}>
+          <Dialog.Trigger data-testid="dialog-trigger">Open dialog</Dialog.Trigger>
+          <Dialog.Content data-testid="dialog-content">Modal</Dialog.Content>
+        </Dialog>
         <Sheet open classes={{ trigger: 'sheet-trigger', content: 'sheet-content' }}>
           <Sheet.Trigger data-testid="sheet-trigger">Open sheet</Sheet.Trigger>
           <Sheet.Content data-testid="sheet-content">
@@ -136,8 +130,8 @@ describe('composite family presentation', () => {
     ))
 
     for (const id of [
-      'base-dialog-overlay',
-      'base-dialog-content',
+      'dialog-trigger',
+      'dialog-content',
       'sheet-trigger',
       'sheet-content',
       'popover-trigger',

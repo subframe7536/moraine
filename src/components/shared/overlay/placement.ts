@@ -1,6 +1,6 @@
-import type { Placement } from '@floating-ui/dom'
-
 import type { OverlayAlign, OverlayPlacement } from '../../../theme/style-types'
+
+import type { Placement } from './types'
 export function resolveFloatingPlacement(
   placement: OverlayPlacement,
   align: OverlayAlign | undefined,

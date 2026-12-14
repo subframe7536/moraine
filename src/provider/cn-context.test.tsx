@@ -4,8 +4,8 @@ import { createComponent, createSignal, flush, onCleanup } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
 import { Button } from '../components/button/button'
+import { Dialog } from '../components/dialog'
 import { Input } from '../components/input/input'
-import { BaseDialog } from '../components/shared/overlay/dialog/base-dialog'
 import { Sidebar } from '../components/sidebar/sidebar'
 import { cn, createCn } from '../theme/cn'
 import type { Cn, CnConfig } from '../theme/cn'
@@ -143,16 +143,13 @@ describe('scoped cn', () => {
       return (
         <>
           <Input defaultValue="hello" class="p-2 p-4" />
-          <BaseDialog defaultOpen>
-            <BaseDialog.Portal>
-              <BaseDialog.Overlay />
-              <BaseDialog.Content class="p-2 p-4" aria-label="Scoped modal">
-                <Portal>
-                  <Probe id="portal" />
-                </Portal>
-              </BaseDialog.Content>
-            </BaseDialog.Portal>
-          </BaseDialog>
+          <Dialog defaultOpen>
+            <Dialog.Content class="p-2 p-4" aria-label="Scoped modal">
+              <Portal>
+                <Probe id="portal" />
+              </Portal>
+            </Dialog.Content>
+          </Dialog>
         </>
       )
     }
@@ -166,13 +163,13 @@ describe('scoped cn', () => {
         },
       }),
     )
-    const input = screen.getByRole<HTMLInputElement>('textbox')
+    const input = screen.getByRole<HTMLInputElement>('textbox', { hidden: true })
     const surface = document.querySelector<HTMLElement>('[role=dialog]')!
     input.focus()
     input.value = 'draft'
     input.setSelectionRange(1, 3)
     flush(() => setConfig({ ...keepPadding, ...densityConfig }))
-    expect(screen.getByRole('textbox')).toBe(input)
+    expect(screen.getByRole('textbox', { hidden: true })).toBe(input)
     expect(document.querySelector<HTMLElement>('[role=dialog]')!).toBe(surface)
     expect(surface.className).toContain('p-2 p-4')
     expect(input.className).toContain('p-2 p-4')

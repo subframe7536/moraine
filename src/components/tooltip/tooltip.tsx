@@ -1,4 +1,3 @@
-import type { Coords } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 import { Tooltip as UITooltip } from '@subf/ui/tooltip'
 import { createEffect, createSignal, onSettled, untrack } from 'solid-js'
@@ -7,6 +6,7 @@ import { createControllableValue } from '../../shared/controllable-value'
 import { attachEventListener } from '../../shared/event-listener'
 import { createTransitionPresence } from '../../shared/transition-presence'
 import { createId } from '../../shared/utils'
+import type { Coords } from '../shared/overlay/types'
 
 import { TooltipContent } from './tooltip-content'
 import type { useTooltipContext } from './tooltip-context'
