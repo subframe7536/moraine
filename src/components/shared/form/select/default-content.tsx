@@ -1,8 +1,11 @@
 import type { JSX } from '@solidjs/web'
+import { Combobox as UiCombobox } from '@subf/ui/combobox'
+import { Select as UiSelect } from '@subf/ui/select'
 import type { Component } from 'solid-js'
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untrack } from 'solid-js'
 
 import { useCn } from '../../../../provider/cn-context'
+import { mergeUiSlotProps } from '../../../../shared/merge-ui-slot-props'
 import { renderWithProps } from '../../../../shared/render-with-props'
 import { callHandler } from '../../../../shared/utils'
 import type { DataAttributeState } from '../../../../theme/style-contract'
@@ -12,12 +15,18 @@ import { VirtualContent } from '../../../../virtualizer/virtual-content'
 import type { VirtualRowProps } from '../../../../virtualizer/virtualizer.types'
 import { Icon } from '../../../icon/index'
 
-import { BaseSelect } from './base/base-select'
-import { useSelectContext } from './base/base-select-context'
-import type { BaseSelectT } from './base/base-select.types'
-import { sameValue } from './collection'
+import { labelString, sameValue } from './collection'
 import type { SelectItemDataAttributes } from './select-field.recipe'
-import type { ContentProps, SelectItem, SelectRow, SelectView } from './types'
+import { SELECT_POSITIONER_CLASS } from './select-field.recipe'
+import type { SelectState } from './select-state'
+import type {
+  ContentProps,
+  SelectItem,
+  SelectItemRenderProps,
+  SelectRow,
+  SelectView,
+} from './types'
+
 export interface SelectEmptyRenderProps<T extends SelectItem = SelectItem> {
   /** Currently selected value, or `null` when nothing is selected. */
   selectedValue: T['value'] | null
@@ -25,29 +34,89 @@ export interface SelectEmptyRenderProps<T extends SelectItem = SelectItem> {
   close: () => void
 }
 
+export type SelectPopupSlotName =
+  | 'content'
+  | 'listbox'
+  | 'item'
+  | 'group'
+  | 'groupLabel'
+  | 'separator'
+  | 'empty'
+  | 'itemLeading'
+  | 'itemWrapper'
+  | 'itemLabel'
+  | 'itemDescription'
+  | 'itemIndicator'
+
 export interface DefaultSelectContentProps<T extends SelectItem> extends ContentProps<T> {
+  mode: 'select' | 'combobox'
+  state: SelectState<T>
   view: SelectView<T>
-  onExitComplete?: () => void
+  getItemLabel?: (item: T) => string
   emptyRender?: JSX.Element | Component<SelectEmptyRenderProps<T>>
-  slot: (
-    name: 'itemLeading' | 'itemWrapper' | 'itemLabel' | 'itemDescription' | 'itemIndicator',
-  ) => SlotBinding
+  slot: (name: SelectPopupSlotName) => SlotBinding | undefined
 }
 
-function DefaultSelectContentBody<T extends SelectItem>(
+function stripObjectKeys<TObj extends Record<string, unknown>>(
+  source: TObj | undefined,
+  keys: ReadonlySet<string>,
+): Record<string, unknown> | undefined {
+  if (!source) {
+    return undefined
+  }
+  const result: Record<string, unknown> = {}
+  for (const key of Object.keys(source)) {
+    if (!keys.has(key)) {
+      result[key] = source[key]
+    }
+  }
+  return result
+}
+
+const ITEM_OMIT_KEYS = new Set([
+  'class',
+  'style',
+  'ref',
+  'onClick',
+  'onPointerMove',
+  'onPointerDown',
+  'id',
+  'tabindex',
+  'aria-selected',
+  'aria-disabled',
+])
+
+const ROW_OMIT_KEYS = new Set([
+  'class',
+  'style',
+  'ref',
+  'onClick',
+  'onPointerMove',
+  'onPointerDown',
+])
+
+const LISTBOX_OMIT_KEYS = new Set(['class', 'style', 'ref', 'onScroll', 'id', 'tabindex'])
+
+export function DefaultSelectContent<T extends SelectItem>(
   props: DefaultSelectContentProps<T>,
 ): JSX.Element {
-  const state = useSelectContext<T>()
   const cn = useCn()
   const [listbox, setListbox] = createSignal<HTMLDivElement>()
   const positions = createMemo(
     () => new Map(props.view.items.map((item, index) => [item.value, index + 1])),
   )
+
   createEffect(
-    () => [state.highlightedValue(), state.open(), listbox(), props.view.rows, props.virtualizer],
-    ([key, open, listbox, rows, virtualizer]) => {
-      // Rows outside the virtual window have no element to scroll into view.
-      if (key === undefined || !open || !listbox || !virtualizer) {
+    () =>
+      [
+        props.state.highlightedValue() ?? props.state.value()[0],
+        props.state.open(),
+        listbox(),
+        props.view.rows,
+        props.virtualizer,
+      ] as const,
+    ([key, open, listboxEl, rows, virtualizer]) => {
+      if (key === undefined || !open || !listboxEl || !virtualizer) {
         return
       }
       const index = rows.findIndex((row) => row.type === 'item' && sameValue(row.item.value, key))
@@ -56,190 +125,459 @@ function DefaultSelectContentBody<T extends SelectItem>(
       }
     },
   )
+
   let atBottom = false
-  // The item bindings come from the owning select; per-item `data-*` state is added here.
+
   const slotWithData = (
     name: 'itemDescription',
     options: { data: DataAttributeState<SelectItemDataAttributes['itemDescription']> },
-  ): SlotBinding => mergeSlotBindingData(props.slot(name), options.data)
-  function SelectItem(itemProps: { item: T; rowProps?: VirtualRowProps }) {
-    const item = () => props.view.byValue?.get(itemProps.item.value) ?? itemProps.item
-    const presentation: BaseSelectT.ItemRenderProps<T> = {
+  ): SlotBinding => mergeSlotBindingData(props.slot(name) ?? { class: '', style: {} }, options.data)
+
+  function handleListboxScroll(event: Event & { currentTarget: HTMLDivElement }) {
+    callHandler(event, props.listboxProps?.onScroll)
+    if (event.defaultPrevented) {
+      return
+    }
+    const target = event.currentTarget
+    const bottom =
+      target.scrollTop + target.clientHeight >= target.scrollHeight - (props.scrollThreshold ?? 20)
+    if (bottom && !atBottom) {
+      props.onBottomReached?.()
+    }
+    atBottom = bottom
+  }
+
+  function ItemInner(innerProps: {
+    item: T
+    presentation: SelectItemRenderProps<T>
+    highlighted: boolean
+    selected: boolean
+  }): JSX.Element {
+    return (
+      <Show
+        when={props.itemRender}
+        keyed
+        fallback={
+          <>
+            <Show when={innerProps.item.icon}>
+              {(icon) => (
+                <Icon
+                  name={icon()}
+                  data-slot={props.state.slotName('itemLeading')}
+                  {...props.slot('itemLeading')}
+                />
+              )}
+            </Show>
+            <span data-slot={props.state.slotName('itemWrapper')} {...props.slot('itemWrapper')}>
+              <span data-slot={props.state.slotName('itemLabel')} {...props.slot('itemLabel')}>
+                {innerProps.item.label}
+              </span>
+              <Show when={innerProps.item.description}>
+                {(description) => (
+                  <span
+                    data-slot={props.state.slotName('itemDescription')}
+                    {...slotWithData('itemDescription', {
+                      data: {
+                        highlighted: () => innerProps.highlighted,
+                      },
+                    })}
+                  >
+                    {description()}
+                  </span>
+                )}
+              </Show>
+            </span>
+            <Show when={innerProps.selected}>
+              <span
+                data-slot={props.state.slotName('itemIndicator')}
+                {...props.slot('itemIndicator')}
+              >
+                <Icon name="icon-check" />
+              </span>
+            </Show>
+          </>
+        }
+      >
+        {(render) => <>{renderWithProps(render, innerProps.presentation)}</>}
+      </Show>
+    )
+  }
+
+  function SelectItemRow(itemProps: { item: T; rowProps?: VirtualRowProps }): JSX.Element {
+    const itemValue = untrack(() => itemProps.item.value)
+    const item = () => props.view.byValue?.get(itemValue) ?? itemProps.item
+    const disabled = () => props.state.itemDisabled(item())
+    const presentation: SelectItemRenderProps<T> = {
       get item() {
         return item()
       },
       get selected() {
-        return state.isSelected(item().value)
+        return props.state.isSelected(item().value)
       },
       get highlighted() {
-        return state.isHighlighted(item().value)
+        return sameValue(props.state.highlightedValue(), item().value)
       },
       get disabled() {
-        return state.itemDisabled(item())
+        return disabled()
       },
     }
     const attributes = createMemo(() => props.itemProps?.(presentation))
+    const itemRest = () =>
+      stripObjectKeys(attributes() as Record<string, unknown> | undefined, ITEM_OMIT_KEYS)
+    const rowRest = () =>
+      stripObjectKeys(itemProps.rowProps as Record<string, unknown> | undefined, ROW_OMIT_KEYS)
+
+    function ItemRowElement(rowElProps: {
+      uiProps: JSX.HTMLAttributes<HTMLDivElement> & { ref?: JSX.Ref<HTMLDivElement> }
+      uiState: { highlighted: boolean; selected: boolean; disabled: boolean }
+    }): JSX.Element {
+      const slotProps = () => mergeUiSlotProps(rowElProps.uiProps, props.slot('item'), cn)
+      let sawPointerDown = false
+      return (
+        <div
+          {...rowElProps.uiProps}
+          {...itemRest()}
+          {...rowRest()}
+          {...slotProps()}
+          data-slot={props.state.slotName('item')}
+          data-highlighted={rowElProps.uiState.highlighted ? '' : undefined}
+          data-selected={rowElProps.uiState.selected ? '' : undefined}
+          data-disabled={rowElProps.uiState.disabled ? '' : undefined}
+          aria-posinset={props.virtualizer ? positions().get(item().value) : undefined}
+          aria-setsize={props.virtualizer ? props.view.items.length : undefined}
+          class={cn(
+            slotProps().class as string | undefined,
+            attributes()?.class,
+            itemProps.rowProps?.class,
+          )}
+          style={{
+            ...(typeof slotProps().style === 'object'
+              ? (slotProps().style as JSX.CSSProperties)
+              : undefined),
+            ...(typeof attributes()?.style === 'object' ? attributes()?.style : undefined),
+            ...(typeof itemProps.rowProps?.style === 'object'
+              ? itemProps.rowProps?.style
+              : undefined),
+          }}
+          ref={[
+            rowElProps.uiProps.ref,
+            (element: HTMLDivElement) => {
+              const ref = untrack(() => attributes()?.ref)
+              if (typeof ref === 'function') {
+                ref(element)
+              }
+            },
+            (element: HTMLDivElement) => itemProps.rowProps?.ref?.(element),
+          ]}
+          onClick={(event) => {
+            callHandler(event, attributes()?.onClick)
+            callHandler(event, itemProps.rowProps?.onClick)
+            if (!event.defaultPrevented) {
+              if (!sawPointerDown && props.mode === 'select') {
+                callHandler(
+                  event as unknown as PointerEvent & {
+                    currentTarget: HTMLDivElement
+                    target: Element
+                  },
+                  rowElProps.uiProps.onPointerDown,
+                )
+              }
+              sawPointerDown = false
+              callHandler(event, rowElProps.uiProps.onClick)
+            }
+          }}
+          onPointerMove={(event) => {
+            callHandler(event, attributes()?.onPointerMove)
+            callHandler(event, itemProps.rowProps?.onPointerMove)
+            callHandler(event, rowElProps.uiProps.onPointerMove)
+          }}
+          onPointerDown={(event) => {
+            sawPointerDown = true
+            callHandler(event, attributes()?.onPointerDown)
+            callHandler(event, itemProps.rowProps?.onPointerDown)
+            callHandler(event, rowElProps.uiProps.onPointerDown)
+          }}
+        >
+          <ItemInner
+            item={item()}
+            presentation={presentation}
+            highlighted={rowElProps.uiState.highlighted}
+            selected={rowElProps.uiState.selected}
+          />
+        </div>
+      )
+    }
+
     return (
-      <BaseSelect.Item<T>
-        item={item()}
-        {...attributes()}
-        {...itemProps.rowProps}
-        ref={[
-          (element) => {
-            const ref = untrack(() => attributes()?.ref)
-            if (typeof ref === 'function') {
-              ref(element)
-            }
-          },
-          (element) => itemProps.rowProps?.ref?.(element),
-        ]}
-        class={cn(attributes()?.class, itemProps.rowProps?.class)}
-        style={{
-          ...attributes()?.style,
-          ...itemProps.rowProps?.style,
-        }}
-        onClick={(event) => {
-          callHandler(event, attributes()?.onClick)
-          callHandler(event, itemProps.rowProps?.onClick)
-        }}
-        onPointerMove={(event) => {
-          callHandler(event, attributes()?.onPointerMove)
-          callHandler(event, itemProps.rowProps?.onPointerMove)
-        }}
-        onPointerDown={(event) => {
-          callHandler(event, attributes()?.onPointerDown)
-          callHandler(event, itemProps.rowProps?.onPointerDown)
-        }}
-        aria-posinset={props.virtualizer ? positions().get(item().value) : undefined}
-        aria-setsize={props.virtualizer ? props.view.items.length : undefined}
+      <Show
+        when={props.mode === 'combobox'}
+        fallback={
+          <UiSelect.Item
+            value={itemValue}
+            label={labelString(item(), props.getItemLabel)}
+            disabled={disabled()}
+            render={(uiProps, uiState) => <ItemRowElement uiProps={uiProps} uiState={uiState} />}
+          />
+        }
       >
-        {(itemState) => (
-          <Show
-            when={props.itemRender}
-            keyed
-            fallback={
-              <>
-                <Show when={item().icon}>
-                  {(icon) => (
-                    <Icon
-                      name={icon()}
-                      data-slot={state.slotName('itemLeading')}
-                      {...props.slot('itemLeading')}
-                    />
-                  )}
-                </Show>
-                <span data-slot={state.slotName('itemWrapper')} {...props.slot('itemWrapper')}>
-                  <span data-slot={state.slotName('itemLabel')} {...props.slot('itemLabel')}>
-                    {item().label}
-                  </span>
-                  <Show when={item().description}>
-                    {(description) => (
-                      <span
-                        data-slot={state.slotName('itemDescription')}
-                        {...slotWithData('itemDescription', {
-                          data: {
-                            highlighted: () => itemState.highlighted,
-                          },
-                        })}
-                      >
-                        {description()}
-                      </span>
-                    )}
-                  </Show>
-                </span>
-                <Show when={itemState.selected}>
-                  <span
-                    data-slot={state.slotName('itemIndicator')}
-                    {...props.slot('itemIndicator')}
-                  >
-                    <Icon name="icon-check" />
-                  </span>
-                </Show>
-              </>
-            }
-          >
-            {(render) => <>{renderWithProps(render, presentation)}</>}
-          </Show>
-        )}
-      </BaseSelect.Item>
+        <UiCombobox.Item
+          value={itemValue}
+          disabled={disabled()}
+          render={(uiProps, uiState) => <ItemRowElement uiProps={uiProps} uiState={uiState} />}
+        />
+      </Show>
     )
   }
+
   function Row(rowProps: { entry: SelectRow<T>; props?: VirtualRowProps }): JSX.Element {
     return (
       <Switch>
         <Match when={rowProps.entry.type === 'item' && rowProps.entry.item}>
-          {(item) => <SelectItem item={item()} rowProps={rowProps.props} />}
+          {(item) => <SelectItemRow item={item()} rowProps={rowProps.props} />}
         </Match>
         <Match when={rowProps.entry.type === 'label' && rowProps.entry}>
           {(entry) => (
-            <BaseSelect.Group
-              {...rowProps.props}
-              aria-owns={entry().values.map(state.itemId).join(' ')}
+            <Show
+              when={props.mode === 'combobox'}
+              fallback={
+                <UiSelect.Group
+                  render={(uiProps) => (
+                    <div
+                      {...uiProps}
+                      {...rowProps.props}
+                      {...mergeUiSlotProps(uiProps, props.slot('group'), cn)}
+                      data-slot={props.state.slotName('group')}
+                    >
+                      <UiSelect.GroupLabel
+                        render={(labelProps) => (
+                          <div
+                            {...labelProps}
+                            {...mergeUiSlotProps(labelProps, props.slot('groupLabel'), cn)}
+                            data-slot={props.state.slotName('groupLabel')}
+                          >
+                            {entry().label}
+                          </div>
+                        )}
+                      />
+                    </div>
+                  )}
+                />
+              }
             >
-              <BaseSelect.GroupLabel>{entry().label}</BaseSelect.GroupLabel>
-            </BaseSelect.Group>
+              <UiCombobox.Group
+                render={(uiProps) => (
+                  <div
+                    {...uiProps}
+                    {...rowProps.props}
+                    {...mergeUiSlotProps(uiProps, props.slot('group'), cn)}
+                    data-slot={props.state.slotName('group')}
+                  >
+                    <UiCombobox.GroupLabel
+                      render={(labelProps) => (
+                        <div
+                          {...labelProps}
+                          {...mergeUiSlotProps(labelProps, props.slot('groupLabel'), cn)}
+                          data-slot={props.state.slotName('groupLabel')}
+                        >
+                          {entry().label}
+                        </div>
+                      )}
+                    />
+                  </div>
+                )}
+              />
+            </Show>
           )}
         </Match>
         <Match when={rowProps.entry.type === 'separator'}>
-          <BaseSelect.Separator {...rowProps.props} />
+          <Show
+            when={props.mode === 'combobox'}
+            fallback={
+              <UiSelect.Separator
+                render={(uiProps) => (
+                  <div
+                    {...uiProps}
+                    {...rowProps.props}
+                    {...mergeUiSlotProps(uiProps, props.slot('separator'), cn)}
+                    data-slot={props.state.slotName('separator')}
+                  />
+                )}
+              />
+            }
+          >
+            <UiCombobox.Separator
+              render={(uiProps) => (
+                <div
+                  {...uiProps}
+                  {...rowProps.props}
+                  {...mergeUiSlotProps(uiProps, props.slot('separator'), cn)}
+                  data-slot={props.state.slotName('separator')}
+                />
+              )}
+            />
+          </Show>
         </Match>
       </Switch>
     )
   }
-  return (
-    <>
-      <BaseSelect.Listbox
-        {...props.listboxProps}
-        ref={[setListbox, props.listboxProps?.ref]}
-        onScroll={(event) => {
-          callHandler(event, props.listboxProps?.onScroll)
-          if (event.defaultPrevented) {
-            return
-          }
-          const target = event.currentTarget
-          const bottom =
-            target.scrollTop + target.clientHeight >=
-            target.scrollHeight - (props.scrollThreshold ?? 20)
-          if (bottom && !atBottom) {
-            props.onBottomReached?.()
-          }
-          atBottom = bottom
-        }}
-      >
-        <VirtualContent<SelectRow<T>>
-          virtualizer={props.virtualizer}
-          entries={props.view.rows}
-          scrollElement={listbox()}
-          render={(entry, _index, rowProps) => <Row entry={entry} props={rowProps} />}
-          fallback={
-            <For each={props.view.rows} keyed={(row) => row.key}>
-              {(row) => <Row entry={row()} />}
-            </For>
-          }
-        />
-      </BaseSelect.Listbox>
-      <Show when={props.emptyRender} keyed>
+
+  const listboxRest = () =>
+    stripObjectKeys(props.listboxProps as Record<string, unknown> | undefined, LISTBOX_OMIT_KEYS)
+
+  function RowsList(): JSX.Element {
+    return (
+      <VirtualContent<SelectRow<T>>
+        virtualizer={props.virtualizer}
+        entries={props.view.rows}
+        scrollElement={listbox()}
+        render={(entry, _index, rowProps) => <Row entry={entry} props={rowProps} />}
+        fallback={
+          <For each={props.view.rows} keyed={(row) => row.key}>
+            {(row) => <Row entry={row()} />}
+          </For>
+        }
+      />
+    )
+  }
+
+  function EmptyView(): JSX.Element {
+    return (
+      <Show when={props.view.items.length === 0 && props.emptyRender} keyed>
         {(empty) => (
-          <BaseSelect.Empty>
+          <div data-slot={props.state.slotName('empty')} {...props.slot('empty')}>
             {renderWithProps(empty, {
               get selectedValue() {
-                return state.value()[0] ?? null
+                return props.state.value()[0] ?? null
               },
-              close: () => state.setOpen(false),
+              close: () => props.state.setOpen(false),
             })}
-          </BaseSelect.Empty>
+          </div>
         )}
       </Show>
-    </>
-  )
-}
+    )
+  }
 
-export function DefaultSelectContent<T extends SelectItem>(
-  props: DefaultSelectContentProps<T>,
-): JSX.Element {
+  const portalContainer = () =>
+    (props.state.anchor() ?? props.state.focusOwner())?.ownerDocument.body
+
   return (
-    <BaseSelect.Content>
-      <DefaultSelectContentBody {...props} />
-    </BaseSelect.Content>
+    <Show
+      when={props.mode === 'combobox'}
+      fallback={
+        <UiSelect.Portal container={portalContainer()}>
+          <UiSelect.Positioner
+            anchor={() => props.state.anchor() ?? props.state.focusOwner()}
+            side={props.placement ?? 'bottom'}
+            align={props.align ?? 'start'}
+            sideOffset={props.gutter ?? 4}
+            alignOffset={props.shift ?? 0}
+            collisionPadding={props.overflowPadding ?? 4}
+            collisionAvoidance={props.state.collisionAvoidance()}
+            alignItemWithTrigger={false}
+            class={SELECT_POSITIONER_CLASS}
+            data-slot={props.state.slotName('positioner')}
+          >
+            <UiSelect.Popup
+              render={(popupProps, popupState) => (
+                <div
+                  {...popupProps}
+                  {...mergeUiSlotProps(popupProps, props.slot('content'), cn)}
+                  data-slot={props.state.slotName('content')}
+                  data-expanded={popupState.open ? '' : undefined}
+                  data-closed={!popupState.open ? '' : undefined}
+                  data-side={popupState.side}
+                >
+                  <UiSelect.List
+                    id={props.state.listboxId()}
+                    render={(listProps) => {
+                      const slotProps = mergeUiSlotProps(listProps, props.slot('listbox'), cn)
+                      return (
+                        <div
+                          {...listProps}
+                          {...listboxRest()}
+                          {...slotProps}
+                          data-slot={props.state.slotName('listbox')}
+                          aria-readonly={props.state.readOnly() ? 'true' : undefined}
+                          class={cn(
+                            slotProps.class as string | undefined,
+                            props.listboxProps?.class,
+                          )}
+                          style={{
+                            ...(typeof slotProps.style === 'object' ? slotProps.style : undefined),
+                            ...(typeof props.listboxProps?.style === 'object'
+                              ? props.listboxProps.style
+                              : undefined),
+                          }}
+                          ref={[listProps.ref, setListbox, props.listboxProps?.ref]}
+                          onScroll={handleListboxScroll}
+                        >
+                          <RowsList />
+                        </div>
+                      )
+                    }}
+                  />
+                  <EmptyView />
+                </div>
+              )}
+            />
+          </UiSelect.Positioner>
+        </UiSelect.Portal>
+      }
+    >
+      <UiCombobox.Portal container={portalContainer()}>
+        <UiCombobox.Positioner
+          anchor={() => props.state.anchor() ?? props.state.focusOwner()}
+          side={props.placement ?? 'bottom'}
+          align={props.align ?? 'start'}
+          sideOffset={props.gutter ?? 4}
+          alignOffset={props.shift ?? 0}
+          collisionPadding={props.overflowPadding ?? 4}
+          collisionAvoidance={props.state.collisionAvoidance()}
+          class={SELECT_POSITIONER_CLASS}
+          data-slot={props.state.slotName('positioner')}
+        >
+          <UiCombobox.Popup
+            render={(popupProps, popupState) => (
+              <div
+                {...popupProps}
+                {...mergeUiSlotProps(popupProps, props.slot('content'), cn)}
+                data-slot={props.state.slotName('content')}
+                data-expanded={popupState.open ? '' : undefined}
+                data-closed={!popupState.open ? '' : undefined}
+                data-side={popupState.side}
+              >
+                <UiCombobox.List
+                  id={props.state.listboxId()}
+                  render={(listProps) => {
+                    const slotProps = mergeUiSlotProps(listProps, props.slot('listbox'), cn)
+                    return (
+                      <div
+                        {...listProps}
+                        {...listboxRest()}
+                        {...slotProps}
+                        data-slot={props.state.slotName('listbox')}
+                        aria-readonly={props.state.readOnly() ? 'true' : undefined}
+                        class={cn(slotProps.class as string | undefined, props.listboxProps?.class)}
+                        style={{
+                          ...(typeof slotProps.style === 'object' ? slotProps.style : undefined),
+                          ...(typeof props.listboxProps?.style === 'object'
+                            ? props.listboxProps.style
+                            : undefined),
+                        }}
+                        ref={[listProps.ref, setListbox, props.listboxProps?.ref]}
+                        onScroll={handleListboxScroll}
+                      >
+                        <RowsList />
+                      </div>
+                    )
+                  }}
+                />
+                <EmptyView />
+              </div>
+            )}
+          />
+        </UiCombobox.Positioner>
+      </UiCombobox.Portal>
+    </Show>
   )
 }
