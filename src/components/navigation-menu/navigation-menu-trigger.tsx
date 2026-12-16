@@ -115,7 +115,9 @@ export function NavigationMenuTrigger<T extends ValidComponent = 'button'>(
             ref={[uiProps.ref, local.ref]}
             onClick={(event: MouseEvent) => {
               callHandler(event, rest.onClick)
-              callHandler(event, uiProps.onClick)
+              if (!event.defaultPrevented) {
+                callHandler(event, uiProps.onClick)
+              }
             }}
             onKeyDown={(event: KeyboardEvent) => {
               callHandler(event, rest.onKeyDown)

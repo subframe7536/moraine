@@ -490,4 +490,27 @@ describe('navigationMenu', () => {
     expect(await page.findByRole('link', { name: 'Overview' })).toBeDefined()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
+
+  it('does not open when a trigger click handler calls preventDefault', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+    render(() => (
+      <NavigationMenu aria-label="Main" onValueChange={onValueChange}>
+        <NavigationMenu.List>
+          <NavigationMenu.Item value="products">
+            <NavigationMenu.Trigger onClick={(event) => event.preventDefault()}>
+              Products
+            </NavigationMenu.Trigger>
+            <NavigationMenu.Content>
+              <NavigationMenu.Link href="#overview">Overview</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu>
+    ))
+    const trigger = page.getByRole('button', { name: 'Products' })
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBeNull()
+  })
 })

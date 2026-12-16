@@ -90,6 +90,7 @@ describe('select', () => {
       vi.spyOn(selected, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 120, 32))
 
       await Promise.resolve()
+      expect(listbox.scrollTop).toBe(52)
       expect(page.scrollTop).toBe(320)
       expect(selected.hasAttribute('data-selected')).toBe(true)
     } finally {
@@ -187,7 +188,7 @@ describe('select', () => {
     expect(trigger.textContent).toContain('Carrot')
   })
 
-  it('moves the highlight with Home, End, ArrowDown, and ArrowUp', () => {
+  it('moves the highlight with Home, End, ArrowDown, ArrowUp, PageDown, and PageUp', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
     render(() => <Select defaultOpen items={items} />)
     const listbox = within(document.body).getByRole('listbox', { hidden: true })
@@ -197,8 +198,20 @@ describe('select', () => {
     fireEvent.keyDown(listbox, { key: 'Home' })
     expect(activeOption()?.textContent).toContain('Item 1')
 
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 11')
+
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 21')
+
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 25')
+
+    fireEvent.keyDown(listbox, { key: 'PageUp' })
+    expect(activeOption()?.textContent).toContain('Item 15')
+
     fireEvent.keyDown(listbox, { key: 'ArrowDown' })
-    expect(activeOption()?.textContent).toContain('Item 2')
+    expect(activeOption()?.textContent).toContain('Item 16')
 
     fireEvent.keyDown(listbox, { key: 'End' })
     expect(activeOption()?.textContent).toContain('Item 25')

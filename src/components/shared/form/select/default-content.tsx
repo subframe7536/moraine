@@ -97,6 +97,24 @@ const ROW_OMIT_KEYS = new Set([
 
 const LISTBOX_OMIT_KEYS = new Set(['class', 'style', 'ref', 'onScroll', 'id', 'tabindex'])
 
+const PAGE_STEP = 10
+
+function scrollOptionIntoListbox(listboxEl: HTMLElement, optionEl: HTMLElement): void {
+  const listboxRect = listboxEl.getBoundingClientRect()
+  const optionRect = optionEl.getBoundingClientRect()
+  if (optionRect.height === 0 && listboxRect.height === 0) {
+    return
+  }
+  const topDelta = optionRect.top - listboxRect.top
+  const bottomDelta = optionRect.bottom - listboxRect.bottom
+  const maxScroll = Math.max(0, listboxEl.scrollHeight - listboxEl.clientHeight)
+  if (bottomDelta > 0) {
+    listboxEl.scrollTop = Math.min(maxScroll, listboxEl.scrollTop + bottomDelta)
+  } else if (topDelta < 0) {
+    listboxEl.scrollTop = Math.max(0, listboxEl.scrollTop + topDelta)
+  }
+}
+
 export function DefaultSelectContent<T extends SelectItem>(
   props: DefaultSelectContentProps<T>,
 ): JSX.Element {
@@ -116,12 +134,32 @@ export function DefaultSelectContent<T extends SelectItem>(
         props.virtualizer,
       ] as const,
     ([key, open, listboxEl, rows, virtualizer]) => {
-      if (key === undefined || !open || !listboxEl || !virtualizer) {
+      if (key === undefined || !open || !listboxEl) {
         return
       }
-      const index = rows.findIndex((row) => row.type === 'item' && sameValue(row.item.value, key))
-      if (index >= 0) {
-        virtualizer.scrollToIndex(index)
+      if (virtualizer) {
+        const index = rows.findIndex((row) => row.type === 'item' && sameValue(row.item.value, key))
+        if (index >= 0) {
+          virtualizer.scrollToIndex(index)
+        }
+        return
+      }
+      let cancelled = false
+      queueMicrotask(() => {
+        if (cancelled || !listboxEl.isConnected) {
+          return
+        }
+        const option =
+          listboxEl.querySelector<HTMLElement>('[role="option"][data-highlighted]') ??
+          listboxEl.querySelector<HTMLElement>(
+            '[role="option"][aria-selected="true"], [role="option"][data-selected]',
+          )
+        if (option) {
+          scrollOptionIntoListbox(listboxEl, option)
+        }
+      })
+      return () => {
+        cancelled = true
       }
     },
   )
@@ -489,6 +527,41 @@ export function DefaultSelectContent<T extends SelectItem>(
                     side: () => popupState.side,
                   })}
                   data-slot={props.state.slotName('content')}
+                  onKeyDown={(event) => {
+                    if (event.key === 'PageDown' || event.key === 'PageUp') {
+                      const listboxEl = listbox()
+                      if (listboxEl) {
+                        const options = Array.from(
+                          listboxEl.querySelectorAll<HTMLElement>('[role="option"]'),
+                        ).filter(
+                          (el) =>
+                            el.getAttribute('aria-disabled') !== 'true' &&
+                            !el.hasAttribute('data-disabled'),
+                        )
+                        if (options.length > 0) {
+                          const highlighted = listboxEl.querySelector<HTMLElement>(
+                            '[role="option"][data-highlighted]',
+                          )
+                          const currentIndex = highlighted ? options.indexOf(highlighted) : -1
+                          const delta = event.key === 'PageDown' ? PAGE_STEP : -PAGE_STEP
+                          const nextIndex =
+                            currentIndex < 0
+                              ? event.key === 'PageDown'
+                                ? Math.min(options.length - 1, PAGE_STEP - 1)
+                                : Math.max(0, options.length - PAGE_STEP)
+                              : Math.max(0, Math.min(options.length - 1, currentIndex + delta))
+                          const target = options[nextIndex]
+                          if (target) {
+                            event.preventDefault()
+                            target.focus({ preventScroll: true })
+                            scrollOptionIntoListbox(listboxEl, target)
+                            return
+                          }
+                        }
+                      }
+                    }
+                    callHandler(event, popupProps.onKeyDown)
+                  }}
                 >
                   <UiSelect.List
                     id={props.state.listboxId()}
