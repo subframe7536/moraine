@@ -162,6 +162,9 @@ describe('boldSlider', () => {
     fireEvent.keyDown(input, { key: 'ArrowRight' })
 
     expect(onValueChange).toHaveBeenCalledWith(60)
+    expect(onValueCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
     expect(onValueCommit).toHaveBeenCalledWith(60)
     expect(
       queryAll(screen.container, '[data-slot="bold-slider-value"]').map((el) => el.textContent),

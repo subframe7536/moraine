@@ -22,6 +22,7 @@ import {
 } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
 import { useFieldContext, useFormField } from '../field/field-context'
+import { useFormReset } from '../shared/form/use-form-reset'
 
 import { defaultSliderMessages } from './slider.messages'
 import { sliderRecipe } from './slider.recipe'
@@ -255,6 +256,50 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   const isMultiple = createMemo(() => thumbCount() > 1)
 
   let rootEl: HTMLDivElement | undefined
+  let pendingKeyboardCommit: TValue | undefined
+  let hasPendingKeyboardCommit = false
+
+  const flushKeyboardCommit = (): void => {
+    if (!hasPendingKeyboardCommit) {
+      return
+    }
+    const committed = pendingKeyboardCommit as TValue
+    hasPendingKeyboardCommit = false
+    pendingKeyboardCommit = undefined
+    field.setFormValue(committed)
+    merged.onValueCommit?.(committed)
+    field.emit('change')
+  }
+
+  const getForm = (): HTMLFormElement | null => {
+    const explicitFormId = untrack(() => merged.form)
+    if (explicitFormId && rootEl) {
+      const candidate = rootEl.ownerDocument.getElementById(explicitFormId)
+      if (candidate instanceof HTMLFormElement) {
+        return candidate
+      }
+    }
+    return rootEl?.closest('form') ?? null
+  }
+
+  useFormReset(getForm, () => {
+    hasPendingKeyboardCommit = false
+    pendingKeyboardCommit = undefined
+    if (merged.value === undefined) {
+      setUncontrolledValues(initialValues)
+      field.setFormValue(initialDefaultValue)
+    }
+    const targetValues = merged.value === undefined ? initialValues : untrack(currentValues)
+    const inputs = rootEl?.querySelectorAll<HTMLInputElement>('input[type="range"]')
+    inputs?.forEach((input, index) => {
+      const val = targetValues[index]
+      if (val !== undefined) {
+        const str = String(val)
+        input.defaultValue = str
+        input.value = str
+      }
+    })
+  })
 
   onSettled(() => {
     if (field.value() === undefined) {
@@ -277,6 +322,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   }
 
   const handleThumbBlur = (event: FocusEvent): void => {
+    flushKeyboardCommit()
     const related = event.relatedTarget as Node | null
     if (related && rootEl?.contains(related)) {
       return
@@ -292,7 +338,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     <DirectionProvider direction={effectiveDir()}>
       <UiSlider.Root
         id={`${field.id()}-root`}
-        value={controlledPublicValue()}
+        value={controlledPublicValue() ?? toPublicValue(currentValues())}
         defaultValue={initialDefaultValue}
         min={merged.min}
         max={merged.max}
@@ -319,9 +365,16 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
           merged.onValueChange?.(pub)
           field.emit('input')
         }}
-        onValueCommitted={(nextValue) => {
+        onValueCommitted={(nextValue, details) => {
           const nextArray = toArrayValue(nextValue)
           const pub = toPublicValue(nextArray)
+          if (details.reason === 'keyboard') {
+            pendingKeyboardCommit = pub
+            hasPendingKeyboardCommit = true
+            return
+          }
+          hasPendingKeyboardCommit = false
+          pendingKeyboardCommit = undefined
           field.setFormValue(pub)
           merged.onValueCommit?.(pub)
           field.emit('change')
@@ -441,6 +494,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                             total: uiState.values.length,
                           })
                         }
+                        onKeyUp={flushKeyboardCommit}
                         onFocus={handleThumbFocus}
                         onBlur={handleThumbBlur}
                       />

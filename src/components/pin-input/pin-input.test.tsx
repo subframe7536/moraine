@@ -278,4 +278,32 @@ describe('pinInput', () => {
     flush()
     expect(root.hasAttribute('data-focused')).toBe(false)
   })
+
+  it('restores initial value and FormData on native form.reset without firing onValueChange', async () => {
+    const onValueChange = vi.fn<(value: string) => void>()
+    const screen = render(() => (
+      <form>
+        <PinInput name="code" defaultValue="12" length={4} onValueChange={onValueChange} />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    const inputs = screen.container.querySelectorAll<HTMLInputElement>(
+      '[data-slot="pin-input-input"]',
+    )
+
+    inputs[0]!.focus()
+    fireEvent.input(inputs[0]!, { target: { value: '9' } })
+    expect(inputs[0]?.value).toBe('9')
+    expect(new FormData(form).get('code')).toBe('92')
+    onValueChange.mockClear()
+
+    form.reset()
+    await Promise.resolve()
+
+    expect(inputs[0]?.value).toBe('1')
+    expect(inputs[1]?.value).toBe('2')
+    expect(inputs[2]?.value).toBe('')
+    expect(new FormData(form).get('code')).toBe('12')
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
 })

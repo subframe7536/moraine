@@ -1,6 +1,15 @@
 import type { JSX } from '@solidjs/web'
 import { OTPField as UiOTPField } from 'brace-ui/otp-field'
-import { createEffect, createMemo, omit, onSettled, Repeat, Show, untrack } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  omit,
+  onSettled,
+  Repeat,
+  Show,
+  untrack,
+} from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -14,6 +23,7 @@ import {
 } from '../../shared/omit-keys'
 import { callHandler, createId } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
+import { useFormReset } from '../shared/form/use-form-reset'
 
 import { defaultPinInputMessages } from './pin-input.messages'
 import { pinInputRecipe } from './pin-input.recipe'
@@ -86,17 +96,45 @@ export function PinInput(props: PinInputProps): JSX.Element {
   const messages = useMessages('pinInput', defaultPinInputMessages, () => props.translations)
 
   const inputEls: Array<HTMLInputElement | null> = []
+  let rootEl: HTMLDivElement | undefined
+  const initialDefaultValue = untrack(() => props.defaultValue ?? '')
+  const [uncontrolledValue, setUncontrolledValue] = createSignal(initialDefaultValue)
 
   const controlledValue = () => {
     if (props.value !== undefined) {
       return props.value
     }
-    const formVal = field.value()
-    if (typeof formVal === 'string') {
-      return formVal
+    if (field.bound()) {
+      const formVal = field.value()
+      return typeof formVal === 'string' ? formVal : ''
     }
-    return undefined
+    return uncontrolledValue()
   }
+
+  const getForm = (): HTMLFormElement | null => {
+    const explicitFormId = untrack(() => props.form)
+    if (explicitFormId && rootEl) {
+      const candidate = rootEl.ownerDocument.getElementById(explicitFormId)
+      if (candidate instanceof HTMLFormElement) {
+        return candidate
+      }
+    }
+    return rootEl?.closest('form') ?? null
+  }
+
+  useFormReset(getForm, () => {
+    if (props.value === undefined && !field.bound()) {
+      setUncontrolledValue(initialDefaultValue)
+    }
+    const target = untrack(controlledValue)
+    const hidden =
+      rootEl?.parentElement?.querySelector<HTMLInputElement>('input[aria-hidden="true"]') ??
+      rootEl?.querySelector<HTMLInputElement>('input[aria-hidden="true"]')
+    if (hidden) {
+      hidden.defaultValue = target
+      hidden.value = target
+    }
+  })
 
   createEffect(
     () => props.value,
@@ -220,7 +258,11 @@ export function PinInput(props: PinInputProps): JSX.Element {
       required={field.required()}
       onValueChange={(nextValue) => {
         if (props.value === undefined) {
-          field.setFormValue(nextValue)
+          if (field.bound()) {
+            field.setFormValue(nextValue)
+          } else {
+            setUncontrolledValue(nextValue)
+          }
         }
         props.onValueChange?.(nextValue)
         field.emit('input')
@@ -246,6 +288,7 @@ export function PinInput(props: PinInputProps): JSX.Element {
           id={`${field.id()}-root`}
           {...field.ariaAttrs()}
           ref={(el) => {
+            rootEl = el
             if (typeof uiRootProps.ref === 'function') {
               uiRootProps.ref(el)
             }

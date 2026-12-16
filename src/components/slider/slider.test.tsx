@@ -88,14 +88,28 @@ describe('slider', () => {
     const input = getInputs(screen.container)[0]!
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     expect(onValueChange).toHaveBeenLastCalledWith(55)
-    expect(onValueCommit).toHaveBeenLastCalledWith(55)
+    expect(onValueCommit).not.toHaveBeenCalled()
     expect(input.getAttribute('aria-valuenow')).toBe('55')
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(onValueChange).toHaveBeenLastCalledWith(60)
+    expect(onValueCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+    expect(onValueCommit).toHaveBeenCalledTimes(1)
+    expect(onValueCommit).toHaveBeenLastCalledWith(60)
 
     fireEvent.keyDown(input, { key: 'Home' })
     expect(onValueChange).toHaveBeenLastCalledWith(0)
+    expect(onValueCommit).toHaveBeenCalledTimes(1)
 
     fireEvent.keyDown(input, { key: 'End' })
     expect(onValueChange).toHaveBeenLastCalledWith(100)
+    expect(onValueCommit).toHaveBeenCalledTimes(1)
+
+    fireEvent.blur(input)
+    expect(onValueCommit).toHaveBeenCalledTimes(2)
+    expect(onValueCommit).toHaveBeenLastCalledWith(100)
   })
 
   it('supports controlled value updates', () => {
@@ -260,5 +274,36 @@ describe('slider', () => {
       'custom-thumb',
     )
     expect(query(screen.container, '[data-testid="readout"]').textContent).toBe('40:0.4:left')
+  })
+
+  it('restores initial value and FormData on native form.reset without firing onValueChange', async () => {
+    const onValueChange = vi.fn<(value: number) => void>()
+    const screen = render(() => (
+      <form>
+        <Slider
+          name="volume"
+          defaultValue={30}
+          min={0}
+          max={100}
+          step={10}
+          onValueChange={onValueChange}
+          aria-label="Volume"
+        />
+      </form>
+    ))
+    const form = query<HTMLFormElement>(screen.container, 'form')
+    const input = getInputs(screen.container)[0]!
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(input.getAttribute('aria-valuenow')).toBe('40')
+    expect(new FormData(form).get('volume')).toBe('40')
+    onValueChange.mockClear()
+
+    form.reset()
+    await Promise.resolve()
+
+    expect(input.getAttribute('aria-valuenow')).toBe('30')
+    expect(new FormData(form).get('volume')).toBe('30')
+    expect(onValueChange).not.toHaveBeenCalled()
   })
 })
