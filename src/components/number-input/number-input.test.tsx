@@ -437,4 +437,51 @@ describe('numberInput', () => {
     )
     expect((onStep.mock.calls[1]?.[0]?.event as KeyboardEvent | undefined)?.key).toBe('PageDown')
   })
+
+  it('ignores PageDown during IME composition and steps normally when not composing', () => {
+    const onStep = vi.fn<(details: NumberInputT.StepDetails) => void>()
+    const onValueChange = vi.fn<(value: number | null) => void>()
+    const screen = render(() => (
+      <NumberInput
+        defaultValue={20}
+        step={2}
+        largeStep={10}
+        onStep={onStep}
+        onValueChange={onValueChange}
+      />
+    ))
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+    spinbutton.focus()
+
+    fireEvent.keyDown(spinbutton, { key: 'PageDown', isComposing: true })
+    expect(spinbutton.value).toBe('20')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(onStep).not.toHaveBeenCalled()
+
+    const legacyComposing = new KeyboardEvent('keydown', {
+      key: 'PageDown',
+      bubbles: true,
+      cancelable: true,
+    })
+    Object.defineProperty(legacyComposing, 'keyCode', { value: 229 })
+    Object.defineProperty(legacyComposing, 'which', { value: 229 })
+    spinbutton.dispatchEvent(legacyComposing)
+    expect(spinbutton.value).toBe('20')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(onStep).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(spinbutton, { key: 'PageDown' })
+    expect(spinbutton.value).toBe('10')
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenLastCalledWith(10)
+    expect(onStep).toHaveBeenCalledTimes(1)
+    expect(onStep).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'decrement',
+        emitter: 'keyboard',
+        offset: 10,
+        value: 10,
+      }),
+    )
+  })
 })

@@ -4,6 +4,7 @@ import { createEffect, createMemo, onCleanup, onSettled, omit, Show, untrack } f
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
+import { isComposingKeyboardEvent } from '../../shared/keyboard'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -280,6 +281,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||
+          isComposingKeyboardEvent(event) ||
           field.disabled() ||
           field.readOnly() ||
           event.altKey ||
