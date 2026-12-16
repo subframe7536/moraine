@@ -306,4 +306,42 @@ describe('pinInput', () => {
     expect(new FormData(form).get('code')).toBe('12')
     expect(onValueChange).not.toHaveBeenCalled()
   })
+
+  it('isolates native form.reset across sibling PinInputs and unrelated hidden inputs', async () => {
+    const screen = render(() => (
+      <form>
+        <input type="hidden" name="csrf" value="token-1" />
+        <input aria-hidden="true" name="extra" value="keep-me" />
+        <PinInput name="first" defaultValue="123" length={3} />
+        <PinInput name="second" defaultValue="987" length={3} />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    const roots = screen.container.querySelectorAll<HTMLElement>('[data-slot="pin-input"]')
+    const firstInputs = roots[0]!.querySelectorAll<HTMLInputElement>(
+      '[data-slot="pin-input-input"]',
+    )
+    const secondInputs = roots[1]!.querySelectorAll<HTMLInputElement>(
+      '[data-slot="pin-input-input"]',
+    )
+
+    firstInputs[0]!.focus()
+    fireEvent.input(firstInputs[0]!, { target: { value: '4' } })
+    secondInputs[0]!.focus()
+    fireEvent.input(secondInputs[0]!, { target: { value: '5' } })
+
+    expect(new FormData(form).get('first')).toBe('423')
+    expect(new FormData(form).get('second')).toBe('587')
+
+    form.reset()
+    await Promise.resolve()
+
+    expect(Array.from(firstInputs).map((el) => el.value)).toEqual(['1', '2', '3'])
+    expect(Array.from(secondInputs).map((el) => el.value)).toEqual(['9', '8', '7'])
+    const data = new FormData(form)
+    expect(data.get('first')).toBe('123')
+    expect(data.get('second')).toBe('987')
+    expect(data.get('csrf')).toBe('token-1')
+    expect(data.get('extra')).toBe('keep-me')
+  })
 })

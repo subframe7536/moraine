@@ -306,4 +306,55 @@ describe('slider', () => {
     expect(new FormData(form).get('volume')).toBe('30')
     expect(onValueChange).not.toHaveBeenCalled()
   })
+
+  it('commits keyboard sequence only on navigation keyup or blur, ignoring Shift keyup and canceled keyup', () => {
+    const onValueChange = vi.fn<(value: number) => void>()
+    const onValueCommit = vi.fn<(value: number) => void>()
+    const screen = render(() => (
+      <Slider
+        defaultValue={20}
+        step={5}
+        onValueChange={onValueChange}
+        onValueCommit={onValueCommit}
+        aria-label="Volume"
+      />
+    ))
+    const input = getInputs(screen.container)[0]!
+
+    // Press ArrowRight with Shift, then release Shift first — must NOT commit yet
+    fireEvent.keyDown(input, { key: 'ArrowRight', shiftKey: true })
+    expect(onValueChange).toHaveBeenLastCalledWith(30)
+    fireEvent.keyUp(input, { key: 'Shift' })
+    expect(onValueCommit).not.toHaveBeenCalled()
+
+    // Repeat ArrowRight — still no commit until navigation keyup
+    fireEvent.keyDown(input, { key: 'ArrowRight', repeat: true })
+    expect(onValueChange).toHaveBeenLastCalledWith(35)
+    expect(onValueCommit).not.toHaveBeenCalled()
+
+    // Canceled navigation keyup must NOT commit
+    const cancelOnce = (e: KeyboardEvent) => e.preventDefault()
+    input.addEventListener('keyup', cancelOnce, { once: true })
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+    expect(onValueCommit).not.toHaveBeenCalled()
+
+    // Uncanceled navigation keyup commits once with latest value
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+    expect(onValueCommit).toHaveBeenCalledTimes(1)
+    expect(onValueCommit).toHaveBeenLastCalledWith(35)
+
+    // Subsequent keyup or blur does not double-commit
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+    fireEvent.blur(input)
+    expect(onValueCommit).toHaveBeenCalledTimes(1)
+
+    // Canceled navigation keydown must not change or schedule a commit
+    const cancelKeyDown = (e: KeyboardEvent) => e.preventDefault()
+    input.addEventListener('keydown', cancelKeyDown, { once: true })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+    fireEvent.blur(input)
+    expect(onValueChange).toHaveBeenLastCalledWith(35)
+    expect(onValueCommit).toHaveBeenCalledTimes(1)
+  })
 })

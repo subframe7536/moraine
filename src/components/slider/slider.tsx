@@ -40,6 +40,17 @@ function toArrayValue(value: number | ReadonlyArray<number>): Array<number> {
  * Controlled with `value` and `onValueChange`, or uncontrolled with `defaultValue`; wrap it in
  * `Field` for a label and messages, or set `aria-label`.
  */
+const SLIDER_NAV_KEYS = new Set([
+  'ArrowUp',
+  'ArrowRight',
+  'ArrowDown',
+  'ArrowLeft',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+])
+
 export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   props: SliderProps<TValue>,
 ): JSX.Element {
@@ -271,6 +282,13 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     field.emit('change')
   }
 
+  const handleThumbKeyUp = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || !SLIDER_NAV_KEYS.has(event.key)) {
+      return
+    }
+    flushKeyboardCommit()
+  }
+
   const getForm = (): HTMLFormElement | null => {
     const explicitFormId = untrack(() => merged.form)
     if (explicitFormId && rootEl) {
@@ -494,7 +512,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                             total: uiState.values.length,
                           })
                         }
-                        onKeyUp={flushKeyboardCommit}
+                        onKeyUp={handleThumbKeyUp}
                         onFocus={handleThumbFocus}
                         onBlur={handleThumbBlur}
                       />

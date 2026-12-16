@@ -173,6 +173,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   })
 
   let visibleInputEl: HTMLInputElement | undefined
+  let pendingPageStepEvent: KeyboardEvent | undefined
   let restoreFocusOnOrientationChange = false
 
   const isVertical = createMemo<boolean>((prev) => {
@@ -276,6 +277,36 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           field.emit('focus', event)
         }
       }}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          field.disabled() ||
+          field.readOnly() ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey
+        ) {
+          return
+        }
+        if (event.key !== 'PageUp' && event.key !== 'PageDown') {
+          return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        pendingPageStepEvent = event
+        try {
+          event.currentTarget.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: event.key === 'PageUp' ? 'ArrowUp' : 'ArrowDown',
+              shiftKey: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        } finally {
+          pendingPageStepEvent = undefined
+        }
+      }}
       onBlur={(event) => {
         callHandler(event, props.onBlur)
         if (!event.defaultPrevented) {
@@ -319,15 +350,16 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             typeof details.offset === 'number' && Number.isFinite(details.offset)
               ? Math.abs(details.offset)
               : merged.step
-          const wasPrevented = details.event.defaultPrevented
+          const stepEvent = pendingPageStepEvent ?? details.event
+          const wasPrevented = stepEvent.defaultPrevented
           props.onStep({
             type,
             emitter,
             offset,
             value: nextValue,
-            event: details.event,
+            event: stepEvent,
           })
-          if (!wasPrevented && details.event.defaultPrevented) {
+          if (!wasPrevented && stepEvent.defaultPrevented) {
             details.cancel()
             return
           }

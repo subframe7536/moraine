@@ -391,4 +391,50 @@ describe('numberInput', () => {
     expect(new FormData(form).get('quantity')).toBe('2')
     expect(onValueChange).toHaveBeenCalledTimes(1)
   })
+
+  it('steps by largeStep on PageUp and PageDown without double-triggering and reports actual offset', () => {
+    const onStep = vi.fn<(details: NumberInputT.StepDetails) => void>()
+    const onValueChange = vi.fn<(value: number | null) => void>()
+    const screen = render(() => (
+      <NumberInput
+        defaultValue={10}
+        step={2}
+        largeStep={10}
+        onStep={onStep}
+        onValueChange={onValueChange}
+      />
+    ))
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+    spinbutton.focus()
+
+    fireEvent.keyDown(spinbutton, { key: 'PageUp' })
+    expect(spinbutton.value).toBe('20')
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenLastCalledWith(20)
+    expect(onStep).toHaveBeenCalledTimes(1)
+    expect(onStep).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'increment',
+        emitter: 'keyboard',
+        offset: 10,
+        value: 20,
+      }),
+    )
+    expect((onStep.mock.calls[0]?.[0]?.event as KeyboardEvent | undefined)?.key).toBe('PageUp')
+
+    fireEvent.keyDown(spinbutton, { key: 'PageDown' })
+    expect(spinbutton.value).toBe('10')
+    expect(onValueChange).toHaveBeenCalledTimes(2)
+    expect(onValueChange).toHaveBeenLastCalledWith(10)
+    expect(onStep).toHaveBeenCalledTimes(2)
+    expect(onStep).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'decrement',
+        emitter: 'keyboard',
+        offset: 10,
+        value: 10,
+      }),
+    )
+    expect((onStep.mock.calls[1]?.[0]?.event as KeyboardEvent | undefined)?.key).toBe('PageDown')
+  })
 })

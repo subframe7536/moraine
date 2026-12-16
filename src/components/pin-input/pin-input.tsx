@@ -126,14 +126,6 @@ export function PinInput(props: PinInputProps): JSX.Element {
     if (props.value === undefined && !field.bound()) {
       setUncontrolledValue(initialDefaultValue)
     }
-    const target = untrack(controlledValue)
-    const hidden =
-      rootEl?.parentElement?.querySelector<HTMLInputElement>('input[aria-hidden="true"]') ??
-      rootEl?.querySelector<HTMLInputElement>('input[aria-hidden="true"]')
-    if (hidden) {
-      hidden.defaultValue = target
-      hidden.value = target
-    }
   })
 
   createEffect(
