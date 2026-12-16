@@ -10,6 +10,7 @@ export interface DrawerContextValue {
   readonly slotOverrides: { classes?: DrawerT.Classes; styles?: DrawerT.Styles }
   readonly open: Accessor<boolean>
   readonly close: () => void
+  readonly setContentElement?: (element: HTMLElement | undefined) => void
   id?: string
   side?: DrawerT.Variants['side'] | null
   overlay?: boolean

@@ -1,9 +1,11 @@
+import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
-import { createSignal } from 'solid-js'
+import { createEffect, createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
+import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
 
 import { DrawerBody } from './drawer-body'
 import { DrawerClose } from './drawer-close'
@@ -58,7 +60,23 @@ function toSwipeDirection(
 export function Drawer(props: DrawerProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
   const isOpen = () => (props.open !== undefined ? props.open : uncontrolledOpen())
+  const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   let actions: DrawerRootActions | undefined
+
+  createEffect(
+    () => {
+      if (!isOpen() || props.modal !== false || props.preventScroll !== true) {
+        return undefined
+      }
+      return contentElement()
+    },
+    (element) => {
+      if (!element) {
+        return
+      }
+      return acquireBodyScrollLock(element)
+    },
+  )
 
   const isVertical = () => {
     const side = props.side ?? 'bottom'
@@ -89,6 +107,11 @@ export function Drawer(props: DrawerProps): JSX.Element {
 
   const context: DrawerContextValue = {
     open: isOpen,
+    setContentElement: (element) => {
+      if (!isServer) {
+        setContentElement(element)
+      }
+    },
     close: () => {
       if (actions) {
         actions.close()
@@ -143,7 +166,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
         open={props.open}
         defaultOpen={props.defaultOpen}
         modal={props.modal === false ? false : props.preventScroll === false ? 'trap-focus' : true}
-        disablePointerDismissal={props.closeOnOutsideClick === false}
+        disablePointerDismissal={false}
         swipeDirection={toSwipeDirection(props.side)}
         snapPoints={isVertical() ? props.snapPoints : undefined}
         snapPoint={isVertical() ? props.snapPoint : undefined}

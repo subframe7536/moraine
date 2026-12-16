@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
-import { Show, createMemo, createSignal, merge, omit } from 'solid-js'
+import { Show, createMemo, createSignal, merge, omit, onCleanup } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
@@ -79,6 +79,10 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
   const hasTransition = () => drawer.transition !== false
   const [contentElement, setContentElement] = createSignal<HTMLElement>()
   const keyboardInset = createKeyboardInset(drawer.open, contentElement)
+  onCleanup(() => {
+    setContentElement(undefined)
+    drawer.setContentElement?.(undefined)
+  })
 
   const {
     slots: {
@@ -148,6 +152,7 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
         {...(rest as Record<string, unknown>)}
         ref={(el: HTMLElement) => {
           setContentElement(el)
+          drawer.setContentElement?.(el)
           invokeRef(local.ref, el)
         }}
         render={local.as ? (uiProps) => <Root {...uiProps} /> : undefined}

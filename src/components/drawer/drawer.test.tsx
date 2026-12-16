@@ -220,4 +220,49 @@ describe('drawer', () => {
     expect(dialog.textContent).toContain('Custom title')
     expect(dialog.textContent).not.toContain('Ignored title')
   })
+
+  it('locks scroll when modal is false and preventScroll is true', async () => {
+    const view = render(() => (
+      <Drawer defaultOpen modal={false} preventScroll>
+        <Drawer.Content title="Non-modal locked">
+          <Drawer.Body>Body</Drawer.Body>
+        </Drawer.Content>
+      </Drawer>
+    ))
+
+    await screen.findByRole('dialog')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    view.unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('blocks outside click dismissal and fires onClosePrevented when closeOnOutsideClick is false', async () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    const onClosePrevented = vi.fn<() => void>()
+    render(() => (
+      <div>
+        <button type="button">Outside</button>
+        <Drawer
+          defaultOpen
+          closeOnOutsideClick={false}
+          onOpenChange={onOpenChange}
+          onClosePrevented={onClosePrevented}
+        >
+          <Drawer.Content title="Guarded outside">
+            <Drawer.Body>Body</Drawer.Body>
+          </Drawer.Content>
+        </Drawer>
+      </div>
+    ))
+
+    await screen.findByRole('dialog')
+    const outside = screen.getByRole('button', { name: 'Outside', hidden: true })
+    fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(outside)
+
+    expect(onClosePrevented).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
+  })
 })
