@@ -30,6 +30,7 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
     ...POLYMORPHIC_OMIT_KEYS,
     'disabled',
     'ref',
+    'onClick',
     'onKeyDown',
     'onKeyUp',
   )
@@ -43,12 +44,20 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
   })
   const disabled = () => local.disabled ?? context.disabled()
   const isNativeButton = () => local.as === undefined || local.as === 'button'
+  const triggerTabIndex = () => (!isNativeButton() ? (disabled() ? -1 : 0) : undefined)
+  const triggerDisabled = () => (isNativeButton() ? disabled() : undefined)
   let spaceCanceled = false
 
   return (
     <UiMenu.Trigger
       disabled={disabled()}
       nativeButton={isNativeButton()}
+      onClick={(event) => {
+        callHandler(event as never, local.onClick)
+        if (event.defaultPrevented) {
+          event.preventBaseUIHandler()
+        }
+      }}
       render={(uiProps, state) => {
         const uiRest = omit(
           uiProps,
@@ -61,21 +70,22 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
           'onKeyDown',
           'onKeyUp',
         )
+        const triggerAriaControls = () => (state.open ? context.contentId() : undefined)
         return (
           <Dynamic
             component={local.as ?? 'button'}
             data-slot="dropdown-menu-trigger"
             {...uiRest}
             id={context.id()}
-            aria-controls={state.open ? context.contentId() : undefined}
-            tabindex={!isNativeButton() ? (disabled() ? -1 : 0) : undefined}
+            aria-controls={triggerAriaControls()}
+            tabindex={triggerTabIndex()}
             {...rest}
             {...mergeUiSlotProps(uiProps, triggerSlot, cn, {
               expanded: () => state.open,
               closed: () => !state.open,
               disabled: () => state.disabled,
             })}
-            disabled={isNativeButton() ? disabled() : undefined}
+            disabled={triggerDisabled()}
             ref={[uiProps.ref as Ref<HTMLButtonElement>, local.ref]}
             onKeyDown={(event: KeyboardEvent) => {
               if (event.key === ' ') {

@@ -437,7 +437,7 @@ describe('contextMenu', () => {
     }
   })
 
-  it('cancels a pending long press when a second pointer joins the gesture', async () => {
+  it('cancels a pending long press when a second touch joins the gesture', async () => {
     vi.useFakeTimers()
 
     try {
@@ -450,17 +450,14 @@ describe('contextMenu', () => {
       ))
       const row = screen.getByText('Row Item')
 
-      fireEvent.pointerDown(row, {
-        pointerId: 1,
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
+      fireEvent.touchStart(row, {
+        touches: [{ clientX: 21, clientY: 34 }],
       })
-      fireEvent.pointerDown(row, {
-        pointerId: 2,
-        pointerType: 'touch',
-        clientX: 31,
-        clientY: 34,
+      fireEvent.touchStart(row, {
+        touches: [
+          { clientX: 21, clientY: 34 },
+          { clientX: 31, clientY: 34 },
+        ],
       })
       await vi.advanceTimersByTimeAsync(700)
 
@@ -485,10 +482,8 @@ describe('contextMenu', () => {
       ))
 
       const row = screen.getByText('Row Item')
-      fireEvent.pointerDown(row, {
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
+      fireEvent.touchStart(row, {
+        touches: [{ clientX: 21, clientY: 34 }],
       })
 
       flush(() => setDisabled(true))
@@ -501,43 +496,114 @@ describe('contextMenu', () => {
     }
   })
 
-  it('clears a touch long press when pointerup is prevented', async () => {
+  it('runs user onTouchStart and still opens after 500ms unless prevented', async () => {
     vi.useFakeTimers()
 
     try {
       const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const onTouchStart = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger
-            as="div"
-            onPointerUp={(event) => {
-              event.preventDefault()
-            }}
-          >
+          <ContextMenu.Trigger as="div" onTouchStart={onTouchStart}>
             Row Item
           </ContextMenu.Trigger>
           <ContextMenu.Content items={[{ label: 'Touch action' }]} />
         </ContextMenu>
       ))
 
-      const row = screen.getByText('Row Item')
-      fireEvent.pointerDown(row, {
-        pointerType: 'touch',
-        clientX: 21,
-        clientY: 34,
+      fireEvent.touchStart(screen.getByText('Row Item'), {
+        touches: [{ clientX: 21, clientY: 34 }],
       })
-      fireEvent.pointerUp(row, {
-        pointerType: 'touch',
-        cancelable: true,
-      })
+      await vi.advanceTimersByTimeAsync(500)
 
-      await vi.advanceTimersByTimeAsync(700)
-
-      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(onTouchStart).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
     } finally {
       vi.useRealTimers()
     }
   })
+
+  it('vetoes touch long press when user onTouchStart prevents default', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const onTouchStart = vi.fn<(event: TouchEvent) => void>((event) => {
+        event.preventDefault()
+      })
+      const screen = render(() => (
+        <ContextMenu onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger as="div" onTouchStart={onTouchStart}>
+            Row Item
+          </ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
+        </ContextMenu>
+      ))
+
+      fireEvent.touchStart(screen.getByText('Row Item'), {
+        cancelable: true,
+        touches: [{ clientX: 21, clientY: 34 }],
+      })
+      await vi.advanceTimersByTimeAsync(700)
+
+      expect(onTouchStart).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['touchend', 'touchcancel', 'touchmove'] as const)(
+    'runs user handler and still clears a pending touch long press on %s even when prevented',
+    async (eventType) => {
+      vi.useFakeTimers()
+
+      try {
+        const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+        const onUserTouch = vi.fn<(event: TouchEvent) => void>((event) => {
+          event.preventDefault()
+        })
+        const screen = render(() => (
+          <ContextMenu onOpenChange={onOpenChange}>
+            <ContextMenu.Trigger
+              as="div"
+              onTouchEnd={eventType === 'touchend' ? onUserTouch : undefined}
+              onTouchCancel={eventType === 'touchcancel' ? onUserTouch : undefined}
+              onTouchMove={eventType === 'touchmove' ? onUserTouch : undefined}
+            >
+              Row Item
+            </ContextMenu.Trigger>
+            <ContextMenu.Content items={[{ label: 'Touch action' }]} />
+          </ContextMenu>
+        ))
+
+        const row = screen.getByText('Row Item')
+        fireEvent.touchStart(row, {
+          touches: [{ clientX: 21, clientY: 34 }],
+        })
+        if (eventType === 'touchend') {
+          fireEvent.touchEnd(row, { cancelable: true })
+        } else if (eventType === 'touchcancel') {
+          fireEvent.touchCancel(row, { cancelable: true })
+        } else {
+          fireEvent.touchMove(row, {
+            cancelable: true,
+            touches: [{ clientX: 45, clientY: 34 }],
+          })
+        }
+
+        await vi.advanceTimersByTimeAsync(700)
+
+        expect(onUserTouch).toHaveBeenCalledTimes(1)
+        expect(onOpenChange).not.toHaveBeenCalled()
+        expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
 
   it.each([
     ['keeps the long press through a small touch movement', { x: 26, y: 37 }, true],
@@ -780,10 +846,8 @@ describe('contextMenu', () => {
         expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
       })
 
-      fireEvent.pointerDown(row, {
-        pointerType: 'touch',
-        clientX: 30,
-        clientY: 42,
+      fireEvent.touchStart(row, {
+        touches: [{ clientX: 30, clientY: 42 }],
       })
       await vi.advanceTimersByTimeAsync(700)
 

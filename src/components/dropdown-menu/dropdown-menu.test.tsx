@@ -50,6 +50,72 @@ describe('dropdownMenu', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['default trigger', undefined],
+    ['Button trigger', Button],
+  ] as const)('runs user onClick and still opens for %s', (_label, asComponent) => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClick = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <DropdownMenu onOpenChange={onOpenChange}>
+        <Show
+          when={asComponent}
+          fallback={<DropdownMenu.Trigger onClick={onClick}>Actions</DropdownMenu.Trigger>}
+        >
+          <DropdownMenu.Trigger as={asComponent} onClick={onClick}>
+            Actions
+          </DropdownMenu.Trigger>
+        </Show>
+        <DropdownMenu.Content items={[{ label: 'Action' }]} />
+      </DropdownMenu>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    fireEvent.click(trigger)
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it.each([
+    ['default trigger with preventDefault', undefined, 'preventDefault'],
+    ['Button trigger with preventDefault', Button, 'preventDefault'],
+    ['default trigger with preventBaseUIHandler', undefined, 'preventBaseUIHandler'],
+    ['Button trigger with preventBaseUIHandler', Button, 'preventBaseUIHandler'],
+  ] as const)('vetoes opening on click for %s', (_label, asComponent, mode) => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClick = vi.fn<(event: MouseEvent & { preventBaseUIHandler?: () => void }) => void>(
+      (event) => {
+        if (mode === 'preventDefault') {
+          event.preventDefault()
+        } else {
+          event.preventBaseUIHandler?.()
+        }
+      },
+    )
+    const screen = render(() => (
+      <DropdownMenu onOpenChange={onOpenChange}>
+        <Show
+          when={asComponent}
+          fallback={<DropdownMenu.Trigger onClick={onClick}>Actions</DropdownMenu.Trigger>}
+        >
+          <DropdownMenu.Trigger as={asComponent} onClick={onClick}>
+            Actions
+          </DropdownMenu.Trigger>
+        </Show>
+        <DropdownMenu.Content items={[{ label: 'Action' }]} />
+      </DropdownMenu>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    fireEvent.click(trigger)
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('opens once from a custom trigger', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const CustomButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (

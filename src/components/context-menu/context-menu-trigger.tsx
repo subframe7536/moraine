@@ -32,6 +32,10 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
     'ref',
     'onKeyDown',
     'onContextMenu',
+    'onTouchStart',
+    'onTouchMove',
+    'onTouchEnd',
+    'onTouchCancel',
   )
   const context = useContextMenuContext()
   const disabled = () => local.disabled ?? context.disabled()
@@ -68,7 +72,18 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
   return (
     <UiContextMenu.Trigger
       render={(uiProps, state) => {
-        const uiRest = omit(uiProps, 'ref', 'class', 'style', 'id', 'onContextMenu', 'onTouchStart')
+        const uiRest = omit(
+          uiProps,
+          'ref',
+          'class',
+          'style',
+          'id',
+          'onContextMenu',
+          'onTouchStart',
+          'onTouchMove',
+          'onTouchEnd',
+          'onTouchCancel',
+        )
         return (
           <Dynamic
             component={(local.as ?? 'div') as ValidComponent}
@@ -92,7 +107,24 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
                 callHandler(event, uiProps.onContextMenu)
               }
             }}
-            onTouchStart={disabled() ? undefined : uiProps.onTouchStart}
+            onTouchStart={(event: TouchEvent & { currentTarget: HTMLElement }) => {
+              callHandler(event, local.onTouchStart)
+              if (!disabled() && !event.defaultPrevented) {
+                callHandler(event, uiProps.onTouchStart)
+              }
+            }}
+            onTouchMove={(event: TouchEvent & { currentTarget: HTMLElement }) => {
+              callHandler(event, local.onTouchMove)
+              callHandler(event, uiProps.onTouchMove)
+            }}
+            onTouchEnd={(event: TouchEvent & { currentTarget: HTMLElement }) => {
+              callHandler(event, local.onTouchEnd)
+              callHandler(event, uiProps.onTouchEnd)
+            }}
+            onTouchCancel={(event: TouchEvent & { currentTarget: HTMLElement }) => {
+              callHandler(event, local.onTouchCancel)
+              callHandler(event, uiProps.onTouchCancel)
+            }}
             onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
               callHandler(event, local.onKeyDown)
               if (!event.defaultPrevented) {
