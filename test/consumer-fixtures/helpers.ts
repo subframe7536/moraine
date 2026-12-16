@@ -41,7 +41,7 @@ export function createIsolatedConsumer(options: { virtualizer?: boolean } = {}):
   mkdirSync(join(root, 'node_modules', '@subf'), { recursive: true })
   mkdirSync(join(root, 'node_modules', '@solidjs'), { recursive: true })
   mkdirSync(join(root, 'node_modules', '@tanstack'), { recursive: true })
-  for (const name of ['@formisch/solid/v2', '@floating-ui/dom']) {
+  for (const name of ['@formisch/solid/v2', 'brace-ui']) {
     const destination = join(root, 'node_modules', name)
     mkdirSync(dirname(destination), { recursive: true })
     symlinkSync(join(PROJECT_ROOT, 'node_modules', name), destination, 'junction')
