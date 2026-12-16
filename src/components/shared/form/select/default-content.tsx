@@ -528,7 +528,10 @@ export function DefaultSelectContent<T extends SelectItem>(
                   })}
                   data-slot={props.state.slotName('content')}
                   onKeyDown={(event) => {
-                    if (event.key === 'PageDown' || event.key === 'PageUp') {
+                    if (
+                      !event.defaultPrevented &&
+                      (event.key === 'PageDown' || event.key === 'PageUp')
+                    ) {
                       const listboxEl = listbox()
                       if (listboxEl) {
                         const options = Array.from(

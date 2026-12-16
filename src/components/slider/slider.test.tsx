@@ -357,4 +357,48 @@ describe('slider', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(35)
     expect(onValueCommit).toHaveBeenCalledTimes(1)
   })
+
+  it('drops stale keyboard pending values after a controlled update', () => {
+    const onCommit = vi.fn<(value: number) => void>()
+    const onValueChange = vi.fn<(value: number) => void>()
+    const [value, setValue] = createSignal(20)
+    const screen = render(() => (
+      <Slider value={value()} onValueCommit={onCommit} onValueChange={onValueChange} />
+    ))
+    const input = getInputs(screen.container)[0]!
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(onValueChange).toHaveBeenCalledWith(21)
+
+    flush(() => setValue(60))
+    expect(input.getAttribute('aria-valuenow')).toBe('60')
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+
+  it('commits the latest controlled value on keyup when owner synchronously accepts interactive updates', () => {
+    const onCommit = vi.fn<(value: number) => void>()
+    const [value, setValue] = createSignal(20)
+    const screen = render(() => (
+      <Slider
+        value={value()}
+        onValueChange={(next) => flush(() => setValue(next))}
+        onValueCommit={onCommit}
+      />
+    ))
+    const input = getInputs(screen.container)[0]!
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(input.getAttribute('aria-valuenow')).toBe('21')
+    expect(onCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(input.getAttribute('aria-valuenow')).toBe('22')
+    expect(onCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyUp(input, { key: 'ArrowRight' })
+    expect(onCommit).toHaveBeenCalledTimes(1)
+    expect(onCommit).toHaveBeenLastCalledWith(22)
+  })
 })

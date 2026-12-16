@@ -657,3 +657,35 @@ it('supports typeahead with string shorthand', () => {
   fireEvent.keyDown(screen.getByRole('combobox'), { key: 'b' })
   expect(onChange).toHaveBeenLastCalledWith('Banana')
 })
+
+it('ignores PageDown and PageUp when canceled in capture phase on the focused option', () => {
+  const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
+  render(() => <Select defaultOpen items={items} />)
+  const listbox = within(document.body).getByRole('listbox', { hidden: true })
+  const activeOption = () =>
+    document.body.querySelector<HTMLElement>('[data-slot="select-item"][data-highlighted]')
+
+  fireEvent.keyDown(listbox, { key: 'Home' })
+  const initial = activeOption()!
+  expect(initial.textContent).toContain('Item 1')
+  initial.focus()
+  expect(document.activeElement).toBe(initial)
+
+  const cancelCapture = (event: KeyboardEvent) => {
+    if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault()
+    }
+  }
+  document.addEventListener('keydown', cancelCapture, true)
+  try {
+    fireEvent.keyDown(initial, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 1')
+    expect(document.activeElement).toBe(initial)
+
+    fireEvent.keyDown(initial, { key: 'PageUp' })
+    expect(activeOption()?.textContent).toContain('Item 1')
+    expect(document.activeElement).toBe(initial)
+  } finally {
+    document.removeEventListener('keydown', cancelCapture, true)
+  }
+})

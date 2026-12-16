@@ -1,7 +1,17 @@
 import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
 import { Slider as UiSlider } from 'brace-ui/slider'
-import { createMemo, createSignal, For, onSettled, Repeat, Show, omit, untrack } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Repeat,
+  Show,
+  omit,
+  untrack,
+} from 'solid-js'
 
 import { useCn, useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
@@ -50,6 +60,16 @@ const SLIDER_NAV_KEYS = new Set([
   'PageUp',
   'PageDown',
 ])
+
+function sameSliderValue(a: SliderT.Value | undefined, b: SliderT.Value | undefined): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false
+    }
+    return a.every((item, index) => Object.is(item, b[index]))
+  }
+  return Object.is(a, b)
+}
 
 export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   props: SliderProps<TValue>,
@@ -288,6 +308,20 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     }
     flushKeyboardCommit()
   }
+
+  createEffect(
+    () => merged.value,
+    (controlled) => {
+      if (controlled === undefined || !hasPendingKeyboardCommit) {
+        return
+      }
+      if (!sameSliderValue(controlled, pendingKeyboardCommit)) {
+        hasPendingKeyboardCommit = false
+        pendingKeyboardCommit = undefined
+      }
+    },
+    { defer: true },
+  )
 
   const getForm = (): HTMLFormElement | null => {
     const explicitFormId = untrack(() => merged.form)
