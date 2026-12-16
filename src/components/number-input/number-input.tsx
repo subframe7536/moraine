@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { NumberField as UiNumberField } from 'brace-ui/number-field'
-import { createMemo, onCleanup, onSettled, omit, Show, untrack } from 'solid-js'
+import { createEffect, createMemo, onCleanup, onSettled, omit, Show, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
@@ -10,7 +10,7 @@ import {
   FORM_CONTROL_OMIT_KEYS,
   ROOT_STYLE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
+import { callHandler, clamp, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
 
@@ -93,12 +93,62 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     props,
   )
 
+  const initialDefaultValue = untrack(() => merged.defaultValue ?? undefined)
+  const initialFieldValue = untrack(() =>
+    merged.value !== undefined ? merged.value : merged.defaultValue,
+  )
+
   const generatedId = createId(() => merged.id, 'number-input')
   const field = useFormField(merged, {
     get defaultId() {
       return generatedId()
     },
+    initialValue: initialFieldValue ?? undefined,
   })
+
+  const boundFieldValue = createMemo<number | null | undefined>(() => {
+    if (merged.value !== undefined) {
+      return merged.value
+    }
+    if (!field.bound()) {
+      return undefined
+    }
+    const formValue = field.value()
+    if (typeof formValue === 'number' && Number.isFinite(formValue)) {
+      return formValue
+    }
+    if (typeof formValue === 'string' && formValue.trim() !== '') {
+      const parsed = Number(formValue)
+      if (Number.isFinite(parsed)) {
+        return parsed
+      }
+    }
+    return null
+  })
+
+  // Explicit controlled props remain authoritative for Field/Formisch integrations.
+  createEffect(
+    () => [merged.value, merged.min, merged.max, field.value()] as const,
+    ([value, min, max, formValue]) => {
+      if (value === undefined) {
+        return
+      }
+      if (value === null) {
+        if (formValue !== undefined) {
+          field.setFormValue(undefined)
+        }
+        return
+      }
+      const boundedValue = clamp(
+        value,
+        min ?? Number.MIN_SAFE_INTEGER,
+        max ?? Number.MAX_SAFE_INTEGER,
+      )
+      if (!Object.is(formValue, boundedValue)) {
+        field.setFormValue(boundedValue)
+      }
+    },
+  )
 
   const {
     slots: {
@@ -122,7 +172,26 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     context: () => ({ variants: { size: themeField?.size } }),
   })
 
-  const isVertical = createMemo<boolean>(() => variants.orientation === 'vertical')
+  let visibleInputEl: HTMLInputElement | undefined
+  let restoreFocusOnOrientationChange = false
+
+  const isVertical = createMemo<boolean>((prev) => {
+    const next = variants.orientation === 'vertical'
+    if (prev !== undefined && prev !== next && visibleInputEl) {
+      if (visibleInputEl.ownerDocument.activeElement === visibleInputEl) {
+        restoreFocusOnOrientationChange = true
+      }
+    }
+    return next
+  })
+
+  createEffect(isVertical, () => {
+    if (restoreFocusOnOrientationChange) {
+      restoreFocusOnOrientationChange = false
+      visibleInputEl?.focus({ preventScroll: true })
+    }
+  })
+
   const effectiveLocale = createMemo(() => merged.locale ?? providerLocale())
   const effectiveLargeStep = createMemo(() => merged.largeStep ?? merged.step * 10)
   const effectiveIncrementIcon = createMemo(
@@ -141,8 +210,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     }
   })
 
-  let visibleInputEl: HTMLInputElement | undefined
-
   let autoFocused = false
   onSettled(() => {
     if (autoFocused || !merged.autoFocus || field.disabled()) {
@@ -159,13 +226,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       onCleanup(() => window.clearTimeout(timer))
     } else {
       focusNow()
-    }
-  })
-
-  onSettled(() => {
-    if (field.value() === undefined) {
-      const initial = merged.value ?? merged.defaultValue ?? null
-      field.setFormValue(initial)
     }
   })
 
@@ -194,6 +254,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   const VisibleInput = (): JSX.Element => (
     <UiNumberField.Input
       data-slot="number-input-input"
+      role="spinbutton"
       {...inputSlot}
       id={field.id()}
       form={merged.form}
@@ -228,8 +289,8 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     <UiNumberField.Root
       id={field.id()}
       render={(rootProps) => <div {...rootProps} id={`${field.id()}-root`} />}
-      value={merged.value}
-      defaultValue={merged.defaultValue ?? undefined}
+      value={boundFieldValue()}
+      defaultValue={initialDefaultValue}
       min={merged.min}
       max={merged.max}
       step={merged.step}
@@ -245,14 +306,24 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       readOnly={field.readOnly()}
       required={field.required()}
       onValueChange={(nextValue, details) => {
+        if (details.reason === 'none' && details.event.type === 'reset') {
+          if (merged.value === undefined && field.bound()) {
+            field.setFormValue(nextValue)
+          }
+          return
+        }
         const emitter = mapStepEmitter(details.reason)
         if (emitter && nextValue !== null && props.onStep) {
           const type = details.direction === -1 ? 'decrement' : 'increment'
+          const offset =
+            typeof details.offset === 'number' && Number.isFinite(details.offset)
+              ? Math.abs(details.offset)
+              : merged.step
           const wasPrevented = details.event.defaultPrevented
           props.onStep({
             type,
             emitter,
-            offset: merged.step,
+            offset,
             value: nextValue,
             event: details.event,
           })
@@ -261,9 +332,14 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             return
           }
         }
-        field.setFormValue(nextValue)
+        if (merged.value === undefined) {
+          field.setFormValue(nextValue)
+        }
         merged.onValueChange?.(nextValue)
         field.emit('input')
+        if (merged.value === undefined) {
+          field.emit('change')
+        }
       }}
       onValueCommitted={() => {
         field.emit('change')
@@ -278,31 +354,22 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         }
       }}
     >
-      <Show
-        when={isVertical()}
-        fallback={
-          <>
-            <Show when={merged.decrement}>
-              <DecrementButton />
-            </Show>
-            <VisibleInput />
-            <Show when={merged.increment}>
-              <IncrementButton />
-            </Show>
-          </>
-        }
-      >
-        <VisibleInput />
-        <Show when={merged.increment || merged.decrement}>
-          <div data-slot="number-input-controls" {...controlsSlot}>
-            <Show when={merged.increment}>
-              <IncrementButton />
-            </Show>
-            <Show when={merged.decrement}>
-              <DecrementButton />
-            </Show>
-          </div>
-        </Show>
+      <Show when={!isVertical() && merged.decrement}>
+        <DecrementButton />
+      </Show>
+      <VisibleInput />
+      <Show when={!isVertical() && merged.increment}>
+        <IncrementButton />
+      </Show>
+      <Show when={isVertical() && (merged.increment || merged.decrement)}>
+        <div data-slot="number-input-controls" {...controlsSlot}>
+          <Show when={merged.increment}>
+            <IncrementButton />
+          </Show>
+          <Show when={merged.decrement}>
+            <DecrementButton />
+          </Show>
+        </div>
       </Show>
     </UiNumberField.Root>
   )

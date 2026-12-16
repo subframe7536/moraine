@@ -1,8 +1,12 @@
-import { fireEvent, render } from '@solidjs/testing-library'
+import { getInput, setInput } from '@formisch/solid/v2'
+import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush, untrack } from 'solid-js'
+import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 
+import { renderWithOwner } from '../../test-util/owner-render'
 import { Field } from '../field'
+import { createForm } from '../form'
 
 import { NumberInput } from './number-input'
 import type { NumberInputT } from './number-input.types'
@@ -30,6 +34,20 @@ describe('numberInput', () => {
     expect(inc.getAttribute('aria-label')).toBe('Increment')
   })
 
+  it('exposes spinbutton role and numeric ARIA attributes', () => {
+    const screen = render(() => <NumberInput defaultValue={5} min={0} max={10} />)
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+
+    expect(spinbutton.getAttribute('aria-valuenow')).toBe('5')
+    expect(spinbutton.getAttribute('aria-valuemin')).toBe('0')
+    expect(spinbutton.getAttribute('aria-valuemax')).toBe('10')
+    expect(spinbutton.getAttribute('aria-valuetext')).toBe('5')
+
+    fireEvent.keyDown(spinbutton, { key: 'ArrowUp' })
+    expect(spinbutton.getAttribute('aria-valuenow')).toBe('6')
+    expect(spinbutton.getAttribute('aria-valuetext')).toBe('6')
+  })
+
   it('renders vertical layout with stacked controls and auto-align', () => {
     const screen = render(() => <NumberInput defaultValue={5} orientation="vertical" />)
 
@@ -46,6 +64,23 @@ describe('numberInput', () => {
       'number-input-decrement',
     ])
     expect(input.hasAttribute('data-auto-align')).toBe(true)
+  })
+
+  it('preserves the native input element and focus across orientation changes', () => {
+    const [orientation, setOrientation] = createSignal<'vertical' | 'horizontal'>('vertical')
+    const screen = render(() => <NumberInput defaultValue={5} orientation={orientation()} />)
+    const input = screen.getByRole<HTMLInputElement>('spinbutton')
+
+    input.focus()
+    expect(document.activeElement).toBe(input)
+
+    flush(() => setOrientation('horizontal'))
+    expect(screen.getByRole('spinbutton')).toBe(input)
+    expect(document.activeElement).toBe(input)
+
+    flush(() => setOrientation('vertical'))
+    expect(screen.getByRole('spinbutton')).toBe(input)
+    expect(document.activeElement).toBe(input)
   })
 
   it('hides increment and decrement buttons when disabled via props', () => {
@@ -84,6 +119,49 @@ describe('numberInput', () => {
 
     fireEvent.keyDown(input, { key: 'End' })
     expect(input.value).toBe('10')
+  })
+
+  it('reports actual details.offset on normal and largeStep stepping', () => {
+    const onStep = vi.fn<(details: NumberInputT.StepDetails) => void>()
+    const screen = render(() => (
+      <NumberInput defaultValue={10} step={2} largeStep={10} wheel onStep={onStep} />
+    ))
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+
+    spinbutton.focus()
+    fireEvent.keyDown(spinbutton, { key: 'ArrowUp', shiftKey: true })
+    expect(onStep).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'increment',
+        emitter: 'keyboard',
+        offset: 10,
+        value: 20,
+      }),
+    )
+
+    fireEvent.keyDown(spinbutton, { key: 'ArrowDown' })
+    expect(onStep).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'decrement',
+        emitter: 'keyboard',
+        offset: 2,
+        value: 18,
+      }),
+    )
+
+    flush(() =>
+      spinbutton.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -1, shiftKey: true, bubbles: true, cancelable: true }),
+      ),
+    )
+    expect(onStep).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'increment',
+        emitter: 'wheel',
+        offset: 10,
+        value: 20,
+      }),
+    )
   })
 
   it('supports controlled value updates', () => {
@@ -221,5 +299,96 @@ describe('numberInput', () => {
     expect(root.hasAttribute('data-invalid')).toBe(true)
     expect(input.hasAttribute('data-invalid')).toBe(true)
     expect(new FormData(form).get('qty')).toBe('7')
+  })
+
+  it('binds Formisch field value and reacts to external updates when no explicit value is passed', async () => {
+    const onValueChange = vi.fn<(value: number | null) => void>()
+    const { screen, value: form } = renderWithOwner(
+      () =>
+        createForm({
+          schema: v.object({ quantity: v.pipe(v.number(), v.minValue(5, 'Too small.')) }),
+          initialInput: { quantity: 6 },
+          validate: 'change',
+        }),
+      (form) => (
+        <form.Form>
+          <form.Field name="quantity" label="Quantity">
+            <NumberInput onValueChange={onValueChange} />
+          </form.Field>
+        </form.Form>
+      ),
+    )
+
+    const spinbutton = screen.getByLabelText<HTMLInputElement>('Quantity')
+    expect(spinbutton.value).toBe('6')
+
+    flush(() => setInput(form, { path: ['quantity'], input: 9 }))
+    expect(spinbutton.value).toBe('9')
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    fireEvent.input(spinbutton, { target: { value: '2' } })
+    expect(getInput(form)).toEqual({ quantity: 2 })
+    expect(onValueChange).toHaveBeenCalledWith(2)
+    await waitFor(() => expect(screen.getByText('Too small.')).not.toBeNull())
+  })
+
+  it('keeps Formisch form value at 5 when controlled value=5 owner rejects 7', () => {
+    const [value, setValue] = createSignal(5)
+    const onValueChange = vi.fn<(next: number | null) => void>()
+    const { screen, value: form } = renderWithOwner(
+      () =>
+        createForm({
+          schema: v.object({ quantity: v.number() }),
+          initialInput: { quantity: 5 },
+        }),
+      (form) => (
+        <form.Form>
+          <form.Field name="quantity" label="Quantity">
+            <NumberInput value={value()} onValueChange={onValueChange} />
+          </form.Field>
+        </form.Form>
+      ),
+    )
+
+    const spinbutton = screen.getByLabelText<HTMLInputElement>('Quantity')
+    fireEvent.input(spinbutton, { target: { value: '7' } })
+
+    expect(onValueChange).toHaveBeenCalledWith(7)
+    expect(getInput(form)).toEqual({ quantity: 5 })
+
+    fireEvent.blur(spinbutton)
+    expect(spinbutton.value).toBe('5')
+
+    flush(() => setValue(8))
+    expect(spinbutton.value).toBe('8')
+    expect(getInput(form)).toEqual({ quantity: 8 })
+
+    flush(() => setInput(form, { path: ['quantity'], input: 9 }))
+    expect(spinbutton.value).toBe('8')
+    expect(getInput(form)).toEqual({ quantity: 8 })
+  })
+
+  it('restores initial uncontrolled snapshot on form.reset without firing extra onValueChange', async () => {
+    const [defaultValue, setDefaultValue] = createSignal(2)
+    const onValueChange = vi.fn<(next: number | null) => void>()
+    const screen = render(() => (
+      <form>
+        <NumberInput name="quantity" defaultValue={defaultValue()} onValueChange={onValueChange} />
+      </form>
+    ))
+    const form = query<HTMLFormElement>(screen.container, 'form')
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+
+    flush(() => setDefaultValue(9))
+    fireEvent.input(spinbutton, { target: { value: '7' } })
+    expect(spinbutton.value).toBe('7')
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+
+    form.reset()
+    await Promise.resolve()
+
+    expect(spinbutton.value).toBe('2')
+    expect(new FormData(form).get('quantity')).toBe('2')
+    expect(onValueChange).toHaveBeenCalledTimes(1)
   })
 })
