@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Dialog as UiDialog } from '@subf/ui/dialog'
+import { Dialog as UiDialog } from 'brace-ui/dialog'
 import { Show, createMemo, merge, omit, onCleanup } from 'solid-js'
 
 import { useRecipe } from '../../provider'

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { OTPField as UiOTPField } from '@subf/ui/otp-field'
+import { OTPField as UiOTPField } from 'brace-ui/otp-field'
 import { createEffect, createMemo, omit, onSettled, Repeat, Show, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'

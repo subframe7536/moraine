@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Stepper as UiStepper } from '@subf/ui/stepper'
+import { Stepper as UiStepper } from 'brace-ui/stepper'
 import { DEV, For, Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider/index'

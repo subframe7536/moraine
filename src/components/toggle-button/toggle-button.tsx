@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Toggle as UiToggle } from '@subf/ui/toggle'
+import { Toggle as UiToggle } from 'brace-ui/toggle'
 import { createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

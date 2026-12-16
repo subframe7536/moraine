@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Select as UiSelect } from '@subf/ui/select'
+import { Select as UiSelect } from 'brace-ui/select'
 import { createMemo, omit, Show } from 'solid-js'
 
 import { useCn } from '../../provider/cn-context'

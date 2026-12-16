@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Collapsible as UiCollapsible } from '@subf/ui/collapsible'
+import { Collapsible as UiCollapsible } from 'brace-ui/collapsible'
 import type { Accessor } from 'solid-js'
 import { omit } from 'solid-js'
 

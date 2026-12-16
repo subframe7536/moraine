@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { DirectionProvider } from '@subf/ui/direction-provider'
+import { DirectionProvider } from 'brace-ui/direction-provider'
 import { createMemo } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'

@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Dynamic } from '@solidjs/web'
-import { ContextMenu as UiContextMenu } from '@subf/ui/context-menu'
+import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import type { Ref } from 'solid-js'
 import { omit } from 'solid-js'
 

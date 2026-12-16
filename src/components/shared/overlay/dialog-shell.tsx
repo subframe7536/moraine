@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic, isServer } from '@solidjs/web'
-import { Dialog as UiDialog } from '@subf/ui/dialog'
-import type { DialogRootChangeEventDetails } from '@subf/ui/dialog'
+import { Dialog as UiDialog } from 'brace-ui/dialog'
+import type { DialogRootChangeEventDetails } from 'brace-ui/dialog'
 import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, merge, onSettled, omit, untrack } from 'solid-js'
 

@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Drawer as UiDrawer } from '@subf/ui/drawer'
-import type { DrawerRootActions, DrawerRootChangeEventDetails } from '@subf/ui/drawer'
+import { Drawer as UiDrawer } from 'brace-ui/drawer'
+import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
 import { createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'

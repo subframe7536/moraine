@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Combobox as UiCombobox } from '@subf/ui/combobox'
-import { Select as UiSelect } from '@subf/ui/select'
+import { Combobox as UiCombobox } from 'brace-ui/combobox'
+import { Select as UiSelect } from 'brace-ui/select'
 import { createMemo, createSignal, For, omit, Show } from 'solid-js'
 
 import { useCn } from '../../provider/cn-context'

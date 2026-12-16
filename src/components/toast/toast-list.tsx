@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import type { Toast as UiToast } from '@subf/ui/toast'
+import type { Toast as UiToast } from 'brace-ui/toast'
 import type { Component } from 'solid-js'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 

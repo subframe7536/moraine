@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Pagination as UiPagination } from '@subf/ui/pagination'
+import { Pagination as UiPagination } from 'brace-ui/pagination'
 import { For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -204,10 +204,15 @@ export function Pagination(props: PaginationProps): JSX.Element {
   const getNextLabel = (current: number, total: number): string =>
     messages().next({ page: current >= total ? undefined : current + 1 })
 
+  const pageCount = createMemo(() => {
+    const total = normalizeInteger(merged.total, 0, 0, Number.MAX_SAFE_INTEGER)
+    const pageSize = normalizeInteger(merged.pageSize, 10, 1, Number.MAX_SAFE_INTEGER)
+    return Math.max(1, Math.ceil(total / pageSize))
+  })
+
   return (
     <UiPagination.Root
-      total={merged.total}
-      pageSize={merged.pageSize}
+      pageCount={pageCount()}
       page={merged.page}
       defaultPage={merged.defaultPage}
       siblingCount={merged.siblingCount}
@@ -230,7 +235,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
             aria-atomic="true"
             class={VISUALLY_HIDDEN_CLASS}
           >
-            {messages().status({ page: rootState.page, pageCount: rootState.totalPages })}
+            {messages().status({ page: rootState.page, pageCount: rootState.pageCount })}
           </div>
         </nav>
       )}
@@ -242,7 +247,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
           const items = createMemo((previous: Array<PaginationEntry> | undefined) => {
             const next = getPaginationItems(
               listState.page,
-              listState.totalPages,
+              listState.pageCount,
               normalizeInteger(merged.siblingCount, 2, 0, MAX_SIBLING_COUNT),
             )
             if (
@@ -343,7 +348,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                                   aria-current={isActive() ? 'page' : undefined}
                                   aria-label={getPageLabel(
                                     pageNumber(),
-                                    listState.totalPages,
+                                    listState.pageCount,
                                     isActive(),
                                   )}
                                   pressEffect="none"
@@ -385,7 +390,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                         aria-label={
                           merged.nextText
                             ? undefined
-                            : getNextLabel(listState.page, listState.totalPages)
+                            : getNextLabel(listState.page, listState.pageCount)
                         }
                         {...nextSlot}
                         {...(merged.nextText ? overrides({ label: 'controlLabel' }) : undefined)}
@@ -395,7 +400,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                         trailing={merged.nextText ? merged.nextIcon : undefined}
                         {...getControlProps(
                           listState.page + 1,
-                          listState.page >= listState.totalPages,
+                          listState.page >= listState.pageCount,
                           'next',
                         )}
                       >

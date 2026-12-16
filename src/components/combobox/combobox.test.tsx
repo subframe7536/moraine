@@ -583,9 +583,17 @@ it('keeps Home and End on the query caret while the list is open', () => {
       .getAllByRole('option', { hidden: true })
       .find((option) => option.hasAttribute('data-highlighted'))?.textContent
   const current = highlighted()
+  input.setSelectionRange(1, 1)
   const home = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Home' })
   input.dispatchEvent(home)
-  expect(home.defaultPrevented).toBe(false)
+  expect(input.selectionStart).toBe(0)
+  expect(input.selectionEnd).toBe(0)
+  expect(highlighted()).toBe(current)
+
+  const end = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'End' })
+  input.dispatchEvent(end)
+  expect(input.selectionStart).toBe(1)
+  expect(input.selectionEnd).toBe(1)
   expect(highlighted()).toBe(current)
 })
 

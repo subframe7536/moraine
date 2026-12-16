@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Popover as UIPopover } from '@subf/ui/popover'
-import type { PopoverRootChangeEventDetails } from '@subf/ui/popover'
+import { Popover as UIPopover } from 'brace-ui/popover'
+import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
 import { createEffect, createSignal, flush, onSettled, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'

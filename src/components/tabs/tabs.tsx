@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Tabs as UiTabs } from '@subf/ui/tabs'
+import { Tabs as UiTabs } from 'brace-ui/tabs'
 import {
   DEV,
   For,

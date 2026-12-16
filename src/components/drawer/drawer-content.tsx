@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Drawer as UiDrawer } from '@subf/ui/drawer'
+import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import { Show, createMemo, createSignal, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

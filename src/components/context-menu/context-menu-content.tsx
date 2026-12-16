@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { ContextMenu as UiContextMenu } from '@subf/ui/context-menu'
+import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

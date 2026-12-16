@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Separator as UiSeparator } from '@subf/ui/separator'
+import { Separator as UiSeparator } from 'brace-ui/separator'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

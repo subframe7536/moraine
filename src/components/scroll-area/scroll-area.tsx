@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { CSPProvider } from '@subf/ui/csp-provider'
-import { ScrollArea as UiScrollArea } from '@subf/ui/scroll-area'
+import { CSPProvider } from 'brace-ui/csp-provider'
+import { ScrollArea as UiScrollArea } from 'brace-ui/scroll-area'
 import type { Ref } from 'solid-js'
 import {
   For,

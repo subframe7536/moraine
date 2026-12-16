@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { NumberField as UiNumberField } from '@subf/ui/number-field'
+import { NumberField as UiNumberField } from 'brace-ui/number-field'
 import { createMemo, onCleanup, onSettled, omit, Show, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -33,7 +33,7 @@ function mapStepEmitter(reason: string): NumberInputT.StepDetails['emitter'] | u
 
 /**
  * Numeric input with increment and decrement buttons, locale formatting, and keyboard or wheel
- * stepping built on `@subf/ui/number-field`.
+ * stepping built on `brace-ui/number-field`.
  */
 export function NumberInput(props: NumberInputProps): JSX.Element {
   const rest = omit(

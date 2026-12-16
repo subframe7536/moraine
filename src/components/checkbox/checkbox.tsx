@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Checkbox as UiCheckbox } from '@subf/ui/checkbox'
+import { Checkbox as UiCheckbox } from 'brace-ui/checkbox'
 import type { Ref } from 'solid-js'
 import { Show, createEffect, createMemo, onFlush, untrack, omit } from 'solid-js'
 

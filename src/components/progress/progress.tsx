@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Progress as UiProgress } from '@subf/ui/progress'
+import { Progress as UiProgress } from 'brace-ui/progress'
 import { Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

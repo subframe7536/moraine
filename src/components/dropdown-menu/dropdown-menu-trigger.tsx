@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Dynamic } from '@solidjs/web'
-import { Menu as UiMenu } from '@subf/ui/menu'
+import { Menu as UiMenu } from 'brace-ui/menu'
 import type { Ref } from 'solid-js'
 import { omit } from 'solid-js'
 

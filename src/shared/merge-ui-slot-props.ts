@@ -25,7 +25,7 @@ function mergeStyle(
 }
 
 /**
- * Builds reactive `data-*` attribute getters for `@subf/ui` render-prop states
+ * Builds reactive `data-*` attribute getters for `brace-ui` render-prop states
  * without declaring raw `data-*` JSX attributes inside component files.
  */
 export function uiDataAttrs(data: UiDataAttrMap): Record<string, unknown> {

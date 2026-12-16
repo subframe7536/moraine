@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Menu as UiMenu } from '@subf/ui/menu'
+import { Menu as UiMenu } from 'brace-ui/menu'
 import { createEffect, untrack } from 'solid-js'
 
 import { DropdownMenuContent } from './dropdown-menu-content'

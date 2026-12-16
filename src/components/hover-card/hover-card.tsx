@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { PreviewCard } from '@subf/ui/preview-card'
+import { PreviewCard } from 'brace-ui/preview-card'
 import { createSignal, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'

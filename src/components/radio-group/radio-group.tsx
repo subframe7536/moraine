@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { RadioGroup as UiRadioGroup } from '@subf/ui/radio-group'
+import { RadioGroup as UiRadioGroup } from 'brace-ui/radio-group'
 import type { Ref } from 'solid-js'
 import {
   For,

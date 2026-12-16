@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Resizable as UiResizable } from '@subf/ui/resizable'
+import { Resizable as UiResizable } from 'brace-ui/resizable'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -53,7 +53,7 @@ function ResizableRoot(props: ResizableProps): JSX.Element {
 }
 
 /**
- * Resizable split-pane container built on `@subf/ui/resizable`. Compose with `Resizable.Panel`,
+ * Resizable split-pane container built on `brace-ui/resizable`. Compose with `Resizable.Panel`,
  * `Resizable.Handle`, and `Resizable.usePanel()` inside panel content for imperative control.
  */
 export const Resizable: ((props: ResizableProps) => JSX.Element) & {

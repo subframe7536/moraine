@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Popover as UIPopover } from '@subf/ui/popover'
+import { Popover as UIPopover } from 'brace-ui/popover'
 import type { Accessor } from 'solid-js'
 import { omit } from 'solid-js'
 

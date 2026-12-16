@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Menu as UiMenu } from '@subf/ui/menu'
+import { Menu as UiMenu } from 'brace-ui/menu'
 import type { Component } from 'solid-js'
 import { createMemo, createUniqueId, For, Match, Show, Switch } from 'solid-js'
 

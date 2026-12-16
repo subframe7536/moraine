@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Switch as UiSwitch } from '@subf/ui/switch'
+import { Switch as UiSwitch } from 'brace-ui/switch'
 import type { Ref } from 'solid-js'
 import { Show, createEffect, createMemo, merge, onFlush, untrack, omit } from 'solid-js'
 

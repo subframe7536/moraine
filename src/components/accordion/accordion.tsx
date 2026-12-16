@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Accordion as UiAccordion } from '@subf/ui/accordion'
+import { Accordion as UiAccordion } from 'brace-ui/accordion'
 import { DEV, For, Show, createEffect, createMemo, createSignal, onFlush, omit } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'

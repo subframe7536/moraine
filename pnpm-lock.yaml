@@ -205,9 +205,9 @@ importers:
       '@solidjs/web':
         specifier: 'catalog:'
         version: 2.0.4(solid-js@2.0.4)
-      '@subf/ui':
-        specifier: ^0.5.1
-        version: 0.5.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+      brace-ui:
+        specifier: ^0.6.0
+        version: 0.6.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       cn:
         specifier: 'catalog:'
         version: 0.5.2
@@ -1010,12 +1010,6 @@ packages:
   '@subf/oxlint-plugin@0.4.1':
     resolution: {integrity: sha512-XVahEKTxnY7k2A71pSspJor534VGcyE3n1tO7qOsQc68JfsLac72PWWEc+dbqe4/yA7SOwp6aRhy2lEO/rEjRg==}
 
-  '@subf/ui@0.5.1':
-    resolution: {integrity: sha512-kuK3O+KIXx28mKcVGHgn3JgCd6593qZ5kTZpMEkOEUiSQZrm+lpwEkIFQbQgKB3lLoeJube+RLttTrAS1fLiSg==}
-    peerDependencies:
-      '@solidjs/web': ^2
-      solid-js: ^2
-
   '@subf/unocss@0.4.0':
     resolution: {integrity: sha512-kpNxqa1pltr7tIf0dhjr16N0hSKHjwpjQ7lVTq4vwNF/DO7TIvF2/K67Wf+0Wvn8ieRQGpxc4O12owaY1+SyGw==}
     peerDependencies:
@@ -1234,6 +1228,12 @@ packages:
 
   bcp-47@2.1.2:
     resolution: {integrity: sha512-wsv86UuNFuPnVieKLyECTT+CP1WSAHeoIg5P3xu2kA9Z+7fVPoKt7dxzSeEhtJel0AI+NW3fIW3KtTKQKUCngg==}
+
+  brace-ui@0.6.0:
+    resolution: {integrity: sha512-FFrrsFAZ+ySlwYQfS5JNGdB1uQwTmH0R7WvcMzG+7kUPg29BAvHH6BqxjKaelQlYNUfFDSlYl6x2jVLzDDs1OA==}
+    peerDependencies:
+      '@solidjs/web': ^2
+      solid-js: ^2
 
   bumpp@12.3.0:
     resolution: {integrity: sha512-YgW09sgbIGQmAD/Jk7FEGP0tm0PeDz+Zgk+IAk+MOHhb/98pj/l3CgkxSjd7C1O99JPxTNwS+bPOTNaHuNh6lQ==}
@@ -2500,12 +2500,6 @@ snapshots:
       parse5: 8.1.1
       validate-html-nesting: 1.2.4
 
-  '@subf/ui@0.5.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
-    dependencies:
-      '@floating-ui/dom': 1.8.0
-      '@solidjs/web': 2.0.4(solid-js@2.0.4)
-      solid-js: 2.0.4
-
   '@subf/unocss@0.4.0(@jridgewell/remapping@2.3.5)(magic-string@1.4.5)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/remapping': 2.3.5
@@ -2730,6 +2724,12 @@ snapshots:
       is-alphabetical: 2.0.1
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
+
+  brace-ui@0.6.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4):
+    dependencies:
+      '@floating-ui/dom': 1.8.0
+      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      solid-js: 2.0.4
 
   bumpp@12.3.0:
     dependencies:

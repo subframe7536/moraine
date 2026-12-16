@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { DirectionProvider } from '@subf/ui/direction-provider'
-import { NavigationMenu as UiNavigationMenu } from '@subf/ui/navigation-menu'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { NavigationMenu as UiNavigationMenu } from 'brace-ui/navigation-menu'
 import type { Ref } from 'solid-js'
 import { createEffect, createSignal, onCleanup, omit } from 'solid-js'
 

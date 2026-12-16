@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Popover as UIPopover } from '@subf/ui/popover'
+import { Popover as UIPopover } from 'brace-ui/popover'
 import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'

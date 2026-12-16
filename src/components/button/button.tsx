@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Button as UiButton } from '@subf/ui/button'
+import { Button as UiButton } from 'brace-ui/button'
 import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

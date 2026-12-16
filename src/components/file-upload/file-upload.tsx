@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { FileField as UiFileField } from '@subf/ui/file-field'
-import type { FileFieldRoot } from '@subf/ui/file-field'
+import { FileField as UiFileField } from 'brace-ui/file-field'
+import type { FileFieldRoot } from 'brace-ui/file-field'
 import { For, Show, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -85,7 +85,7 @@ function groupRejections(
 /**
  * Drag-and-drop file upload control that collects local files, validates them, and lists the
  * selection. Selection and validation (`accept`, `minSize`, `maxSize`, `maxFiles`) are delegated to
- * `@subf/ui/file-field`.
+ * `brace-ui/file-field`.
  */
 export function FileUpload<TMultiple extends boolean = false>(
   props: FileUploadProps<TMultiple>,

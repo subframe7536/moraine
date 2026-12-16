@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Resizable as UiResizable } from '@subf/ui/resizable'
+import { Resizable as UiResizable } from 'brace-ui/resizable'
 import { omit } from 'solid-js'
 
 import { useCn } from '../../provider/cn-context'

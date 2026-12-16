@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Input as UiInput } from '@subf/ui/input'
+import { Input as UiInput } from 'brace-ui/input'
 import { onSettled, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

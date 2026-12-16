@@ -7,6 +7,7 @@ publicHoistPattern:
 
 minimumReleaseAgeExclude:
   - '@subf/*'
+  - brace-ui
   - solid-file-router
 
 catalog:

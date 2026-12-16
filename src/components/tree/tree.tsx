@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Tree as UiTree } from '@subf/ui/tree'
-import type { TreeItemInstance as UiTreeItemInstance, TreeRoot as UiTreeRoot } from '@subf/ui/tree'
+import { Tree as UiTree } from 'brace-ui/tree'
+import type { TreeItemInstance as UiTreeItemInstance, TreeRoot as UiTreeRoot } from 'brace-ui/tree'
 import { createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'
@@ -271,7 +271,7 @@ function TreeRoot<T>(props: TreeRootInternalProps<T>): JSX.Element {
 /**
  * Creates a headless tree instance that carries reactive state, imperative methods, and the
  * components bound to it. Behavior (expansion, selection, checking, lazy loading) is delegated
- * to `@subf/ui/tree`.
+ * to `brace-ui/tree`.
  */
 export function createTree<T>(options: TreeT.Options<T>): TreeT.Instance<T> {
   const adapter = createTreeAdapter<T>()

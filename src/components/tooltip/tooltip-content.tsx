@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Tooltip as UITooltip } from '@subf/ui/tooltip'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { Show, createEffect, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

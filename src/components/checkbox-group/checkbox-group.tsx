@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { CheckboxGroup as UiCheckboxGroup } from '@subf/ui/checkbox-group'
+import { CheckboxGroup as UiCheckboxGroup } from 'brace-ui/checkbox-group'
 import {
   DEV,
   For,

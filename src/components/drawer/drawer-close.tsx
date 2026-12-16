@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Drawer as UiDrawer } from '@subf/ui/drawer'
+import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import { omit } from 'solid-js'
 
 import type { ValidComponent } from '../../shared/types'

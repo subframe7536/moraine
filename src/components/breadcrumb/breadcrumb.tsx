@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Breadcrumbs as UiBreadcrumbs } from '@subf/ui/breadcrumbs'
+import { Breadcrumbs as UiBreadcrumbs } from 'brace-ui/breadcrumbs'
 import { For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

@@ -218,11 +218,10 @@ describe('resizable', () => {
 
     const panels = panelsOf(screen.container)
     expect(panels.map((panel) => panel.id)).toEqual(['a', 'b', 'c'])
-    // 'b' has no entry and there is no remainder left, so it starts at
-    // 100 / panelCount and the whole record normalizes back to sum 100.
-    expectPanelBasis(panels[0], 37.5)
-    expectPanelBasis(panels[1], 25)
-    expectPanelBasis(panels[2], 37.5)
+    // 'a' and 'c' already account for 100%, so they keep their keyed sizes and 'b' gets the 0 remainder.
+    expectPanelBasis(panels[0], 50)
+    expectPanelBasis(panels[1], 0)
+    expectPanelBasis(panels[2], 50)
   })
 
   it('does not fire collapse callbacks when a same-id panel remounts', async () => {
@@ -422,7 +421,7 @@ describe('resizable', () => {
       return null
     }
 
-    expect(() => render(() => <Outside />)).toThrow('@subf/ui: Resizable.PanelContext is missing')
+    expect(() => render(() => <Outside />)).toThrow('brace-ui: Resizable.PanelContext is missing')
   })
 
   it('rtl reverses arrow keys and drag direction', () => {

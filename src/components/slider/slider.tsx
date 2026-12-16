@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { DirectionProvider } from '@subf/ui/direction-provider'
-import { Slider as UiSlider } from '@subf/ui/slider'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Slider as UiSlider } from 'brace-ui/slider'
 import { createMemo, createSignal, For, onSettled, Repeat, Show, omit, untrack } from 'solid-js'
 
 import { useCn, useRecipe } from '../../provider'

@@ -1,6 +1,6 @@
 import { Dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { NavigationMenu as UiNavigationMenu } from '@subf/ui/navigation-menu'
+import { NavigationMenu as UiNavigationMenu } from 'brace-ui/navigation-menu'
 import { createEffect, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

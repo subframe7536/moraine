@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Tree as UiTree } from '@subf/ui/tree'
+import { Tree as UiTree } from 'brace-ui/tree'
 import { For, Repeat, Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'

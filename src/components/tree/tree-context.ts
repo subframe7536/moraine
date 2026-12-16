@@ -1,4 +1,4 @@
-import type { TreeItemInstance as UiTreeItemInstance, TreeRoot as UiTreeRoot } from '@subf/ui/tree'
+import type { TreeItemInstance as UiTreeItemInstance, TreeRoot as UiTreeRoot } from 'brace-ui/tree'
 import type { Accessor, Component } from 'solid-js'
 
 import { createContextProvider } from '../../shared/create-context-provider'

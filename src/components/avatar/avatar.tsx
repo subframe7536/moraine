@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Avatar as UiAvatar } from '@subf/ui/avatar'
+import { Avatar as UiAvatar } from 'brace-ui/avatar'
 import { Show, createEffect, createMemo, createSignal, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'

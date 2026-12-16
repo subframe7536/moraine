@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Textarea as UiTextarea } from '@subf/ui/textarea'
+import { Textarea as UiTextarea } from 'brace-ui/textarea'
 import { createEffect, onSettled, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
