@@ -512,20 +512,27 @@ describe('numberInput', () => {
       await vi.advanceTimersByTimeAsync(300)
       expect(input.value).toBe('3')
 
-      // Touch hold also repeats by default because Moraine defaults pointerTypes to 'all'
+      // Touch hold waits the full 500ms delay before the first repeated step, then repeats every 80ms
       fireEvent.pointerDown(inc, { button: 0, pointerType: 'touch', pointerId: 2 })
-      await vi.advanceTimersByTimeAsync(50) // touch settle
+      await vi.advanceTimersByTimeAsync(130)
+      expect(input.value).toBe('3')
+      await vi.advanceTimersByTimeAsync(369)
+      expect(input.value).toBe('3')
+
+      await vi.advanceTimersByTimeAsync(1)
       expect(input.value).toBe('4')
 
-      await vi.advanceTimersByTimeAsync(500)
+      await vi.advanceTimersByTimeAsync(79)
+      expect(input.value).toBe('4')
+
+      await vi.advanceTimersByTimeAsync(1)
       expect(input.value).toBe('5')
 
-      await vi.advanceTimersByTimeAsync(80)
-      expect(input.value).toBe('6')
-
       fireEvent.pointerUp(window, { button: 0, pointerType: 'touch', pointerId: 2 })
+      // Trailing browser click after a touch hold is suppressed so release does not double-step
+      fireEvent.click(inc)
       await vi.advanceTimersByTimeAsync(300)
-      expect(input.value).toBe('6')
+      expect(input.value).toBe('5')
     } finally {
       vi.useRealTimers()
     }
@@ -548,14 +555,14 @@ describe('numberInput', () => {
       )
 
       fireEvent.pointerDown(clampInc, { button: 0, pointerType: 'touch', pointerId: 10 })
-      await vi.advanceTimersByTimeAsync(50) // touch settle -> 1
+      await vi.advanceTimersByTimeAsync(99) // before delay -> still 0
+      expect(clampInput.value).toBe('0')
+      await vi.advanceTimersByTimeAsync(1) // delay=100 -> 1
       expect(clampInput.value).toBe('1')
-      await vi.advanceTimersByTimeAsync(100) // delay -> 2
+      await vi.advanceTimersByTimeAsync(15) // clamped to 16ms -> still 1
+      expect(clampInput.value).toBe('1')
+      await vi.advanceTimersByTimeAsync(1) // 16ms -> 2
       expect(clampInput.value).toBe('2')
-      await vi.advanceTimersByTimeAsync(15) // clamped to 16ms -> still 2
-      expect(clampInput.value).toBe('2')
-      await vi.advanceTimersByTimeAsync(1) // 16ms -> 3
-      expect(clampInput.value).toBe('3')
       fireEvent.pointerUp(window, { button: 0, pointerType: 'touch', pointerId: 10 })
       clampView.unmount()
 
@@ -629,6 +636,123 @@ describe('numberInput', () => {
       fireEvent.click(disabledInc)
       expect(disabledInput.value).toBe('7') // normal subsequent click steps
       disabledView.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels touch and pen press before delay without stepping, while short tap steps once via click', async () => {
+    vi.useFakeTimers()
+    try {
+      const onValueChange = vi.fn<(value: number | null) => void>()
+      const onStep = vi.fn<(details: NumberInputT.StepDetails) => void>()
+      const screen = render(() => (
+        <NumberInput defaultValue={0} onValueChange={onValueChange} onStep={onStep} />
+      ))
+      const input = query<HTMLInputElement>(screen.container, '[data-slot="number-input-input"]')
+      const inc = query<HTMLButtonElement>(screen.container, '[data-slot="number-input-increment"]')
+
+      // 1) Touch canceled at 130ms (before 500ms delay) with no click -> stays 0, zero callbacks
+      fireEvent.pointerDown(inc, {
+        button: 0,
+        pointerType: 'touch',
+        pointerId: 21,
+        clientX: 10,
+        clientY: 10,
+      })
+      await vi.advanceTimersByTimeAsync(130)
+      fireEvent.pointerCancel(window, { button: 0, pointerType: 'touch', pointerId: 21 })
+      await vi.advanceTimersByTimeAsync(600)
+      expect(input.value).toBe('0')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onStep).not.toHaveBeenCalled()
+
+      // 2) Pen dragged away before delay -> stays 0, zero callbacks
+      fireEvent.pointerDown(inc, {
+        button: 0,
+        pointerType: 'pen',
+        pointerId: 22,
+        clientX: 10,
+        clientY: 10,
+      })
+      await vi.advanceTimersByTimeAsync(100)
+      fireEvent.pointerMove(inc, {
+        pointerType: 'pen',
+        pointerId: 22,
+        clientX: 30,
+        clientY: 10,
+      })
+      await vi.advanceTimersByTimeAsync(600)
+      expect(input.value).toBe('0')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onStep).not.toHaveBeenCalled()
+
+      // 3) Short touch tap released before delay steps once via real click
+      fireEvent.pointerDown(inc, { button: 0, pointerType: 'touch', pointerId: 23 })
+      await vi.advanceTimersByTimeAsync(130)
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'touch', pointerId: 23 })
+      expect(input.value).toBe('0')
+      fireEvent.click(inc)
+      expect(input.value).toBe('1')
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange).toHaveBeenLastCalledWith(1)
+      expect(onStep).toHaveBeenCalledTimes(1)
+
+      // 4) Short tap click remains cancellable via onStep event.preventDefault()
+      onStep.mockImplementationOnce((details) => {
+        details.event.preventDefault()
+      })
+      fireEvent.pointerDown(inc, { button: 0, pointerType: 'touch', pointerId: 24 })
+      await vi.advanceTimersByTimeAsync(80)
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'touch', pointerId: 24 })
+      fireEvent.click(inc)
+      expect(input.value).toBe('1')
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      screen.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('respects touch/pen pointerTypes and throttle on touch hold without affecting mouse or single taps', async () => {
+    vi.useFakeTimers()
+    try {
+      const screen = render(() => (
+        <NumberInput
+          defaultValue={0}
+          repeat={{ delay: 100, interval: 30, throttle: 120, pointerTypes: 'touch' }}
+        />
+      ))
+      const input = query<HTMLInputElement>(screen.container, '[data-slot="number-input-input"]')
+      const inc = query<HTMLButtonElement>(screen.container, '[data-slot="number-input-increment"]')
+
+      // Pen hold is not allowed when pointerTypes is 'touch'
+      fireEvent.pointerDown(inc, { button: 0, pointerType: 'pen', pointerId: 31 })
+      await vi.advanceTimersByTimeAsync(400)
+      expect(input.value).toBe('0')
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'pen', pointerId: 31 })
+
+      // Touch hold repeats after delay=100 and respects throttle=120
+      fireEvent.pointerDown(inc, { button: 0, pointerType: 'touch', pointerId: 32 })
+      await vi.advanceTimersByTimeAsync(99)
+      expect(input.value).toBe('0')
+      await vi.advanceTimersByTimeAsync(1) // t=100 -> 1
+      expect(input.value).toBe('1')
+      await vi.advanceTimersByTimeAsync(90) // t=190 (< 100+120 -> skipped)
+      expect(input.value).toBe('1')
+      await vi.advanceTimersByTimeAsync(30) // t=220 (>= 100+120 -> 2)
+      expect(input.value).toBe('2')
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'touch', pointerId: 32 })
+      fireEvent.click(inc) // suppressed trailing click
+      expect(input.value).toBe('2')
+
+      // Subsequent normal tap steps once
+      fireEvent.pointerDown(inc, { button: 0, pointerType: 'touch', pointerId: 33 })
+      await vi.advanceTimersByTimeAsync(40)
+      fireEvent.pointerUp(window, { button: 0, pointerType: 'touch', pointerId: 33 })
+      fireEvent.click(inc)
+      expect(input.value).toBe('3')
+      screen.unmount()
     } finally {
       vi.useRealTimers()
     }
