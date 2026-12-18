@@ -93,6 +93,10 @@ export function Drawer(props: DrawerProps): JSX.Element {
         props.onClosePrevented?.()
         return
       }
+      if (details.reason === 'focus-out') {
+        details.cancel()
+        return
+      }
       if (details.reason === 'outside-press' && props.closeOnOutsideClick === false) {
         details.cancel()
         props.onClosePrevented?.()

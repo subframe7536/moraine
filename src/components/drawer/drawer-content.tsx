@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { dynamic } from '@solidjs/web'
+import { dynamic, isServer } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import { Show, createMemo, createSignal, merge, omit, onCleanup } from 'solid-js'
 
@@ -80,6 +80,9 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
   const [contentElement, setContentElement] = createSignal<HTMLElement>()
   const keyboardInset = createKeyboardInset(drawer.open, contentElement)
   onCleanup(() => {
+    if (isServer) {
+      return
+    }
     setContentElement(undefined)
     drawer.setContentElement?.(undefined)
   })

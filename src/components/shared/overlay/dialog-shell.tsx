@@ -87,6 +87,10 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         props.onClosePrevented?.()
         return
       }
+      if (details.reason === 'focus-out') {
+        details.cancel()
+        return
+      }
       if (details.reason === 'trigger-press' && isModal()) {
         details.cancel()
         return

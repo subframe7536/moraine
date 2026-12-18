@@ -206,8 +206,8 @@ importers:
         specifier: 'catalog:'
         version: 2.0.4(solid-js@2.0.4)
       brace-ui:
-        specifier: ^0.6.0
-        version: 0.6.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+        specifier: ^0.6.1
+        version: 0.6.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       cn:
         specifier: 'catalog:'
         version: 0.5.2
@@ -1229,8 +1229,8 @@ packages:
   bcp-47@2.1.2:
     resolution: {integrity: sha512-wsv86UuNFuPnVieKLyECTT+CP1WSAHeoIg5P3xu2kA9Z+7fVPoKt7dxzSeEhtJel0AI+NW3fIW3KtTKQKUCngg==}
 
-  brace-ui@0.6.0:
-    resolution: {integrity: sha512-FFrrsFAZ+ySlwYQfS5JNGdB1uQwTmH0R7WvcMzG+7kUPg29BAvHH6BqxjKaelQlYNUfFDSlYl6x2jVLzDDs1OA==}
+  brace-ui@0.6.1:
+    resolution: {integrity: sha512-++/0+OeNaZvkOa0PWssQ1ct8yy5PXMQeDyRap3CB/uzrelTnk4Y5VOmkB4mhi1DmEkNtUZ7pNMgNyVFkNNu51A==}
     peerDependencies:
       '@solidjs/web': ^2
       solid-js: ^2
@@ -2725,7 +2725,7 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
-  brace-ui@0.6.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4):
+  brace-ui@0.6.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4):
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
