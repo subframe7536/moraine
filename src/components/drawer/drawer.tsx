@@ -2,7 +2,7 @@ import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
-import { createEffect, createSignal } from 'solid-js'
+import { createEffect, createMemo, createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
 import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
@@ -63,9 +63,12 @@ export function Drawer(props: DrawerProps): JSX.Element {
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   let actions: DrawerRootActions | undefined
 
+  const isModal = () => props.modal !== false
+  const shouldPreventScroll = createMemo(() => props.preventScroll ?? isModal())
+
   createEffect(
     () => {
-      if (!isOpen() || props.modal !== false || props.preventScroll !== true) {
+      if (!isOpen() || !shouldPreventScroll()) {
         return undefined
       }
       return contentElement()
@@ -169,7 +172,8 @@ export function Drawer(props: DrawerProps): JSX.Element {
       <UiDrawer.Root
         open={props.open}
         defaultOpen={props.defaultOpen}
-        modal={props.modal === false ? false : props.preventScroll === false ? 'trap-focus' : true}
+        modal={isModal()}
+        preventScroll={false}
         disablePointerDismissal={false}
         swipeDirection={toSwipeDirection(props.side)}
         snapPoints={isVertical() ? props.snapPoints : undefined}

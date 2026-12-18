@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Dialog } from '../dialog'
+
 import { Drawer } from './drawer'
 import type { DrawerT } from './drawer.types'
 
@@ -264,5 +266,143 @@ describe('drawer', () => {
     expect(onClosePrevented).toHaveBeenCalledTimes(1)
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
+  })
+
+  it('restores body and html overflow cleanly when Dialog and Drawer are cross-nested and outer closes first', async () => {
+    document.body.style.overflow = 'auto'
+    document.documentElement.style.overflow = ''
+    try {
+      // Direction 1: Dialog nested inside Drawer; close outer Drawer first
+      const [drawerOpen, setDrawerOpen] = createSignal(true)
+      const [dialogOpen, setDialogOpen] = createSignal(true)
+      const view1 = render(() => (
+        <Drawer open={drawerOpen()} onOpenChange={setDrawerOpen} transition={false}>
+          <Drawer.Content title="Outer drawer">
+            <Drawer.Body>
+              <Dialog open={dialogOpen()} onOpenChange={setDialogOpen} transition={false}>
+                <Dialog.Content title="Inner dialog">
+                  <Dialog.Body>Nested dialog body</Dialog.Body>
+                </Dialog.Content>
+              </Dialog>
+            </Drawer.Body>
+          </Drawer.Content>
+        </Drawer>
+      ))
+
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+
+      flush(() => setDrawerOpen(false))
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('auto')
+      expect(document.documentElement.style.overflow).toBe('')
+      view1.unmount()
+
+      // Direction 2: Drawer nested inside Dialog; close outer Dialog first
+      const [outerDialogOpen, setOuterDialogOpen] = createSignal(true)
+      const [innerDrawerOpen, setInnerDrawerOpen] = createSignal(true)
+      const view2 = render(() => (
+        <Dialog open={outerDialogOpen()} onOpenChange={setOuterDialogOpen} transition={false}>
+          <Dialog.Content title="Outer dialog">
+            <Dialog.Body>
+              <Drawer open={innerDrawerOpen()} onOpenChange={setInnerDrawerOpen} transition={false}>
+                <Drawer.Content title="Inner drawer">
+                  <Drawer.Body>Nested drawer body</Drawer.Body>
+                </Drawer.Content>
+              </Drawer>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ))
+
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+
+      flush(() => setOuterDialogOpen(false))
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('auto')
+      expect(document.documentElement.style.overflow).toBe('')
+      view2.unmount()
+    } finally {
+      document.body.style.overflow = ''
+      document.documentElement.style.overflow = ''
+    }
+  })
+
+  it('keeps outer scroll lock when inner overlay closes first and restores styles once outer closes', async () => {
+    document.body.style.overflow = 'scroll'
+    try {
+      const [outerOpen, setOuterOpen] = createSignal(true)
+      const [innerOpen, setInnerOpen] = createSignal(true)
+      const view = render(() => (
+        <Drawer open={outerOpen()} onOpenChange={setOuterOpen} transition={false}>
+          <Drawer.Content title="Outer drawer">
+            <Drawer.Body>
+              <Dialog open={innerOpen()} onOpenChange={setInnerOpen} transition={false}>
+                <Dialog.Content title="Inner dialog">
+                  <Dialog.Body>Nested body</Dialog.Body>
+                </Dialog.Content>
+              </Dialog>
+            </Drawer.Body>
+          </Drawer.Content>
+        </Drawer>
+      ))
+
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+
+      // Closing inner keeps outer lock active
+      flush(() => setInnerOpen(false))
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+
+      // Closing outer restores original overflow style
+      flush(() => setOuterOpen(false))
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('scroll')
+      view.unmount()
+    } finally {
+      document.body.style.overflow = ''
+    }
+  })
+
+  it('does not lock scroll when preventScroll is false while keeping modal dismissal behavior', async () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    const view = render(() => (
+      <Drawer defaultOpen preventScroll={false} onOpenChange={onOpenChange} transition={false}>
+        <Drawer.Content title="Unlocked modal drawer">
+          <Drawer.Body>Body</Drawer.Body>
+        </Drawer.Content>
+      </Drawer>
+    ))
+
+    await screen.findByRole('dialog')
+    expect(document.body.style.overflow).toBe('')
+    expect(document.documentElement.style.overflow).toBe('')
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+      expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+    })
+    view.unmount()
   })
 })
