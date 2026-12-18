@@ -43,6 +43,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       open={props.open}
       defaultOpen={context.disabled() ? false : props.defaultOpen}
       disabled={context.disabled()}
+      preventScroll={props.preventScroll}
       actionsRef={(actions) => {
         menuActions = actions
       }}

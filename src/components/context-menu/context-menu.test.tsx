@@ -1099,4 +1099,133 @@ describe('contextMenu', () => {
     expect(trigger.getAttribute('tabindex')).toBe('-1')
     expect(trigger.hasAttribute('data-disabled')).toBe(true)
   })
+
+  it('locks scroll by default and unlocks only scroll when preventScroll is false', async () => {
+    const defaultView = render(() => (
+      <ContextMenu>
+        <ContextMenu.Trigger as="div">Default surface</ContextMenu.Trigger>
+        <ContextMenu.Content items={[{ label: 'Copy' }]} />
+      </ContextMenu>
+    ))
+
+    fireEvent.contextMenu(defaultView.getByText('Default surface'), { clientX: 20, clientY: 20 })
+    await waitFor(() => {
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
+    })
+    expect(document.body.style.overflow).toBe('hidden')
+    defaultView.unmount()
+    expect(document.body.style.overflow).toBe('')
+
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    const unlockedView = render(() => (
+      <div>
+        <button type="button">Outside button</button>
+        <ContextMenu preventScroll={false} onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger as="div">Unlocked surface</ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Paste' }]} />
+        </ContextMenu>
+      </div>
+    ))
+
+    fireEvent.contextMenu(unlockedView.getByText('Unlocked surface'), { clientX: 24, clientY: 24 })
+    await waitFor(() => {
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
+    })
+    expect(document.body.style.overflow).toBe('')
+
+    const content = document.body.querySelector<HTMLElement>('[data-slot="context-menu-content"]')!
+    await waitFor(() => {
+      expect(content.contains(document.activeElement)).toBe(true)
+    })
+
+    const outside = unlockedView.getByRole('button', { name: 'Outside button' })
+    fireEvent.pointerDown(outside)
+    fireEvent.click(outside)
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+    })
+    unlockedView.unmount()
+  })
+
+  it('forwards ordered flip fallback placements with per-entry alignment', async () => {
+    const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+    const origClientHeight = Object.getOwnPropertyDescriptor(
+      document.documentElement,
+      'clientHeight',
+    )
+    const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'context-menu-positioner' ? 120 : 0
+      },
+    })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'context-menu-positioner' ? 80 : 0
+      },
+    })
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('data-slot') === 'context-menu-positioner') {
+          return new DOMRect(0, 0, 120, 80)
+        }
+        return new DOMRect(0, 0, 0, 0)
+      })
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 300 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      value: 300,
+    })
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      configurable: true,
+      value: 220,
+    })
+
+    try {
+      const view = render(() => (
+        <ContextMenu placement="right" flip={['top-end', 'left-start']}>
+          <ContextMenu.Trigger as="div">Near right edge</ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Inspect' }]} />
+        </ContextMenu>
+      ))
+
+      fireEvent.contextMenu(view.getByText('Near right edge'), { clientX: 250, clientY: 160 })
+
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="context-menu-content"]')
+        expect(content?.getAttribute('data-side')).toBe('top')
+        expect(content?.getAttribute('data-align')).toBe('end')
+      })
+      view.unmount()
+    } finally {
+      rectSpy.mockRestore()
+      if (origOffsetWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+      }
+      if (origOffsetHeight) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+      }
+      if (origWidth) {
+        Object.defineProperty(window, 'innerWidth', origWidth)
+      }
+      if (origHeight) {
+        Object.defineProperty(window, 'innerHeight', origHeight)
+      }
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+      }
+    }
+  })
 })

@@ -7,6 +7,8 @@ import { HiddenInput } from '../../../../shared/hidden-input'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
+import { resolveCollisionAvoidance } from '../../overlay/placement'
+import type { ResolvedCollisionAvoidance } from '../../overlay/placement'
 import { useFormReset } from '../use-form-reset'
 import { useHiddenInputValidation } from '../use-hidden-input-validation'
 
@@ -99,7 +101,7 @@ export interface SelectState<T extends SelectBaseItem> {
   focusOwner: Accessor<HTMLElement | undefined>
   setFocusOwner: (el: HTMLElement | undefined) => void
   change: (next: ReadonlyArray<T['value']>) => void
-  collisionAvoidance: Accessor<{ side: 'flip' | 'none'; align: 'shift' | 'none' }>
+  collisionAvoidance: Accessor<ResolvedCollisionAvoidance>
   HiddenInputs: () => JSX.Element
 }
 
@@ -278,13 +280,7 @@ export function createSelectState<T extends SelectBaseItem>(
     },
   )
 
-  const collisionAvoidance = createMemo(
-    () =>
-      ({
-        side: props.flip === false ? 'none' : 'flip',
-        align: props.slide === false ? 'none' : 'shift',
-      }) as const,
-  )
+  const collisionAvoidance = createMemo(() => resolveCollisionAvoidance(props))
 
   const submittedValues = () =>
     value().length > 0 ? value().map((v) => options.serializeValue(v) ?? '') : ['']

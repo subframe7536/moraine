@@ -1,5 +1,5 @@
 import { getInput } from '@formisch/solid/v2'
-import { fireEvent, render, within } from '@solidjs/testing-library'
+import { fireEvent, render, waitFor, within } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import * as v from 'valibot'
 import { describe, expect, vi, it } from 'vitest'
@@ -687,5 +687,86 @@ it('ignores PageDown and PageUp when canceled in capture phase on the focused op
     expect(document.activeElement).toBe(initial)
   } finally {
     document.removeEventListener('keydown', cancelCapture, true)
+  }
+})
+
+it('forwards flip fallback placements with alignment and preserves flip=[] on Select', async () => {
+  const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+  const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+  const origClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, 'clientHeight')
+  const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+  const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get() {
+      return this.getAttribute('data-slot') === 'select-positioner' ? 100 : 0
+    },
+  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() {
+      return this.getAttribute('data-slot') === 'select-positioner' ? 90 : 0
+    },
+  })
+  const rectSpy = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-slot') === 'select-control') {
+        return new DOMRect(120, 170, 100, 28)
+      }
+      if (this.getAttribute('data-slot') === 'select-positioner') {
+        return new DOMRect(0, 0, 100, 90)
+      }
+      return new DOMRect(0, 0, 0, 0)
+    })
+
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: 320,
+  })
+  Object.defineProperty(document.documentElement, 'clientHeight', {
+    configurable: true,
+    value: 220,
+  })
+
+  try {
+    const [flipProp, setFlipProp] = createSignal<boolean | Array<'top-end'>>(['top-end'])
+    const view = render(() => <Select items={ITEMS} open placement="bottom" flip={flipProp()} />)
+
+    await waitFor(() => {
+      const content = document.body.querySelector('[data-slot="select-content"]')
+      expect(content?.getAttribute('data-side')).toBe('top')
+      expect(content?.getAttribute('data-align')).toBe('end')
+    })
+
+    flush(() => setFlipProp([]))
+    await waitFor(() => {
+      const content = document.body.querySelector('[data-slot="select-content"]')
+      expect(content?.getAttribute('data-side')).toBe('bottom')
+    })
+    view.unmount()
+  } finally {
+    rectSpy.mockRestore()
+    if (origOffsetWidth) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+    }
+    if (origOffsetHeight) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+    }
+    if (origWidth) {
+      Object.defineProperty(window, 'innerWidth', origWidth)
+    }
+    if (origHeight) {
+      Object.defineProperty(window, 'innerHeight', origHeight)
+    }
+    if (origClientWidth) {
+      Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+    }
+    if (origClientHeight) {
+      Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+    }
   }
 })

@@ -1899,4 +1899,93 @@ describe('dropdownMenu', () => {
     expect(onOpenChange).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it('forwards flip fallback placements with alignment and respects flip=false', async () => {
+    const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+    const origClientHeight = Object.getOwnPropertyDescriptor(
+      document.documentElement,
+      'clientHeight',
+    )
+    const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'dropdown-menu-positioner' ? 100 : 0
+      },
+    })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'dropdown-menu-positioner' ? 80 : 0
+      },
+    })
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('data-slot') === 'dropdown-menu-trigger') {
+          return new DOMRect(120, 170, 80, 24)
+        }
+        if (this.getAttribute('data-slot') === 'dropdown-menu-positioner') {
+          return new DOMRect(0, 0, 100, 80)
+        }
+        return new DOMRect(0, 0, 0, 0)
+      })
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      value: 320,
+    })
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      configurable: true,
+      value: 220,
+    })
+
+    try {
+      const [flipProp, setFlipProp] = createSignal<boolean | Array<'top-end'>>(['top-end'])
+      const view = render(() => (
+        <DropdownMenu open placement="bottom" flip={flipProp()}>
+          <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+          <DropdownMenu.Content items={[{ label: 'Edit' }]} />
+        </DropdownMenu>
+      ))
+
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="dropdown-menu-content"]')
+        expect(content?.getAttribute('data-side')).toBe('top')
+        expect(content?.getAttribute('data-align')).toBe('end')
+      })
+
+      flush(() => setFlipProp(false))
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="dropdown-menu-content"]')
+        expect(content?.getAttribute('data-side')).toBe('bottom')
+      })
+      view.unmount()
+    } finally {
+      rectSpy.mockRestore()
+      if (origOffsetWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+      }
+      if (origOffsetHeight) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+      }
+      if (origWidth) {
+        Object.defineProperty(window, 'innerWidth', origWidth)
+      }
+      if (origHeight) {
+        Object.defineProperty(window, 'innerHeight', origHeight)
+      }
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+      }
+    }
+  })
 })

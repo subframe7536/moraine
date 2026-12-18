@@ -8,6 +8,7 @@ import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergeDefinedProps } from '../../shared/utils'
 import { OverlayMenuItems } from '../shared/overlay/menu'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useDropdownMenuContext } from './dropdown-menu-context'
 import { dropdownMenuRecipe } from './dropdown-menu.recipe'
@@ -41,6 +42,8 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
     slot: 'content',
     context: () => ({ variants: { size: context.size?.() }, ...context.slotOverrides }),
   })
+  const collisionAvoidance = () =>
+    resolveCollisionAvoidance({ flip: context.flip(), slide: context.slide() })
 
   return (
     <UiMenu.Portal container={context.mount()}>
@@ -51,10 +54,7 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
         sideOffset={context.gutter()}
         alignOffset={context.shift()}
         collisionPadding={context.overflowPadding()}
-        collisionAvoidance={{
-          side: context.flip() ? 'flip' : 'none',
-          align: context.slide() ? 'shift' : 'none',
-        }}
+        collisionAvoidance={collisionAvoidance()}
         class="z-floating"
       >
         <UiMenu.Popup

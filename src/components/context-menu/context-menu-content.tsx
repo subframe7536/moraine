@@ -8,6 +8,7 @@ import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergeDefinedProps } from '../../shared/utils'
 import { OverlayMenuItems } from '../shared/overlay/menu'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useContextMenuContext } from './context-menu-context'
 import { contextMenuRecipe } from './context-menu.recipe'
@@ -41,6 +42,8 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
     slot: 'content',
     context: () => ({ variants: { size: context.size?.() }, ...context.slotOverrides }),
   })
+  const collisionAvoidance = () =>
+    resolveCollisionAvoidance({ flip: context.flip(), slide: context.slide() })
 
   return (
     <UiContextMenu.Portal container={context.mount()}>
@@ -51,10 +54,7 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
         sideOffset={context.gutter()}
         alignOffset={context.shift()}
         collisionPadding={context.overflowPadding()}
-        collisionAvoidance={{
-          side: context.flip() ? 'flip' : 'none',
-          align: context.slide() ? 'shift' : 'none',
-        }}
+        collisionAvoidance={collisionAvoidance()}
         class="z-floating"
       >
         <UiContextMenu.Popup
