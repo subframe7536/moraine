@@ -145,7 +145,7 @@ function createNormalizedGroups<TItem extends CommandPaletteT.Item>(
 /**
  * Searchable list of commands or navigation targets, optionally grouped, shown on an inline
  * surface with keyboard navigation. The application decides when to open it and registers any
- * global shortcut; wrap it in `Dialog` or `BaseDialog` for a focused overlay, which also owns Escape
+ * global shortcut; wrap it in `Dialog` for a focused overlay, which also owns Escape
  * dismissal. Use `NavigationMenu` for persistent site destinations. It filters the supplied
  * `items` and calls `onSelect` or the item's own `onSelect`.
  *

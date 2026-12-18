@@ -1,14 +1,15 @@
 import type { JSX } from '@solidjs/web'
+import { NavigationMenu as UiNavigationMenu } from 'brace-ui/navigation-menu'
 import { Show, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { mergePopperElementProps } from '../shared/overlay/popper'
+import { callHandler } from '../../shared/utils'
 
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
-import { navigationMenuControlData, navigationMenuRecipe } from './navigation-menu.recipe'
+import { navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuT } from './navigation-menu.types'
+
 /**
  * Navigation destination, rendered as an `a`. Place it inside `NavigationMenu.Content` or
  * directly inside a `NavigationMenu.Item`. `active` marks the current page with
@@ -18,7 +19,6 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
-
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -44,6 +44,7 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
     'linkRender',
     'href',
   )
+  const disabled = () => Boolean(context.disabled() || item?.disabled() || props.disabled)
   const {
     slots: { link: linkSlot },
   } = useRecipe(navigationMenuRecipe, props, {
@@ -51,61 +52,99 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
     data: {
       link: {
         active: () => props.active,
-        disabled: () => disabled(),
+        disabled,
       },
     },
     context: () => ({ classes: context.options.classes, styles: context.options.styles }),
   })
-  const disabled = () => Boolean(context.options.disabled || item?.disabled() || props.disabled)
-  const attributes = merge(
-    mergePopperElementProps<HTMLAnchorElement>(
-      {
-        onClick: (event) => {
-          if (disabled()) {
-            event.preventDefault()
-          } else if (props.closeOnSelect !== false) {
-            context.close()
-          }
-        },
-        onKeyDown: createKeyDownHandler<HTMLAnchorElement>({
-          disabled: (event) => !context.rootElement()?.contains(event.currentTarget),
-          onUnhandled: (event) => context.onListKeyDown(event, event.currentTarget),
-        }),
-      },
-      rest,
-    ),
-    {
-      get href() {
-        return disabled() ? undefined : props.href
-      },
-      get tabindex() {
-        return disabled() ? -1 : rest.tabindex
-      },
-    },
-  )
-  const linkProps = merge(
-    attributes,
+
+  const disabledLinkProps = merge(
+    rest,
     {
       get id() {
         return props.id
       },
-      get role() {
-        return disabled() ? 'link' : rest.role
-      },
-      get 'aria-disabled'() {
-        return disabled() ? 'true' : undefined
-      },
+      href: undefined,
+      tabindex: -1,
+      role: 'link',
+      'aria-disabled': 'true' as const,
       get 'aria-current'() {
-        return props.active ? 'page' : rest['aria-current']
+        return props.active ? ('page' as const) : rest['aria-current']
       },
       'data-slot': 'navigation-menu-link',
-      ...navigationMenuControlData,
+      get ref() {
+        return props.ref
+      },
+      onClick: (event: MouseEvent) => {
+        event.preventDefault()
+      },
     },
     linkSlot,
+  ) as NavigationMenuT.LinkRenderProps
+
+  const RenderAnchor = (anchorProps: { linkProps: NavigationMenuT.LinkRenderProps }) => (
+    <Show
+      when={props.linkRender}
+      keyed
+      fallback={<a {...anchorProps.linkProps}>{props.children}</a>}
+    >
+      {(LinkRender) => <LinkRender {...anchorProps.linkProps}>{props.children}</LinkRender>}
+    </Show>
   )
+
   return (
-    <Show when={props.linkRender} keyed fallback={<a {...linkProps} />}>
-      {(LinkRender) => <LinkRender {...(linkProps as NavigationMenuT.LinkRenderProps)} />}
+    <Show when={!disabled()} fallback={<RenderAnchor linkProps={disabledLinkProps} />}>
+      <UiNavigationMenu.Link
+        active={props.active}
+        closeOnClick={false}
+        render={(uiProps) => {
+          const uiRest = omit(
+            uiProps,
+            'children',
+            'class',
+            'style',
+            'ref',
+            'data-active',
+            'aria-current',
+            'onClick',
+            'onFocus',
+            'onBlur',
+          )
+          const linkProps = merge(
+            uiRest,
+            rest,
+            {
+              get id() {
+                return props.id
+              },
+              get href() {
+                return props.href
+              },
+              get 'aria-current'() {
+                return props.active ? ('page' as const) : rest['aria-current']
+              },
+              'data-slot': 'navigation-menu-link',
+              ref: [uiProps.ref, props.ref],
+              onClick: (event: MouseEvent) => {
+                callHandler(event, rest.onClick)
+                if (!event.defaultPrevented && props.closeOnSelect !== false) {
+                  context.close()
+                }
+              },
+              onFocus: (event: FocusEvent) => {
+                callHandler(event, rest.onFocus)
+                callHandler(event, uiProps.onFocus)
+              },
+              onBlur: (event: FocusEvent) => {
+                callHandler(event, rest.onBlur)
+                callHandler(event, uiProps.onBlur)
+              },
+            },
+            linkSlot,
+          ) as NavigationMenuT.LinkRenderProps
+          return <RenderAnchor linkProps={linkProps} />
+        }}
+      />
     </Show>
   )
 }

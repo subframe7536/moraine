@@ -1,12 +1,12 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, merge, omit } from 'solid-js'
+import { PreviewCard } from 'brace-ui/preview-card'
+import { createEffect, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
-import { resolvePropsChildren } from '../../shared/utils'
-import { parseFloatingPlacement } from '../shared/overlay/placement'
-import { PopperContent, mergePopperElementProps } from '../shared/overlay/popper'
+import { callHandler } from '../../shared/utils'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useHoverCardContext } from './hover-card-context'
 import { hoverCardRecipe } from './hover-card.recipe'
@@ -20,7 +20,6 @@ import type { HoverCardT } from './hover-card.types'
  * @example
  * ```tsx
  * import { HoverCard } from 'moraine'
-
  *
  * <HoverCard>
  *   <HoverCard.Trigger href="/u/alex" value="alex">
@@ -34,66 +33,127 @@ import type { HoverCardT } from './hover-card.types'
  * ```
  */
 export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
-  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS)
-
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'ref', 'children')
   const behavior = useHoverCardContext()
   if (!behavior) {
     throw new Error('HoverCard.Content must be used within HoverCard')
   }
-  const contentEvents: JSX.HTMLAttributes<HTMLDivElement> = {
-    onPointerEnter: (event) => {
-      if (event.pointerType === 'mouse' || !event.pointerType) {
-        behavior.cancelClose()
-      }
-    },
-    onPointerLeave: (event) => {
-      if ((event.pointerType === 'mouse' || !event.pointerType) && behavior.openedByTrigger()) {
-        behavior.scheduleClose()
-      }
-    },
-  }
+
+  const [popupElement, setPopupElement] = createSignal<HTMLDivElement>()
+  createEffect(popupElement, (node) => {
+    if (!node) {
+      return
+    }
+    return behavior.presence.registerElement(node)
+  })
+
   const { slotWith } = useRecipe(hoverCardRecipe, props, {
     slot: 'content',
     context: () => behavior.slotOverrides,
   })
+
+  const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
+
+  const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
+  const isHidden = () =>
+    Boolean(behavior.options.forceMount) && !behavior.presence.present() ? true : undefined
+
+  let posMouseEnter: unknown
+  let posMouseLeave: unknown
+
   return (
-    <PopperContent
-      context={behavior.popper}
-      align={behavior.options.align}
-      placement={behavior.options.placement ?? 'bottom'}
-      forceMount={behavior.options.forceMount}
-      gutter={behavior.options.gutter ?? 4}
-      shift={behavior.options.shift}
-      flip={behavior.options.flip}
-      slide={behavior.options.slide}
-      overflowPadding={behavior.options.overflowPadding ?? 4}
-      inline={behavior.inlinePoint()}
-      finalFocus={false}
-      closeOnOutsideFocus={false}
-      onEscapeKeyDown={behavior.markInstantClose}
-      onPointerDownOutside={behavior.markInstantClose}
-    >
-      {(context) => {
-        const contentProps = merge(context.contentProps, contentEvents)
-        const child = resolvePropsChildren(props as { children?: JSX.Element })
-        const content = createMemo(() => renderWithProps(child(), { value: behavior.activeValue }))
-        const contentSlot = slotWith('content', {
-          data: {
-            side: () => parseFloatingPlacement(context.currentPlacement()).side,
-            align: () => parseFloatingPlacement(context.currentPlacement()).align,
-            instantMotion: behavior.instantMotion,
-          },
-        })
-        return (
-          <div
-            data-slot="hover-card-content"
-            {...contentSlot}
-            {...mergePopperElementProps(contentProps, rest)}
-          >
-            {content()}
-          </div>
-        )
-      }}
-    </PopperContent>
+    <PreviewCard.Portal container={behavior.options.mount} keepMounted={keepMounted()}>
+      <PreviewCard.Positioner
+        side={behavior.options.placement ?? 'bottom'}
+        align={behavior.options.align ?? 'center'}
+        sideOffset={behavior.options.gutter ?? 4}
+        alignOffset={behavior.options.shift ?? 0}
+        collisionPadding={behavior.options.overflowPadding ?? 4}
+        collisionAvoidance={collisionAvoidance()}
+        hidden={isHidden()}
+        render={(posProps) => {
+          const posRest = omit(posProps, 'onMouseEnter', 'onMouseLeave', 'ref')
+          const posRefs = Array.isArray(posProps.ref)
+            ? posProps.ref
+            : posProps.ref
+              ? [posProps.ref]
+              : []
+          posMouseEnter = posProps.onMouseEnter
+          posMouseLeave = posProps.onMouseLeave
+          return (
+            <div
+              {...posRest}
+              ref={posRefs}
+              onMouseEnter={posProps.onMouseEnter}
+              onMouseLeave={posProps.onMouseLeave}
+              onPointerEnter={(event: PointerEvent) => {
+                if (event.pointerType === 'mouse' || !event.pointerType) {
+                  callHandler(event, posProps.onMouseEnter)
+                }
+              }}
+              onPointerLeave={(event: PointerEvent) => {
+                if (event.pointerType === 'mouse' || !event.pointerType) {
+                  callHandler(event, posProps.onMouseLeave)
+                }
+              }}
+            />
+          )
+        }}
+      >
+        <PreviewCard.Popup
+          hidden={isHidden()}
+          render={(uiProps, state) => {
+            const contentSlot = slotWith('content', {
+              data: {
+                expanded: behavior.open,
+                closed: () => !behavior.open(),
+                side: () => state.side,
+                align: () => state.align,
+                instantMotion: behavior.instantMotion,
+              },
+            })
+            const uiRest = omit(
+              uiProps,
+              'ref',
+              'data-open',
+              'data-closed',
+              'data-side',
+              'data-align',
+              'data-instant',
+              'data-starting-style',
+              'data-ending-style',
+            )
+            const uiRefs = Array.isArray(uiProps.ref)
+              ? uiProps.ref
+              : uiProps.ref
+                ? [uiProps.ref]
+                : []
+            return (
+              <div
+                data-slot="hover-card-content"
+                {...uiRest}
+                {...contentSlot}
+                {...rest}
+                ref={[...uiRefs, setPopupElement, props.ref]}
+                onPointerEnter={(event: PointerEvent) => {
+                  callHandler(event, rest.onPointerEnter)
+                  if (event.pointerType === 'mouse' || !event.pointerType) {
+                    callHandler(event, posMouseEnter)
+                  }
+                }}
+                onPointerLeave={(event: PointerEvent) => {
+                  callHandler(event, rest.onPointerLeave)
+                  if (event.pointerType === 'mouse' || !event.pointerType) {
+                    callHandler(event, posMouseLeave)
+                  }
+                }}
+              >
+                {renderWithProps(props.children, { value: behavior.activeValue })}
+              </div>
+            )
+          }}
+        />
+      </PreviewCard.Positioner>
+    </PreviewCard.Portal>
   )
 }

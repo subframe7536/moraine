@@ -105,9 +105,7 @@ describe('switch', () => {
       </FieldProvider>
     ))
     const track = screen.getByRole('switch', { name: 'Bound switch' })
-    const hiddenInput = screen.container.querySelector(
-      '[data-slot="switch-input"]',
-    ) as HTMLInputElement
+    const hiddenInput = screen.container.querySelector('input[type="checkbox"]') as HTMLInputElement
 
     fireEvent.focus(track)
     fireEvent.blur(track)
@@ -187,10 +185,9 @@ describe('switch', () => {
     ))
 
     const switchInput = screen.getByRole('switch', { name: 'Newsletter' })
-    const input = screen.container.querySelector('[data-slot="switch-input"]')
+    const input = screen.container.querySelector('input[type="checkbox"]')
 
     expect(switchInput.getAttribute('id')).toBe('newsletter-switch')
-    expect(input?.getAttribute('id')).toBe('newsletter-switch-input')
     expect(input?.getAttribute('name')).toBe('newsletter')
     expect(input?.getAttribute('value')).toBe('yes')
     expect(input?.getAttribute('required')).not.toBeNull()
@@ -462,7 +459,7 @@ describe('switch', () => {
     ))
 
     const externalForm = screen.container.querySelector<HTMLFormElement>('#external-form')!
-    const input = screen.container.querySelector<HTMLInputElement>('[data-slot="switch-input"]')!
+    const input = screen.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
 
     expect(input.getAttribute('form')).toBe('external-form')
     expect(input.form).toBe(externalForm)

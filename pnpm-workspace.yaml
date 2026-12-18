@@ -7,10 +7,10 @@ publicHoistPattern:
 
 minimumReleaseAgeExclude:
   - '@subf/*'
+  - brace-ui
   - solid-file-router
 
 catalog:
-  '@floating-ui/dom': '^1.8.0'
   '@iconify-json/lucide': ^1.2.156
   '@subf/unocss': '^0.4.0'
   'cn': ^0.5.2

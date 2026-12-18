@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Toast as UiToast } from 'brace-ui/toast'
 import type { Component } from 'solid-js'
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from 'solid-js'
 
@@ -15,13 +16,16 @@ import type { FeedbackAction } from '../shared/overlay/feedback/feedback.types'
 
 import { resolveToastOptions } from './toast-store'
 import type { ToastHostDefaults, ToastRecord, ToastStore } from './toast-store'
-import { createToastSwipe, TOAST_SWIPE_EXIT_MS } from './toast-swipe'
 import { createToastTimer } from './toast-timer'
 import { defaultToastMessages } from './toast.messages'
 import { toastRecipe, TOAST_PROGRESS_CLASS } from './toast.recipe'
 import type { ToastT } from './toast.types'
+
 /** Matches recipe `duration-400`. Swipe-out uses `duration-200`. */
 const TOAST_EXIT_MS = 400
+const TOAST_SWIPE_EXIT_MS = 200
+
+type SwipeDirection = 'up' | 'down' | 'left' | 'right'
 
 export interface ToastItemProps {
   toast: ToastRecord
@@ -33,6 +37,7 @@ export interface ToastItemProps {
   paused?: boolean
   host: ToastHostDefaults
   store: ToastStore
+  toastManager: ReturnType<typeof UiToast.createToastManager>
   itemRender?: Component<ToastT.ItemRenderProps>
   gap: number
   onHeight: (id: ToastT.Id, height: number) => void
@@ -55,6 +60,10 @@ function cancelAction(value: ToastT.Options['cancel']): FeedbackAction | undefin
 
 function showsCancel(value: ToastT.Options['cancel']): boolean {
   return value !== undefined && value !== false
+}
+
+function isSwipeDirection(value: string | null | undefined): value is SwipeDirection {
+  return value === 'left' || value === 'right' || value === 'up' || value === 'down'
 }
 
 export function ToastItem(props: ToastItemProps): JSX.Element {
@@ -90,6 +99,8 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
 
   const [mounted, setMounted] = createSignal(false)
   const [measuredHeight, setMeasuredHeight] = createSignal(0)
+  const [swiping, setSwiping] = createSignal(false)
+  const [swipeOutDirection, setSwipeOutDirection] = createSignal<SwipeDirection | null>(null)
   const removed = () => Boolean(props.toast.closed)
 
   const isFront = () => props.index === 0
@@ -98,19 +109,56 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
   const isTop = () => options().placement === 'top'
   const lift = () => (isTop() ? 1 : -1)
 
-  const swipe = createToastSwipe({
-    element: () => itemRef,
-    align: () => options().align ?? 'end',
-    isTop,
-    isLoading,
-    onDismiss: () => props.store.close(props.toast.id, 'dismiss'),
+  const uiToastId = () => `moraine-toast-${String(props.toast.id)}`
+
+  const swipeDirections = createMemo<Array<SwipeDirection>>(() => {
+    if (isLoading()) {
+      return []
+    }
+    const align = options().align ?? 'end'
+    const vertical: SwipeDirection = isTop() ? 'up' : 'down'
+    if (align === 'start') {
+      return ['left', vertical]
+    }
+    if (align === 'end') {
+      return ['right', vertical]
+    }
+    return ['left', 'right', vertical]
   })
+
+  createEffect(uiToastId, (id) => {
+    props.toastManager.add({
+      id,
+      timeout: 0,
+      onClose: () => {
+        const direction = itemRef?.getAttribute('data-swipe-direction')
+        if (isSwipeDirection(direction)) {
+          setSwipeOutDirection(direction)
+        }
+        props.store.close(props.toast.id, 'dismiss')
+      },
+    })
+    return () => {
+      props.toastManager.close(id)
+    }
+  })
+
+  const uiToast = createMemo(() => ({
+    id: uiToastId(),
+    type: options().type ?? 'default',
+    limited: !isVisible(),
+    transitionStatus: removed()
+      ? ('ending' as const)
+      : mounted()
+        ? undefined
+        : ('starting' as const),
+  }))
 
   const timer = createToastTimer({
     toast: () => props.toast,
     options,
     paused: () => Boolean(props.paused),
-    swiping: swipe.swiping,
+    swiping,
     running: () => runner.pending() !== undefined,
     isLoading,
     onTimeout: () => props.store.close(props.toast.id, 'timeout'),
@@ -184,7 +232,7 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
         return
       }
       untrack(() => props.onHeight(closedId, 0))
-      const exitMs = untrack(swipe.swipeOut) ? TOAST_SWIPE_EXIT_MS : TOAST_EXIT_MS
+      const exitMs = untrack(swipeOutDirection) !== null ? TOAST_SWIPE_EXIT_MS : TOAST_EXIT_MS
       exitNotBefore = performance.now() + exitMs - 48
       exitTimerId = setTimeout(finishDelete, exitMs)
       return () => {
@@ -197,23 +245,18 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
   )
 
   const transform = createMemo(() => {
-    const direction = swipe.swipeOutDirection()
+    const direction = swipeOutDirection()
     if (direction) {
-      const offset = swipe.swipeOffset()
       if (direction === 'left') {
-        return `translate3d(calc(${offset.x}px - 100%), ${currentYOffset()}px, 0) scale(${scale()})`
+        return `translate3d(-100%, ${currentYOffset()}px, 0) scale(${scale()})`
       }
       if (direction === 'right') {
-        return `translate3d(calc(${offset.x}px + 100%), ${currentYOffset()}px, 0) scale(${scale()})`
+        return `translate3d(100%, ${currentYOffset()}px, 0) scale(${scale()})`
       }
       if (direction === 'up') {
-        return `translate3d(${offset.x}px, calc(${currentYOffset() + offset.y}px - 100%), 0) scale(${scale()})`
+        return `translate3d(0, calc(${currentYOffset()}px - 100%), 0) scale(${scale()})`
       }
-      return `translate3d(${offset.x}px, calc(${currentYOffset() + offset.y}px + 100%), 0) scale(${scale()})`
-    }
-    if (swipe.swiping()) {
-      const offset = swipe.swipeOffset()
-      return `translate3d(${offset.x}px, ${currentYOffset() + offset.y}px, 0) scale(${scale()})`
+      return `translate3d(0, calc(${currentYOffset()}px + 100%), 0) scale(${scale()})`
     }
     const rest = restPose()
     if (rest) {
@@ -284,8 +327,8 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
           expanded: () => props.expanded,
           limited: () => !isVisible(),
           bump: () => timer.isBumping(),
-          swiping: () => swipe.swiping(),
-          swipeOut: () => swipe.swipeOut(),
+          swiping,
+          swipeOut: () => swipeOutDirection() !== null,
           closed: () => removed(),
         },
       },
@@ -295,7 +338,7 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
           const rest = restPose()
           return {
             style: {
-              transform: transform(),
+              ...(swiping() ? {} : { transform: transform() }),
               opacity: !mounted() || removed() || !isVisible() ? 0 : 1,
               height: measured > 0 ? `${measured}px` : 'auto',
               'z-index': rest
@@ -373,20 +416,31 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     }),
   })
 
+  const RenderToastItem = (
+    rootProps: JSX.HTMLAttributes<HTMLLIElement>,
+    state: UiToast.Root.State,
+  ) => {
+    createEffect(
+      () => state.swiping,
+      (value) => {
+        setSwiping(value)
+      },
+    )
+    return <li {...rootProps} />
+  }
+
   return (
-    <li
-      ref={(element) => {
-        itemRef = element
+    <UiToast.Root
+      toast={uiToast()}
+      swipeDirection={swipeDirections()}
+      render={RenderToastItem}
+      ref={(element: HTMLElement | null) => {
+        itemRef = (element as HTMLLIElement | null) ?? undefined
       }}
       data-slot="toast-item"
       role={options().type === 'error' ? 'alert' : 'status'}
       tabindex={0}
-      inert={!isVisible() ? true : undefined}
       {...itemSlot}
-      onPointerDown={swipe.handlePointerDown}
-      onPointerMove={swipe.handlePointerMove}
-      onPointerUp={swipe.handlePointerUp}
-      onPointerCancel={swipe.handlePointerCancel}
       onTransitionEnd={handleEndTransition}
       onAnimationEnd={handleEndTransition}
     >
@@ -479,6 +533,6 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
       >
         {(render) => renderWithProps(render, presentation)}
       </Show>
-    </li>
+    </UiToast.Root>
   )
 }

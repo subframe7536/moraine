@@ -5,7 +5,7 @@ import { describe, expect, vi, it } from 'vitest'
 
 import {
   AlertDialog,
-  BaseSelect,
+  Dialog,
   Breadcrumb,
   Button,
   Combobox,
@@ -14,7 +14,6 @@ import {
   DropdownMenu,
   KbdGroup,
   List,
-  BaseDialog,
   MultiSelect,
   Popover,
   Select,
@@ -294,9 +293,9 @@ describe('render and polymorphic contracts', () => {
       const view = render(
         () => (
           <>
-            <BaseDialog onOpenChange={onOpenChange}>
-              <BaseDialog.Trigger as={Custom}>Modal</BaseDialog.Trigger>
-            </BaseDialog>
+            <Dialog onOpenChange={onOpenChange}>
+              <Dialog.Trigger as={Custom}>Modal</Dialog.Trigger>
+            </Dialog>
             <Popover onOpenChange={onOpenChange}>
               <Popover.Trigger as={Custom}>Popover</Popover.Trigger>
             </Popover>
@@ -306,15 +305,14 @@ describe('render and polymorphic contracts', () => {
             <ContextMenu onOpenChange={onOpenChange}>
               <ContextMenu.Trigger as={Custom}>ContextMenu</ContextMenu.Trigger>
             </ContextMenu>
-            <BaseSelect items={[{ value: 'x', label: 'X' }]} onOpenChange={onOpenChange}>
-              <BaseSelect.Trigger as={Custom}>BaseSelect</BaseSelect.Trigger>
-            </BaseSelect>
           </>
         ),
         { container: host },
       )
       try {
-        for (const trigger of host.querySelectorAll('[aria-haspopup]')) {
+        for (const trigger of host.querySelectorAll(
+          '[aria-haspopup], [data-slot="context-menu-trigger"]',
+        )) {
           const keys = trigger.textContent === 'ContextMenu' ? ['ContextMenu'] : ['Enter', ' ']
           for (const key of keys) {
             fireEvent.keyDown(trigger, { key })
@@ -322,7 +320,7 @@ describe('render and polymorphic contracts', () => {
           }
           expect(trigger.getAttribute('aria-expanded')).toBe('false')
         }
-        expect(customKeyDown).toHaveBeenCalledTimes(9)
+        expect(customKeyDown).toHaveBeenCalledTimes(7)
         expect(onOpenChange).not.toHaveBeenCalled()
       } finally {
         view.unmount()

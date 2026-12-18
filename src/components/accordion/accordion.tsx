@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Accordion as UiAccordion } from 'brace-ui/accordion'
 import { DEV, For, Show, createEffect, createMemo, createSignal, onFlush, omit } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'
@@ -64,19 +65,23 @@ function AccordionItemPanel(props: {
   })
 
   return (
-    <div
+    <UiAccordion.Panel
+      keepMounted
       ref={setElement}
       id={props.contentId}
-      role="region"
       aria-labelledby={props.triggerId}
       aria-hidden={props.disclosure.ariaHidden()}
       hidden={props.disclosure.hidden()}
       inert={props.disclosure.inert()}
       data-slot="accordion-content"
+      render={(renderProps) => {
+        const cleanProps = omit(renderProps, 'data-disabled')
+        return <div {...cleanProps} />
+      }}
       {...contentSlot}
     >
       {props.children}
-    </div>
+    </UiAccordion.Panel>
   )
 }
 
@@ -218,6 +223,18 @@ export function Accordion(props: AccordionProps): JSX.Element {
     setValue([itemValue])
   }
 
+  function handleRootValueChange(nextValue: Array<string>): void {
+    if (
+      !merged.multiple &&
+      !merged.collapsible &&
+      nextValue.length === 0 &&
+      selectedValues().length > 0
+    ) {
+      return
+    }
+    setValue(nextValue)
+  }
+
   function focusTriggerByOffset(currentKey: string, offset: number): void {
     const enabled = getEnabledItems()
     const currentIndex = enabled.indexOf(currentKey)
@@ -288,7 +305,19 @@ export function Accordion(props: AccordionProps): JSX.Element {
   )
 
   return (
-    <div data-slot="accordion" {...rootSlot} {...rest} ref={props.ref} id={rootId()}>
+    <UiAccordion.Root
+      value={selectedValues()}
+      multiple={merged.multiple}
+      disabled={merged.disabled}
+      loopFocus={merged.loop}
+      keepMounted
+      onValueChange={handleRootValueChange}
+      data-slot="accordion"
+      {...rootSlot}
+      {...rest}
+      ref={props.ref}
+      id={rootId()}
+    >
       <For each={items()}>
         {(item) => {
           const itemIdSegment = createId(undefined, 'accordion-item')
@@ -364,14 +393,7 @@ export function Accordion(props: AccordionProps): JSX.Element {
             )
           }
 
-          function onTriggerClick(event: MouseEvent): void {
-            spaceKeyDown = false
-            if (!event.defaultPrevented && !disabled()) {
-              toggleValue(itemValue())
-            }
-          }
-
-          const onTriggerKeyDown = createKeyDownHandler<HTMLButtonElement>({
+          const handleTriggerKeyDown = createKeyDownHandler<HTMLButtonElement>({
             keys: {
               Enter: (event) => {
                 if (!event.repeat && !disabled()) {
@@ -421,20 +443,45 @@ export function Accordion(props: AccordionProps): JSX.Element {
           )
 
           return (
-            <div data-slot="accordion-item" {...itemSlot}>
-              <Heading data-slot="accordion-header" {...headerSlot}>
-                <button
+            <UiAccordion.Item
+              value={itemValue()}
+              disabled={disabled()}
+              data-slot="accordion-item"
+              {...itemSlot}
+            >
+              <UiAccordion.Header
+                data-slot="accordion-header"
+                render={(renderProps) => {
+                  const cleanProps = omit(renderProps, 'data-disabled')
+                  return <Heading {...cleanProps} />
+                }}
+                {...headerSlot}
+              >
+                <UiAccordion.Trigger
                   ref={setTriggerEl}
                   id={triggerId()}
-                  type="button"
                   aria-controls={contentId()}
-                  aria-expanded={expanded() ? 'true' : 'false'}
                   aria-label={item.ariaLabel ?? (label() === undefined ? item.value : undefined)}
                   disabled={disabled()}
                   data-slot="accordion-trigger"
                   {...triggerSlot}
-                  onClick={onTriggerClick}
-                  onKeyDown={onTriggerKeyDown}
+                  onClick={(event) => {
+                    spaceKeyDown = false
+                    if (event.defaultPrevented) {
+                      event.preventBaseUIHandler()
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'ArrowDown' ||
+                      event.key === 'ArrowUp' ||
+                      event.key === 'Home' ||
+                      event.key === 'End'
+                    ) {
+                      event.preventBaseUIHandler()
+                    }
+                    handleTriggerKeyDown(event)
+                  }}
                   onKeyUp={onTriggerKeyUp}
                   onBlur={() => {
                     spaceKeyDown = false
@@ -463,8 +510,8 @@ export function Accordion(props: AccordionProps): JSX.Element {
                       <Icon name={name()} data-slot="accordion-trailing" {...trailingSlot} />
                     )}
                   </Show>
-                </button>
-              </Heading>
+                </UiAccordion.Trigger>
+              </UiAccordion.Header>
 
               <AccordionItemPanel
                 disclosure={disclosure}
@@ -476,10 +523,10 @@ export function Accordion(props: AccordionProps): JSX.Element {
                   <Content />
                 </Show>
               </AccordionItemPanel>
-            </div>
+            </UiAccordion.Item>
           )
         }}
       </For>
-    </div>
+    </UiAccordion.Root>
   )
 }

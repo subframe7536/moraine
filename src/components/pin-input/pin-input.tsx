@@ -1,22 +1,19 @@
 import type { JSX } from '@solidjs/web'
-import { isServer } from '@solidjs/web'
+import { OTPField as UiOTPField } from 'brace-ui/otp-field'
 import {
   createEffect,
   createMemo,
   createSignal,
-  Repeat,
+  omit,
   onSettled,
+  Repeat,
   Show,
   untrack,
-  omit,
 } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { useLocale, useMessages } from '../../provider/locale/locale-context'
+import { useMessages } from '../../provider/locale/locale-context'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
-import { HiddenInput } from '../../shared/hidden-input'
-import { createKeyDownHandler } from '../../shared/keyboard'
-import type { KeyEvent } from '../../shared/keyboard'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -24,24 +21,25 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, isAndroidUserAgent } from '../../shared/utils'
+import { callHandler, createId } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { useFormReset } from '../shared/form/use-form-reset'
-import { useHiddenInputValidation } from '../shared/form/use-hidden-input-validation'
 
-import { createPinInput } from './create-pin-input'
-import {
-  VALIDATION_CONFIG,
-  createEmptyChars,
-  filterInputText,
-  filterTypedChars,
-  spliceChars,
-} from './pin-input-value'
 import { defaultPinInputMessages } from './pin-input.messages'
 import { pinInputRecipe } from './pin-input.recipe'
 import type { PinInputProps } from './pin-input.types'
-function hasBoundaryModifier(event: KeyEvent<HTMLInputElement>): boolean {
-  return (event.ctrlKey || event.metaKey) && !event.altKey
+
+function mapValidationType(type: PinInputProps['validationType']) {
+  if (type === 'number') {
+    return 'numeric' as const
+  }
+  if (type === 'alpha') {
+    return 'alpha' as const
+  }
+  if (type === 'alphanumeric') {
+    return 'alphanumeric' as const
+  }
+  return 'none' as const
 }
 
 /**
@@ -49,21 +47,6 @@ function hasBoundaryModifier(event: KeyEvent<HTMLInputElement>): boolean {
  * restricts the accepted characters, and `onComplete` fires once every slot is filled. The value is
  * uncontrolled with `defaultValue` or controlled through `value` and `onValueChange`, which
  * receives the joined string. Wrap it in `Field` for a label and validation message.
- *
- * @example
- * ```tsx
- * import { Field, PinInput } from 'moraine'
-
- *
- * <Field label="Verification code">
- *   <PinInput
- *     length={6}
- *     validationType="number"
- *     otp
- *     onComplete={(code) => console.log(code)}
- *   />
- * </Field>
- * ```
  */
 export function PinInput(props: PinInputProps): JSX.Element {
   const rest = omit(
@@ -97,7 +80,6 @@ export function PinInput(props: PinInputProps): JSX.Element {
   )
 
   const length = () => Math.max(1, props.length ?? 5)
-  const validationType = () => props.validationType ?? 'text'
   const generatedId = createId(() => props.id, 'pin-input')
   const field = useFormField(props, {
     bind: false,
@@ -112,103 +94,64 @@ export function PinInput(props: PinInputProps): JSX.Element {
   })
   const themeField = useFieldContext()
   const messages = useMessages('pinInput', defaultPinInputMessages, () => props.translations)
-  const providerLocale = useLocale()
 
   const inputEls: Array<HTMLInputElement | null> = []
   let rootEl: HTMLDivElement | undefined
-  let hiddenInputEl: HTMLInputElement | undefined
+  const initialDefaultValue = untrack(() => props.defaultValue ?? '')
+  const [uncontrolledValue, setUncontrolledValue] = createSignal(initialDefaultValue)
 
-  const getOwningForm = () =>
-    hiddenInputEl?.form ?? inputEls[0]?.form ?? rootEl?.closest('form') ?? null
+  const controlledValue = () => {
+    if (props.value !== undefined) {
+      return props.value
+    }
+    if (field.bound()) {
+      const formVal = field.value()
+      return typeof formVal === 'string' ? formVal : ''
+    }
+    return uncontrolledValue()
+  }
 
-  function completeValue(joined: string): void {
-    props.onComplete?.(joined)
-    if (props.autoSubmit) {
-      const formElement = getOwningForm()
-      if (formElement && typeof formElement.requestSubmit === 'function') {
-        // The deferred completion drain can run before the inputs' `value`
-        // bindings apply; requestSubmit validates synchronously, so write them first.
-        if (hiddenInputEl) {
-          hiddenInputEl.value = joined
-        }
-        const slotChars = state.chars()
-        for (let i = 0; i < inputEls.length; i++) {
-          const el = inputEls[i]
-          if (el) {
-            el.value = slotChars[i] ?? ''
-          }
-        }
-        formElement.requestSubmit()
+  const getForm = (): HTMLFormElement | null => {
+    const explicitFormId = untrack(() => props.form)
+    if (explicitFormId && rootEl) {
+      const candidate = rootEl.ownerDocument.getElementById(explicitFormId)
+      if (candidate instanceof HTMLFormElement) {
+        return candidate
       }
     }
+    return rootEl?.closest('form') ?? null
   }
 
-  const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
-    focusTarget: () => inputEls[state.getTargetIndex()] ?? inputEls[0],
+  useFormReset(getForm, () => {
+    if (props.value === undefined && !field.bound()) {
+      setUncontrolledValue(initialDefaultValue)
+    }
   })
 
-  const state = createPinInput({
-    length,
-    validationType,
-    normalizeValue: () => props.normalizeValue,
-    value: () => props.value,
-    defaultValue: untrack(() => props.defaultValue),
-    fieldValue: field.value,
-    setFormFieldValue: field.setFormValue,
-    disabled: field.disabled,
-    readOnly: field.readOnly,
-    onValueChange: () => props.onValueChange,
-    completeValue,
-    resetNativeInvalid,
-    emitChange: () => field.emit('change'),
-    emitInput: () => field.emit('input'),
-    inputEls,
-  })
+  createEffect(
+    () => props.value,
+    (val) => {
+      if (val !== undefined) {
+        field.setFormValue(val)
+      }
+    },
+  )
 
-  const {
-    chars,
-    joinedValue,
-    filled,
-    complete,
-    focusedIndex,
-    setFocusedIndex,
-    focused,
-    focusInput,
-    getTargetIndex,
-    getValidTargetIndex,
-    queueAction,
-    setChars,
-    resetChars,
-  } = state
-
-  createEffect(getTargetIndex, (index) => {
-    field.setControlRef(inputEls[index] ?? undefined)
-  })
-
-  const fieldDataState = {
-    disabled: field.disabled,
-    invalid: () => !field.disabled() && (field.invalid() || nativeInvalid()),
-    readonly: field.readOnly,
-    required: field.required,
-  }
+  const isInvalid = () => !field.disabled() && field.invalid()
 
   const {
     slots: { root: rootSlot, separator: separatorSlot },
     slotWith,
   } = useRecipe(pinInputRecipe, props, {
     data: {
-      root: {
-        ...fieldDataState,
-        complete,
-        filled,
-        focused,
-      },
+      root: { invalid: isInvalid },
     },
     context: () => ({ variants: { size: themeField?.size } }),
   })
 
   function updateInputsRef(): void {
-    if (!props.inputsRef) {
+    const refCb = untrack(() => props.inputsRef)
+    if (!refCb) {
       return
     }
     const len = length()
@@ -219,14 +162,35 @@ export function PinInput(props: PinInputProps): JSX.Element {
         filtered.push(el)
       }
     }
-    if (filtered.length > 0 && typeof props.inputsRef === 'function') {
-      props.inputsRef(filtered)
+    if (filtered.length > 0 && typeof refCb === 'function') {
+      refCb(filtered)
     }
+  }
+
+  function focusActiveInput(): void {
+    if (field.disabled()) {
+      return
+    }
+    const target =
+      inputEls.find((el) => el && el.tabIndex === 0) ??
+      inputEls.find((el) => el && el.value === '') ??
+      inputEls.at(-1)
+    target?.focus()
   }
 
   onSettled(() => {
     updateInputsRef()
+    field.setControlRef(inputEls[0] ?? undefined)
+    let autoFocusTimeoutId: ReturnType<typeof setTimeout> | undefined
+    if (props.autoFocus) {
+      autoFocusTimeoutId = setTimeout(() => {
+        focusActiveInput()
+      }, props.autoFocusDelay ?? 0)
+    }
     return () => {
+      if (autoFocusTimeoutId !== undefined) {
+        clearTimeout(autoFocusTimeoutId)
+      }
       inputEls.length = 0
     }
   })
@@ -240,89 +204,6 @@ export function PinInput(props: PinInputProps): JSX.Element {
     { defer: true },
   )
 
-  createEffect(
-    chars,
-    (currentChars) => {
-      const focused = untrack(focusedIndex)
-      if (focused !== null) {
-        const firstEmpty = currentChars.indexOf('')
-        const isSelectable =
-          focused < currentChars.length && (currentChars[focused] !== '' || focused === firstEmpty)
-        if (!isSelectable) {
-          focusInput(untrack(getTargetIndex))
-        }
-      }
-    },
-    { defer: true },
-  )
-
-  /**
-   * Commits raw input text (`onInput` and IME `compositionend`) into the slot at `idx`,
-   * distributing consecutive valid characters across following slots.
-   */
-  function handleSlotInput(element: HTMLInputElement, idx: number): void {
-    if (field.disabled() || field.readOnly()) {
-      element.value = chars()[idx] ?? ''
-      return
-    }
-
-    const raw = element.value
-    const currentSlotChar = chars()[idx] ?? ''
-
-    // Find newly typed characters
-    let typed = raw
-    if (raw.length > 1) {
-      if (raw.startsWith(currentSlotChar)) {
-        typed = raw.slice(currentSlotChar.length)
-      } else if (raw.endsWith(currentSlotChar)) {
-        typed = raw.slice(0, raw.length - currentSlotChar.length)
-      }
-    }
-
-    const [validChars, rejected] = filterTypedChars(typed, validationType(), props.normalizeValue)
-    if (rejected !== '') {
-      props.onValueInvalid?.({ value: rejected, reason: 'patternMismatch' })
-    }
-
-    if (validChars.length === 0) {
-      if (raw === '') {
-        const next = [...chars()]
-        next[idx] = ''
-        element.value = props.value === undefined ? '' : currentSlotChar
-        setChars(next)
-      } else {
-        // Restore the rejected character and keep the slot selected, matching focus behavior.
-        element.value = currentSlotChar
-        element.select()
-      }
-      return
-    }
-
-    // Multiple valid characters (autofill or IME text) distribute across slots,
-    // replacing the characters that occupied them.
-    if (validChars.length > 1) {
-      const next = spliceChars(chars(), idx, validChars, length())
-      const nextJoined = next.join('')
-      element.value = props.value === undefined ? (next[idx] ?? '') : currentSlotChar
-      setChars(next)
-      queueAction(nextJoined, Math.min(idx + validChars.length, length() - 1))
-      return
-    }
-
-    const next = [...chars()]
-    next[idx] = validChars[0] ?? ''
-    const nextJoined = next.join('')
-    element.value = props.value === undefined ? (next[idx] ?? '') : currentSlotChar
-    setChars(next)
-
-    if (idx < length() - 1) {
-      queueAction(nextJoined, idx + 1)
-    } else {
-      element.select()
-    }
-  }
-
-  // Separators sit after the last input of every group except the final one.
   const separatorPositions = createMemo<ReadonlySet<number> | null>(() => {
     const size = props.groupSize
     const len = length()
@@ -350,388 +231,152 @@ export function PinInput(props: PinInputProps): JSX.Element {
     return separatorPositions()?.has(index + 1) ?? false
   }
 
-  onSettled(() => {
-    let autoFocusTimeoutId: ReturnType<typeof setTimeout> | undefined
-    if (props.autoFocus) {
-      autoFocusTimeoutId = setTimeout(() => {
-        if (!field.disabled()) {
-          focusInput(getTargetIndex())
-        }
-      }, props.autoFocusDelay ?? 0)
-    }
-    return () => {
-      if (autoFocusTimeoutId !== undefined) {
-        clearTimeout(autoFocusTimeoutId)
-      }
-    }
-  })
-
-  useFormReset(getOwningForm, resetChars)
-
-  const validationConfig = () => VALIDATION_CONFIG[validationType()]
-  const inputMode = () => props.inputMode ?? validationConfig()?.inputMode ?? 'text'
-
-  /** The single tabbable slot: the focused one, or the first editable target otherwise. */
-  function tabbableIndex(): number {
-    const index = focusedIndex()
-    return index !== null ? Math.min(index, length() - 1) : getTargetIndex()
-  }
-
-  // While an IME composition is active, intermediate text is exposed through `input`
-  // as an accumulating string; committing per event would fill too many slots.
-  const [composing, setComposing] = createSignal(false)
-
-  // Sync slot input DOM values on the client without a JSX `value` binding, which
-  // Solid 2 re-applies on any spread/attribute update and would overwrite IME drafts.
-  createEffect(
-    () => [chars(), composing()] as const,
-    ([currentChars, isComposing]) => {
-      if (isComposing) {
-        return
-      }
-      for (let i = 0; i < inputEls.length; i++) {
-        const el = inputEls[i]
-        const nextVal = currentChars[i] ?? ''
-        if (el && el.value !== nextVal) {
-          el.value = nextVal
-        }
-      }
-    },
-  )
-
-  const moveToStart = (event: KeyEvent<HTMLInputElement>) => {
-    event.stopPropagation()
-    focusInput(0)
-  }
-
-  const moveToEnd = (event: KeyEvent<HTMLInputElement>) => {
-    event.stopPropagation()
-    focusInput(getTargetIndex())
-  }
-
-  const onSlotKeyDown = createKeyDownHandler<HTMLInputElement, [number]>({
-    disabled: () => field.disabled(),
-    composing: () => composing(),
-    direction: () => providerLocale.dir(),
-    orientation: 'horizontal',
-    keys: {
-      previous: (event, idx) => {
-        event.stopPropagation()
-        focusInput(hasBoundaryModifier(event) ? 0 : Math.max(0, idx - 1))
-      },
-      next: (event, idx) => {
-        event.stopPropagation()
-        const end = getTargetIndex()
-        focusInput(hasBoundaryModifier(event) ? end : Math.min(end, idx + 1))
-      },
-      Home: moveToStart,
-      ArrowUp: moveToStart,
-      End: moveToEnd,
-      ArrowDown: moveToEnd,
-      Backspace: {
-        when: () => !field.readOnly(),
-        handle: (event, idx) => {
-          event.stopPropagation()
-          if (hasBoundaryModifier(event)) {
-            const next = createEmptyChars(length())
-            setChars(next)
-            queueAction('', 0)
-            return
-          }
-
-          if (chars()[idx] !== '') {
-            const next = [...chars()]
-            next[idx] = ''
-            setChars(next)
-          } else {
-            const prevIdx = Math.max(0, idx - 1)
-            const next = [...chars()]
-            next[prevIdx] = ''
-            const nextJoined = next.join('')
-            setChars(next)
-            queueAction(nextJoined, prevIdx)
-          }
-        },
-      },
-      Delete: {
-        when: () => !field.readOnly(),
-        handle: (event, idx) => {
-          event.stopPropagation()
-          const next = [...chars()]
-          next[idx] = ''
-          setChars(next)
-        },
-      },
-    },
-  })
-
   return (
-    <div
-      role="group"
-      data-slot="pin-input"
-      {...rootSlot}
-      {...rest}
-      id={`${field.id()}-root`}
-      {...field.ariaAttrs()}
-      ref={[
-        (element) => {
-          rootEl = element
-        },
-        props.ref,
-      ]}
-      onFocusIn={(event) => {
-        if (
-          callHandler(event, props.onFocusIn).defaultPrevented ||
-          (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
-        ) {
-          return
+    <UiOTPField.Root
+      id={field.id()}
+      name={field.name()}
+      form={props.form}
+      length={length()}
+      value={controlledValue()}
+      defaultValue={props.defaultValue}
+      mask={props.mask}
+      autoComplete={props.otp ? 'one-time-code' : 'off'}
+      inputMode={props.inputMode}
+      validationType={mapValidationType(props.validationType)}
+      normalizeValue={props.normalizeValue}
+      autoSubmit={props.autoSubmit}
+      disabled={field.disabled()}
+      readOnly={field.readOnly()}
+      required={field.required()}
+      onValueChange={(nextValue) => {
+        if (props.value === undefined) {
+          if (field.bound()) {
+            field.setFormValue(nextValue)
+          } else {
+            setUncontrolledValue(nextValue)
+          }
         }
-        if (!callHandler(event, props.onFocus).defaultPrevented) {
-          field.emit('focus', event)
+        props.onValueChange?.(nextValue)
+        field.emit('input')
+        field.emit('change')
+      }}
+      onValueComplete={(completedValue) => {
+        props.onComplete?.(completedValue)
+      }}
+      onValueInvalid={(rawValue, details) => {
+        if (details.patternMismatch) {
+          props.onValueInvalid?.({ value: rawValue, reason: 'patternMismatch' })
+        }
+        if (details.tooLong) {
+          props.onValueInvalid?.({ value: rawValue, reason: 'tooLong' })
         }
       }}
-      onFocusOut={(event) => {
-        if (
-          callHandler(event, props.onFocusOut).defaultPrevented ||
-          (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
-        ) {
-          return
-        }
-        if (!callHandler(event, props.onBlur).defaultPrevented) {
-          field.emit('blur', event)
-        }
-      }}
-      onMouseDown={(event) => {
-        if (
-          event.button === 0 &&
-          (event.target === event.currentTarget ||
-            (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]'))
-        ) {
-          event.preventDefault()
-          focusInput(getTargetIndex())
-        }
-      }}
-      onClick={(event) => {
-        if (
-          event.target === event.currentTarget ||
-          (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]')
-        ) {
-          focusInput(getTargetIndex())
-        }
-      }}
-    >
-      <Show when={field.name()}>
-        <HiddenInput
-          type="text"
-          name={field.name()}
-          form={props.form}
-          value={joinedValue()}
-          autocomplete={props.otp ? 'one-time-code' : 'off'}
-          inputmode={inputMode()}
-          minlength={length()}
-          maxlength={length()}
-          pattern={validationConfig()?.getRootPattern(length())}
-          disabled={field.disabled()}
-          readonly={field.readOnly()}
-          required={field.required()}
-          tabindex={-1}
-          aria-hidden="true"
-          onInvalid={onInvalid}
-          ref={(element) => {
-            hiddenInputEl = element
-          }}
-          onFocus={() => {
-            if (!field.disabled()) {
-              focusInput(getTargetIndex())
+      render={(uiRootProps) => (
+        <div
+          data-slot="pin-input"
+          {...uiRootProps}
+          {...rootSlot}
+          {...rest}
+          id={`${field.id()}-root`}
+          {...field.ariaAttrs()}
+          ref={(el) => {
+            rootEl = el
+            if (typeof uiRootProps.ref === 'function') {
+              uiRootProps.ref(el)
+            }
+            const userRef = untrack(() => props.ref)
+            if (typeof userRef === 'function') {
+              userRef(el)
             }
           }}
-          onInput={(event) => {
-            if (field.disabled() || field.readOnly() || event.defaultPrevented) {
-              event.currentTarget.value = joinedValue()
+          onFocusIn={(event) => {
+            if (
+              callHandler(event, props.onFocusIn).defaultPrevented ||
+              (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
+            ) {
               return
             }
-
-            const raw = event.currentTarget.value
-            const [validChars, rejected] = filterInputText(
-              raw,
-              validationType(),
-              props.normalizeValue,
-            )
-            if (rejected !== '') {
-              props.onValueInvalid?.({ value: rejected, reason: 'patternMismatch' })
-            }
-
-            const next = spliceChars(createEmptyChars(length()), 0, validChars, length())
-            const nextJoined = next.join('')
-            setChars(next)
-            event.currentTarget.value = props.value === undefined ? nextJoined : joinedValue()
-            if (nextJoined !== '') {
-              queueAction(nextJoined, Math.min(validChars.length, length()) - 1)
+            if (!callHandler(event, props.onFocus).defaultPrevented) {
+              field.emit('focus', event)
             }
           }}
-        />
-      </Show>
+          onFocusOut={(event) => {
+            if (
+              callHandler(event, props.onFocusOut).defaultPrevented ||
+              (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
+            ) {
+              return
+            }
+            if (!callHandler(event, props.onBlur).defaultPrevented) {
+              field.emit('blur', event)
+            }
+          }}
+          onMouseDown={(event) => {
+            if (
+              event.button === 0 &&
+              (event.target === event.currentTarget ||
+                (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]'))
+            ) {
+              event.preventDefault()
+              focusActiveInput()
+            }
+          }}
+          onClick={(event) => {
+            if (
+              event.target === event.currentTarget ||
+              (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]')
+            ) {
+              focusActiveInput()
+            }
+          }}
+        >
+          <Repeat count={length()}>
+            {(idx) => {
+              const itemSlot = slotWith('input', {
+                data: { invalid: isInvalid },
+              })
 
-      <Repeat count={length()}>
-        {(idx) => {
-          const itemSlot = slotWith('input', {
-            data: {
-              ...fieldDataState,
-              complete,
-              focused: () => focusedIndex() === idx && !field.disabled(),
-              filled: () => chars()[idx] !== '',
-            },
-          })
+              return (
+                <>
+                  <UiOTPField.Input
+                    data-slot="pin-input-input"
+                    {...itemSlot}
+                    placeholder={props.placeholder}
+                    aria-label={messages().input({ index: idx + 1, length: length() })}
+                    aria-invalid={field.ariaAttrs()['aria-invalid']}
+                    aria-describedby={field.ariaAttrs()['aria-describedby']}
+                    ref={(el) => {
+                      inputEls[idx] = el
+                    }}
+                  />
 
-          return (
-            <>
-              <input
-                data-slot="pin-input-input"
-                {...itemSlot}
-                id={idx === 0 ? field.id() : `${field.id()}-${idx}`}
-                ref={(element) => {
-                  inputEls[idx] = element
-                }}
-                type={props.mask ? 'password' : 'text'}
-                inputmode={inputMode()}
-                pattern={validationConfig()?.slotPattern}
-                autocomplete={idx === 0 && props.otp ? 'one-time-code' : 'off'}
-                autocorrect="off"
-                autocapitalize="off"
-                spellcheck="false"
-                enterkeyhint={idx === length() - 1 ? 'done' : 'next'}
-                maxlength={idx === 0 ? length() : undefined}
-                tabindex={idx === tabbableIndex() ? 0 : -1}
-                form={props.form}
-                placeholder={focusedIndex() === idx ? '' : (props.placeholder ?? '')}
-                disabled={field.disabled()}
-                readonly={field.readOnly()}
-                required={field.required()}
-                {...(isServer ? { value: chars()[idx] ?? '' } : {})}
-                aria-label={messages().input({ index: idx + 1, length: length() })}
-                aria-invalid={
-                  field.ariaAttrs()['aria-invalid'] || (nativeInvalid() ? 'true' : undefined)
-                }
-                aria-describedby={field.ariaAttrs()['aria-describedby']}
-                onFocus={(event) => {
-                  if (event.defaultPrevented || field.disabled()) {
-                    return
-                  }
-                  const targetIdx = getValidTargetIndex(idx)
-                  if (targetIdx !== idx) {
-                    focusInput(targetIdx)
-                    return
-                  }
-                  setFocusedIndex(idx)
-                  event.currentTarget.select()
-                }}
-                onBlur={(event) => {
-                  if (event.relatedTarget && rootEl?.contains(event.relatedTarget as Node)) {
-                    return
-                  }
-                  if (focusedIndex() === idx) {
-                    setFocusedIndex(null)
-                  }
-                }}
-                onMouseDown={(event) => {
-                  if (event.button !== 0 || event.defaultPrevented || field.disabled()) {
-                    return
-                  }
-                  event.preventDefault()
-                  focusInput(getValidTargetIndex(idx))
-                }}
-                onClick={(event) => {
-                  if (event.defaultPrevented || field.disabled()) {
-                    return
-                  }
-                  focusInput(getValidTargetIndex(idx))
-                }}
-                onKeyDown={(event) => onSlotKeyDown(event, idx)}
-                onInput={(event) => {
-                  if (composing()) {
-                    return
-                  }
-                  if (event.defaultPrevented) {
-                    event.currentTarget.value = chars()[idx] ?? ''
-                    return
-                  }
-                  handleSlotInput(event.currentTarget, idx)
-                }}
-                onCompositionStart={() => {
-                  if (!isAndroidUserAgent()) {
-                    setComposing(true)
-                  }
-                }}
-                onCompositionEnd={(event) => {
-                  if (!composing()) {
-                    return
-                  }
-                  setComposing(false)
-                  handleSlotInput(event.currentTarget, idx)
-                }}
-                onPaste={(event) => {
-                  if (event.defaultPrevented || field.disabled() || field.readOnly()) {
-                    return
-                  }
-
-                  let pastedText: string
-                  try {
-                    pastedText = event.clipboardData?.getData('text/plain') ?? ''
-                  } catch {
-                    return
-                  }
-                  event.preventDefault()
-
-                  const [validChars, rejected] = filterInputText(
-                    pastedText,
-                    validationType(),
-                    props.normalizeValue,
-                  )
-                  if (rejected !== '') {
-                    props.onValueInvalid?.({ value: rejected, reason: 'patternMismatch' })
-                  }
-                  if (validChars.length > length()) {
-                    props.onValueInvalid?.({
-                      value: validChars.slice(length()).join(''),
-                      reason: 'tooLong',
-                    })
-                  }
-                  if (validChars.length === 0) {
-                    return
-                  }
-
-                  const next = spliceChars(chars(), idx, validChars, length())
-                  const nextJoined = next.join('')
-                  setChars(next, !next.includes(''))
-                  queueAction(nextJoined, Math.min(idx + validChars.length, length() - 1))
-                }}
-              />
-
-              <Show when={hasSeparator(idx)}>
-                {(_shown) => {
-                  const separator = createLazyMemo(() => props.separator)
-                  return (
-                    <span
-                      data-slot="pin-input-separator"
-                      role="presentation"
-                      aria-hidden="true"
-                      {...separatorSlot}
-                    >
-                      <Show
-                        when={typeof separator() === 'function' && separator()}
-                        fallback={(separator() as JSX.Element) ?? '-'}
-                        keyed
-                      >
-                        {(Separator) => <Separator index={idx} />}
-                      </Show>
-                    </span>
-                  )
-                }}
-              </Show>
-            </>
-          )
-        }}
-      </Repeat>
-    </div>
+                  <Show when={hasSeparator(idx)}>
+                    {(_shown) => {
+                      const separator = createLazyMemo(() => props.separator)
+                      return (
+                        <span
+                          data-slot="pin-input-separator"
+                          role="presentation"
+                          aria-hidden="true"
+                          {...separatorSlot}
+                        >
+                          <Show
+                            when={typeof separator() === 'function' && separator()}
+                            fallback={(separator() as JSX.Element) ?? '-'}
+                            keyed
+                          >
+                            {(Separator) => <Separator index={idx} />}
+                          </Show>
+                        </span>
+                      )
+                    }}
+                  </Show>
+                </>
+              )
+            }}
+          </Repeat>
+        </div>
+      )}
+    />
   )
 }

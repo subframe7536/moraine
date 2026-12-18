@@ -5,7 +5,6 @@ import { createGenerator, presetWind3, presetWind4 } from '@subf/unocss'
 import type { PresetWind3Theme } from '@subf/unocss'
 import { describe, expect, it } from 'vitest'
 
-import { baseSelectRecipe } from '../components/base-select/base-select.recipe'
 import { boldSliderRecipe } from '../components/bold-slider/bold-slider.recipe'
 import { COLLAPSIBLE_CONTENT_WRAPPER_CLASS } from '../components/collapsible/collapsible.recipe'
 import { commandPaletteRecipe } from '../components/command-palette/command-palette.recipe'
@@ -139,7 +138,7 @@ describe('presetMoraine', () => {
         commandPaletteRecipe.config.base.itemLeading,
         commandPaletteRecipe.config.base.itemDescription,
         commandPaletteRecipe.config.base.itemTrailing,
-        baseSelectRecipe.config.base.item,
+        SELECT_FAMILY_SLOTS.item,
         SELECT_FAMILY_SLOTS.itemDescription,
         overlayMenuRecipeOptions.base.item,
       ]

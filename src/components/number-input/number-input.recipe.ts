@@ -11,17 +11,15 @@ import {
 import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { NumberInputStyleSlot, NumberInputStyleVariants } from './number-input.style-types'
-type ControlDataAttributes = 'active' | 'disabled'
+
 const CONTROL_BUTTON_CLASS = `text-primary font-medium outline-none rounded-md bg-transparent inline-flex shrink-0 cursor-pointer select-none whitespace-nowrap transition-colors items-center justify-center touch-none ${DISABLED_CLASS} active:text-primary-active hover:text-primary-hover`
 const NUMBER_INPUT_ACCENT_CLASS = 'accent-fg-foreground placeholder:accent-fg-muted-foreground'
 
 export type NumberInputDataAttributes = DefineDataAttributes<
   keyof NumberInputStyleSlot,
   {
-    root: 'disabled' | 'invalid' | 'readonly' | 'required'
-    input: 'auto-align' | 'disabled' | 'invalid' | 'readonly' | 'required'
-    increment: ControlDataAttributes
-    decrement: ControlDataAttributes
+    root: 'invalid'
+    input: 'auto-align' | 'invalid'
   }
 >
 

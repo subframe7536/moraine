@@ -63,7 +63,7 @@ export function MenuExample() {
 When writing a custom component target for `as={Component}`:
 
 - Spread the received props onto a single root DOM element and forward its `ref` so Moraine can resolve native element semantics and manage focus.
-- `Dialog`, `Sheet`, `Drawer`, `BaseDialog`, `DropdownMenu`, and `ContextMenu` triggers throw on mount if no DOM element resolves from the custom component.
+- `Dialog`, `Sheet`, `Drawer`, `DropdownMenu`, and `ContextMenu` triggers throw on mount if no DOM element resolves from the custom component.
 
 ## Overlay Triggers and Composition
 
@@ -73,7 +73,7 @@ Overlay triggers (`Dialog.Trigger`, `Sheet.Trigger`, `Drawer.Trigger`, `Popover.
 2. **Event Merging**: If you provide your own `onClick` handler on `<Dialog.Trigger as={Button} onClick={...}>`, Moraine calls your handler first. Calling `event.preventDefault()` cancels the disclosure action.
 3. **Ref Forwarding**: The `ref` you pass receives the rendered DOM element for focus management.
 
-`BaseDialog`, `Dialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, and `DropdownMenu` triggers attach click activation directly to the resolved DOM element after the custom component's own click handler runs (and cancel activation if `preventDefault()` was called), including inside an `<iframe>` document. Other polymorphic triggers (`BaseSelect.Trigger` and `ContextMenu.Trigger`) forward `onClick` through props.
+`Dialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, and `DropdownMenu` triggers attach click activation directly to the resolved DOM element after the custom component's own click handler runs (and cancel activation if `preventDefault()` was called), including inside an `<iframe>` document. `ContextMenu.Trigger` forwards `onClick` through props.
 
 ```tsx
 import { Button, Dialog } from 'moraine'

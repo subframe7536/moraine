@@ -4,19 +4,18 @@ import type { Component, Ref } from 'solid-js'
 import type { ComponentMessages } from '../../provider/locale/messages.types'
 import type { BaseProps } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
-import type {
-  BaseSelectDisclosureProps,
-  BaseSelectItemBehaviorProps,
-  BaseSelectResetProps,
-  BaseSelectT,
-} from '../base-select/base-select.types'
 import type { FieldT } from '../field'
 import type { IconT } from '../icon/index'
 import type {
-  NormalizedSelectItem,
   ContentProps,
-  SelectGroup,
+  NormalizedSelectItem,
+  SelectBaseItem,
+  SelectDisclosureProps,
   SelectEntry,
+  SelectGroup,
+  SelectItemBehaviorProps,
+  SelectItemRenderProps,
+  SelectResetProps,
 } from '../shared/form/select/types'
 
 import type { defaultSelectMessages } from './select.messages'
@@ -30,9 +29,7 @@ export namespace SelectT {
   export type Messages = ComponentMessages<typeof defaultSelectMessages>
   export type Translations = Partial<Messages>
 
-  export interface Item<
-    Val extends string | number = string | number,
-  > extends BaseSelectT.Item<Val> {
+  export interface Item<Val extends string | number = string | number> extends SelectBaseItem<Val> {
     /** Icon rendered before the label in the default item content. Ignored when `itemRender` is set. */
     icon?: IconT.Name
     /** Secondary text rendered under the label in the default item content. Ignored when `itemRender` is set. */
@@ -41,8 +38,9 @@ export namespace SelectT {
   export type NormalizedItem<T extends string | Item> = NormalizedSelectItem<T>
   export type Group<TItem extends string | Item = string | Item> = SelectGroup<TItem>
   export type Entry<TItem extends string | Item = string | Item> = SelectEntry<TItem>
-  export type ItemRenderProps<TItem extends string | Item = string | Item> =
-    BaseSelectT.ItemRenderProps<NormalizedItem<TItem>>
+  export type ItemRenderProps<TItem extends string | Item = string | Item> = SelectItemRenderProps<
+    NormalizedItem<TItem>
+  >
   export interface EmptyRenderProps<TItem extends string | Item = string | Item> {
     /** Currently selected value, or `null` when nothing is selected. */
     selectedValue: NormalizedItem<TItem>['value'] | null
@@ -53,9 +51,9 @@ export namespace SelectT {
   export interface Base<TItem extends string | Item = string | Item>
     extends
       FieldT.ControlBase,
-      BaseSelectDisclosureProps,
-      BaseSelectItemBehaviorProps<NormalizedItem<TItem>>,
-      BaseSelectResetProps,
+      SelectDisclosureProps,
+      SelectItemBehaviorProps<NormalizedItem<TItem>>,
+      SelectResetProps,
       Omit<ContentProps<NormalizedItem<TItem>>, 'virtualizer'> {
     /**
      * Whether choosing an item closes the popup and returns focus to the trigger.

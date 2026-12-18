@@ -3,6 +3,7 @@ import type { DefineDataAttributes } from '../../../../theme/style-contract'
 import { POPPER_SIDE_CLASS } from '../popper.recipe'
 
 import type { OverlayMenuStyleSlot, OverlayMenuStyleVariants } from './style-types'
+
 export type OverlayMenuDataAttributes = DefineDataAttributes<
   keyof OverlayMenuStyleSlot,
   {
@@ -13,7 +14,7 @@ export type OverlayMenuDataAttributes = DefineDataAttributes<
 
 export const overlayMenuBase = {
   trigger: '',
-  content: `text-popover-foreground p-1 outline-none border border-border rounded-md bg-popover flex flex-col min-w-36 shadow-overlay origin-(--mo-popper-content-transform-origin) z-floating data-closed:(animate-mo-exit exit-opacity-0 exit-scale-95) data-expanded:(animate-mo-enter enter-opacity-0 enter-scale-95) motion-reduce:animate-none ${POPPER_SIDE_CLASS}`,
+  content: `text-popover-foreground p-1 outline-none border border-border rounded-md bg-popover flex flex-col min-w-36 shadow-overlay origin-(--transform-origin) z-floating data-closed:(animate-mo-exit exit-opacity-0 exit-scale-95) data-expanded:(animate-mo-enter enter-opacity-0 enter-scale-95) motion-reduce:animate-none ${POPPER_SIDE_CLASS}`,
   group: '',
   item: 'text-sm px-1.5 py-1 text-foreground outline-none rounded-sm flex gap-1.5 w-full cursor-default select-none items-center relative data-highlighted:[&:not([aria-haspopup])]:bg-accent-hover data-highlighted:[&[aria-haspopup=menu]]:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 data-expanded:bg-accent data-expanded:text-accent-foreground hover:data-danger:bg-danger-soft data-danger:text-danger-ink data-danger:data-highlighted:text-danger-ink',
   itemLeading: 'inline-flex shrink-0 size-4 items-center justify-center',

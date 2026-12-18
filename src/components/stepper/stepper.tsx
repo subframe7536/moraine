@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Stepper as UiStepper } from 'brace-ui/stepper'
 import { DEV, For, Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider/index'
@@ -220,8 +221,25 @@ export function Stepper(props: StepperProps): JSX.Element {
   )
 
   return (
-    <div data-slot="stepper" {...rootSlot} {...rest} id={id()}>
-      <div
+    <UiStepper.Root
+      id={id()}
+      value={selectedItem()?.instanceKey ?? ''}
+      onValueChange={(nextKey) => {
+        const entry = normalizedItems().find((item) => item.instanceKey === nextKey)
+        if (entry) {
+          selectStep(entry.value)
+        }
+      }}
+      orientation={merged.orientation ?? 'horizontal'}
+      disabled={Boolean(merged.disabled)}
+      linear={false}
+      loopFocus={merged.loop}
+      navigationMode="manual"
+      data-slot="stepper"
+      {...rootSlot}
+      {...rest}
+    >
+      <UiStepper.List
         ref={(element) => {
           headerRef = element
         }}
@@ -230,6 +248,9 @@ export function Stepper(props: StepperProps): JSX.Element {
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
         aria-orientation={merged.orientation ?? undefined}
+        onKeyDown={(event) => {
+          event.preventBaseUIHandler()
+        }}
         data-slot="stepper-header"
         {...headerSlot}
       >
@@ -280,22 +301,25 @@ export function Stepper(props: StepperProps): JSX.Element {
             )
 
             return (
-              <div data-slot="stepper-item" {...itemSlot}>
-                <button
+              <UiStepper.Item
+                value={entry.instanceKey}
+                disabled={disabled()}
+                completed={state() === 'completed'}
+                role={undefined}
+                data-slot="stepper-item"
+                {...itemSlot}
+              >
+                <UiStepper.Trigger
                   id={triggerId()}
                   ref={setTrigger}
-                  type="button"
+                  disabled={disabled()}
                   role="tab"
                   tabindex={selected() ? 0 : -1}
                   aria-controls={panelMounted() ? contentId() : undefined}
                   aria-selected={selected() ? 'true' : 'false'}
                   aria-current={selected() ? 'step' : undefined}
-                  data-slot="stepper-trigger"
-                  {...triggerSlot}
-                  disabled={disabled()}
                   aria-labelledby={hasContent(label()) ? labelId() : undefined}
                   aria-describedby={hasContent(description()) ? descriptionId() : undefined}
-                  onClick={() => selectStep(entry.value)}
                   onKeyDown={(event) => {
                     onNavigationKeyDown(
                       event,
@@ -303,41 +327,44 @@ export function Stepper(props: StepperProps): JSX.Element {
                       merged.orientation ?? 'horizontal',
                     )
                   }}
+                  render={(triggerProps) => <button {...triggerProps} disabled={disabled()} />}
+                  data-slot="stepper-trigger"
+                  {...triggerSlot}
                 >
-                  <span data-slot="stepper-indicator" {...indicatorSlot}>
+                  <UiStepper.Indicator data-slot="stepper-indicator" {...indicatorSlot}>
                     <Show when={icon()} fallback={entry.index + 1}>
                       {(resolvedIcon) => <Icon name={resolvedIcon()} data-slot="stepper-icon" />}
                     </Show>
-                  </span>
+                  </UiStepper.Indicator>
 
                   <Show when={hasContent(label()) || hasContent(description())}>
                     <span data-slot="stepper-wrapper" {...wrapperSlot}>
                       <Show when={hasContent(label())}>
-                        <span data-slot="stepper-label" id={labelId()} {...labelSlot}>
+                        <UiStepper.Title data-slot="stepper-label" id={labelId()} {...labelSlot}>
                           {label()}
-                        </span>
+                        </UiStepper.Title>
                       </Show>
 
                       <Show when={hasContent(description())}>
-                        <span
+                        <UiStepper.Description
                           data-slot="stepper-description"
                           id={descriptionId()}
                           {...descriptionSlot}
                         >
                           {description()}
-                        </span>
+                        </UiStepper.Description>
                       </Show>
                     </span>
                   </Show>
-                </button>
+                </UiStepper.Trigger>
                 <Show when={entry.index < normalizedItems().length - 1}>
-                  <div aria-hidden="true" data-slot="stepper-separator" {...separatorSlot} />
+                  <UiStepper.Separator data-slot="stepper-separator" {...separatorSlot} />
                 </Show>
-              </div>
+              </UiStepper.Item>
             )
           }}
         </For>
-      </div>
+      </UiStepper.List>
 
       <For each={normalizedItems()}>
         {(entry) => (
@@ -346,7 +373,8 @@ export function Stepper(props: StepperProps): JSX.Element {
               selectedItem()?.instanceKey === entry.instanceKey && selectedContent() !== undefined
             }
           >
-            <div
+            <UiStepper.Content
+              value={entry.instanceKey}
               id={getContentId(entry.instanceKey)}
               role="tabpanel"
               tabindex={0}
@@ -362,10 +390,10 @@ export function Stepper(props: StepperProps): JSX.Element {
                   return entry.index
                 },
               })}
-            </div>
+            </UiStepper.Content>
           </Show>
         )}
       </For>
-    </div>
+    </UiStepper.Root>
   )
 }

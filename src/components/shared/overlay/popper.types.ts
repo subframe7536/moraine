@@ -1,4 +1,3 @@
-import type { Coords, Placement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 import type { Accessor, Component } from 'solid-js'
 
@@ -7,6 +6,8 @@ import type { OverlayAlign, OverlayPlacement } from '../../../theme/style-types'
 
 import type { OverlayTriggerComponentProps } from './trigger'
 import type {
+  Coords,
+  Placement,
   OverlayDisclosureProps,
   OverlayDismissProps,
   OverlayPortalProps,

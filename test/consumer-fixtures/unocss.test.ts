@@ -75,7 +75,7 @@ describe('isolated built-dist UnoCSS consumer', () => {
         'active:bg-accent-active',
         'hover:text-primary-hover',
         'active:text-primary-active',
-        'w-(--mo-popper-anchor-width)',
+        'w-(--anchor-width)',
         'origin-(--mo-popper-content-transform-origin)',
         'px-(--bs-pad)',
         'size-(--s-thumb-size)',
@@ -120,7 +120,7 @@ describe('isolated built-dist UnoCSS consumer', () => {
       expect(css).toContain('var(--accent-active')
       expect(css).toContain('@supports (color: color-mix(in oklch, red, white))')
       expect(css).not.toContain('@supports not (color: color-mix(in oklch, red, white))')
-      expect(css).toContain('width:var(--mo-popper-anchor-width)')
+      expect(css).toContain('width:var(--anchor-width)')
       expect(css).toContain('transform-origin:var(--mo-popper-content-transform-origin)')
       expect(css).toContain('height:var(--mo-collapsible-content-height)')
       expect(css).toContain('var(--bs-pad)')

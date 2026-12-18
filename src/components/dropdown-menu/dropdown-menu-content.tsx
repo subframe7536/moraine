@@ -1,38 +1,27 @@
 import type { JSX } from '@solidjs/web'
+import { Menu as UiMenu } from 'brace-ui/menu'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { useCn } from '../../provider/cn-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergeDefinedProps } from '../../shared/utils'
-import { OverlayMenu } from '../shared/overlay/menu'
+import { OverlayMenuItems } from '../shared/overlay/menu'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useDropdownMenuContext } from './dropdown-menu-context'
 import { dropdownMenuRecipe } from './dropdown-menu.recipe'
 import type { DropdownMenuT } from './dropdown-menu.types'
+
 /**
  * Popup list of actions for the surrounding `DropdownMenu`, described by the `items` model: items,
  * groups, separators, checkbox and radio items, and nested submenus. Place it inside
  * `DropdownMenu`; it renders in an overlay when open. Use `headerRender`, `footerRender`, and
  * `itemRender` for custom headers, footers, and item presentation.
- *
- * @example
- * ```tsx
- * import { Button, DropdownMenu } from 'moraine'
- *
- * <DropdownMenu>
- *   <DropdownMenu.Trigger as={Button}>Actions</DropdownMenu.Trigger>
- *   <DropdownMenu.Content
- *     items={[
- *       { label: 'Edit profile' },
- *       { label: 'Billing details' },
- *       { type: 'separator' },
- *       { label: 'Sign out' },
- *     ]}
- *   />
- * </DropdownMenu>
- * ```
  */
 export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Element {
+  const cn = useCn()
   const rest = omit(
     props,
     ...STYLE_OMIT_KEYS,
@@ -53,18 +42,45 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
     slot: 'content',
     context: () => ({ variants: { size: context.size?.() }, ...context.slotOverrides }),
   })
+  const collisionAvoidance = () =>
+    resolveCollisionAvoidance({ flip: context.flip(), slide: context.slide() })
+
   return (
-    <OverlayMenu
-      elementAttrs={rest}
-      {...context.menuProps}
-      owner="dropdown-menu"
-      slotBinding={(slot) => slots[slot]}
-      items={merged.items}
-      checkedIcon={merged.checkedIcon}
-      expandIcon={merged.expandIcon}
-      itemRender={merged.itemRender}
-      headerRender={merged.headerRender}
-      footerRender={merged.footerRender}
-    />
+    <UiMenu.Portal container={context.mount()}>
+      <UiMenu.Positioner
+        data-slot="dropdown-menu-positioner"
+        side={context.placement()}
+        align={context.align()}
+        sideOffset={context.gutter()}
+        alignOffset={context.shift()}
+        collisionPadding={context.overflowPadding()}
+        collisionAvoidance={collisionAvoidance()}
+        class="z-floating"
+      >
+        <UiMenu.Popup
+          id={context.contentId()}
+          data-slot="dropdown-menu-content"
+          render={(popupProps, state) => (
+            <div
+              {...popupProps}
+              {...rest}
+              {...mergeUiSlotProps(popupProps, slots.content, cn, { expanded: () => state.open })}
+            >
+              <OverlayMenuItems
+                owner="dropdown-menu"
+                items={merged.items}
+                slotBinding={(slot) => slots[slot]}
+                mount={context.mount()}
+                checkedIcon={merged.checkedIcon}
+                expandIcon={merged.expandIcon}
+                itemRender={merged.itemRender}
+                headerRender={merged.headerRender}
+                footerRender={merged.footerRender}
+              />
+            </div>
+          )}
+        />
+      </UiMenu.Positioner>
+    </UiMenu.Portal>
   )
 }

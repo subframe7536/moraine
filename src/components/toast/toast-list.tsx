@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import type { Toast as UiToast } from 'brace-ui/toast'
 import type { Component } from 'solid-js'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 
@@ -10,6 +11,7 @@ import { resolveToastOptions } from './toast-store'
 import type { ToastHostDefaults, ToastRecord, ToastStore } from './toast-store'
 import { toastRecipe } from './toast.recipe'
 import type { ToastT } from './toast.types'
+
 const TOAST_FALLBACK_HEIGHT = 58
 
 export interface ToastListProps {
@@ -17,6 +19,7 @@ export interface ToastListProps {
   filteredToasts: Array<ToastRecord>
   host: ToastHostDefaults
   store: ToastStore
+  toastManager: ReturnType<typeof UiToast.createToastManager>
   expanded?: boolean
   hostPaused: boolean
   heights: Record<string | number, number>
@@ -173,6 +176,7 @@ export function ToastList(props: ToastListProps): JSX.Element {
                 paused={isHovered() || isInteracting() || props.hostPaused}
                 host={props.host}
                 store={props.store}
+                toastManager={props.toastManager}
                 itemRender={props.itemRender}
                 gap={props.gap}
                 onHeight={props.onHeight}

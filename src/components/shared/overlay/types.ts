@@ -1,6 +1,11 @@
-import type { Placement } from '@floating-ui/dom'
-
 import type { OverlayAlign, OverlayPlacement } from '../../../theme/style-types'
+
+export type Placement = OverlayPlacement | `${OverlayPlacement}-${Exclude<OverlayAlign, 'center'>}`
+
+export interface Coords {
+  x: number
+  y: number
+}
 /** Shared open/close lifecycle props for interactive overlay roots. */
 export interface OverlayDisclosureProps {
   /**

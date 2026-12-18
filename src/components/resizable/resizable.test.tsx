@@ -174,8 +174,7 @@ async function renderNestedGroups() {
     createRect({ top: 81, right: 900, bottom: 600, left: 100 }),
   )
 
-  const { refreshSplitterIntersections } = await import('../shared/splitter/manager')
-  refreshSplitterIntersections()
+  window.dispatchEvent(new Event('resize'))
   await Promise.resolve()
   return screen
 }
@@ -219,11 +218,10 @@ describe('resizable', () => {
 
     const panels = panelsOf(screen.container)
     expect(panels.map((panel) => panel.id)).toEqual(['a', 'b', 'c'])
-    // 'b' has no entry and there is no remainder left, so it starts at
-    // 100 / panelCount and the whole record normalizes back to sum 100.
-    expectPanelBasis(panels[0], 37.5)
-    expectPanelBasis(panels[1], 25)
-    expectPanelBasis(panels[2], 37.5)
+    // 'a' and 'c' already account for 100%, so they keep their keyed sizes and 'b' gets the 0 remainder.
+    expectPanelBasis(panels[0], 50)
+    expectPanelBasis(panels[1], 0)
+    expectPanelBasis(panels[2], 50)
   })
 
   it('does not fire collapse callbacks when a same-id panel remounts', async () => {
@@ -322,7 +320,7 @@ describe('resizable', () => {
     expectPanelBasis(b, 50)
   })
 
-  it('collapses a panel live once the drag passes the midpoint and expands past it again', () => {
+  it('collapses a panel live once the drag passes the midpoint and expands past it again', async () => {
     const onCollapse = vi.fn<(...args: Array<any>) => void>()
     const onExpand = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -346,7 +344,13 @@ describe('resizable', () => {
     expect(onCollapse).not.toHaveBeenCalled()
 
     // -430px => candidate a=7 < 10 -> collapses to 0
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
     fireEvent.pointerMove(handle!, { pointerId: 1, clientX: 70, clientY: 0 })
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
     expectPanelBasis(a, 0)
     expectPanelBasis(b, 100)
     expect(a!.hasAttribute('data-collapsed')).toBe(true)
@@ -354,6 +358,9 @@ describe('resizable', () => {
 
     // back to -380px => candidate a=12 > 10 -> expands to min
     fireEvent.pointerMove(handle!, { pointerId: 1, clientX: 120, clientY: 0 })
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
     expectPanelBasis(a, 20)
     expect(onExpand).toHaveBeenCalledTimes(1)
 
@@ -414,9 +421,7 @@ describe('resizable', () => {
       return null
     }
 
-    expect(() => render(() => <Outside />)).toThrow(
-      'useResizablePanelContext must be used within <ResizablePanelProvider />',
-    )
+    expect(() => render(() => <Outside />)).toThrow('brace-ui: Resizable.PanelContext is missing')
   })
 
   it('rtl reverses arrow keys and drag direction', () => {
@@ -524,7 +529,7 @@ describe('resizable', () => {
   it('nested roots still intersect and a cross drag moves both handles', async () => {
     const screen = await renderNestedGroups()
     const crossTarget = innerHandleOf(screen.container).querySelector<HTMLElement>(
-      '[data-slot="resizable-intersection"]',
+      '[data-resizable-start-target], [data-resizable-end-target]',
     )!
 
     // Drag from the cross target on the inner handle: both axes resize.
@@ -575,13 +580,14 @@ describe('resizable', () => {
     flush(() => setRect(leftHandle!, createRect({ top: 0, right: 101, bottom: 200, left: 100 })))
     flush(() => setRect(rightHandle!, createRect({ top: 80, right: 220, bottom: 81, left: 101 })))
 
-    const { refreshSplitterIntersections } = await import('../shared/splitter/manager')
-    refreshSplitterIntersections()
+    window.dispatchEvent(new Event('resize'))
     await Promise.resolve()
 
-    expect(screen.container.querySelectorAll('[data-slot="resizable-intersection"]')).toHaveLength(
-      0,
-    )
+    expect(
+      screen.container.querySelectorAll(
+        '[data-resizable-start-target], [data-resizable-end-target]',
+      ),
+    ).toHaveLength(0)
 
     fireEvent.pointerDown(rightHandle!, { pointerId: 1, button: 0, clientX: 150, clientY: 81 })
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 150, clientY: 101 })

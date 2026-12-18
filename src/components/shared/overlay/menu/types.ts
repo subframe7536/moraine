@@ -1,21 +1,12 @@
-import type { ReferenceElement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 import type { ClassValue } from 'cn'
-import type { Accessor, Component } from 'solid-js'
 
-import type { OverlayAlign, OverlayPlacement } from '../../../../theme/style-types'
 import type { SlotBinding as ComponentSlotBinding } from '../../../../theme/use-recipe'
 import type { IconT } from '../../../icon'
 import type { KbdT } from '../../../kbd/kbd.types'
-import type { OverlayDismissProps, OverlayPortalProps, OverlayPositionProps } from '../types'
 
-import type {
-  OverlayMenuAnchorRect,
-  OverlayMenuCloseOptions,
-  OverlayMenuFocusStrategy,
-  OverlayMenuLayerState,
-} from './menu.utils'
 import type { OverlayMenuStyleSlot } from './style-types'
+
 export interface OverlayMenuContentSlotProps {
   /** `true` when the content is rendered inside a submenu, `false` for the root menu. */
   sub: boolean
@@ -100,20 +91,6 @@ export interface OverlayMenuActionItem extends OverlayMenuBaseItem {
    * A non-empty list makes the item open a submenu instead of calling `onSelect`, and shows the
    * menu's `expandIcon` in place of `kbds`. Only items without a `type` (or with `type: 'item'`)
    * open submenus; on `group` and `radio-group` items `children` holds the group's entries.
-   * @example
-   * ```tsx
-   * import { Button, DropdownMenu } from 'moraine'
-   *
-   * <DropdownMenu>
-   *   <DropdownMenu.Trigger as={Button}>Share</DropdownMenu.Trigger>
-   *   <DropdownMenu.Content
-   *     items={[
-   *       { label: 'Copy link', onSelect: () => console.log('copied') },
-   *       { label: 'Send to', children: [{ label: 'Email' }, { label: 'Slack' }] },
-   *     ]}
-   *   />
-   * </DropdownMenu>
-   * ```
    */
   children?: Array<OverlayMenuItem>
 
@@ -226,135 +203,4 @@ export interface OverlayMenuItemRenderProps<TItem = OverlayMenuItem> {
   depth: number
   /** Whether the item opens a submenu. */
   hasChildren: boolean
-}
-
-export interface OverlayMenuProps<TItem extends OverlayMenuItem = OverlayMenuItem>
-  extends OverlayDismissProps, OverlayPortalProps, OverlayPositionProps {
-  owner: 'dropdown-menu' | 'context-menu'
-
-  /**
-   * Additional HTML attributes to forward to the menu content element.
-   */
-  elementAttrs?: JSX.HTMLAttributes<HTMLDivElement>
-
-  /**
-   * Items rendered in the menu body. Supports flat items, explicit group objects, or array-of-arrays.
-   */
-  items?: Array<TItem | Array<TItem>>
-
-  /**
-   * Whether the overlay menu is open.
-   */
-  open: boolean
-
-  /**
-   * Called when the overlay menu should close.
-   */
-  onClose: () => void
-
-  /** Called once each time the menu finishes its exit after closing. */
-  onExitComplete?: () => void
-
-  /**
-   * Trigger element used as the position reference.
-   */
-  triggerElement?: HTMLElement
-
-  /**
-   * Preferred content placement relative to the trigger or anchor point.
-   */
-  placement?: OverlayPlacement
-
-  /**
-   * Alignment along the cross axis.
-   * @default 'start'
-   */
-  align?: OverlayAlign
-
-  /**
-   * Whether body scroll should be locked while the menu is open.
-   * @default true
-   */
-  preventScroll?: boolean
-
-  /**
-   * Strategy used to auto-focus the menu after it is positioned.
-   */
-  autoFocusStrategy?: OverlayMenuFocusStrategy
-
-  /**
-   * Resolve a virtual anchor rectangle when the menu is anchored to a point.
-   */
-  getAnchorRect?: (anchor?: HTMLElement) => OverlayMenuAnchorRect | undefined
-
-  /**
-   * Called after an auto-focus strategy has been handled.
-   */
-  onAutoFocusHandled?: () => void
-
-  /**
-   * Unique base id used to derive trigger and content ids.
-   */
-  id?: string
-
-  /**
-   * Icon used for checked checkbox items.
-   * @default 'icon-check'
-   */
-  checkedIcon?: IconT.Name
-
-  /**
-   * Icon used for submenu trigger items.
-   * @default 'icon-chevron-right'
-   */
-  expandIcon?: IconT.Name
-
-  /**
-   * Unified slot class and style resolver.
-   */
-  slotBinding: OverlayMenuSlotBinding
-
-  /**
-   * Component mounted before the resolved item groups of every menu layer.
-   */
-  headerRender?: Component<OverlayMenuContentSlotProps>
-
-  /**
-   * Component mounted after the resolved item groups of every menu layer.
-   */
-  footerRender?: Component<OverlayMenuContentSlotProps>
-
-  /**
-   * Renderer for each menu item.
-   */
-  itemRender?: Component<OverlayMenuItemRenderProps<TItem>>
-
-  /**
-   * Pointer down handler for the content wrapper.
-   */
-  onContentPointerDown?: JSX.EventHandler<HTMLDivElement, PointerEvent>
-
-  /**
-   * Context menu handler for the content wrapper.
-   */
-  onContentContextMenu?: JSX.EventHandler<HTMLDivElement, MouseEvent>
-}
-
-export interface OverlayMenuLayerProps<
-  TItem extends OverlayMenuItem = OverlayMenuItem,
-> extends Omit<OverlayMenuProps<TItem>, 'onClose'> {
-  ariaLabelledBy?: string
-  close: (options?: OverlayMenuCloseOptions) => void
-  closeOnTab: (direction: 'forward' | 'backward') => void
-  closeRoot: (options?: OverlayMenuCloseOptions) => void
-  depth: number
-  getReferenceElement: () => ReferenceElement | undefined
-  parentLayer?: OverlayMenuLayerState
-  present: Accessor<boolean>
-  refState?: (state: OverlayMenuLayerState | undefined) => void
-  registerBranch: (element: HTMLElement) => () => void
-  /** Keeps this layer's content mounted through its exit animation. */
-  registerPresenceElement: (element: HTMLElement) => () => void
-  /** Called when the pointer leaves this layer's content and descendant submenu branches. */
-  onContentPointerLeave?: (event: PointerEvent & { currentTarget: HTMLDivElement }) => void
 }

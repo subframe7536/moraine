@@ -1,15 +1,20 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, merge } from 'solid-js'
+import { Popover as UIPopover } from 'brace-ui/popover'
+import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
+import { createEffect, createSignal, flush, onSettled, untrack } from 'solid-js'
 
+import { createControllableValue } from '../../shared/controllable-value'
+import { createTransitionPresence } from '../../shared/transition-presence'
 import { createHoverDelay } from '../shared/overlay/hover-delay'
-import { createPopper } from '../shared/overlay/popper'
+import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
 
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
-import type { usePopoverContext } from './popover-context'
+import type { PopoverContextValue } from './popover-context'
 import { PopoverProvider } from './popover-context'
 import { PopoverTrigger } from './popover-trigger'
 import type { PopoverProps } from './popover.types'
+
 /**
  * Floating panel of interactive content anchored to a trigger. Use it for anchored content that
  * does not need a labeled modal surface; use `Tooltip` for a brief non-interactive hint,
@@ -29,23 +34,60 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const popper = createPopper(
-    merge(props, {
-      get gutter() {
-        return props.gutter ?? 4
-      },
-      get overflowPadding() {
-        return props.overflowPadding ?? 4
-      },
+  const [open, setOpenState] = createControllableValue({
+    value: () => props.open,
+    defaultValue: () => Boolean(props.defaultOpen),
+    onChange: (next) => props.onOpenChange?.(next),
+  })
+
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
+  const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
+  const [ownerDocument, setOwnerDocument] = createSignal<Document | undefined>()
+
+  createEffect(triggerElement, (el) => {
+    setOwnerDocument(el?.ownerDocument)
+  })
+
+  const presence = createTransitionPresence({
+    open,
+    onExitComplete: () => props.onExitComplete?.(),
+  })
+
+  createEffect(
+    () => ({
+      locked: Boolean(props.preventScroll) && presence.present(),
+      refEl: contentElement() ?? triggerElement(),
     }),
-    'popover',
+    ({ locked, refEl }) => {
+      if (!locked || !refEl) {
+        return
+      }
+      return acquireBodyScrollLock(refEl)
+    },
   )
+
+  let lastCloseReason: string | undefined
+  let hasPreventedPointerAttempt = false
+  let resetTimeout: ReturnType<typeof setTimeout> | undefined
+  onSettled(() => () => clearTimeout(resetTimeout))
+
+  function setOpen(next: boolean) {
+    if (next && props.disabled) {
+      return
+    }
+    if (!next) {
+      lastCloseReason = 'imperative'
+    } else {
+      lastCloseReason = undefined
+    }
+    flush(() => setOpenState(next))
+  }
 
   const hoverDelay = createHoverDelay({
     openDelay: () => props.openDelay ?? 100,
     closeDelay: () => props.closeDelay ?? 100,
     enabled: () => Boolean(props.openOnHover) && !props.disabled,
-    setOpen: (open) => popper.setOpen(open),
+    setOpen,
   })
 
   createEffect(
@@ -56,9 +98,85 @@ export function Popover(props: PopoverProps): JSX.Element {
     { defer: true },
   )
 
-  const behavior: ReturnType<typeof usePopoverContext> = {
+  function handleOpenChange(nextOpen: boolean, details: PopoverRootChangeEventDetails) {
+    if (nextOpen) {
+      if (props.disabled) {
+        details.cancel()
+        return
+      }
+      lastCloseReason = undefined
+      setOpenState(true)
+      return
+    }
+
+    if (details.reason === 'escape-key' && !(props.closeOnEscape ?? true)) {
+      details.cancel()
+      props.onClosePrevented?.()
+      return
+    }
+
+    if (details.reason === 'outside-press' && !(props.closeOnOutsideClick ?? true)) {
+      details.cancel()
+      hasPreventedPointerAttempt = true
+      clearTimeout(resetTimeout)
+      resetTimeout = setTimeout(() => {
+        hasPreventedPointerAttempt = false
+        resetTimeout = undefined
+      }, 0)
+      props.onClosePrevented?.()
+      return
+    }
+
+    if (details.reason === 'focus-out') {
+      if (props.openOnHover) {
+        details.cancel()
+        return
+      }
+      if (!(props.closeOnOutsideClick ?? true)) {
+        details.cancel()
+        if (!hasPreventedPointerAttempt) {
+          props.onClosePrevented?.()
+        }
+        return
+      }
+    }
+
+    lastCloseReason = details.reason
+    flush(() => setOpenState(false))
+  }
+
+  function shouldRestoreFocus(): boolean {
+    if (lastCloseReason === 'outside-press' || lastCloseReason === 'focus-out') {
+      return false
+    }
+    const content = untrack(contentElement)
+    const trigger = untrack(triggerElement)
+    const doc = (content ?? trigger)?.ownerDocument
+    const active = doc?.activeElement
+    if (
+      active &&
+      active !== doc.body &&
+      active !== doc.documentElement &&
+      content &&
+      !content.contains(active) &&
+      trigger !== active
+    ) {
+      return false
+    }
+    return true
+  }
+
+  const behavior: PopoverContextValue = {
     options: props,
-    popper,
+    open,
+    setOpen,
+    presence,
+    triggerElement,
+    setTriggerElement,
+    contentElement,
+    setContentElement,
+    ownerDocument,
+    shouldRestoreFocus,
     scheduleOpen: hoverDelay.scheduleOpen,
     scheduleClose: hoverDelay.scheduleClose,
     clearCloseTimer: hoverDelay.cancelClose,
@@ -67,7 +185,12 @@ export function Popover(props: PopoverProps): JSX.Element {
       return { classes: props.classes, styles: props.styles }
     },
   }
-  return <PopoverProvider value={behavior}>{props.children}</PopoverProvider>
+
+  return (
+    <UIPopover.Root open={open()} onOpenChange={handleOpenChange} modal={false}>
+      {() => untrack(() => <PopoverProvider value={behavior}>{props.children}</PopoverProvider>)}
+    </UIPopover.Root>
+  )
 }
 
 Popover.Trigger = PopoverTrigger

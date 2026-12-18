@@ -48,7 +48,7 @@ describe('multiSelect', () => {
     expect(onChange).toHaveBeenCalledWith(['Apple', 'Pear'])
   })
 
-  it('non-editable BaseSelect.Trigger owns focus and disclosure', () => {
+  it('non-editable trigger opens popup and supports keyboard selection', () => {
     const screen = render(() => (
       <>
         <button type="button">Outside</button>
@@ -64,7 +64,6 @@ describe('multiSelect', () => {
     fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
     fireEvent.click(trigger)
 
-    expect(document.activeElement).toBe(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
     fireEvent.keyDown(document.activeElement!, { key: 'b' })

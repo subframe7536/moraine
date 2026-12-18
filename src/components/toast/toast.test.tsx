@@ -1032,6 +1032,7 @@ describe('toast', () => {
     expect(itemEl).not.toBeNull()
 
     fireEvent.pointerDown(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
     fireEvent.pointerMove(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
     fireEvent.pointerUp(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
 
@@ -1050,6 +1051,7 @@ describe('toast', () => {
     expect(itemEl).not.toBeNull()
 
     fireEvent.pointerDown(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
     fireEvent.pointerMove(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
     expect(itemEl.hasAttribute('data-swiping')).toBe(true)
     fireEvent.pointerUp(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })

@@ -344,18 +344,20 @@ describe('createTreeSortable', () => {
       }
 
       return (
-        <sortable.Provider>
-          <ul>
-            <For each={tree.flattenedItems}>{(item) => <TreeRow item={item} />}</For>
-          </ul>
-        </sortable.Provider>
+        <>
+          <tree.Tree style={{ display: 'none' }} />
+          <sortable.Provider>
+            <ul data-testid="sortable-list">
+              <For each={tree.flattenedItems}>{(item) => <TreeRow item={item} />}</For>
+            </ul>
+          </sortable.Provider>
+        </>
       )
     })
 
-    const rows = [...screen.container.querySelectorAll('li')] as Array<HTMLElement>
-    const targets = [
-      ...screen.container.querySelectorAll('[data-slot="tree-row"]'),
-    ] as Array<HTMLElement>
+    const list = screen.container.querySelector('[data-testid="sortable-list"]')!
+    const rows = [...list.querySelectorAll('li')] as Array<HTMLElement>
+    const targets = [...list.querySelectorAll('[data-slot="tree-row"]')] as Array<HTMLElement>
     rows.forEach((row, index) => stubRowRect(row, index))
     targets.forEach((row, index) => stubRowRect(row, index))
 
@@ -376,9 +378,7 @@ describe('createTreeSortable', () => {
     // Dropping inside a collapsed folder expands it to show the moved child.
     await waitFor(() =>
       expect(
-        [...screen.container.querySelectorAll('[data-slot="tree-row"]')].map(
-          (row) => row.textContent,
-        ),
+        [...list.querySelectorAll('[data-slot="tree-row"]')].map((row) => row.textContent),
       ).toEqual(['folder', 'f1', 'a', 'z']),
     )
   })

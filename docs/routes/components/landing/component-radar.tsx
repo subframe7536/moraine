@@ -38,18 +38,17 @@ const COMPOSITE_SNIPPET = `<Select
   clearable
 />`
 
-const GRANULAR_SNIPPET = `<BaseSelect items={frameworks} value={value()} onValueChange={setValue}>
-  <BaseSelect.Control>
-    <BaseSelect.Trigger>...</BaseSelect.Trigger>
-  </BaseSelect.Control>
-  <BaseSelect.Content>
-    <BaseSelect.Listbox>
-      <For each={frameworks}>
-        {(item) => <BaseSelect.Item item={item} />}
-      </For>
-    </BaseSelect.Listbox>
-  </BaseSelect.Content>
-</BaseSelect>`
+const GRANULAR_SNIPPET = `<Dialog open={open()} onOpenChange={setOpen}>
+  <Dialog.Trigger as={Button}>Edit profile</Dialog.Trigger>
+  <Dialog.Content title="Edit profile">
+    {(context) => (
+      <div class="space-y-4">
+        <Input placeholder="Display name" />
+        <Button onClick={context.close}>Save</Button>
+      </div>
+    )}
+  </Dialog.Content>
+</Dialog>`
 
 const INTEGRATIONS = [
   {
@@ -551,7 +550,7 @@ export function ComponentRadar() {
                       <CodeCompareCard
                         title="Granular · Composable"
                         description="Own every slot and DOM wrapper when layout demands it."
-                        badge="BaseSelect"
+                        badge="Dialog"
                         badgeVariant="outline"
                         code={GRANULAR_SNIPPET}
                       />
@@ -574,7 +573,7 @@ export function ComponentRadar() {
             <CodeCompareCard
               title="Granular · Composable"
               description="Own every slot and DOM wrapper when layout demands it."
-              badge="BaseSelect"
+              badge="Dialog"
               badgeVariant="outline"
               code={GRANULAR_SNIPPET}
               class="md:w-60%"

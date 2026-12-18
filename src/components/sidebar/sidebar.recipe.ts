@@ -8,10 +8,9 @@ type SidebarDataSlot = keyof SidebarStyleSlot | 'trigger'
 export type SidebarDataAttributes = DefineDataAttributes<
   SidebarDataSlot,
   {
-    // 'splitter-root' must stay in sync with SPLITTER_ROOT_ATTRIBUTE in shared/splitter.
-    root: 'mobile' | 'side' | 'splitter-root' | 'variant'
-    panel: 'closed' | 'expanded' | 'mobile' | 'resizing' | 'side' | 'variant'
-    rail: 'closed' | 'dragging'
+    root: 'mobile' | 'side' | 'variant'
+    panel: 'closed' | 'expanded' | 'mobile' | 'side' | 'variant'
+    rail: 'closed'
     trigger: 'closed' | 'disabled' | 'open'
     menuButton: 'active' | 'disabled' | 'mobile'
     menuAction: 'mobile'
@@ -29,12 +28,12 @@ export const sidebarRecipe = /* @__PURE__ */ defineRecipe<
   base: {
     root: 'flex h-full min-h-0 w-full overflow-hidden',
     panel:
-      'bg-card flex shrink-0 flex-col h-full min-h-0 w-(--mo-sidebar-width) transition-[margin] duration-200 ease-out overflow-hidden data-mobile:(m-0 bg-transparent flex-1 w-full) data-resizing:transition-none motion-reduce:transition-none',
+      'bg-card flex shrink-0 flex-col h-full min-h-0 w-(--mo-sidebar-width) transition-[margin] duration-200 ease-out overflow-hidden data-mobile:(m-0 bg-transparent flex-1 w-full) motion-reduce:transition-none',
     header: 'p-2 flex shrink-0 gap-2 min-w-0 items-center',
     content: 'flex flex-1 flex-col min-h-0 min-w-0 overflow-y-auto',
     footer: 'p-2 flex shrink-0 gap-2 min-w-0 items-center',
     inset: 'bg-background flex-1 h-full min-h-0 min-w-0 relative overflow-y-auto',
-    rail: `p-0 outline-none border-0 bg-transparent shrink-0 w-2 cursor-ew-resize select-none relative z-10 touch-none -mx-1 after:(bg-transparent w-px content-[''] inset-y-0 left-1/2 absolute -translate-x-1/2) disabled:cursor-default data-dragging:after:bg-accent disabled:after:bg-transparent hover:after:bg-accent hover:after:w-1 ${FOCUS_VISIBLE_RING_CLASS}`,
+    rail: `p-0 outline-none border-0 bg-transparent shrink-0 w-2 cursor-pointer select-none relative z-10 -mx-1 after:(bg-transparent w-px content-[''] inset-y-0 left-1/2 absolute -translate-x-1/2) disabled:cursor-default disabled:after:bg-transparent hover:after:bg-accent hover:after:w-1 ${FOCUS_VISIBLE_RING_CLASS}`,
     group: 'p-2 flex flex-col min-w-0 w-full relative',
     groupLabel:
       'text-xs text-muted-foreground font-medium px-2 flex shrink-0 h-8 select-none items-center',

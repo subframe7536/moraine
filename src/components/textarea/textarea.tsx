@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Textarea as UiTextarea } from 'brace-ui/textarea'
 import { createEffect, onSettled, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -306,7 +307,7 @@ export function Textarea<
   })
 
   return (
-    <textarea
+    <UiTextarea
       data-slot="textarea"
       {...rootSlot}
       {...rest}

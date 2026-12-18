@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Popover as UIPopover } from 'brace-ui/popover'
 import type { Accessor } from 'solid-js'
 import { omit } from 'solid-js'
 
@@ -9,6 +10,7 @@ import { useButtonInteraction } from '../../shared/use-button-interaction'
 
 import { usePopoverContext } from './popover-context'
 import type { PopoverT } from './popover.types'
+
 /**
  * Element that closes the surrounding `Popover` when pressed. Compose it inside
  * `Popover.Content`. Renders a `button`; pass `as` to render another component such as `Button`.
@@ -42,7 +44,7 @@ export function PopoverClose<T extends ValidComponent = 'button'>(
       disabled: () => Boolean(props.disabled),
       disabledForComponent: true,
       element: root.element,
-      onPress: () => behavior.popper.setOpen(false),
+      onPress: () => behavior.setOpen(false),
       tag,
     },
     rest,
@@ -50,5 +52,11 @@ export function PopoverClose<T extends ValidComponent = 'button'>(
   const binding = root.bind(interaction)
   const Root = dynamic(tag)
 
-  return <Root data-slot="popover-close" {...binding} />
+  return (
+    <UIPopover.Close
+      disabled={Boolean(props.disabled)}
+      nativeButton={tag() === 'button'}
+      render={() => <Root data-slot="popover-close" {...binding} />}
+    />
+  )
 }

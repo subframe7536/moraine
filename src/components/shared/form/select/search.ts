@@ -3,12 +3,11 @@ import type { Accessor } from 'solid-js'
 
 import { collatorMatches, createSearchCollator } from '../../../../provider/locale/collator'
 import { useLocale } from '../../../../provider/locale/locale-context'
-import type { BaseSelectT } from '../../../base-select/base-select.types'
 
 import { filterView, labelString } from './collection'
 import { useSearchQuery } from './search-query'
-import type { SearchProps, SelectView } from './types'
-export function useComboboxSearch<T extends BaseSelectT.Item>(
+import type { SearchProps, SelectBaseItem, SelectView } from './types'
+export function useComboboxSearch<T extends SelectBaseItem>(
   props: SearchProps<T>,
   enabled: Accessor<boolean>,
   source: Accessor<SelectView<T>>,

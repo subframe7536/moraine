@@ -98,6 +98,7 @@ MIT
 
 ## Credits
 
+- [Brace UI](https://brace-ui.subf.dev) - Unstyled, accessible SolidJS 2.0 UI primitives
 - [Kobalte](https://kobalte.dev) - Accessible UI primitives
 - [Nuxt UI](https://ui.nuxt.com) - Design inspiration
 - [Shadcn/ui](https://ui.shadcn.com) - Component patterns

@@ -1,5 +1,5 @@
 import { getInput } from '@formisch/solid/v2'
-import { fireEvent, render, within } from '@solidjs/testing-library'
+import { fireEvent, render, waitFor, within } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import * as v from 'valibot'
 import { describe, expect, vi, it } from 'vitest'
@@ -90,8 +90,9 @@ describe('select', () => {
       vi.spyOn(selected, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 120, 32))
 
       await Promise.resolve()
-      expect(page.scrollTop).toBe(320)
       expect(listbox.scrollTop).toBe(52)
+      expect(page.scrollTop).toBe(320)
+      expect(selected.hasAttribute('data-selected')).toBe(true)
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView
       page.scrollTop = pageScroll
@@ -176,30 +177,47 @@ describe('select', () => {
         .getAttribute('aria-disabled'),
     ).toBe('true')
     const trigger = screen.getByRole('combobox')
-    fireEvent.keyDown(trigger, { key: 'Home' })
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    fireEvent.keyDown(trigger, { key: 'Enter' })
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    fireEvent.keyDown(listbox, { key: 'Home' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'Enter' })
+    expect(trigger.textContent).not.toContain('Cherry')
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'Enter' })
     expect(trigger.textContent).toContain('Carrot')
   })
 
-  it('moves the highlight by a page on PageUp and PageDown', () => {
+  it('moves the highlight with Home, End, ArrowDown, ArrowUp, PageDown, and PageUp', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
-    const screen = render(() => <Select defaultOpen items={items} />)
-    const trigger = screen.getByRole('combobox')
+    render(() => <Select defaultOpen items={items} />)
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
     const activeOption = () =>
-      document.getElementById(trigger.getAttribute('aria-activedescendant') ?? '')
+      document.body.querySelector('[data-slot="select-item"][data-highlighted]')
 
+    fireEvent.keyDown(listbox, { key: 'Home' })
     expect(activeOption()?.textContent).toContain('Item 1')
 
-    fireEvent.keyDown(trigger, { key: 'PageDown' })
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
     expect(activeOption()?.textContent).toContain('Item 11')
 
-    fireEvent.keyDown(trigger, { key: 'PageDown' })
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
     expect(activeOption()?.textContent).toContain('Item 21')
 
-    fireEvent.keyDown(trigger, { key: 'PageUp' })
-    expect(activeOption()?.textContent).toContain('Item 11')
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 25')
+
+    fireEvent.keyDown(listbox, { key: 'PageUp' })
+    expect(activeOption()?.textContent).toContain('Item 15')
+
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(activeOption()?.textContent).toContain('Item 16')
+
+    fireEvent.keyDown(listbox, { key: 'End' })
+    expect(activeOption()?.textContent).toContain('Item 25')
+
+    fireEvent.keyDown(listbox, { key: 'ArrowUp' })
+    expect(activeOption()?.textContent).toContain('Item 24')
   })
 
   it('omits the empty state for an empty collection', () => {
@@ -638,4 +656,117 @@ it('supports typeahead with string shorthand', () => {
   const screen = render(() => <Select items={['Apple', 'Banana']} onValueChange={onChange} />)
   fireEvent.keyDown(screen.getByRole('combobox'), { key: 'b' })
   expect(onChange).toHaveBeenLastCalledWith('Banana')
+})
+
+it('ignores PageDown and PageUp when canceled in capture phase on the focused option', () => {
+  const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
+  render(() => <Select defaultOpen items={items} />)
+  const listbox = within(document.body).getByRole('listbox', { hidden: true })
+  const activeOption = () =>
+    document.body.querySelector<HTMLElement>('[data-slot="select-item"][data-highlighted]')
+
+  fireEvent.keyDown(listbox, { key: 'Home' })
+  const initial = activeOption()!
+  expect(initial.textContent).toContain('Item 1')
+  initial.focus()
+  expect(document.activeElement).toBe(initial)
+
+  const cancelCapture = (event: KeyboardEvent) => {
+    if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault()
+    }
+  }
+  document.addEventListener('keydown', cancelCapture, true)
+  try {
+    fireEvent.keyDown(initial, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 1')
+    expect(document.activeElement).toBe(initial)
+
+    fireEvent.keyDown(initial, { key: 'PageUp' })
+    expect(activeOption()?.textContent).toContain('Item 1')
+    expect(document.activeElement).toBe(initial)
+  } finally {
+    document.removeEventListener('keydown', cancelCapture, true)
+  }
+})
+
+it('forwards flip fallback placements with alignment and preserves flip=[] on Select', async () => {
+  const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+  const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+  const origClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, 'clientHeight')
+  const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+  const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get() {
+      return this.getAttribute('data-slot') === 'select-positioner' ? 100 : 0
+    },
+  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() {
+      return this.getAttribute('data-slot') === 'select-positioner' ? 90 : 0
+    },
+  })
+  const rectSpy = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-slot') === 'select-control') {
+        return new DOMRect(120, 170, 100, 28)
+      }
+      if (this.getAttribute('data-slot') === 'select-positioner') {
+        return new DOMRect(0, 0, 100, 90)
+      }
+      return new DOMRect(0, 0, 0, 0)
+    })
+
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: 320,
+  })
+  Object.defineProperty(document.documentElement, 'clientHeight', {
+    configurable: true,
+    value: 220,
+  })
+
+  try {
+    const [flipProp, setFlipProp] = createSignal<boolean | Array<'top-end'>>(['top-end'])
+    const view = render(() => <Select items={ITEMS} open placement="bottom" flip={flipProp()} />)
+
+    await waitFor(() => {
+      const content = document.body.querySelector('[data-slot="select-content"]')
+      expect(content?.getAttribute('data-side')).toBe('top')
+      expect(content?.getAttribute('data-align')).toBe('end')
+    })
+
+    flush(() => setFlipProp([]))
+    await waitFor(() => {
+      const content = document.body.querySelector('[data-slot="select-content"]')
+      expect(content?.getAttribute('data-side')).toBe('bottom')
+    })
+    view.unmount()
+  } finally {
+    rectSpy.mockRestore()
+    if (origOffsetWidth) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+    }
+    if (origOffsetHeight) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+    }
+    if (origWidth) {
+      Object.defineProperty(window, 'innerWidth', origWidth)
+    }
+    if (origHeight) {
+      Object.defineProperty(window, 'innerHeight', origHeight)
+    }
+    if (origClientWidth) {
+      Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+    }
+    if (origClientHeight) {
+      Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+    }
+  }
 })

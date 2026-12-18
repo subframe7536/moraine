@@ -1727,7 +1727,7 @@ describe('createTree', () => {
       expect(item(container, 'file-1').getAttribute('aria-selected')).toBe('true')
     })
 
-    it('focusing an item outside the window moves the tab stop to it', async () => {
+    it('focusing an item outside the window updates focusedKey while keeping a mounted tab stop', async () => {
       let tree!: TreeT.Instance<Node>
       const treeProps = createVirtualTreeProps()
       const { container } = render(() => (
@@ -1737,7 +1737,7 @@ describe('createTree', () => {
 
       flush(() => tree.focus('file-150'))
       expect(tree.focusedKey).toBe('file-150')
-      expect(item(container, 'file-0').getAttribute('tabindex')).toBe('-1')
+      expect(item(container, 'file-0').getAttribute('tabindex')).toBe('0')
     })
 
     it('lists every item in the instance while rendering a subset', async () => {

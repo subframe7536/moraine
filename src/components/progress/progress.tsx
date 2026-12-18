@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Progress as UiProgress } from 'brace-ui/progress'
 import { Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -6,6 +7,7 @@ import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { formatLocaleNumber } from '../../provider/locale/number'
 import { hasContent } from '../../shared/jsx-content'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
+import { clamp } from '../../shared/utils'
 
 import { defaultProgressMessages } from './progress.messages'
 import { progressRecipe } from './progress.recipe'
@@ -16,10 +18,6 @@ function resolveMaxValue(max: number | undefined): number {
   }
 
   return 100
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
 }
 
 /**
@@ -132,35 +130,114 @@ export function Progress(props: ProgressProps): JSX.Element {
   const valueText = createMemo(() => (isIndeterminate() ? messages().indeterminate : displayText()))
 
   return (
-    <div
-      role="progressbar"
-      data-slot="progress"
-      {...rootSlot}
-      {...rest}
-      aria-valuemin={minValue}
-      aria-valuemax={resolvedMax()}
-      aria-valuenow={isIndeterminate() ? undefined : resolvedValue()}
-      aria-valuetext={valueText()}
-      aria-label={
-        (rest as { 'aria-label'?: string })['aria-label'] ??
-        (typeof labelContent() === 'string' ? (labelContent() as string) : undefined)
-      }
-    >
-      <Show when={hasLabel()}>
-        <span data-slot="progress-label" {...labelSlot}>
-          {labelContent()}
-        </span>
-      </Show>
+    <UiProgress.Root
+      value={isIndeterminate() ? null : resolvedValue()}
+      min={minValue}
+      max={resolvedMax()}
+      getAriaValueText={() => valueText()}
+      render={(uiProps) => {
+        const uiRest = omit(
+          uiProps,
+          'children',
+          'class',
+          'style',
+          'data-complete',
+          'data-progressing',
+          'data-indeterminate',
+        )
+        return (
+          <div
+            data-slot="progress"
+            {...rootSlot}
+            {...uiRest}
+            {...rest}
+            aria-label={
+              (rest as { 'aria-label'?: string })['aria-label'] ??
+              (typeof labelContent() === 'string' ? (labelContent() as string) : undefined)
+            }
+          >
+            <Show when={hasLabel()}>
+              <UiProgress.Label
+                render={(labelProps) => {
+                  const labelRest = omit(
+                    labelProps,
+                    'children',
+                    'class',
+                    'style',
+                    'data-complete',
+                    'data-progressing',
+                    'data-indeterminate',
+                  )
+                  return (
+                    <span data-slot="progress-label" {...labelSlot} {...labelRest}>
+                      {labelContent()}
+                    </span>
+                  )
+                }}
+              />
+            </Show>
 
-      <Show when={showValueSlot()}>
-        <span data-slot="progress-value" {...valueSlot}>
-          {displayText()}
-        </span>
-      </Show>
+            <Show when={showValueSlot()}>
+              <UiProgress.Value
+                render={(valueProps) => {
+                  const valueRest = omit(
+                    valueProps,
+                    'children',
+                    'class',
+                    'style',
+                    'data-complete',
+                    'data-progressing',
+                    'data-indeterminate',
+                  )
+                  return (
+                    <span data-slot="progress-value" {...valueSlot} {...valueRest}>
+                      {displayText()}
+                    </span>
+                  )
+                }}
+              />
+            </Show>
 
-      <div data-slot="progress-track" {...trackSlot}>
-        <div data-slot="progress-indicator" {...indicatorSlot} />
-      </div>
-    </div>
+            <UiProgress.Track
+              render={(trackProps) => {
+                const trackRest = omit(
+                  trackProps,
+                  'children',
+                  'class',
+                  'style',
+                  'data-complete',
+                  'data-progressing',
+                  'data-indeterminate',
+                )
+                return (
+                  <div data-slot="progress-track" {...trackSlot} {...trackRest}>
+                    <UiProgress.Indicator
+                      render={(indicatorProps) => {
+                        const indicatorRest = omit(
+                          indicatorProps,
+                          'children',
+                          'class',
+                          'style',
+                          'data-complete',
+                          'data-progressing',
+                          'data-indeterminate',
+                        )
+                        return (
+                          <div
+                            data-slot="progress-indicator"
+                            {...indicatorSlot}
+                            {...indicatorRest}
+                          />
+                        )
+                      }}
+                    />
+                  </div>
+                )
+              }}
+            />
+          </div>
+        )
+      }}
+    />
   )
 }

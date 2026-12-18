@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { DirectionProvider } from 'brace-ui/direction-provider'
 import { createMemo } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'
@@ -116,7 +117,7 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
         },
       }}
     >
-      {props.children}
+      <DirectionProvider direction={locale().dir}>{props.children}</DirectionProvider>
     </MoraineContextProvider>
   )
 }

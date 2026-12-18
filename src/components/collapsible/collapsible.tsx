@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { Collapsible as UiCollapsible } from 'brace-ui/collapsible'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -108,7 +109,15 @@ export function Collapsible(props: CollapsibleProps): JSX.Element {
 
   return (
     <CollapsibleProvider value={context}>
-      <div id={rootId()} data-slot="collapsible" {...rootSlot} {...rest} />
+      <UiCollapsible.Root
+        id={rootId()}
+        data-slot="collapsible"
+        open={open()}
+        disabled={disclosure.disabled()}
+        onOpenChange={(nextOpen) => setOpen(nextOpen)}
+        {...rootSlot}
+        {...rest}
+      />
     </CollapsibleProvider>
   )
 }

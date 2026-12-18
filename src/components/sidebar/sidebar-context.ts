@@ -13,18 +13,6 @@ export interface SidebarContext extends SidebarT.Context {
     classes?: SidebarT.Classes
     styles?: SidebarT.Styles
   }
-  /** Desktop panel width in pixels; `undefined` falls back to the recipe default. */
-  width: Accessor<number | undefined>
-  setWidth: (width: number) => void
-  commitWidth: (width: number) => void
-  minWidth: Accessor<number>
-  maxWidth: Accessor<number>
-  /** True while a `Sidebar.Rail` drag is active. */
-  resizing: Accessor<boolean>
-  setResizing: (resizing: boolean) => void
-  /** Desktop panel element published by `Sidebar.Panel`; used by `Rail` for measuring. */
-  panelElement: Accessor<HTMLElement | undefined>
-  setPanelElement: (element: HTMLElement | undefined) => void
   /** Physical edge the mobile Drawer opens from, resolved from `side` and the text direction. */
   drawerSide: Accessor<'left' | 'right'>
   /** Registers the `id` of `Sidebar.Panel`; `undefined` falls back to the generated id. */

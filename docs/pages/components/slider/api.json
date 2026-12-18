@@ -279,13 +279,10 @@
     {
       "target": "root",
       "attributes": [
-        "data-disabled",
-        "data-dragging",
         "data-invalid",
         "data-multiple",
         "data-readonly",
         "data-required",
-        "data-reversed",
         "data-swipe-ignore"
       ]
     },
@@ -293,8 +290,7 @@
       "target": "range",
       "attributes": [
         "data-empty",
-        "data-multiple",
-        "data-reversed"
+        "data-multiple"
       ]
     },
     {
@@ -306,13 +302,8 @@
     {
       "target": "thumb",
       "attributes": [
-        "data-disabled",
-        "data-dragging",
-        "data-focus-visible",
         "data-invalid",
-        "data-readonly",
-        "data-required",
-        "data-reversed"
+        "data-required"
       ]
     }
   ]

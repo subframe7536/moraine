@@ -1,13 +1,12 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Collapsible as UiCollapsible } from 'brace-ui/collapsible'
 import type { Accessor } from 'solid-js'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
 
 import { useCollapsibleContext } from './collapsible-context'
 import { collapsibleRecipe } from './collapsible.recipe'
@@ -33,7 +32,14 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
   props: CollapsibleT.TriggerProps<T>,
 ): JSX.Element {
   const local = props as CollapsibleT.TriggerProps
-  const rest = omit(props as CollapsibleT.TriggerProps, ...POLYMORPHIC_OMIT_KEYS, 'disabled', 'ref')
+  const rest = omit(
+    props as CollapsibleT.TriggerProps,
+    ...POLYMORPHIC_OMIT_KEYS,
+    'disabled',
+    'ref',
+    'onClick',
+    'data-disabled',
+  )
   const context = useCollapsibleContext()
   if (!context) {
     throw new Error('Collapsible.Trigger must be used within Collapsible')
@@ -57,36 +63,36 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
     return local.as ?? (href !== undefined && href !== null ? 'a' : 'button')
   }
   const disabled = () => Boolean(disclosure.disabled() || local.disabled)
-
-  const root = createPolymorphicRoot({
-    tag,
-    ref: () => local.ref,
-    registration: {
-      element: disclosure.triggerElement,
-      setElement: disclosure.setTriggerElement,
-    },
-  })
-
-  const interactionProps = useButtonInteraction(
-    {
-      disabled,
-      disabledForComponent: true,
-      element: root.element,
-      onPress: context.toggle,
-      tag,
-    },
-    rest,
-  )
-  const binding = root.bind(interactionProps)
+  const isNativeButton = () => tag() === 'button'
   const Root = dynamic(tag)
+
   return (
-    <Root
+    <UiCollapsible.Trigger
       data-slot="collapsible-trigger"
-      aria-controls={context.contentId()}
-      aria-expanded={disclosure.open() ? 'true' : 'false'}
-      {...binding}
-      {...triggerSlot}
       id={context.triggerId()}
+      disabled={disabled()}
+      nativeButton={isNativeButton()}
+      aria-controls={context.contentId()}
+      render={isNativeButton() ? undefined : (renderProps) => <Root {...renderProps} />}
+      ref={[
+        local.ref,
+        (el: HTMLElement) => {
+          disclosure.setTriggerElement(el)
+        },
+      ]}
+      onClick={(event) => {
+        const userOnClick = local.onClick
+        if (typeof userOnClick === 'function') {
+          userOnClick(event)
+        } else if (Array.isArray(userOnClick)) {
+          userOnClick[0](userOnClick[1], event)
+        }
+        if (event.defaultPrevented) {
+          event.preventBaseUIHandler()
+        }
+      }}
+      {...triggerSlot}
+      {...rest}
     />
   )
 }

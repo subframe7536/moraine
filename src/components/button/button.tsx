@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Button as UiButton } from 'brace-ui/button'
 import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -158,14 +159,39 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
   )
   const hasChildren = () => hasContent(resolvedChildren())
 
+  const isNativeButton = () => tag() === 'button'
   const Root = dynamic(tag)
 
   return (
-    <Root
+    <UiButton
       data-slot="button"
       aria-busy={isLoading() ? 'true' : undefined}
+      disabled={isDisabledOrLoading()}
+      focusableWhenDisabled={isLoading() && !local.disabled}
+      nativeButton={isNativeButton()}
+      render={
+        isNativeButton()
+          ? undefined
+          : (renderProps) => {
+              const cleanRenderProps = omit(renderProps, 'type')
+              const bindingType = (binding as { type?: string }).type
+              return (
+                <Root
+                  {...cleanRenderProps}
+                  {...binding}
+                  role={(binding as { role?: string }).role}
+                  {...(bindingType !== undefined ? { type: bindingType } : undefined)}
+                  tabindex={(binding as { tabindex?: number | string }).tabindex}
+                  disabled={(binding as { disabled?: boolean }).disabled}
+                  aria-disabled={
+                    (binding as { 'aria-disabled'?: 'true' | undefined })['aria-disabled']
+                  }
+                />
+              )
+            }
+      }
       {...rootSlot}
-      {...binding}
+      {...(isNativeButton() ? binding : undefined)}
     >
       <Show when={resolvedLeading()}>
         {(leading) => (
@@ -194,6 +220,6 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
           />
         )}
       </Show>
-    </Root>
+    </UiButton>
   )
 }

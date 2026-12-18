@@ -84,10 +84,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     'translations',
     'width',
     'defaultWidth',
-    'onWidthChange',
-    'onWidthCommit',
-    'minWidth',
-    'maxWidth',
   )
   const {
     slots: { root: rootSlot },
@@ -97,7 +93,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
       root: {
         mobile: () => mobile(),
         side: () => context.side,
-        splitterRoot: true,
         variant: () => context.variant,
       },
     },
@@ -159,19 +154,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     props.onMobileOpenChange?.(nextOpen)
   }
 
-  const [width, setWidth] = createControllableValue<number | undefined>({
-    value: () => props.width,
-    defaultValue: () => props.defaultWidth,
-    onChange: (nextWidth) => {
-      if (nextWidth !== undefined) {
-        props.onWidthChange?.(nextWidth)
-      }
-    },
-  })
-  const minWidth = () => props.minWidth ?? 224
-  const maxWidth = () => Math.max(minWidth(), props.maxWidth ?? 480)
-  const [resizing, setResizing] = createSignal(false)
-  const [panelElement, setPanelElement] = createSignal<HTMLElement>()
+  const width = () => props.width ?? props.defaultWidth
 
   const open = createMemo(() => (mobile() ? mobileOpen() : desktopOpen()))
 
@@ -207,15 +190,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     },
     drawerSide,
     translations: () => props.translations,
-    width,
-    setWidth,
-    commitWidth: (nextWidth: number) => props.onWidthCommit?.(nextWidth),
-    minWidth,
-    maxWidth,
-    resizing,
-    setResizing,
-    panelElement,
-    setPanelElement,
   }
 
   return (

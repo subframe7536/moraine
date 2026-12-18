@@ -28,7 +28,7 @@ describe('switch SSR Hydration', () => {
 
     const serverRoot = container.querySelector('[data-slot="switch"]') as HTMLElement
     const serverTrack = container.querySelector('[data-slot="switch-track"]') as HTMLElement
-    const serverInput = container.querySelector('[data-slot="switch-input"]') as HTMLInputElement
+    const serverInput = container.querySelector('input[type="checkbox"]') as HTMLInputElement
 
     expect(serverRoot).not.toBeNull()
     expect(serverTrack).not.toBeNull()

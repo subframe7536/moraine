@@ -1,10 +1,10 @@
 import type { JSX } from '@solidjs/web'
+import { Switch as UiSwitch } from 'brace-ui/switch'
 import type { Ref } from 'solid-js'
 import { Show, createEffect, createMemo, merge, onFlush, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
-import { HiddenInput } from '../../shared/hidden-input'
 import { hasContent } from '../../shared/jsx-content'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import {
@@ -13,7 +13,6 @@ import {
   ROOT_STYLE_OMIT_KEYS,
 } from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
-import { PEER_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
 import type { IconT } from '../icon'
 import { Icon } from '../icon'
@@ -331,65 +330,127 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
 
   return (
     <div data-slot="switch" {...rootSlot} {...rest} ref={local.ref} onClick={onRootClick}>
-      <HiddenInput
-        ref={[
-          (element) => {
-            inputEl = element
-          },
-          local.inputRef,
-        ]}
-        id={`${field.id()}-input`}
-        type="checkbox"
+      <UiSwitch.Root
+        id={field.id()}
         name={field.name()}
         form={merged.form}
         value={nativeValue()}
         checked={checked()}
         required={field.required()}
         disabled={field.disabled()}
-        readonly={field.readOnly()}
-        tabindex={-1}
-        aria-hidden="true"
-        class={PEER_CLASS}
-        data-slot="switch-input"
-        onChange={(event) => {
-          event.stopPropagation()
-
+        readOnly={field.readOnly()}
+        nativeButton
+        inputRef={[
+          (element: HTMLInputElement) => {
+            inputEl = element
+          },
+          local.inputRef,
+        ]}
+        onCheckedChange={(nextChecked) => {
           if (field.disabled() || field.readOnly()) {
-            event.currentTarget.checked = checked()
             return
           }
-
-          handleCheckedChange(event.currentTarget.checked)
+          handleCheckedChange(nextChecked)
           onFlush(() => {
             if (inputEl) {
               inputEl.checked = checked()
             }
           })
         }}
+        render={(uiRootProps) => {
+          const uiRootRest = omit(
+            uiRootProps,
+            'children',
+            'class',
+            'style',
+            'ref',
+            'id',
+            'type',
+            'role',
+            'tabindex',
+            'disabled',
+            'aria-checked',
+            'aria-readonly',
+            'aria-required',
+            'aria-disabled',
+            'aria-invalid',
+            'aria-describedby',
+            'aria-labelledby',
+            'data-checked',
+            'data-unchecked',
+            'data-disabled',
+            'data-readonly',
+            'data-required',
+            'data-valid',
+            'data-invalid',
+            'data-touched',
+            'data-dirty',
+            'data-filled',
+            'data-focused',
+            'onClick',
+            'onFocus',
+            'onBlur',
+            'onKeyDown',
+            'onKeyUp',
+          )
+          return (
+            <button
+              data-slot="switch-track"
+              type="button"
+              role="switch"
+              {...switchAriaAttrs()}
+              {...trackSlot}
+              {...uiRootRest}
+              ref={field.setControlRef}
+              id={field.id()}
+              tabindex={local.tabindex}
+              disabled={field.disabled()}
+              aria-checked={checked() ? 'true' : 'false'}
+              onPointerDown={onPointerDown}
+              onKeyDown={onTrackKeyDown}
+              onFocus={onTrackFocus}
+              onBlur={onTrackBlur}
+            >
+              <UiSwitch.Thumb
+                render={(uiThumbProps) => {
+                  const uiThumbRest = omit(
+                    uiThumbProps,
+                    'children',
+                    'class',
+                    'style',
+                    'ref',
+                    'data-checked',
+                    'data-unchecked',
+                    'data-disabled',
+                    'data-readonly',
+                    'data-required',
+                    'data-valid',
+                    'data-invalid',
+                    'data-touched',
+                    'data-dirty',
+                    'data-filled',
+                    'data-focused',
+                  )
+                  return (
+                    <span
+                      data-slot="switch-thumb"
+                      {...thumbSlot}
+                      {...uiThumbRest}
+                      ref={uiThumbProps.ref as Ref<HTMLSpanElement>}
+                    >
+                      <Show when={resolvedIconName()} keyed>
+                        {(iconName) => (
+                          <Icon data-slot="switch-icon" name={iconName} {...iconSlot} />
+                        )}
+                      </Show>
+                    </span>
+                  )
+                }}
+              />
+            </button>
+          )
+        }}
       />
-
-      <button
-        data-slot="switch-track"
-        type="button"
-        role="switch"
-        {...switchAriaAttrs()}
-        {...trackSlot}
-        ref={field.setControlRef}
-        id={field.id()}
-        tabindex={local.tabindex}
-        disabled={field.disabled()}
-        aria-checked={checked() ? 'true' : 'false'}
-        onPointerDown={onPointerDown}
-        onKeyDown={onTrackKeyDown}
-        onFocus={onTrackFocus}
-        onBlur={onTrackBlur}
-      >
-        <span data-slot="switch-thumb" {...thumbSlot}>
-          <Show when={resolvedIconName()} keyed>
-            {(iconName) => <Icon data-slot="switch-icon" name={iconName} {...iconSlot} />}
-          </Show>
-        </span>
-      </button>
 
       <Show when={showLabel() || showDescription()}>
         <span data-slot="switch-wrapper" {...wrapperSlot}>

@@ -8,7 +8,7 @@ import type { TreeStyleSlot, TreeStyleVariants } from './tree.style-types'
 export type TreeDataAttributes = DefineDataAttributes<
   keyof TreeStyleSlot,
   {
-    item: 'checked' | 'disabled' | 'expanded' | 'indeterminate' | 'leaf' | 'loading' | 'selected'
+    item: 'expanded'
     row: 'disabled' | 'expanded' | 'leaf' | 'selected'
     trigger: 'expanded' | 'leaf' | 'loading'
     icon: 'expanded' | 'leaf'

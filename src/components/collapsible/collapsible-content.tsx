@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Collapsible as UiCollapsible } from 'brace-ui/collapsible'
 import { createEffect, createSignal, Show, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
@@ -67,7 +68,8 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
   const Root = dynamic<ValidComponent>(() => local.as ?? 'div')
 
   return (
-    <div
+    <UiCollapsible.Panel
+      keepMounted
       ref={setWrapper}
       id={context.contentId()}
       aria-labelledby={context.triggerId()}
@@ -100,6 +102,6 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
           }}
         />
       </Show>
-    </div>
+    </UiCollapsible.Panel>
   )
 }

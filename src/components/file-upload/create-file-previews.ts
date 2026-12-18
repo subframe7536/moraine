@@ -2,8 +2,23 @@ import { isServer } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
 import { createEffect, createSignal, onSettled } from 'solid-js'
 
-import { createObjectUrl, revokeObjectUrl } from './file-input-sync'
-import { isImageFile } from './file-validation'
+function isImageFile(file: File): boolean {
+  return file.type.toLowerCase().startsWith('image/')
+}
+
+function createObjectUrl(file: File): string | undefined {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return undefined
+  }
+  return URL.createObjectURL(file)
+}
+
+function revokeObjectUrl(url: string): void {
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export function createFilePreviews(options: {
   files: Accessor<Array<File>>
   enabled: Accessor<boolean>

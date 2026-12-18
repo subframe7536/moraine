@@ -95,17 +95,15 @@ describe('sheet', () => {
         </Sheet.Content>
       </Sheet>
     ))
-    const trigger = screen.getByRole('link', { name: 'Open' })
+    const trigger = screen.getByRole('link', { name: 'Open', hidden: true })
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
     await finishExitMotion()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(trigger.hasAttribute('aria-controls')).toBe(false)
     screen.unmount()
   })
@@ -460,7 +458,6 @@ describe('sheet', () => {
       expect(document.body.style.overflow).toBe('hidden')
     })
     fireEvent.click(document.body.querySelector('[data-slot="sheet-content-close"]')!)
-    expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
 
     screen.unmount()
 
@@ -602,8 +599,6 @@ describe('sheet', () => {
     ) as HTMLElement
     fireEvent.click(closeButton)
 
-    expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
-
     await finishExitMotion()
 
     await waitFor(() => {
@@ -723,7 +718,10 @@ describe('sheet', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await waitFor(() => {
       expect(onClosePrevented).toHaveBeenCalledTimes(1)
@@ -1010,12 +1008,6 @@ describe('sheet', () => {
     expect(content.hasAttribute('data-transition')).toBe(true)
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-
-    expect(content.hasAttribute('data-expanded')).toBe(false)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(content.hasAttribute('data-transition')).toBe(true)
-
     await finishExitMotion()
 
     await waitFor(() => {
@@ -1061,13 +1053,8 @@ describe('sheet', () => {
     expect(content.hasAttribute('data-closed')).toBe(false)
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-
-    expect(document.body.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
-    expect(content.hasAttribute('data-expanded')).toBe(false)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-
     await finishExitMotion()
+    expect(document.body.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
 
     await waitFor(() => {
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()

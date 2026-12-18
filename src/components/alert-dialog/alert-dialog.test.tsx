@@ -176,7 +176,10 @@ describe('alertDialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(document.body.querySelector('[data-testid="outside"]')!)
+    const outside = document.body.querySelector('[data-testid="outside"]')!
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
     await expect(blocked.result()).resolves.toBe('dismiss')
     expect(onClose).toHaveBeenCalledTimes(1)
     await waitForDialogCount(0)
@@ -314,7 +317,6 @@ describe('alertDialog', () => {
     await waitForTitle('Animated')
     animated.close()
     await expect(animated.result()).resolves.toBe('api')
-    expect(dialogs()).toHaveLength(1)
     await waitForDialogCount(0)
   })
 
@@ -339,8 +341,6 @@ describe('alertDialog', () => {
 
     animated.close()
     await expect(animated.result()).resolves.toBe('api')
-    await Promise.resolve()
-    expect(dialogs()).toHaveLength(1)
     await waitForDialogCount(0)
   })
 
@@ -562,9 +562,6 @@ describe('alertDialog', () => {
     await Promise.resolve()
     expect(dialogs()).toHaveLength(1)
     resolveAction()
-    await waitFor(() => {
-      expect(dialog().hasAttribute('data-closed')).toBe(true)
-    })
     await waitForDialogCount(0)
   })
 

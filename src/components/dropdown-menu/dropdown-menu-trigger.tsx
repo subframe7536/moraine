@@ -1,43 +1,38 @@
 import type { JSX } from '@solidjs/web'
-import { dynamic } from '@solidjs/web'
-import { merge, onSettled, omit } from 'solid-js'
+import { Dynamic } from '@solidjs/web'
+import { Menu as UiMenu } from 'brace-ui/menu'
+import type { Ref } from 'solid-js'
+import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
-import { createKeyDownHandler } from '../../shared/keyboard'
+import { useCn } from '../../provider/cn-context'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
-import { callHandler, mergeDefinedProps } from '../../shared/utils'
-import { validateOverlayTrigger } from '../shared/overlay/trigger'
+import { callHandler } from '../../shared/utils'
 
 import { useDropdownMenuContext } from './dropdown-menu-context'
 import { dropdownMenuRecipe } from './dropdown-menu.recipe'
 import type { DropdownMenuT } from './dropdown-menu.types'
+
 /**
  * Element that opens and closes the surrounding `DropdownMenu`, wiring click, keyboard (Enter,
  * Space, ArrowDown, ArrowUp), and ARIA behavior. Place it inside `DropdownMenu`; it renders a
  * `button` by default, or pass `as` to render another component such as `Button`.
- *
- * @example
- * ```tsx
- * import { Button, DropdownMenu } from 'moraine'
- *
- * <DropdownMenu>
- *   <DropdownMenu.Trigger as={Button}>Account options</DropdownMenu.Trigger>
- *   <DropdownMenu.Content items={[{ label: 'Edit profile' }]} />
- * </DropdownMenu>
- * ```
  */
 export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
   props: DropdownMenuT.TriggerProps<T>,
 ): JSX.Element {
+  const cn = useCn()
   const local = props as DropdownMenuT.TriggerProps
   const rest = omit(
     props as DropdownMenuT.TriggerProps,
     ...POLYMORPHIC_OMIT_KEYS,
     'disabled',
     'ref',
+    'onClick',
+    'onKeyDown',
+    'onKeyUp',
   )
   const context = useDropdownMenuContext()
 
@@ -47,86 +42,78 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
     slot: 'trigger',
     context: () => context.slotOverrides,
   })
-  const tag = () => local.as ?? 'button'
-  const root = createPolymorphicRoot({
-    tag,
-    bridgeClick: true,
-    ref: () => local.ref,
-    registration: { element: context.triggerElement, setElement: context.setTriggerElement },
-  })
   const disabled = () => local.disabled ?? context.disabled()
-  const userEvents = rest as Record<string, unknown>
-  let keyboardActivation = false
-  const events = merge(rest, {
-    onKeyDown: createKeyDownHandler({
-      onKeyDown: () =>
-        userEvents.onKeyDown as JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> | undefined,
-      disabled,
-      currentTargetOnly: true,
-      keys: {
-        ArrowDown: () => context.openWithStrategy('first'),
-        ArrowUp: () => context.openWithStrategy('last'),
-        Escape: {
-          handle: () => context.commitOpen(false),
-          when: () => context.isOpen(),
-        },
-        // Native click activation follows; flag it so onPress opens with 'first'.
-        Enter: { handle: () => (keyboardActivation = true), preventDefault: false },
-        ' ': { handle: () => (keyboardActivation = true), preventDefault: false },
-      },
-    }),
-    onKeyUp(event: KeyboardEvent) {
-      callHandler(event, userEvents.onKeyUp)
-      queueMicrotask(() => {
-        keyboardActivation = false
-      })
-    },
-    onBlur(event: FocusEvent) {
-      keyboardActivation = false
-      callHandler(event, userEvents.onBlur)
-    },
-    onPointerDown(event: PointerEvent) {
-      keyboardActivation = false
-      callHandler(event, userEvents.onPointerDown)
-    },
-  })
-  const interaction = useButtonInteraction(
-    {
-      tag,
-      element: root.element,
-      disabled,
-      disabledForComponent: true,
-      manualKeyboardActivation: true,
-      onPress(event) {
-        const strategy = keyboardActivation && event.detail === 0 ? 'first' : 'content'
-        keyboardActivation = false
-        if (context.isOpen()) {
-          context.commitOpen(false)
-        } else {
-          context.openWithStrategy(strategy)
+  const isNativeButton = () => local.as === undefined || local.as === 'button'
+  const triggerTabIndex = () => (!isNativeButton() ? (disabled() ? -1 : 0) : undefined)
+  const triggerDisabled = () => (isNativeButton() ? disabled() : undefined)
+  let spaceCanceled = false
+
+  return (
+    <UiMenu.Trigger
+      disabled={disabled()}
+      nativeButton={isNativeButton()}
+      onClick={(event) => {
+        callHandler(event as never, local.onClick)
+        if (event.defaultPrevented) {
+          event.preventBaseUIHandler()
         }
-      },
-    },
-    events,
+      }}
+      render={(uiProps, state) => {
+        const uiRest = omit(
+          uiProps,
+          'ref',
+          'class',
+          'style',
+          'id',
+          'aria-controls',
+          'disabled',
+          'onKeyDown',
+          'onKeyUp',
+        )
+        const triggerAriaControls = () => (state.open ? context.contentId() : undefined)
+        return (
+          <Dynamic
+            component={local.as ?? 'button'}
+            data-slot="dropdown-menu-trigger"
+            {...uiRest}
+            id={context.id()}
+            aria-controls={triggerAriaControls()}
+            tabindex={triggerTabIndex()}
+            {...rest}
+            {...mergeUiSlotProps(uiProps, triggerSlot, cn, {
+              expanded: () => state.open,
+              closed: () => !state.open,
+              disabled: () => state.disabled,
+            })}
+            disabled={triggerDisabled()}
+            ref={[uiProps.ref as Ref<HTMLButtonElement>, local.ref]}
+            onKeyDown={(event: KeyboardEvent) => {
+              if (event.key === ' ') {
+                spaceCanceled = event.defaultPrevented
+              }
+              callHandler(event as never, local.onKeyDown)
+              if (event.key === ' ' && event.defaultPrevented) {
+                spaceCanceled = true
+              }
+              if (!event.defaultPrevented) {
+                callHandler(event as never, uiProps.onKeyDown)
+              }
+            }}
+            onKeyUp={(event: KeyboardEvent) => {
+              if (event.key === ' ' && spaceCanceled) {
+                spaceCanceled = false
+                return
+              }
+              callHandler(event as never, local.onKeyUp)
+              if (!event.defaultPrevented) {
+                callHandler(event as never, uiProps.onKeyUp)
+              }
+            }}
+          >
+            {local.children}
+          </Dynamic>
+        )
+      }}
+    />
   )
-  const triggerProps = mergeDefinedProps(
-    { 'data-slot': 'dropdown-menu-trigger' },
-    context.triggerProps,
-    triggerSlot,
-    interaction,
-  )
-  const binding = root.bind(triggerProps)
-  onSettled(() => {
-    let active = true
-    queueMicrotask(() => {
-      if (active) {
-        validateOverlayTrigger(root.element(), 'DropdownMenu')
-      }
-    })
-    return () => {
-      active = false
-    }
-  })
-  const Root = dynamic<ValidComponent>(tag)
-  return <Root {...binding} />
 }

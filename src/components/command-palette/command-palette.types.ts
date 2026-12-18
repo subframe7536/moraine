@@ -268,7 +268,7 @@ export namespace CommandPaletteT {
     /**
      * Called when the palette asks to be closed: when the close button is clicked, and after an
      * enabled item is selected when `closeOnSelect` is `true`. It is a request only; the palette
-     * never hides itself, so use it to close the surrounding `Dialog`, `BaseDialog`, or your own
+     * never hides itself, so use it to close the surrounding `Dialog` or your own
      * container. Escape is not handled here.
      */
     onCloseRequest?: () => void

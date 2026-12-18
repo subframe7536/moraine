@@ -1,17 +1,19 @@
-import type { Coords } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { createEffect, createSignal, onSettled, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'
 import { attachEventListener } from '../../shared/event-listener'
+import { createTransitionPresence } from '../../shared/transition-presence'
 import { createId } from '../../shared/utils'
-import { createPopper } from '../shared/overlay/popper'
+import type { Coords } from '../shared/overlay/types'
 
 import { TooltipContent } from './tooltip-content'
 import type { useTooltipContext } from './tooltip-context'
 import { TooltipProvider } from './tooltip-context'
 import { TooltipTrigger } from './tooltip-trigger'
 import type { TooltipProps } from './tooltip.types'
+
 interface TooltipTimers {
   close?: ReturnType<typeof setTimeout>
   open?: ReturnType<typeof setTimeout>
@@ -121,26 +123,26 @@ function shouldOpenImmediately(ownerDocument: Document | undefined): boolean {
  */
 export function Tooltip(props: TooltipProps): JSX.Element {
   const tooltipId = createId(() => props.id, 'tooltip')
+  const contentId = () => `${tooltipId()}-content`
+  const disabled = () => Boolean(props.disabled)
   const [open, setOpen] = createControllableValue<boolean>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
   })
-  const popper = createPopper(
-    {
-      get id() {
-        return tooltipId()
-      },
-      get open() {
-        return open()
-      },
-      onOpenChange: requestOpen,
-      get disabled() {
-        return props.disabled
-      },
-    },
-    'tooltip',
-  )
-  const ownerDocument = () => popper.triggerElement()?.ownerDocument
+  const resolvedOpen = () => open() && !disabled()
+  const presence = createTransitionPresence({
+    open: resolvedOpen,
+    onExitComplete: () => props.onExitComplete?.(),
+  })
+
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement>()
+  const [contentElement, setContentElement] = createSignal<HTMLElement>()
+  const [ownerDocument, setOwnerDocument] = createSignal<Document>()
+
+  createEffect(triggerElement, (el) => {
+    setOwnerDocument(el?.ownerDocument)
+  })
+
   const timers: TooltipTimers = {}
   const [shouldUseInstantMotion, setShouldUseInstantMotion] = createSignal(false)
   const [initialPosition, setInitialPosition] = createSignal<Coords>()
@@ -157,8 +159,8 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     if (activeDocument) {
       clearActiveTooltip(activeDocument, tooltipId())
     }
-    for (const ownerDocument of skipDelayDocuments) {
-      clearSkipDelay(ownerDocument, tooltipId())
+    for (const doc of skipDelayDocuments) {
+      clearSkipDelay(doc, tooltipId())
     }
   })
 
@@ -179,6 +181,12 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   }
 
   function requestOpen(nextOpen: boolean): void {
+    if (nextOpen && disabled()) {
+      return
+    }
+    if (nextOpen === untrack(open)) {
+      return
+    }
     setOpen(nextOpen)
     props.onOpenChange?.(nextOpen)
   }
@@ -194,9 +202,6 @@ export function Tooltip(props: TooltipProps): JSX.Element {
       requestOpen(false)
     }
 
-    // Staged writes are invisible to `open()`: an uncontrolled close always
-    // takes effect at the next settle; a controlled one only if the parent
-    // accepts it, so fall back to the committed read.
     const closed = props.open === undefined || !open()
     if (!closed) {
       setShouldUseInstantMotion(false)
@@ -207,7 +212,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   function requestTooltipOpen(instantMotion: boolean): void {
     clearOpenTimer()
     setShouldUseInstantMotion(instantMotion)
-    popper.setOpen(true)
+    requestOpen(true)
   }
 
   function scheduleOpen(fromFocus = false): void {
@@ -231,7 +236,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     clearCloseTimer()
     clearOpenTimer()
 
-    if (popper.isOpen()) {
+    if (resolvedOpen()) {
       return
     }
 
@@ -263,7 +268,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   function scheduleCloseInner(): void {
     clearOpenTimer()
 
-    if (!popper.isOpen()) {
+    if (!resolvedOpen()) {
       setShouldUseInstantMotion(false)
       return
     }
@@ -272,7 +277,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
 
     if ((props.closeDelay ?? 200) <= 0) {
       setShouldUseInstantMotion(false)
-      popper.setOpen(false)
+      requestOpen(false)
       return
     }
 
@@ -283,15 +288,15 @@ export function Tooltip(props: TooltipProps): JSX.Element {
       }
 
       setShouldUseInstantMotion(false)
-      popper.setOpen(false)
+      requestOpen(false)
       clearCloseTimer()
     }, props.closeDelay ?? 200)
   }
 
   createEffect(
-    () => Boolean(props.disabled),
-    (disabled) => {
-      if (disabled) {
+    disabled,
+    (isDisabled) => {
+      if (isDisabled) {
         invalidateTimers()
         setShouldUseInstantMotion(false)
 
@@ -315,8 +320,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   })
 
   createEffect(
-    () =>
-      [open() && !props.disabled, ownerDocument(), tooltipId(), props.skipDelay ?? 300] as const,
+    () => [resolvedOpen(), ownerDocument(), tooltipId(), props.skipDelay ?? 300] as const,
     ([isResolvedOpen, currentDocument, id, skipDelay]) => {
       if (activeDocument && (activeDocument !== currentDocument || !isResolvedOpen)) {
         clearActiveTooltip(activeDocument, id)
@@ -327,15 +331,12 @@ export function Tooltip(props: TooltipProps): JSX.Element {
 
       if (isResolvedOpen && currentDocument) {
         if (!activeDocument) {
-          // Taking over closes the previously active tooltip of this document and starts from
-          // its position: a one-time imperative handoff that reads the other instance's current
-          // state, so it runs untracked. Its writes join this effect's flush.
           const position = untrack(() =>
             setActiveTooltip(currentDocument, {
               id,
               close: closeImmediatelyInner,
               getPosition: () => {
-                const positioner = popper.contentElement()?.parentElement
+                const positioner = contentElement()?.parentElement
                 if (!positioner?.isConnected) {
                   return undefined
                 }
@@ -358,9 +359,26 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     },
   )
 
+  const handleUiOpenChange: UITooltip.Root.Props['onOpenChange'] = (nextOpen, eventDetails) => {
+    if (!nextOpen && untrack(resolvedOpen)) {
+      if (eventDetails.reason === 'escape-key' || eventDetails.reason === 'outside-press') {
+        closeImmediately()
+      }
+    }
+  }
+
   const behavior: ReturnType<typeof useTooltipContext> = {
     options: props,
-    popper,
+    id: tooltipId,
+    contentId,
+    open: resolvedOpen,
+    disabled,
+    presence,
+    ownerDocument,
+    triggerElement,
+    setTriggerElement,
+    contentElement,
+    setContentElement,
     instantMotion: shouldUseInstantMotion,
     initialPosition,
     scheduleOpen,
@@ -383,7 +401,12 @@ export function Tooltip(props: TooltipProps): JSX.Element {
       return { classes: props.classes, styles: props.styles }
     },
   }
-  return <TooltipProvider value={behavior}>{props.children}</TooltipProvider>
+
+  return (
+    <UITooltip.Root open={resolvedOpen()} disabled={disabled()} onOpenChange={handleUiOpenChange}>
+      {() => <TooltipProvider value={behavior}>{props.children}</TooltipProvider>}
+    </UITooltip.Root>
+  )
 }
 
 Tooltip.Trigger = TooltipTrigger

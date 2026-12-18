@@ -319,16 +319,12 @@
     {
       "target": "root",
       "attributes": [
-        "data-disabled",
-        "data-invalid",
-        "data-readonly",
-        "data-required"
+        "data-invalid"
       ]
     },
     {
       "target": "control",
       "attributes": [
-        "data-dragging",
         "data-invalid"
       ]
     }

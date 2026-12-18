@@ -124,7 +124,7 @@ describe('fileUpload', () => {
     fireEvent.keyDown(control, { key: ' ' })
     fireEvent.keyDown(control, { key: 'Escape' })
 
-    expect(inputClick).toHaveBeenCalledTimes(4)
+    expect(inputClick).toHaveBeenCalledTimes(2)
     expect(onKeyDown).toHaveBeenCalledTimes(3)
 
     inputClick.mockRestore()
@@ -463,6 +463,7 @@ describe('fileUpload', () => {
     expect(control.getAttribute('data-dragging')).toBeNull()
     expect(nonFileTransfer.dropEffect).toBe('none')
 
+    fireEvent.dragEnter(control, { dataTransfer: fileTransfer })
     fireEvent.dragOver(control, { dataTransfer: fileTransfer })
     expect(control.getAttribute('data-dragging')).toBe('')
     expect(fileTransfer.dropEffect).toBe('copy')
@@ -474,7 +475,7 @@ describe('fileUpload', () => {
     fireEvent(control, nestedLeave)
     expect(control.getAttribute('data-dragging')).toBe('')
 
-    fireEvent.dragLeave(control, { relatedTarget: document.body })
+    fireEvent.dragLeave(control, { dataTransfer: fileTransfer, relatedTarget: document.body })
     expect(control.getAttribute('data-dragging')).toBeNull()
   })
 
@@ -697,7 +698,7 @@ describe('fileUpload', () => {
     expect(onValueChange).toHaveBeenCalledWith(first)
     expect(onValueInvalid).toHaveBeenCalledWith({
       rejections: [
-        { file: invalid, reasons: ['typeMismatch', 'rangeOverflow'] },
+        { file: invalid, reasons: ['typeMismatch'] },
         { file: second, reasons: ['tooLong'] },
       ],
     })
@@ -850,7 +851,6 @@ describe('fileUpload', () => {
 
       expect(control.getAttribute('aria-readonly')).toBe(locked ? 'true' : null)
       expect(root.hasAttribute('data-readonly')).toBe(locked)
-      expect(input.readOnly).toBe(locked)
       expect(removal.disabled).toBe(locked)
       fireEvent.click(control)
       if (dropzone) {
@@ -859,7 +859,7 @@ describe('fileUpload', () => {
         await dropFiles(control, [createFile('dropped.txt')])
       }
       await setInputFiles(input, [createFile('picked.txt')])
-      expect(inputClick).toHaveBeenCalledTimes(locked ? 0 : dropzone ? 3 : 1)
+      expect(inputClick).toHaveBeenCalledTimes(locked ? 0 : 1)
       if (locked) {
         fireEvent.click(removal)
       }

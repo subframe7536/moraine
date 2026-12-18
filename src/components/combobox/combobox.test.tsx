@@ -19,20 +19,6 @@ const ITEMS = [
   { label: 'Cherry', value: 'cherry', disabled: true },
 ]
 
-async function finishExit(): Promise<void> {
-  await waitFor(() =>
-    expect(
-      document.body.querySelector('[data-slot="combobox-content"]')?.hasAttribute('data-closed'),
-    ).toBe(true),
-  )
-  const content = document.body.querySelector('[data-slot="combobox-content"]')
-  if (content) {
-    fireEvent.animationEnd(content)
-    fireEvent.transitionEnd(content)
-  }
-  await Promise.resolve()
-}
-
 describe('combobox', () => {
   it('uses one input focus owner and a secondary non-tab-stop trigger', () => {
     const screen = render(() => <Combobox items={ITEMS} />)
@@ -136,7 +122,6 @@ describe('combobox', () => {
     fireEvent.input(input, { target: { value: 'app' } })
     expect(form.checkValidity()).toBe(false)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle options' }))
     fireEvent.click(within(document.body).getByRole('option', { hidden: true, name: 'Apple' }))
     expect(form.checkValidity()).toBe(true)
     expect(new FormData(form).getAll('fruit')).toEqual(['apple'])
@@ -178,8 +163,6 @@ describe('combobox', () => {
     fireEvent.click(within(document.body).getByRole('option', { hidden: true }))
     expect(onChange).toHaveBeenLastCalledWith('banana')
     expect(input.value).toBe('Banana')
-    expect(onSearchValueChange).toHaveBeenLastCalledWith('ba')
-    await finishExit()
     await waitFor(() => expect(onSearchValueChange).toHaveBeenLastCalledWith(''))
   })
 
@@ -600,9 +583,17 @@ it('keeps Home and End on the query caret while the list is open', () => {
       .getAllByRole('option', { hidden: true })
       .find((option) => option.hasAttribute('data-highlighted'))?.textContent
   const current = highlighted()
+  input.setSelectionRange(1, 1)
   const home = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Home' })
   input.dispatchEvent(home)
-  expect(home.defaultPrevented).toBe(false)
+  expect(input.selectionStart).toBe(0)
+  expect(input.selectionEnd).toBe(0)
+  expect(highlighted()).toBe(current)
+
+  const end = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'End' })
+  input.dispatchEvent(end)
+  expect(input.selectionStart).toBe(1)
+  expect(input.selectionEnd).toBe(1)
   expect(highlighted()).toBe(current)
 })
 

@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
+import { insert } from '@solidjs/web'
 import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, onTestFinished, vi, it } from 'vitest'
 
@@ -122,14 +123,13 @@ describe('scrollArea', () => {
   })
 
   it('measures a viewport that binds before it joins the document', async () => {
-    const rendered = createRoot((dispose) => {
+    const host = document.createElement('div')
+    createRoot((dispose) => {
       onTestFinished(dispose)
-      return <ScrollArea />
+      insert(host, () => <ScrollArea />)
     })
-    const raw: unknown = rendered
-    const element = (typeof raw === 'function' ? (raw as () => HTMLElement)() : raw) as HTMLElement
-    document.body.append(element)
-    onTestFinished(() => element.remove())
+    document.body.append(host)
+    onTestFinished(() => host.remove())
     const { root, viewport } = parts(document.body)
     flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
     await waitFor(() => expect(edges(root, 'y')).toEqual([false, true]))

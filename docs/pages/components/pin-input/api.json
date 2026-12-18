@@ -303,25 +303,13 @@
     {
       "target": "root",
       "attributes": [
-        "data-complete",
-        "data-disabled",
-        "data-filled",
-        "data-focused",
-        "data-invalid",
-        "data-readonly",
-        "data-required"
+        "data-invalid"
       ]
     },
     {
       "target": "input",
       "attributes": [
-        "data-complete",
-        "data-disabled",
-        "data-filled",
-        "data-focused",
-        "data-invalid",
-        "data-readonly",
-        "data-required"
+        "data-invalid"
       ]
     }
   ]

@@ -1,14 +1,16 @@
 import type { JSX } from '@solidjs/web'
+import { dynamic } from '@solidjs/web'
+import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { BaseDialog } from '../base-dialog/base-dialog'
 
 import { useDrawerContext } from './drawer-context'
 import { drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
+
 /**
  * Element that opens the surrounding `Drawer`. Renders a `button`; pass `as` to render another
  * component such as `Button`.
@@ -28,12 +30,30 @@ export function DrawerTrigger<T extends ValidComponent = 'button'>(
 ): JSX.Element {
   const drawer = useDrawerContext()
   const local = props as DrawerT.TriggerProps
-  const rest = omit(props as DrawerT.TriggerProps, ...STYLE_OMIT_KEYS)
+  const rest = omit(props as DrawerT.TriggerProps, ...STYLE_OMIT_KEYS, 'as')
   const {
     slots: { trigger: triggerSlot },
   } = useRecipe(drawerRecipe, local, {
     slot: 'trigger',
+    data: {
+      trigger: {
+        expanded: drawer.open,
+        closed: () => !drawer.open(),
+        disabled: () => Boolean(local.disabled),
+      },
+    },
     context: () => drawer.slotOverrides,
   })
-  return <BaseDialog.Trigger data-slot="drawer-trigger" {...triggerSlot} {...rest} />
+  const tag = () => local.as ?? 'button'
+  const Root = dynamic<ValidComponent>(tag)
+
+  return (
+    <UiDrawer.Trigger
+      data-slot="drawer-trigger"
+      nativeButton={tag() === 'button'}
+      {...triggerSlot}
+      {...rest}
+      render={local.as ? (uiProps) => <Root {...uiProps} /> : undefined}
+    />
+  )
 }

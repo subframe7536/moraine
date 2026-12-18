@@ -1,12 +1,12 @@
 import type { JSX } from '@solidjs/web'
-import { Show, merge, omit } from 'solid-js'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
+import { Show, createEffect, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { resolvePropsChildren } from '../../shared/utils'
+import { callHandler } from '../../shared/utils'
 import { KbdGroup } from '../kbd-group'
-import { parseFloatingPlacement } from '../shared/overlay/placement'
-import { PopperContent, mergePopperElementProps } from '../shared/overlay/popper'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useTooltipContext } from './tooltip-context'
 import {
@@ -15,6 +15,22 @@ import {
   tooltipRecipe,
 } from './tooltip.recipe'
 import type { TooltipT } from './tooltip.types'
+
+function syncPopperCssVars(node: HTMLElement): void {
+  const availH = node.style.getPropertyValue('--available-height')
+  if (availH) {
+    node.style.setProperty('--mo-popper-content-available-height', availH)
+  }
+  const availW = node.style.getPropertyValue('--available-width')
+  if (availW) {
+    node.style.setProperty('--mo-popper-content-available-width', availW)
+  }
+  const origin = node.style.getPropertyValue('--transform-origin')
+  if (origin) {
+    node.style.setProperty('--mo-popper-content-transform-origin', origin)
+  }
+}
+
 /**
  * Floating panel of the surrounding `Tooltip`; renders a `div` with `role="tooltip"` in a
  * portaled positioner. Place it inside `Tooltip`, next to `Tooltip.Trigger`. String children
@@ -24,7 +40,6 @@ import type { TooltipT } from './tooltip.types'
  * @example
  * ```tsx
  * import { Button, Tooltip } from 'moraine'
-
  *
  * <Tooltip kbdVariant="outline">
  *   <Tooltip.Trigger as={Button}>Save</Tooltip.Trigger>
@@ -33,21 +48,38 @@ import type { TooltipT } from './tooltip.types'
  * ```
  */
 export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
-  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'kbds')
-
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'kbds', 'ref', 'children')
   const behavior = useTooltipContext()
-  const contentEvents: JSX.HTMLAttributes<HTMLDivElement> = {
-    onPointerEnter: (event) => {
-      if (event.pointerType === 'mouse' || !event.pointerType) {
-        behavior.keepOpen()
-      }
-    },
-    onPointerLeave: (event) => {
-      if (event.pointerType === 'mouse' || !event.pointerType) {
-        behavior.scheduleClose()
-      }
-    },
-  }
+
+  const [positionerElement, setPositionerElement] = createSignal<HTMLDivElement>()
+  const [popupElement, setPopupElement] = createSignal<HTMLDivElement>()
+
+  createEffect(popupElement, (node) => {
+    behavior.setContentElement(node)
+    if (!node) {
+      return
+    }
+    return behavior.presence.registerElement(node)
+  })
+
+  createEffect(positionerElement, (node) => {
+    if (!node) {
+      return
+    }
+    syncPopperCssVars(node)
+    const Observer = node.ownerDocument.defaultView?.MutationObserver ?? globalThis.MutationObserver
+    if (!Observer) {
+      return
+    }
+    const observer = new Observer(() => {
+      syncPopperCssVars(node)
+    })
+    observer.observe(node, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      observer.disconnect()
+    }
+  })
+
   const {
     slots: { text: textSlot, kbds: kbdsSlot },
     slotWith,
@@ -56,63 +88,114 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
     slot: 'content',
     context: () => ({ variants: { variant: behavior.options.variant }, ...behavior.slotOverrides }),
   })
+
+  const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
+
+  const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
+  const isHidden = () =>
+    Boolean(behavior.options.forceMount) && !behavior.presence.present() ? true : undefined
+  const container = () =>
+    behavior.options.mount ?? behavior.ownerDocument()?.body ?? globalThis.document?.body
+
   return (
-    <PopperContent
-      context={behavior.popper}
-      align={behavior.options.align}
-      placement={behavior.options.placement ?? 'top'}
-      forceMount={behavior.options.forceMount}
-      initialPosition={behavior.initialPosition()}
-      gutter={behavior.options.gutter ?? 4}
-      shift={behavior.options.shift}
-      flip={behavior.options.flip}
-      slide={behavior.options.slide}
-      overflowPadding={behavior.options.overflowPadding ?? 4}
-      role="tooltip"
-      finalFocus={false}
-      positionerClass={
-        behavior.instantMotion() ? TOOLTIP_INSTANT_POSITIONER_CLASS : TOOLTIP_POSITIONER_CLASS
-      }
-    >
-      {(context) => {
-        const contentProps = merge(context.contentProps, contentEvents)
-        const text = resolvePropsChildren(props)
-        const kbds = () => props.kbds
-        const contentSlot = slotWith('content', {
-          data: {
-            side: () => parseFloatingPlacement(context.currentPlacement()).side,
-            align: () => parseFloatingPlacement(context.currentPlacement()).align,
-            instantMotion: behavior.instantMotion,
-          },
-        })
-        return (
-          <div
-            data-slot="tooltip-content"
-            {...contentSlot}
-            {...mergePopperElementProps(contentProps, rest)}
+    <Show when={container()} keyed>
+      {(mountEl) => (
+        <UITooltip.Portal container={mountEl} keepMounted={keepMounted()}>
+          <UITooltip.Positioner
+            anchor={behavior.triggerElement}
+            side={behavior.options.placement ?? 'top'}
+            align={behavior.options.align ?? 'center'}
+            sideOffset={behavior.options.gutter ?? 4}
+            alignOffset={behavior.options.shift ?? 0}
+            collisionPadding={behavior.options.overflowPadding ?? 4}
+            collisionAvoidance={collisionAvoidance()}
+            hidden={isHidden()}
+            class={
+              behavior.instantMotion() ? TOOLTIP_INSTANT_POSITIONER_CLASS : TOOLTIP_POSITIONER_CLASS
+            }
+            ref={setPositionerElement}
           >
-            <Show when={typeof text() === 'string'} fallback={text()}>
-              <span data-slot="tooltip-text" {...textSlot}>
-                {text()}
-              </span>
-            </Show>
-            <Show when={kbds()?.length ? kbds() : undefined}>
-              {(keys) => (
-                <KbdGroup
-                  data-slot="tooltip-kbds"
-                  variant={
-                    behavior.options.kbdVariant ??
-                    (variants.variant === 'invert' ? 'invert' : undefined)
-                  }
-                  size="sm"
-                  items={keys()}
-                  {...kbdsSlot}
-                />
-              )}
-            </Show>
-          </div>
-        )
-      }}
-    </PopperContent>
+            <UITooltip.Popup
+              id={rest.id ?? behavior.contentId()}
+              hidden={isHidden()}
+              render={(uiProps, state) => {
+                const contentSlot = slotWith('content', {
+                  data: {
+                    expanded: behavior.open,
+                    closed: () => !behavior.open(),
+                    side: () => state.side,
+                    align: () => state.align,
+                    instantMotion: behavior.instantMotion,
+                  },
+                })
+                const uiRest = omit(
+                  uiProps,
+                  'ref',
+                  'data-open',
+                  'data-closed',
+                  'data-side',
+                  'data-align',
+                  'data-instant',
+                  'data-starting-style',
+                  'data-ending-style',
+                  'onMouseEnter',
+                  'onMouseLeave',
+                )
+                const uiRefs = Array.isArray(uiProps.ref)
+                  ? uiProps.ref
+                  : uiProps.ref
+                    ? [uiProps.ref]
+                    : []
+                const kbds = () => props.kbds
+                return (
+                  <div
+                    data-slot="tooltip-content"
+                    {...uiRest}
+                    {...contentSlot}
+                    {...rest}
+                    ref={[...uiRefs, setPopupElement, props.ref]}
+                    onPointerEnter={(event: PointerEvent) => {
+                      callHandler(event, rest.onPointerEnter)
+                      if (event.pointerType === 'mouse' || !event.pointerType) {
+                        behavior.keepOpen()
+                      }
+                    }}
+                    onPointerLeave={(event: PointerEvent) => {
+                      const { defaultPrevented } = callHandler(event, rest.onPointerLeave)
+                      if (
+                        !defaultPrevented &&
+                        (event.pointerType === 'mouse' || !event.pointerType)
+                      ) {
+                        behavior.scheduleClose()
+                      }
+                    }}
+                  >
+                    <Show when={typeof props.children === 'string'} fallback={props.children}>
+                      <span data-slot="tooltip-text" {...textSlot}>
+                        {props.children}
+                      </span>
+                    </Show>
+                    <Show when={kbds()?.length ? kbds() : undefined}>
+                      {(keys) => (
+                        <KbdGroup
+                          data-slot="tooltip-kbds"
+                          variant={
+                            behavior.options.kbdVariant ??
+                            (variants.variant === 'invert' ? 'invert' : undefined)
+                          }
+                          size="sm"
+                          items={keys()}
+                          {...kbdsSlot}
+                        />
+                      )}
+                    </Show>
+                  </div>
+                )
+              }}
+            />
+          </UITooltip.Positioner>
+        </UITooltip.Portal>
+      )}
+    </Show>
   )
 }

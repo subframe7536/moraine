@@ -1,6 +1,5 @@
-import { BaseSelect, Button, Combobox, MultiSelect, Select } from 'moraine'
+import { Combobox, MultiSelect, Select } from 'moraine'
 import type {
-  BaseSelectT,
   ComboboxProps,
   ComboboxT,
   MultiSelectProps,
@@ -8,16 +7,15 @@ import type {
   SelectProps,
   SelectT,
 } from 'moraine'
-import { createBaseSelectSearchInput } from 'moraine/utils'
-import { For, createSignal } from 'solid-js'
+import { For } from 'solid-js'
 type Assert<T extends true> = T
 type Equal<T, U> =
   (<V>() => V extends T ? 1 : 2) extends <V>() => V extends U ? 1 : 2 ? true : false
 
-interface UserItem extends BaseSelectT.Item<number> {
+interface UserItem extends SelectT.Item<number> {
   email: string
 }
-interface BusinessItem extends BaseSelectT.Item<string> {
+interface BusinessItem extends SelectT.Item<string> {
   type: 'group'
   department: string
 }
@@ -26,110 +24,11 @@ const group: SelectT.Group<UserItem> = { type: 'group', label: 'Users', children
 const divRef = (element: HTMLDivElement) => element.focus()
 const inputRef = (element: HTMLInputElement) => element.focus()
 
-function CustomSearchControl() {
-  const state = BaseSelect.useContext<UserItem>()
-  const item: UserItem = state.items()[0]
-  void item
-  // @ts-expect-error Internal form binding is not part of the composition API.
-  void state.field
-  // @ts-expect-error Internal styles are not part of the composition API.
-  void state.stylePresentation
-  // @ts-expect-error Slot naming is private.
-  void state.slotName
-  // @ts-expect-error Native form controls are private.
-  void state.formControls
-  const [searchValue, setSearchValue] = createSignal('')
-  const { inputProps } = createBaseSelectSearchInput({
-    state,
-    searchValue,
-    setSearchValue,
-    maxLength: 20,
-  })
-  return (
-    <BaseSelect.Control>
-      <input {...inputProps} />
-    </BaseSelect.Control>
-  )
-}
-;<BaseSelect items={items}>
-  <CustomSearchControl />
-</BaseSelect>
-
 export type SelectFamilyPropAliases = [
   Assert<Equal<SelectProps<UserItem>, SelectT.Props<UserItem>>>,
   Assert<Equal<ComboboxProps<UserItem>, ComboboxT.Props<UserItem>>>,
   Assert<Equal<MultiSelectProps<UserItem>, MultiSelectT.Props<UserItem>>>,
 ]
-;<BaseSelect<UserItem>
-  items={items}
-  onValueChange={(value) => {
-    const numbers: Array<number> = value
-    void numbers
-  }}
-  getItemLabel={(item) => item.email}
-/>
-;<BaseSelect<UserItem>
-  items={items}
-  multiple
-  onValueChange={(values) => {
-    const numbers: Array<number> = values
-    void numbers
-  }}
-/>
-;<BaseSelect<UserItem>
-  items={items}
-  getItemByValue={(value) => {
-    const num: number = value
-    void num
-    return items.find((item) => item.value === value)
-  }}
-/>
-// @ts-expect-error getItemByValue must return TItem | undefined.
-;<BaseSelect<UserItem> items={items} getItemByValue={() => 'invalid'} />
-// @ts-expect-error getItemByValue belongs to BaseSelect only.
-;<Select items={items} getItemByValue={() => undefined} />
-// @ts-expect-error getItemByValue belongs to BaseSelect only.
-;<Combobox items={items} getItemByValue={() => undefined} />
-// @ts-expect-error getItemByValue belongs to BaseSelect only.
-;<MultiSelect items={items} getItemByValue={() => undefined} />
-;<BaseSelect.Item item={items[0]} />
-// @ts-expect-error Item requires an explicit item prop.
-;<BaseSelect.Item value="direct" label="Direct" disabled />
-// @ts-expect-error Item data is passed through the item prop.
-;<BaseSelect.Item label="Missing value" />
-// @ts-expect-error An item prop is required.
-;<BaseSelect.Item />
-;<BaseSelect.Item<UserItem> item={items[0]}>{(state) => state.item.email}</BaseSelect.Item>
-;<BaseSelect.Trigger<'button', UserItem>>{(state) => state.value.join(',')}</BaseSelect.Trigger>
-;<BaseSelect.Trigger as={Button} loading>
-  Choose
-</BaseSelect.Trigger>
-const Custom = (props: { custom: string; children?: import('@solidjs/web').JSX.Element }) => (
-  <button>
-    {props.custom}
-    {props.children}
-  </button>
-)
-;<BaseSelect.Trigger as={Custom} custom="custom" />
-// @ts-expect-error Custom component props are required.
-;<BaseSelect.Trigger as={Custom} />
-// @ts-expect-error Value comes from the item's numeric value.
-;<BaseSelect<UserItem> items={items} value="one" />
-// @ts-expect-error Multiple selection requires an array.
-;<BaseSelect<UserItem> multiple value={1} />
-;<BaseSelect<UserItem> value={[1, 2]} />
-// @ts-expect-error The root does not own a layout element.
-;<BaseSelect items={items} class="root" />
-// @ts-expect-error Search belongs to the high-level controls.
-;<BaseSelect items={items} search />
-// @ts-expect-error Only Trigger is polymorphic.
-;<BaseSelect.Content as="section" />
-// @ts-expect-error Only Trigger is polymorphic.
-;<BaseSelect.Listbox as="ul" />
-// @ts-expect-error Only Trigger is polymorphic.
-;<BaseSelect.Item as="li" item={items[0]} />
-// @ts-expect-error Only Trigger is polymorphic.
-;<BaseSelect.GroupLabel as="span" />
 ;<Combobox
   items={items}
   itemRender={(state) => state.item.label}
@@ -229,21 +128,6 @@ const Custom = (props: { custom: string; children?: import('@solidjs/web').JSX.E
 />
 // @ts-expect-error A factory must supply every required consumer field.
 ;<MultiSelect<UserItem> createItem={(input) => ({ value: input.length, label: input })} />
-// @ts-expect-error BaseSelect accepts only flat navigation items.
-;<BaseSelect<UserItem> items={[group]} />
-;<BaseSelect.Trigger<'button', UserItem>>
-  {(state) => {
-    // @ts-expect-error Canonical selected items belong to high-level controls.
-    return state.selectedItems
-  }}
-</BaseSelect.Trigger>
-;<BaseSelect<UserItem>
-  isItemDisabled={(item, values) => item.email.length > 0 && values.includes(item.value)}
-  onReset={() => {}}
-  onExitComplete={() => {}}
-/>
-// @ts-expect-error onExitComplete belongs to BaseSelect root.
-;<BaseSelect.Content onExitComplete={() => {}} />
 
 export type StringItemNormalization = [
   Assert<Equal<SelectT.NormalizedItem<'Apple'>, { value: 'Apple'; label: 'Apple' }>>,
