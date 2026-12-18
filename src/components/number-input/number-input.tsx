@@ -203,12 +203,26 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     () => merged.decrementIcon ?? (isVertical() ? 'icon-chevron-down' : 'icon-minus'),
   )
   const uiRepeat = createMemo(() => {
-    if (typeof merged.repeat === 'boolean') {
-      return merged.repeat
+    if (merged.repeat === false) {
+      return false
     }
+    const cfg =
+      typeof merged.repeat === 'object' && merged.repeat !== null ? merged.repeat : undefined
+    const delay =
+      typeof cfg?.delay === 'number' && Number.isFinite(cfg.delay) ? Math.max(0, cfg.delay) : 500
+    const interval =
+      typeof cfg?.interval === 'number' && Number.isFinite(cfg.interval)
+        ? Math.max(16, cfg.interval)
+        : 80
+    const throttle =
+      typeof cfg?.throttle === 'number' && Number.isFinite(cfg.throttle)
+        ? Math.max(0, cfg.throttle)
+        : 0
     return {
-      delay: merged.repeat.delay,
-      interval: merged.repeat.interval,
+      delay,
+      interval,
+      throttle,
+      pointerTypes: cfg?.pointerTypes ?? 'all',
     }
   })
 
