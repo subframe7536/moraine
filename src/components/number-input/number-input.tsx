@@ -287,6 +287,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           'onPointerCancel',
           'onPointerLeave',
           'onContextMenu',
+          'onKeyDown',
           'onClick',
         )
         return (
@@ -311,6 +312,10 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             onContextMenu={(event) => {
               touchRepeat.handleContextMenu('decrement', event)
               callHandler(event, uiProps.onContextMenu)
+            }}
+            onKeyDown={(event) => {
+              touchRepeat.handleKeyDown('decrement')
+              callHandler(event, uiProps.onKeyDown)
             }}
             onClick={(event) => {
               touchRepeat.handleClick('decrement', event, uiProps.onClick)
@@ -337,6 +342,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           'onPointerCancel',
           'onPointerLeave',
           'onContextMenu',
+          'onKeyDown',
           'onClick',
         )
         return (
@@ -361,6 +367,10 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             onContextMenu={(event) => {
               touchRepeat.handleContextMenu('increment', event)
               callHandler(event, uiProps.onContextMenu)
+            }}
+            onKeyDown={(event) => {
+              touchRepeat.handleKeyDown('increment')
+              callHandler(event, uiProps.onKeyDown)
             }}
             onClick={(event) => {
               touchRepeat.handleClick('increment', event, uiProps.onClick)
