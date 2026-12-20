@@ -9,6 +9,39 @@ import { Button } from '../button'
 import type { ButtonProps } from '../button'
 
 import { Popover } from './popover'
+function clickPrimaryMouse(
+  target: Element,
+  options: { pointerId?: number; detail?: number; onAfterPointerDown?: () => void } = {},
+) {
+  const pointerId = options.pointerId ?? 1
+  const detail = options.detail ?? 1
+  const pointerDown = new PointerEvent('pointerdown', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    pointerId,
+    pointerType: 'mouse',
+  })
+  const pointerUp = new PointerEvent('pointerup', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    pointerId,
+    pointerType: 'mouse',
+  })
+  const click = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    detail,
+  })
+  target.dispatchEvent(pointerDown)
+  options.onAfterPointerDown?.()
+  target.dispatchEvent(pointerUp)
+  target.dispatchEvent(click)
+  return { pointerDown, pointerUp, click }
+}
+
 describe('popover', () => {
   it('ignores a detached custom trigger root and rebinds its replacement', async () => {
     let setVisible!: (value: boolean) => void
@@ -807,7 +840,7 @@ describe('popover', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    clickPrimaryMouse(screen.getByTestId('outside'))
 
     await waitFor(() => {
       expect(onClosePrevented).toHaveBeenCalledTimes(1)
@@ -860,7 +893,7 @@ describe('popover', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    clickPrimaryMouse(screen.getByTestId('outside'))
     await finishExitMotion()
 
     await waitFor(() => {
@@ -894,14 +927,11 @@ describe('popover', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    const event = new PointerEvent('pointerdown', {
-      bubbles: true,
-      cancelable: true,
-      pointerType: 'mouse',
-    })
-    screen.getByTestId('outside').dispatchEvent(event)
+    const { pointerDown, pointerUp, click } = clickPrimaryMouse(screen.getByTestId('outside'))
 
-    expect(event.defaultPrevented).toBe(false)
+    expect(pointerDown.defaultPrevented).toBe(false)
+    expect(pointerUp.defaultPrevented).toBe(false)
+    expect(click.defaultPrevented).toBe(false)
     await waitFor(() => {
       expect(onClosePrevented).toHaveBeenCalledTimes(1)
       expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
@@ -935,7 +965,12 @@ describe('popover', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(outside)
+    clickPrimaryMouse(outside, {
+      onAfterPointerDown: () => {
+        outside.focus()
+        fireEvent.focusIn(outside)
+      },
+    })
     fireEvent.focusIn(outside)
 
     await waitFor(() => {
@@ -997,14 +1032,11 @@ describe('popover', () => {
       </>
     ))
 
-    const event = new PointerEvent('pointerdown', {
-      bubbles: true,
-      cancelable: true,
-      pointerType: 'mouse',
-    })
-    screen.getByTestId('outside').dispatchEvent(event)
+    const { pointerDown, pointerUp, click } = clickPrimaryMouse(screen.getByTestId('outside'))
 
-    expect(event.defaultPrevented).toBe(false)
+    expect(pointerDown.defaultPrevented).toBe(false)
+    expect(pointerUp.defaultPrevented).toBe(false)
+    expect(click.defaultPrevented).toBe(false)
     expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
 
     await finishExitMotion()
@@ -1013,6 +1045,179 @@ describe('popover', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false)
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
+  })
+
+  it('keeps popover open on primary mouse pointerdown without release', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+
+    const screen = render(() => (
+      <>
+        <button type="button" data-testid="outside">
+          Outside target
+        </button>
+        <Popover defaultOpen onOpenChange={onOpenChange}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Closable'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const outside = screen.getByTestId('outside')
+    outside.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    screen.unmount()
+
+    const blockedScreen = render(() => (
+      <>
+        <button type="button" data-testid="outside-blocked">
+          Outside blocked
+        </button>
+        <Popover defaultOpen closeOnOutsideClick={false} onClosePrevented={onClosePrevented}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Persistent'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const outsideBlocked = blockedScreen.getByTestId('outside-blocked')
+    outsideBlocked.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 2,
+        pointerType: 'mouse',
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onClosePrevented).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+  })
+
+  it('keeps popover open when pressing inside content and releasing outside', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+
+    const screen = render(() => (
+      <>
+        <button type="button" data-testid="outside">
+          Outside target
+        </button>
+        <Popover defaultOpen onOpenChange={onOpenChange}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Closable'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const contentEl = document.body.querySelector('[data-slot="popover-content"]')!
+    const outside = screen.getByTestId('outside')
+
+    contentEl.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 3,
+        pointerType: 'mouse',
+      }),
+    )
+    outside.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 3,
+        pointerType: 'mouse',
+      }),
+    )
+    outside.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        detail: 1,
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    screen.unmount()
+
+    const blockedScreen = render(() => (
+      <>
+        <button type="button" data-testid="outside-blocked">
+          Outside blocked
+        </button>
+        <Popover defaultOpen closeOnOutsideClick={false} onClosePrevented={onClosePrevented}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Persistent'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const blockedContent = document.body.querySelector('[data-slot="popover-content"]')!
+    const outsideBlocked = blockedScreen.getByTestId('outside-blocked')
+    blockedContent.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 4,
+        pointerType: 'mouse',
+      }),
+    )
+    outsideBlocked.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 4,
+        pointerType: 'mouse',
+      }),
+    )
+    outsideBlocked.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        detail: 1,
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onClosePrevented).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
   })
 
   it('keeps preventScroll through exit presence and restores trigger focus when closed from its content', async () => {
@@ -1146,8 +1351,11 @@ describe('popover', () => {
       setTimeout(resolve, 0)
     })
     const outside = screen.getByTestId('outside')
-    fireEvent.pointerDown(outside, { pointerType: 'mouse' })
-    outside.focus()
+    clickPrimaryMouse(outside, {
+      onAfterPointerDown: () => {
+        outside.focus()
+      },
+    })
     expect(document.activeElement).toBe(outside)
 
     await finishExitMotion()

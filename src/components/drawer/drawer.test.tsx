@@ -405,4 +405,74 @@ describe('drawer', () => {
     })
     view.unmount()
   })
+
+  it('keeps outer drawer open on clicks inside an initially-open nested drawer and closes layer-by-layer on Escape', async () => {
+    const outerOpenChange = vi.fn<(open: boolean) => void>()
+    const innerOpenChange = vi.fn<(open: boolean) => void>()
+    const onInnerAction = vi.fn<() => void>()
+
+    const view = render(() => (
+      <Drawer defaultOpen transition={false} onOpenChange={outerOpenChange}>
+        <Drawer.Content title="Outer drawer">
+          <Drawer.Body>
+            <Drawer defaultOpen transition={false} onOpenChange={innerOpenChange}>
+              <Drawer.Content title="Inner drawer">
+                <Drawer.Body>
+                  <button type="button" onClick={onInnerAction}>
+                    Inner action
+                  </button>
+                </Drawer.Body>
+              </Drawer.Content>
+            </Drawer>
+          </Drawer.Body>
+        </Drawer.Content>
+      </Drawer>
+    ))
+
+    await waitFor(() => {
+      expect(document.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(2)
+    })
+
+    const innerButton = screen.getByRole('button', { name: 'Inner action' })
+    innerButton.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      }),
+    )
+    innerButton.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      }),
+    )
+    fireEvent.click(innerButton)
+
+    expect(onInnerAction).toHaveBeenCalledTimes(1)
+    expect(outerOpenChange).not.toHaveBeenCalled()
+    expect(innerOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(2)
+
+    fireEvent.keyDown(innerButton, { key: 'Escape' })
+    await waitFor(() => {
+      expect(innerOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+      expect(outerOpenChange).not.toHaveBeenCalled()
+      expect(document.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(1)
+    })
+
+    const outerContent = document.body.querySelector<HTMLElement>('[data-slot="drawer-content"]')!
+    fireEvent.keyDown(outerContent, { key: 'Escape' })
+    await waitFor(() => {
+      expect(outerOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+      expect(document.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(0)
+    })
+
+    view.unmount()
+  })
 })
