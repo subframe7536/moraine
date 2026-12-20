@@ -3,7 +3,7 @@ import { dynamic, isServer } from '@solidjs/web'
 import { Dialog as UiDialog } from 'brace-ui/dialog'
 import type { DialogRootChangeEventDetails } from 'brace-ui/dialog'
 import type { Accessor } from 'solid-js'
-import { createEffect, createMemo, createSignal, merge, onSettled, omit, untrack } from 'solid-js'
+import { createMemo, createSignal, merge, onCleanup, onSettled, omit, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../../shared/controllable-value'
 import { createContextProvider } from '../../../shared/create-context-provider'
@@ -14,7 +14,7 @@ import { createId, invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
-import { acquireBodyScrollLock } from './scroll-lock'
+import { createOverlayOwner, OverlayOwnerProvider, useOverlayScrollLock } from './owner-mount'
 import type { OverlayTriggerComponentProps } from './trigger'
 import { validateOverlayTrigger } from './trigger'
 import type { OverlayTriggerDataAttributes } from './trigger.recipe'
@@ -26,6 +26,8 @@ export interface DialogShellContext {
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
   setOverlayElement: (element: HTMLElement | undefined) => void
+  setTriggerElement: (element: HTMLElement | undefined) => void
+  clearTriggerElement: (element: HTMLElement) => void
   isModal: Accessor<boolean>
   mount: Accessor<Element | ShadowRoot | undefined>
   transition: Accessor<boolean>
@@ -50,6 +52,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   })
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   const [overlayElement, setOverlayElement] = createSignal<HTMLElement | undefined>()
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const isModal = () => props.modal !== false
   const transition = () => props.transition !== false
   const closeOnOutsideClick = () => props.closeOnOutsideClick !== false
@@ -58,20 +61,18 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const isOverlayScroll = createMemo(() => Boolean(props.overlayScroll))
   let hadOpen = false
 
-  createEffect(
-    () => {
-      if (!open() || !shouldPreventScroll()) {
-        return undefined
-      }
-      return isOverlayScroll() ? overlayElement() : contentElement()
-    },
-    (element) => {
-      if (!element) {
-        return
-      }
-      return acquireBodyScrollLock(element)
-    },
-  )
+  const owner = createOverlayOwner({
+    open,
+    explicitMount: () => props.mount,
+    triggerElement,
+  })
+
+  useOverlayScrollLock({
+    enabled: () => open() && shouldPreventScroll(),
+    element: () => (isOverlayScroll() ? overlayElement() : contentElement()),
+    ownerDocument: owner.ownerDocument,
+    isSettled: owner.isSettled,
+  })
 
   function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
     if (nextOpen) {
@@ -114,10 +115,20 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         setOverlayElement(element)
       }
     },
+    setTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement(element)
+      }
+    },
+    clearTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement((current) => (current === element ? undefined : current))
+      }
+    },
     isModal,
-    mount: () => props.mount,
+    mount: owner.mount,
     transition,
-    initialFocus: () => props.initialFocus,
+    initialFocus: () => (owner.hasOpenDescendant() ? false : props.initialFocus),
     finalFocus: () => props.finalFocus,
   }
 
@@ -138,7 +149,9 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         }
       }}
     >
-      <DialogShellProvider value={context}>{props.children}</DialogShellProvider>
+      <OverlayOwnerProvider value={owner.context}>
+        <DialogShellProvider value={context}>{props.children}</DialogShellProvider>
+      </OverlayOwnerProvider>
     </UiDialog.Root>
   )
 }
@@ -154,13 +167,22 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
   const context = useDialogShellContext()
   const tag = () => local.as ?? 'button'
   let uiRefTarget: unknown
+  let currentTrigger: HTMLElement | undefined
   const root = createPolymorphicRoot({
     tag,
     bridgeClick: true,
     ref: () => (el: HTMLElement) => {
+      currentTrigger = el
+      context.setTriggerElement(el)
       invokeRef(uiRefTarget, el)
       invokeRef(local.ref, el)
     },
+  })
+  onCleanup(() => {
+    if (currentTrigger) {
+      context.clearTriggerElement(currentTrigger)
+      currentTrigger = undefined
+    }
   })
   const disabled = () => Boolean(local.disabled)
   const interactionProps = useButtonInteraction(

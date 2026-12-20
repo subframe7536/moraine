@@ -1,11 +1,12 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
-import { omit } from 'solid-js'
+import { omit, onCleanup } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
+import { invokeRef } from '../../shared/utils'
 
 import { useDrawerContext } from './drawer-context'
 import { drawerRecipe } from './drawer.recipe'
@@ -29,8 +30,13 @@ export function DrawerTrigger<T extends ValidComponent = 'button'>(
   props: DrawerT.TriggerProps<T>,
 ): JSX.Element {
   const drawer = useDrawerContext()
-  const local = props as DrawerT.TriggerProps
-  const rest = omit(props as DrawerT.TriggerProps, ...STYLE_OMIT_KEYS, 'as')
+  const local = props as DrawerT.TriggerProps & { ref?: unknown }
+  const rest = omit(
+    props as DrawerT.TriggerProps & { ref?: unknown },
+    ...STYLE_OMIT_KEYS,
+    'as',
+    'ref',
+  )
   const {
     slots: { trigger: triggerSlot },
   } = useRecipe(drawerRecipe, local, {
@@ -46,6 +52,13 @@ export function DrawerTrigger<T extends ValidComponent = 'button'>(
   })
   const tag = () => local.as ?? 'button'
   const Root = dynamic<ValidComponent>(tag)
+  let currentTrigger: HTMLElement | undefined
+  onCleanup(() => {
+    if (currentTrigger) {
+      drawer.clearTriggerElement?.(currentTrigger)
+      currentTrigger = undefined
+    }
+  })
 
   return (
     <UiDrawer.Trigger
@@ -53,6 +66,11 @@ export function DrawerTrigger<T extends ValidComponent = 'button'>(
       nativeButton={tag() === 'button'}
       {...triggerSlot}
       {...rest}
+      ref={(el: HTMLElement) => {
+        currentTrigger = el
+        drawer.setTriggerElement?.(el)
+        invokeRef(local.ref, el)
+      }}
       render={local.as ? (uiProps) => <Root {...uiProps} /> : undefined}
     />
   )

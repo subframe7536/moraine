@@ -2,10 +2,14 @@ import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
-import { createEffect, createMemo, createSignal } from 'solid-js'
+import { createMemo, createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
+import {
+  createOverlayOwner,
+  OverlayOwnerProvider,
+  useOverlayScrollLock,
+} from '../shared/overlay/owner-mount'
 
 import { DrawerBody } from './drawer-body'
 import { DrawerClose } from './drawer-close'
@@ -61,25 +65,24 @@ export function Drawer(props: DrawerProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
   const isOpen = () => (props.open !== undefined ? props.open : uncontrolledOpen())
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   let actions: DrawerRootActions | undefined
 
   const isModal = () => props.modal !== false
   const shouldPreventScroll = createMemo(() => props.preventScroll ?? isModal())
 
-  createEffect(
-    () => {
-      if (!isOpen() || !shouldPreventScroll()) {
-        return undefined
-      }
-      return contentElement()
-    },
-    (element) => {
-      if (!element) {
-        return
-      }
-      return acquireBodyScrollLock(element)
-    },
-  )
+  const owner = createOverlayOwner<Node>({
+    open: isOpen,
+    explicitMount: () => props.mount,
+    triggerElement,
+  })
+
+  useOverlayScrollLock({
+    enabled: () => isOpen() && shouldPreventScroll(),
+    element: contentElement,
+    ownerDocument: owner.ownerDocument,
+    isSettled: owner.isSettled,
+  })
 
   const isVertical = () => {
     const side = props.side ?? 'bottom'
@@ -119,6 +122,16 @@ export function Drawer(props: DrawerProps): JSX.Element {
         setContentElement(element)
       }
     },
+    setTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement(element)
+      }
+    },
+    clearTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement((current) => (current === element ? undefined : current))
+      }
+    },
     close: () => {
       if (actions) {
         actions.close()
@@ -154,10 +167,10 @@ export function Drawer(props: DrawerProps): JSX.Element {
       return props.transition
     },
     get mount() {
-      return props.mount
+      return owner.mount()
     },
     get initialFocus() {
-      return props.initialFocus
+      return owner.hasOpenDescendant() ? false : props.initialFocus
     },
     get finalFocus() {
       return props.finalFocus
@@ -168,32 +181,34 @@ export function Drawer(props: DrawerProps): JSX.Element {
   }
 
   return (
-    <DrawerProvider value={context}>
-      <UiDrawer.Root
-        open={props.open}
-        defaultOpen={props.defaultOpen}
-        modal={isModal()}
-        preventScroll={false}
-        disablePointerDismissal={false}
-        swipeDirection={toSwipeDirection(props.side)}
-        snapPoints={isVertical() ? props.snapPoints : undefined}
-        snapPoint={isVertical() ? props.snapPoint : undefined}
-        defaultSnapPoint={isVertical() ? props.defaultSnapPoint : undefined}
-        snapToSequentialPoints={props.snapToSequentialPoints}
-        onSnapPointChange={(next) => props.onSnapPointChange?.(next as DrawerT.SnapPoint | null)}
-        onOpenChange={handleOpenChange}
-        onOpenChangeComplete={(nextOpen) => {
-          if (!nextOpen) {
-            props.onExitComplete?.()
-          }
-        }}
-        actionsRef={(nextActions) => {
-          actions = nextActions
-        }}
-      >
-        {props.children}
-      </UiDrawer.Root>
-    </DrawerProvider>
+    <OverlayOwnerProvider value={owner.context}>
+      <DrawerProvider value={context}>
+        <UiDrawer.Root
+          open={props.open}
+          defaultOpen={props.defaultOpen}
+          modal={isModal()}
+          preventScroll={false}
+          disablePointerDismissal={false}
+          swipeDirection={toSwipeDirection(props.side)}
+          snapPoints={isVertical() ? props.snapPoints : undefined}
+          snapPoint={isVertical() ? props.snapPoint : undefined}
+          defaultSnapPoint={isVertical() ? props.defaultSnapPoint : undefined}
+          snapToSequentialPoints={props.snapToSequentialPoints}
+          onSnapPointChange={(next) => props.onSnapPointChange?.(next as DrawerT.SnapPoint | null)}
+          onOpenChange={handleOpenChange}
+          onOpenChangeComplete={(nextOpen) => {
+            if (!nextOpen) {
+              props.onExitComplete?.()
+            }
+          }}
+          actionsRef={(nextActions) => {
+            actions = nextActions
+          }}
+        >
+          {props.children}
+        </UiDrawer.Root>
+      </DrawerProvider>
+    </OverlayOwnerProvider>
   )
 }
 

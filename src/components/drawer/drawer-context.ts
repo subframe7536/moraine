@@ -11,6 +11,8 @@ export interface DrawerContextValue {
   readonly open: Accessor<boolean>
   readonly close: () => void
   readonly setContentElement?: (element: HTMLElement | undefined) => void
+  readonly setTriggerElement?: (element: HTMLElement | undefined) => void
+  readonly clearTriggerElement?: (element: HTMLElement) => void
   id?: string
   side?: DrawerT.Variants['side'] | null
   overlay?: boolean
