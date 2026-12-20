@@ -14,7 +14,13 @@ import { createId, invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
-import { createOverlayOwner, OverlayOwnerProvider, useOverlayScrollLock } from './owner-mount'
+import {
+  createOverlayOwner,
+  OverlayOwnerProvider,
+  resolveOverlayInitialFocus,
+  useOverlayScrollLock,
+} from './owner-mount'
+import type { ResolvedOverlayInitialFocus } from './owner-mount'
 import type { OverlayTriggerComponentProps } from './trigger'
 import { validateOverlayTrigger } from './trigger'
 import type { OverlayTriggerDataAttributes } from './trigger.recipe'
@@ -31,7 +37,7 @@ export interface DialogShellContext {
   isModal: Accessor<boolean>
   mount: Accessor<Element | ShadowRoot | undefined>
   transition: Accessor<boolean>
-  initialFocus: Accessor<DialogShellBase['initialFocus']>
+  initialFocus: Accessor<ResolvedOverlayInitialFocus>
   finalFocus: Accessor<DialogShellBase['finalFocus']>
 }
 
@@ -129,8 +135,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     isModal,
     mount: owner.mount,
     transition,
-    initialFocus: () =>
-      props.initialFocus === undefined && owner.hasOpenDescendant() ? false : props.initialFocus,
+    initialFocus: () => resolveOverlayInitialFocus(props.initialFocus, owner.hasOpenDescendant),
     finalFocus: () => props.finalFocus,
   }
 

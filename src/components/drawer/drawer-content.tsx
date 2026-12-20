@@ -12,6 +12,7 @@ import type { ValidComponent } from '../../shared/types'
 import { invokeRef, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 import { createKeyboardInset } from '../shared/overlay/keyboard-inset'
+import type { ResolvedOverlayInitialFocus } from '../shared/overlay/owner-mount'
 import { createShorthandContent } from '../shared/overlay/shorthand-content'
 
 import { createDrawerContentRegistration, DrawerProvider, useDrawerContext } from './drawer-context'
@@ -22,7 +23,7 @@ import { defaultDrawerMessages } from './drawer.messages'
 import { DRAWER_MOTION, drawerRecipe } from './drawer.recipe'
 import type { DrawerT } from './drawer.types'
 
-function resolveFocusTarget(target: DrawerT.Base['initialFocus']) {
+function resolveFocusTarget(target: ResolvedOverlayInitialFocus) {
   if (typeof target === 'boolean') {
     return target
   }

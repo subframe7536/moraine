@@ -298,3 +298,34 @@ export function useOverlayScrollLock(options: OverlayScrollLockOptions): void {
     },
   )
 }
+
+export type OverlayInitialFocusInput =
+  | HTMLElement
+  | (() => HTMLElement | undefined)
+  | false
+  | undefined
+
+export type ResolvedOverlayInitialFocus =
+  | HTMLElement
+  | (() => HTMLElement | false | undefined)
+  | false
+  | undefined
+
+/**
+ * Resolves the `initialFocus` target passed to an underlying Brace popup when
+ * an eligible open descendant may already own focus. Preserves caller callback
+ * invocation while returning `false` so lower layers do not steal focus from
+ * the topmost modal.
+ */
+export function resolveOverlayInitialFocus(
+  target: OverlayInitialFocusInput,
+  hasOpenDescendant: () => boolean,
+): ResolvedOverlayInitialFocus {
+  if (typeof target === 'function') {
+    return () => {
+      const resolved = target()
+      return hasOpenDescendant() ? false : resolved
+    }
+  }
+  return hasOpenDescendant() ? false : target
+}

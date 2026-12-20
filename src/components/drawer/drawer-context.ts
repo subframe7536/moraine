@@ -3,6 +3,7 @@ import { createSignal } from 'solid-js'
 
 import { createContextProvider } from '../../shared/create-context-provider'
 import { createContentAnatomy } from '../shared/overlay/content-anatomy'
+import type { ResolvedOverlayInitialFocus } from '../shared/overlay/owner-mount'
 
 import type { DrawerT } from './drawer.types'
 
@@ -22,7 +23,7 @@ export interface DrawerContextValue {
   translations?: DrawerT.Translations
   transition?: boolean
   mount?: Node
-  initialFocus?: DrawerT.Base['initialFocus']
+  initialFocus?: ResolvedOverlayInitialFocus
   finalFocus?: DrawerT.Base['finalFocus']
   readonly content?: DrawerContentContext
 }

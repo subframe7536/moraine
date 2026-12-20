@@ -8,6 +8,7 @@ import { pickSlotOverrides } from '../../provider'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
+  resolveOverlayInitialFocus,
   useOverlayScrollLock,
 } from '../shared/overlay/owner-mount'
 
@@ -174,9 +175,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
       if (!isModal()) {
         return false
       }
-      return props.initialFocus === undefined && owner.hasOpenDescendant()
-        ? false
-        : props.initialFocus
+      return resolveOverlayInitialFocus(props.initialFocus, owner.hasOpenDescendant)
     },
     get finalFocus() {
       return isModal() ? props.finalFocus : false

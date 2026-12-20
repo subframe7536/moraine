@@ -434,7 +434,9 @@ describe('overlay owner-mount and iframe scroll lock', () => {
       view.unmount()
     })
 
-    it('preserves non-modal Drawer outside focus and does not override explicit outer initialFocus', async () => {
+    it('preserves non-modal Drawer outside focus and skips initialFocus/finalFocus callbacks', async () => {
+      const onInitialFocus = vi.fn<() => HTMLElement | undefined>()
+      const onFinalFocus = vi.fn<() => HTMLElement | undefined>()
       let openDrawer!: (next: boolean) => void
       const standalone = render(() => {
         const [open, setOpen] = createSignal(false)
@@ -444,7 +446,14 @@ describe('overlay owner-mount and iframe scroll lock', () => {
             <button type="button" id="outside-btn">
               Outside
             </button>
-            <Drawer open={open()} onOpenChange={setOpen} modal={false} transition={false}>
+            <Drawer
+              open={open()}
+              onOpenChange={setOpen}
+              modal={false}
+              initialFocus={onInitialFocus}
+              finalFocus={onFinalFocus}
+              transition={false}
+            >
               <Drawer.Content title="Standalone Non-Modal Drawer">
                 <Drawer.Body>
                   <button type="button">Inner</button>
@@ -462,11 +471,22 @@ describe('overlay owner-mount and iframe scroll lock', () => {
         expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
       })
       expect(document.activeElement).toBe(outsideBtn)
-      standalone.unmount()
 
+      openDrawer(false)
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+      })
+      expect(onInitialFocus).not.toHaveBeenCalled()
+      expect(onFinalFocus).not.toHaveBeenCalled()
+      standalone.unmount()
+    })
+
+    it('invokes outer explicit initialFocus callback but keeps final focus on topmost modal Drawer', async () => {
       let outerExplicitBtn: HTMLButtonElement | undefined
-      const explicit = render(() => (
-        <Dialog defaultOpen initialFocus={() => outerExplicitBtn} transition={false}>
+      const outerInitialFocus = vi.fn<() => HTMLElement | undefined>(() => outerExplicitBtn)
+
+      const defaultInner = render(() => (
+        <Dialog defaultOpen initialFocus={outerInitialFocus} transition={false}>
           <Dialog.Content title="Outer Explicit">
             <Dialog.Body>
               <button
@@ -481,7 +501,9 @@ describe('overlay owner-mount and iframe scroll lock', () => {
               <Drawer defaultOpen transition={false}>
                 <Drawer.Content title="Inner Modal Drawer">
                   <Drawer.Body>
-                    <button type="button">Inner</button>
+                    <button type="button" id="inner-btn">
+                      Inner
+                    </button>
                   </Drawer.Body>
                 </Drawer.Content>
               </Drawer>
@@ -491,9 +513,140 @@ describe('overlay owner-mount and iframe scroll lock', () => {
       ))
 
       await waitFor(() => {
-        expect(document.activeElement?.id).toBe('outer-explicit')
+        const drawerContent = document.body.querySelector<HTMLElement>(
+          '[data-slot="drawer-content"]',
+        )!
+        expect(outerInitialFocus).toHaveBeenCalledTimes(1)
+        expect(drawerContent.contains(document.activeElement)).toBe(true)
       })
-      explicit.unmount()
+      defaultInner.unmount()
+
+      let outerBtn2: HTMLButtonElement | undefined
+      let innerExplicitBtn: HTMLButtonElement | undefined
+      const outerInitialFocus2 = vi.fn<() => HTMLElement | undefined>(() => outerBtn2)
+      const innerInitialFocus = vi.fn<() => HTMLElement | undefined>(() => innerExplicitBtn)
+
+      const explicitInner = render(() => (
+        <Dialog defaultOpen initialFocus={outerInitialFocus2} transition={false}>
+          <Dialog.Content title="Outer Explicit">
+            <Dialog.Body>
+              <button
+                type="button"
+                id="outer-explicit-2"
+                ref={(el) => {
+                  outerBtn2 = el
+                }}
+              >
+                Outer Explicit
+              </button>
+              <Drawer defaultOpen initialFocus={innerInitialFocus} transition={false}>
+                <Drawer.Content title="Inner Explicit Drawer">
+                  <Drawer.Body>
+                    <button type="button" id="inner-first">
+                      First
+                    </button>
+                    <button
+                      type="button"
+                      id="inner-explicit"
+                      ref={(el) => {
+                        innerExplicitBtn = el
+                      }}
+                    >
+                      Inner Explicit
+                    </button>
+                  </Drawer.Body>
+                </Drawer.Content>
+              </Drawer>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ))
+
+      await waitFor(() => {
+        expect(outerInitialFocus2).toHaveBeenCalledTimes(1)
+        expect(innerInitialFocus).toHaveBeenCalledTimes(1)
+        expect(document.activeElement?.id).toBe('inner-explicit')
+      })
+      explicitInner.unmount()
+    })
+
+    it('keeps outer explicit initialFocus when inner Drawer is non-modal or initialFocus=false', async () => {
+      for (const innerProps of [{ modal: false }, { initialFocus: false as const }]) {
+        let outerExplicitBtn: HTMLButtonElement | undefined
+        const outerInitialFocus = vi.fn<() => HTMLElement | undefined>(() => outerExplicitBtn)
+        const view = render(() => (
+          <Dialog defaultOpen initialFocus={outerInitialFocus} transition={false}>
+            <Dialog.Content title="Outer Explicit">
+              <Dialog.Body>
+                <button
+                  type="button"
+                  id="outer-explicit-kept"
+                  ref={(el) => {
+                    outerExplicitBtn = el
+                  }}
+                >
+                  Outer Explicit
+                </button>
+                <Drawer defaultOpen transition={false} {...innerProps}>
+                  <Drawer.Content title="Inner Non-Focus Drawer">
+                    <Drawer.Body>
+                      <button type="button" id="inner-btn">
+                        Inner
+                      </button>
+                    </Drawer.Body>
+                  </Drawer.Content>
+                </Drawer>
+              </Dialog.Body>
+            </Dialog.Content>
+          </Dialog>
+        ))
+
+        await waitFor(() => {
+          expect(outerInitialFocus).toHaveBeenCalledTimes(1)
+          expect(document.activeElement?.id).toBe('outer-explicit-kept')
+        })
+        view.unmount()
+      }
+    })
+
+    it('invokes outer Drawer explicit initialFocus callback while keeping focus in inner modal Dialog', async () => {
+      let outerExplicitBtn: HTMLButtonElement | undefined
+      const outerInitialFocus = vi.fn<() => HTMLElement | undefined>(() => outerExplicitBtn)
+      const view = render(() => (
+        <Drawer defaultOpen initialFocus={outerInitialFocus} transition={false}>
+          <Drawer.Content title="Outer Explicit Drawer">
+            <Drawer.Body>
+              <button
+                type="button"
+                id="outer-drawer-explicit"
+                ref={(el) => {
+                  outerExplicitBtn = el
+                }}
+              >
+                Outer Drawer Explicit
+              </button>
+              <Dialog defaultOpen transition={false}>
+                <Dialog.Content title="Inner Modal Dialog">
+                  <Dialog.Body>
+                    <button type="button" id="inner-dialog-btn">
+                      Inner Dialog
+                    </button>
+                  </Dialog.Body>
+                </Dialog.Content>
+              </Dialog>
+            </Drawer.Body>
+          </Drawer.Content>
+        </Drawer>
+      ))
+
+      await waitFor(() => {
+        const dialogContent = document.body.querySelector<HTMLElement>(
+          '[data-slot="dialog-content"]',
+        )!
+        expect(outerInitialFocus).toHaveBeenCalledTimes(1)
+        expect(dialogContent.contains(document.activeElement)).toBe(true)
+      })
+      view.unmount()
     })
   })
 })
