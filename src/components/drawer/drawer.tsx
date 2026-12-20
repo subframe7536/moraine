@@ -171,6 +171,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
     get mount() {
       return owner.mount()
     },
+    isSettled: owner.isSettled,
     get initialFocus() {
       if (!isModal()) {
         return false

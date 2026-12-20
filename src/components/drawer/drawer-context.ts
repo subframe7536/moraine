@@ -23,6 +23,7 @@ export interface DrawerContextValue {
   translations?: DrawerT.Translations
   transition?: boolean
   mount?: Node
+  readonly isSettled?: Accessor<boolean>
   initialFocus?: ResolvedOverlayInitialFocus
   finalFocus?: DrawerT.Base['finalFocus']
   readonly content?: DrawerContentContext

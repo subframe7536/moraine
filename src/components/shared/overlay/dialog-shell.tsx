@@ -36,6 +36,7 @@ export interface DialogShellContext {
   clearTriggerElement: (element: HTMLElement) => void
   isModal: Accessor<boolean>
   mount: Accessor<Element | ShadowRoot | undefined>
+  isSettled: Accessor<boolean>
   transition: Accessor<boolean>
   initialFocus: Accessor<ResolvedOverlayInitialFocus>
   finalFocus: Accessor<DialogShellBase['finalFocus']>
@@ -134,6 +135,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     },
     isModal,
     mount: owner.mount,
+    isSettled: owner.isSettled,
     transition,
     initialFocus: () => resolveOverlayInitialFocus(props.initialFocus, owner.hasOpenDescendant),
     finalFocus: () => props.finalFocus,

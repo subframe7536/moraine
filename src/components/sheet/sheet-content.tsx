@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { dynamic } from '@solidjs/web'
+import { dynamic, isServer } from '@solidjs/web'
 import { Dialog as UiDialog } from 'brace-ui/dialog'
 import { Show, createMemo, merge, omit, onCleanup } from 'solid-js'
 
@@ -176,24 +176,26 @@ export function SheetContent<T extends ValidComponent = 'div'>(
 
   return (
     <SheetProvider value={sheetWithContent}>
-      <UiDialog.Portal container={shell.mount()}>
-        <UiDialog.Backdrop
-          forceRender
-          render={(backdropUiProps) => (
-            <div
-              data-slot={isOverlay() ? 'sheet-overlay' : undefined}
-              {...(isOverlay() ? overlaySlot : undefined)}
-              ref={(el: HTMLDivElement) => {
-                if (isOverlay()) {
-                  invokeRef(backdropUiProps.ref, el)
-                }
-              }}
-            >
-              <RenderSheetContent />
-            </div>
-          )}
-        />
-      </UiDialog.Portal>
+      <Show when={isServer || shell.isSettled()}>
+        <UiDialog.Portal container={shell.mount()}>
+          <UiDialog.Backdrop
+            forceRender
+            render={(backdropUiProps) => (
+              <div
+                data-slot={isOverlay() ? 'sheet-overlay' : undefined}
+                {...(isOverlay() ? overlaySlot : undefined)}
+                ref={(el: HTMLDivElement) => {
+                  if (isOverlay()) {
+                    invokeRef(backdropUiProps.ref, el)
+                  }
+                }}
+              >
+                <RenderSheetContent />
+              </div>
+            )}
+          />
+        </UiDialog.Portal>
+      </Show>
     </SheetProvider>
   )
 }

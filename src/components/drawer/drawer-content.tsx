@@ -199,14 +199,16 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
 
   return (
     <DrawerProvider value={drawerWithContent}>
-      <UiDrawer.Portal container={drawer.mount as HTMLElement | null | undefined}>
-        <Show when={isOverlay()}>
-          <UiDrawer.Backdrop data-slot="drawer-overlay" forceRender {...overlaySlot} />
-        </Show>
-        <UiDrawer.Viewport class="contents">
-          <RenderDrawerPopup />
-        </UiDrawer.Viewport>
-      </UiDrawer.Portal>
+      <Show when={isServer || (drawer.isSettled?.() ?? true)}>
+        <UiDrawer.Portal container={drawer.mount as HTMLElement | null | undefined}>
+          <Show when={isOverlay()}>
+            <UiDrawer.Backdrop data-slot="drawer-overlay" forceRender {...overlaySlot} />
+          </Show>
+          <UiDrawer.Viewport class="contents">
+            <RenderDrawerPopup />
+          </UiDrawer.Viewport>
+        </UiDrawer.Portal>
+      </Show>
     </DrawerProvider>
   )
 }

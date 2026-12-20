@@ -12,7 +12,7 @@ function createSameOriginIframe(initialOverflow = 'auto') {
   const iframeDoc = iframe.contentDocument!
   iframeDoc.open()
   iframeDoc.write(
-    `<!doctype html><html><body style="overflow: ${initialOverflow};"><div id="iframe-root"></div></body></html>`,
+    `<!doctype html><html><body style="overflow: ${initialOverflow};"><div id="pre-hidden" aria-hidden="true"></div><div id="iframe-page"></div><div id="iframe-root"></div></body></html>`,
   )
   iframeDoc.close()
   const iframeRoot = iframeDoc.getElementById('iframe-root')!
@@ -93,10 +93,15 @@ describe('overlay owner-mount and iframe scroll lock', () => {
         expect(iframeDoc.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(1)
         expect(iframeDoc.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(1)
         expect(iframeDoc.body.style.overflow).toBe('hidden')
+        const dialogContent = iframeDoc.body.querySelector<HTMLElement>(
+          '[data-slot="dialog-content"]',
+        )!
         const drawerContent = iframeDoc.body.querySelector<HTMLElement>(
           '[data-slot="drawer-content"]',
         )!
         expect(drawerContent.contains(iframeDoc.activeElement)).toBe(true)
+        expect(drawerContent.closest('[aria-hidden="true"]')).toBeNull()
+        expect(dialogContent.closest('[aria-hidden="true"]')).not.toBeNull()
       })
       expect(parentEverLocked).toBe(false)
       expect(document.body.style.overflow).toBe('')
@@ -125,6 +130,16 @@ describe('overlay owner-mount and iframe scroll lock', () => {
       expect(onInnerAction).toHaveBeenCalledTimes(1)
       expect(iframeDoc.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(1)
       expect(iframeDoc.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(1)
+      expect(
+        iframeDoc.body
+          .querySelector<HTMLElement>('[data-slot="drawer-content"]')!
+          .closest('[aria-hidden="true"]'),
+      ).toBeNull()
+      expect(
+        iframeDoc.body
+          .querySelector<HTMLElement>('[data-slot="dialog-content"]')!
+          .closest('[aria-hidden="true"]'),
+      ).not.toBeNull()
 
       // Escape in parent document does not close iframe overlays.
       fireEvent.keyDown(document.body, { key: 'Escape' })
@@ -135,7 +150,11 @@ describe('overlay owner-mount and iframe scroll lock', () => {
       fireEvent.keyDown(innerBtn, { key: 'Escape' })
       await waitFor(() => {
         expect(iframeDoc.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(0)
-        expect(iframeDoc.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(1)
+        const remainingDialog = iframeDoc.body.querySelector<HTMLElement>(
+          '[data-slot="dialog-content"]',
+        )!
+        expect(remainingDialog).not.toBeNull()
+        expect(remainingDialog.closest('[aria-hidden="true"]')).toBeNull()
         expect(iframeDoc.body.style.overflow).toBe('hidden')
       })
       expect(parentEverLocked).toBe(false)
@@ -148,6 +167,8 @@ describe('overlay owner-mount and iframe scroll lock', () => {
       await waitFor(() => {
         expect(iframeDoc.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(0)
         expect(iframeDoc.body.style.overflow).toBe('auto')
+        expect(iframeDoc.getElementById('iframe-page')?.closest('[aria-hidden="true"]')).toBeNull()
+        expect(iframeDoc.getElementById('pre-hidden')?.getAttribute('aria-hidden')).toBe('true')
       })
 
       const triggerDoc = mode === 'parent-trigger-explicit' ? document : iframeDoc
@@ -231,6 +252,138 @@ describe('overlay owner-mount and iframe scroll lock', () => {
       expect(scroller.style.overflow).toBe('')
     })
     expect(document.body.style.overflow).toBe('')
+
+    view.unmount()
+    iframe.remove()
+  })
+
+  it('exposes only the topmost modal Sheet in an iframe for omitted-mount Dialog -> non-modal Drawer -> modal Sheet', async () => {
+    const { iframe, iframeDoc, iframeRoot } = createSameOriginIframe('auto')
+
+    const view = render(
+      () => (
+        <Dialog defaultOpen transition={false}>
+          <Dialog.Trigger id="outer-trigger">Open Dialog</Dialog.Trigger>
+          <Dialog.Content title="Outer Dialog">
+            <Dialog.Body>
+              <button type="button" id="outer-auto" data-autofocus>
+                Outer Auto
+              </button>
+              <Drawer defaultOpen modal={false} transition={false}>
+                <Drawer.Trigger id="mid-trigger">Open Drawer</Drawer.Trigger>
+                <Drawer.Content title="Middle Non-Modal Drawer">
+                  <Drawer.Body>
+                    <button type="button" id="mid-btn">
+                      Middle Action
+                    </button>
+                    <Sheet defaultOpen transition={false}>
+                      <Sheet.Trigger id="sheet-trigger">Open Sheet</Sheet.Trigger>
+                      <Sheet.Content title="Inner Modal Sheet">
+                        <Sheet.Body>
+                          <button type="button" id="sheet-auto" data-autofocus>
+                            Sheet Auto
+                          </button>
+                        </Sheet.Body>
+                      </Sheet.Content>
+                    </Sheet>
+                  </Drawer.Body>
+                </Drawer.Content>
+              </Drawer>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ),
+      { container: iframeRoot },
+    )
+
+    await waitFor(() => {
+      const dialogContent = iframeDoc.body.querySelector<HTMLElement>(
+        '[data-slot="dialog-content"]',
+      )!
+      const sheetContent = iframeDoc.body.querySelector<HTMLElement>('[data-slot="sheet-content"]')!
+      expect(dialogContent).not.toBeNull()
+      expect(sheetContent).not.toBeNull()
+      expect(iframeDoc.activeElement?.id).toBe('sheet-auto')
+      expect(sheetContent.closest('[aria-hidden="true"]')).toBeNull()
+      expect(dialogContent.closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(iframeDoc.body.style.overflow).toBe('hidden')
+    })
+
+    expect(document.body.style.overflow).toBe('')
+    expect(iframeDoc.getElementById('pre-hidden')?.getAttribute('aria-hidden')).toBe('true')
+
+    view.unmount()
+    iframe.remove()
+  })
+
+  it('keeps topmost aria-hidden isolation on late-open omitted-mount overlays in an iframe', async () => {
+    const { iframe, iframeDoc, iframeRoot } = createSameOriginIframe('auto')
+    let setOuter!: (next: boolean) => void
+    let setInner!: (next: boolean) => void
+
+    const view = render(
+      () => {
+        const [outerOpen, updateOuter] = createSignal(false)
+        const [innerOpen, updateInner] = createSignal(false)
+        setOuter = updateOuter
+        setInner = updateInner
+        return (
+          <Dialog open={outerOpen()} onOpenChange={updateOuter} transition={false}>
+            <Dialog.Trigger id="outer-trigger">Open Dialog</Dialog.Trigger>
+            <Dialog.Content title="Late Dialog">
+              <Dialog.Body>
+                <Drawer open={innerOpen()} onOpenChange={updateInner} transition={false}>
+                  <Drawer.Trigger id="inner-trigger">Open Drawer</Drawer.Trigger>
+                  <Drawer.Content title="Late Drawer">
+                    <Drawer.Body>
+                      <button type="button" id="late-inner-btn">
+                        Late Inner
+                      </button>
+                    </Drawer.Body>
+                  </Drawer.Content>
+                </Drawer>
+              </Dialog.Body>
+            </Dialog.Content>
+          </Dialog>
+        )
+      },
+      { container: iframeRoot },
+    )
+
+    setOuter(true)
+    setInner(true)
+
+    await waitFor(() => {
+      const dialogContent = iframeDoc.body.querySelector<HTMLElement>(
+        '[data-slot="dialog-content"]',
+      )!
+      const drawerContent = iframeDoc.body.querySelector<HTMLElement>(
+        '[data-slot="drawer-content"]',
+      )!
+      expect(dialogContent).not.toBeNull()
+      expect(drawerContent).not.toBeNull()
+      expect(drawerContent.closest('[aria-hidden="true"]')).toBeNull()
+      expect(dialogContent.closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(iframeDoc.body.style.overflow).toBe('hidden')
+    })
+
+    setInner(false)
+    await waitFor(() => {
+      expect(iframeDoc.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+      expect(
+        iframeDoc.body
+          .querySelector<HTMLElement>('[data-slot="dialog-content"]')!
+          .closest('[aria-hidden="true"]'),
+      ).toBeNull()
+      expect(iframeDoc.body.style.overflow).toBe('hidden')
+    })
+
+    setOuter(false)
+    await waitFor(() => {
+      expect(iframeDoc.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      expect(iframeDoc.body.style.overflow).toBe('auto')
+      expect(iframeDoc.getElementById('pre-hidden')?.getAttribute('aria-hidden')).toBe('true')
+    })
 
     view.unmount()
     iframe.remove()

@@ -137,6 +137,9 @@ export function createOverlayOwner<TMount extends Node = Element | ShadowRoot>(
   })
 
   const isSettled = createMemo(() => {
+    if (isServer) {
+      return true
+    }
     if (parentOwner && !parentOwner.isSettled()) {
       return false
     }
