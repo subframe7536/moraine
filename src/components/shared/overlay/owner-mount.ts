@@ -27,6 +27,7 @@ function getNodeDocument(node: Node | undefined): Document | undefined {
 
 export interface OverlayOwnerOptions<TMount extends Node = Element | ShadowRoot> {
   open: Accessor<boolean>
+  takesInitialFocus?: Accessor<boolean>
   explicitMount: Accessor<TMount | undefined>
   triggerElement: Accessor<HTMLElement | undefined>
 }
@@ -174,29 +175,31 @@ export function createOverlayOwner<TMount extends Node = Element | ShadowRoot>(
     return targetBody
   })
 
+  const claimsInitialFocus = () => options.open() && (options.takesInitialFocus?.() ?? true)
+
   let registeredWithParent = false
   let releaseParentDescendant: (() => void) | undefined
 
-  const syncParentDescendant = (isOpen: boolean) => {
+  const syncParentDescendant = (claimsFocus: boolean) => {
     if (!parentOwner) {
       return
     }
-    if (isOpen && !registeredWithParent) {
+    if (claimsFocus && !registeredWithParent) {
       registeredWithParent = true
       releaseParentDescendant = parentOwner.registerOpenDescendant()
-    } else if (!isOpen && registeredWithParent) {
+    } else if (!claimsFocus && registeredWithParent) {
       registeredWithParent = false
       releaseParentDescendant?.()
       releaseParentDescendant = undefined
     }
   }
 
-  if (!isServer && untrack(options.open)) {
+  if (!isServer && untrack(claimsInitialFocus)) {
     syncParentDescendant(true)
   }
 
-  createEffect(options.open, (isOpen) => {
-    syncParentDescendant(isOpen)
+  createEffect(claimsInitialFocus, (claimsFocus) => {
+    syncParentDescendant(claimsFocus)
   })
 
   onCleanup(() => {
@@ -205,6 +208,7 @@ export function createOverlayOwner<TMount extends Node = Element | ShadowRoot>(
 
   const registerOpenDescendant = (): (() => void) => {
     openDescendantCount += 1
+    const releaseParent = parentOwner?.registerOpenDescendant()
     let released = false
     return () => {
       if (released) {
@@ -212,6 +216,7 @@ export function createOverlayOwner<TMount extends Node = Element | ShadowRoot>(
       }
       released = true
       openDescendantCount = Math.max(0, openDescendantCount - 1)
+      releaseParent?.()
     }
   }
 

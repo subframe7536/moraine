@@ -1,9 +1,10 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
-import { createSignal } from 'solid-js'
+import { Show, createSignal } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Dialog } from '../../dialog'
 import { Drawer } from '../../drawer'
+import { Sheet } from '../../sheet'
 
 function createSameOriginIframe(initialOverflow = 'auto') {
   const iframe = document.createElement('iframe')
@@ -233,5 +234,266 @@ describe('overlay owner-mount and iframe scroll lock', () => {
 
     view.unmount()
     iframe.remove()
+  })
+
+  describe('nested initial focus eligibility', () => {
+    it.each([
+      ['inner Dialog modal=false', 'dialog', { modal: false }],
+      ['inner Dialog initialFocus=false', 'dialog', { initialFocus: false as const }],
+      ['inner Drawer modal=false', 'drawer', { modal: false }],
+      ['inner Drawer initialFocus=false', 'drawer', { initialFocus: false as const }],
+    ] as const)(
+      'keeps outer modal Dialog [data-autofocus] when %s',
+      async (_label, innerKind, innerProps) => {
+        const view = render(() => (
+          <Dialog defaultOpen transition={false}>
+            <Dialog.Content title="Outer Dialog">
+              <Dialog.Body>
+                <button type="button" id="outer-auto" data-autofocus>
+                  Outer autofocus
+                </button>
+                <Show
+                  when={innerKind === 'dialog'}
+                  fallback={
+                    <Drawer defaultOpen transition={false} {...innerProps}>
+                      <Drawer.Content title="Inner Drawer">
+                        <Drawer.Body>
+                          <button type="button" id="inner-btn">
+                            Inner action
+                          </button>
+                        </Drawer.Body>
+                      </Drawer.Content>
+                    </Drawer>
+                  }
+                >
+                  <Dialog defaultOpen transition={false} {...innerProps}>
+                    <Dialog.Content title="Inner Dialog">
+                      <Dialog.Body>
+                        <button type="button" id="inner-btn">
+                          Inner action
+                        </button>
+                      </Dialog.Body>
+                    </Dialog.Content>
+                  </Dialog>
+                </Show>
+              </Dialog.Body>
+            </Dialog.Content>
+          </Dialog>
+        ))
+
+        await waitFor(() => {
+          expect(document.activeElement?.id).toBe('outer-auto')
+        })
+
+        view.unmount()
+      },
+    )
+
+    it('forwards eligible deep descendant focus through a non-modal middle Drawer (Dialog -> non-modal Drawer -> modal Sheet)', async () => {
+      const view = render(() => (
+        <Dialog defaultOpen transition={false}>
+          <Dialog.Content title="Outer Dialog">
+            <Dialog.Body>
+              <button type="button" id="outer-auto" data-autofocus>
+                Outer autofocus
+              </button>
+              <Drawer defaultOpen modal={false} transition={false}>
+                <Drawer.Content title="Middle Non-Modal Drawer">
+                  <Drawer.Body>
+                    <button type="button" id="mid-btn">
+                      Middle action
+                    </button>
+                    <Sheet defaultOpen transition={false}>
+                      <Sheet.Content title="Inner Modal Sheet">
+                        <Sheet.Body>
+                          <button type="button" id="sheet-auto" data-autofocus>
+                            Sheet autofocus
+                          </button>
+                        </Sheet.Body>
+                      </Sheet.Content>
+                    </Sheet>
+                  </Drawer.Body>
+                </Drawer.Content>
+              </Drawer>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ))
+
+      await waitFor(() => {
+        expect(document.activeElement?.id).toBe('sheet-auto')
+      })
+
+      view.unmount()
+    })
+
+    it('focuses the topmost modal Drawer when nested inside a modal Dialog with [data-autofocus]', async () => {
+      const view = render(() => (
+        <Dialog defaultOpen transition={false}>
+          <Dialog.Content title="Outer Dialog">
+            <Dialog.Body>
+              <button type="button" id="outer-auto" data-autofocus>
+                Outer autofocus
+              </button>
+              <Drawer defaultOpen transition={false}>
+                <Drawer.Content title="Inner Modal Drawer">
+                  <Drawer.Body>
+                    <button type="button" id="inner-btn">
+                      Inner action
+                    </button>
+                  </Drawer.Body>
+                </Drawer.Content>
+              </Drawer>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ))
+
+      await waitFor(() => {
+        const drawerContent = document.body.querySelector<HTMLElement>(
+          '[data-slot="drawer-content"]',
+        )!
+        expect(drawerContent.contains(document.activeElement)).toBe(true)
+      })
+
+      view.unmount()
+    })
+
+    it('updates focus suppression reactively and cleans up when inner eligibility changes', async () => {
+      let setOuterOpen!: (next: boolean) => void
+      let setInnerModal!: (next: boolean) => void
+      let setInnerInitialFocus!: (next: false | undefined) => void
+
+      const view = render(() => {
+        const [outerOpen, updateOuterOpen] = createSignal(true)
+        const [innerModal, updateInnerModal] = createSignal(true)
+        const [innerInitialFocus, updateInnerInitialFocus] = createSignal<false | undefined>(
+          undefined,
+        )
+        setOuterOpen = updateOuterOpen
+        setInnerModal = updateInnerModal
+        setInnerInitialFocus = updateInnerInitialFocus
+
+        return (
+          <Dialog open={outerOpen()} onOpenChange={updateOuterOpen} transition={false}>
+            <Dialog.Content title="Outer Dialog">
+              <Dialog.Body>
+                <button type="button" id="outer-auto" data-autofocus>
+                  Outer autofocus
+                </button>
+                <Drawer
+                  defaultOpen
+                  modal={innerModal()}
+                  initialFocus={innerInitialFocus()}
+                  transition={false}
+                >
+                  <Drawer.Content title="Reactive Inner Drawer">
+                    <Drawer.Body>
+                      <button type="button" id="inner-btn">
+                        Inner action
+                      </button>
+                    </Drawer.Body>
+                  </Drawer.Content>
+                </Drawer>
+              </Dialog.Body>
+            </Dialog.Content>
+          </Dialog>
+        )
+      })
+
+      await waitFor(() => {
+        const drawerContent = document.body.querySelector<HTMLElement>(
+          '[data-slot="drawer-content"]',
+        )!
+        expect(drawerContent.contains(document.activeElement)).toBe(true)
+      })
+
+      // Flip inner to non-modal, then close and reopen outer: outer must regain autofocus.
+      setInnerModal(false)
+      setOuterOpen(false)
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      })
+      setOuterOpen(true)
+      await waitFor(() => {
+        expect(document.activeElement?.id).toBe('outer-auto')
+      })
+
+      // Flip inner back to modal with initialFocus=false, reopen outer: still focuses outer.
+      setInnerModal(true)
+      setInnerInitialFocus(false)
+      setOuterOpen(false)
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      })
+      setOuterOpen(true)
+      await waitFor(() => {
+        expect(document.activeElement?.id).toBe('outer-auto')
+      })
+
+      view.unmount()
+    })
+
+    it('preserves non-modal Drawer outside focus and does not override explicit outer initialFocus', async () => {
+      let openDrawer!: (next: boolean) => void
+      const standalone = render(() => {
+        const [open, setOpen] = createSignal(false)
+        openDrawer = setOpen
+        return (
+          <>
+            <button type="button" id="outside-btn">
+              Outside
+            </button>
+            <Drawer open={open()} onOpenChange={setOpen} modal={false} transition={false}>
+              <Drawer.Content title="Standalone Non-Modal Drawer">
+                <Drawer.Body>
+                  <button type="button">Inner</button>
+                </Drawer.Body>
+              </Drawer.Content>
+            </Drawer>
+          </>
+        )
+      })
+
+      const outsideBtn = document.getElementById('outside-btn')!
+      outsideBtn.focus()
+      openDrawer(true)
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
+      })
+      expect(document.activeElement).toBe(outsideBtn)
+      standalone.unmount()
+
+      let outerExplicitBtn: HTMLButtonElement | undefined
+      const explicit = render(() => (
+        <Dialog defaultOpen initialFocus={() => outerExplicitBtn} transition={false}>
+          <Dialog.Content title="Outer Explicit">
+            <Dialog.Body>
+              <button
+                type="button"
+                id="outer-explicit"
+                ref={(el) => {
+                  outerExplicitBtn = el
+                }}
+              >
+                Outer Explicit
+              </button>
+              <Drawer defaultOpen transition={false}>
+                <Drawer.Content title="Inner Modal Drawer">
+                  <Drawer.Body>
+                    <button type="button">Inner</button>
+                  </Drawer.Body>
+                </Drawer.Content>
+              </Drawer>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ))
+
+      await waitFor(() => {
+        expect(document.activeElement?.id).toBe('outer-explicit')
+      })
+      explicit.unmount()
+    })
   })
 })

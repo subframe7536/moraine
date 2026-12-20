@@ -73,6 +73,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
 
   const owner = createOverlayOwner<Node>({
     open: isOpen,
+    takesInitialFocus: () => isModal() && props.initialFocus !== false,
     explicitMount: () => props.mount,
     triggerElement,
   })
@@ -170,10 +171,15 @@ export function Drawer(props: DrawerProps): JSX.Element {
       return owner.mount()
     },
     get initialFocus() {
-      return owner.hasOpenDescendant() ? false : props.initialFocus
+      if (!isModal()) {
+        return false
+      }
+      return props.initialFocus === undefined && owner.hasOpenDescendant()
+        ? false
+        : props.initialFocus
     },
     get finalFocus() {
-      return props.finalFocus
+      return isModal() ? props.finalFocus : false
     },
     get slotOverrides() {
       return pickSlotOverrides(props)

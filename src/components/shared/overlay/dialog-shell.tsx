@@ -63,6 +63,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
 
   const owner = createOverlayOwner({
     open,
+    takesInitialFocus: () => isModal() && props.initialFocus !== false,
     explicitMount: () => props.mount,
     triggerElement,
   })
@@ -128,7 +129,8 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     isModal,
     mount: owner.mount,
     transition,
-    initialFocus: () => (owner.hasOpenDescendant() ? false : props.initialFocus),
+    initialFocus: () =>
+      props.initialFocus === undefined && owner.hasOpenDescendant() ? false : props.initialFocus,
     finalFocus: () => props.finalFocus,
   }
 
