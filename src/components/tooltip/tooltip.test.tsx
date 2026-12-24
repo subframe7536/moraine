@@ -8,6 +8,7 @@ import { defineTheme } from '../../theme'
 import { isHTMLElement } from '../shared/overlay/dom'
 
 import { Tooltip } from './tooltip'
+import { TOOLTIP_POSITIONER_CLASS } from './tooltip.recipe'
 function mockInstantTooltipExit(): void {
   const readComputedStyle = window.getComputedStyle.bind(window)
 
@@ -655,6 +656,11 @@ describe('tooltip', () => {
     expect(document.body.querySelector('[role=tooltip]')?.textContent).not.toContain(
       'First tooltip',
     )
+    // Switching from a visible tooltip swaps instantly: brace-ui exposes no starting position to
+    // slide the positioner from, so only enter and exit motion are skipped.
+    const switched = document.body.querySelector<HTMLElement>('[data-slot="tooltip-content"]')
+    expect(switched?.hasAttribute('data-instant-motion')).toBe(true)
+    expect(switched?.parentElement?.className).toBe(TOOLTIP_POSITIONER_CLASS)
     expect(document.activeElement).not.toBe(firstButton)
 
     fireEvent.pointerLeave(secondTrigger)

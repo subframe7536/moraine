@@ -47,7 +47,6 @@ export function Dialog(props: DialogProps): JSX.Element {
         mount={props.mount}
         initialFocus={props.initialFocus}
         finalFocus={props.finalFocus}
-        overlayScroll={Boolean(props.scrollable) && props.overlay !== false && !props.fullscreen}
       >
         {props.children}
       </DialogShellRoot>

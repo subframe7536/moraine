@@ -8,9 +8,33 @@ import { finishExitMotion } from '../../test-util/overlay-test'
 import { defineTheme } from '../../theme'
 import { Button } from '../button'
 import { CommandPalette } from '../command-palette'
+import { Drawer } from '../drawer/drawer'
 import { Sheet } from '../sheet/sheet'
 
 import { Dialog } from './dialog'
+/** Gives closing elements a pending exit animation that finishes only when `finish` is called. */
+function stubPendingExitAnimation(): { finish: () => void; restore: () => void } {
+  let finish = (): void => undefined
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const prototype = Element.prototype as { getAnimations?: () => Array<Animation> }
+  const original = prototype.getAnimations
+  prototype.getAnimations = function (this: Element) {
+    return this.hasAttribute('data-closed') ? [{ finished } as unknown as Animation] : []
+  }
+  return {
+    finish: () => finish(),
+    restore: () => {
+      if (original) {
+        prototype.getAnimations = original
+      } else {
+        delete prototype.getAnimations
+      }
+    },
+  }
+}
+
 function expectAriaReferencesToResolve(content: Element): void {
   for (const attribute of ['aria-labelledby', 'aria-describedby']) {
     const value = content.getAttribute(attribute)
@@ -1391,5 +1415,101 @@ describe('dialog', () => {
     expect(dialog).not.toBeNull()
     expect(dialog?.tagName).toBe('FORM')
     expect(dialog?.getAttribute('role')).toBe('dialog')
+  })
+
+  it('anchors the scroll lock on the overlay when a theme makes the dialog scrollable', () => {
+    const theme = defineTheme({ dialog: { defaultVariants: { scrollable: true } } })
+    const screen = render(() => (
+      <MoraineProvider theme={theme}>
+        <Dialog open styles={{ overlay: { 'overflow-y': 'auto' } }}>
+          <Dialog.Content title="Theme scrollable">Body</Dialog.Content>
+        </Dialog>
+      </MoraineProvider>
+    ))
+    const overlay = document.body.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')
+    expect(overlay?.hasAttribute('data-overlay-scroll')).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(overlay?.style.overflow).toBe('')
+    expect(overlay?.style.overflowY).toBe('auto')
+    screen.unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it.each(['dialog', 'sheet', 'drawer'] as const)(
+    'holds the %s scroll lock through exit motion and releases it once content unmounts',
+    async (kind) => {
+      const exit = stubPendingExitAnimation()
+      const [open, setOpen] = createSignal(true)
+      const screen = render(() =>
+        kind === 'dialog' ? (
+          <Dialog open={open()}>
+            <Dialog.Content title="Exit">Body</Dialog.Content>
+          </Dialog>
+        ) : kind === 'sheet' ? (
+          <Sheet open={open()}>
+            <Sheet.Content title="Exit">Body</Sheet.Content>
+          </Sheet>
+        ) : (
+          <Drawer open={open()}>
+            <Drawer.Content title="Exit">Body</Drawer.Content>
+          </Drawer>
+        ),
+      )
+      try {
+        await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+        flush(() => setOpen(false))
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 40)
+        })
+        const content = document.body.querySelector(`[data-slot="${kind}-content"]`)
+        expect(content?.hasAttribute('data-closed')).toBe(true)
+        expect(document.body.style.overflow).toBe('hidden')
+
+        exit.finish()
+        await waitFor(() => {
+          expect(document.body.querySelector(`[data-slot="${kind}-content"]`)).toBeNull()
+        })
+        expect(document.body.style.overflow).toBe('')
+      } finally {
+        screen.unmount()
+        exit.restore()
+      }
+      expect(document.body.style.overflow).toBe('')
+    },
+  )
+
+  it('keeps nested scroll lock counts balanced when the inner modal exits first', async () => {
+    const exit = stubPendingExitAnimation()
+    const [innerOpen, setInnerOpen] = createSignal(true)
+    const [outerOpen, setOuterOpen] = createSignal(true)
+    const screen = render(() => (
+      <Dialog open={outerOpen()}>
+        <Dialog.Content title="Outer">
+          <Dialog open={innerOpen()}>
+            <Dialog.Content title="Inner">Inner body</Dialog.Content>
+          </Dialog>
+        </Dialog.Content>
+      </Dialog>
+    ))
+    try {
+      await waitFor(() => {
+        expect(document.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(2)
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+      flush(() => setInnerOpen(false))
+      exit.finish()
+      await waitFor(() => {
+        expect(document.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(1)
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+      flush(() => setOuterOpen(false))
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('')
+    } finally {
+      screen.unmount()
+      exit.restore()
+    }
   })
 })

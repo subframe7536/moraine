@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Dynamic } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import type { Ref } from 'solid-js'
-import { omit } from 'solid-js'
+import { omit, onCleanup } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useCn } from '../../provider/cn-context'
@@ -15,10 +15,33 @@ import { useContextMenuContext } from './context-menu-context'
 import { CONTEXT_MENU_TRIGGER_CLASS, contextMenuRecipe } from './context-menu.recipe'
 import type { ContextMenuT } from './context-menu.types'
 
+/** Hold time before a touch or pen press opens the menu, in milliseconds. */
+const LONG_PRESS_DELAY = 700
+/** Movement in pixels that turns a pending long press into a scroll or drag. */
+const LONG_PRESS_MOVE_TOLERANCE = 10
+/** How long the native `contextmenu` that follows a completed long press is swallowed. */
+const LONG_PRESS_SUPPRESSION_DELAY = 1000
+const MENU_ITEM_SELECTOR = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'
+
+function isTouchOrPen(pointerType: string): boolean {
+  return pointerType === 'touch' || pointerType === 'pen'
+}
+
+/** Focuses (and so highlights) the first enabled item of a just-opened menu popup. */
+function focusFirstItem(doc: Document, contentId: string): void {
+  const popup = doc.getElementById(contentId)
+  const items = popup ? Array.from(popup.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)) : []
+  const first = items.find(
+    (item) => item.getAttribute('aria-disabled') !== 'true' && !item.hasAttribute('data-disabled'),
+  )
+  first?.focus({ preventScroll: true })
+}
+
 /**
  * Surface that opens the surrounding `ContextMenu` from a context-menu gesture, the keyboard
- * context-menu keys, or a touch or pen long press. Place it inside `ContextMenu`; it renders a
- * `div` by default, so pass `as` to use another element, and `disabled` prevents opening.
+ * context-menu keys (`ContextMenu` or `Shift+F10`, which also highlight the first item), or a
+ * 700ms touch or pen long press. Place it inside `ContextMenu`; it renders a `div` by default, so
+ * pass `as` to use another element, and `disabled` prevents opening.
  */
 export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
   props: ContextMenuT.TriggerProps<T>,
@@ -36,6 +59,10 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
     'onTouchMove',
     'onTouchEnd',
     'onTouchCancel',
+    'onPointerDown',
+    'onPointerMove',
+    'onPointerUp',
+    'onPointerCancel',
   )
   const context = useContextMenuContext()
   const disabled = () => local.disabled ?? context.disabled()
@@ -49,6 +76,25 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
     own: { trigger: () => ({ class: CONTEXT_MENU_TRIGGER_CLASS }) },
   })
 
+  // brace-ui opens the menu at a point only from a `contextmenu` event, so keyboard and pointer
+  // long-press entry points dispatch one. It is internal: user `onContextMenu` does not see it.
+  let syntheticContextMenu: MouseEvent | undefined
+  function openAtPoint(target: HTMLElement, x: number, y: number): boolean {
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+    })
+    syntheticContextMenu = event
+    try {
+      target.dispatchEvent(event)
+    } finally {
+      syntheticContextMenu = undefined
+    }
+    return event.defaultPrevented
+  }
+
   function handleKeyDown(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
     if (disabled()) {
       return
@@ -58,15 +104,126 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
       return
     }
     event.preventDefault()
+    event.stopPropagation()
+    if (event.currentTarget.getAttribute('aria-expanded') === 'true') {
+      context.close()
+      return
+    }
     const rect = event.currentTarget.getBoundingClientRect()
-    event.currentTarget.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        cancelable: true,
-        clientX: rect.left + rect.width / 2,
-        clientY: rect.top + rect.height / 2,
-      }),
-    )
+    const doc = event.currentTarget.ownerDocument
+    if (openAtPoint(event.currentTarget, rect.left + rect.width / 2, rect.top + rect.height / 2)) {
+      // Match the keyboard entry of `DropdownMenu`: brace-ui mounts the popup in the flush
+      // queued by the open, so highlight its first item right after.
+      queueMicrotask(() => focusFirstItem(doc, context.contentId()))
+    }
+  }
+
+  // Touch and pen long press, using pointer events so pens (which fire no touch events) work.
+  let longPressTimer: ReturnType<typeof setTimeout> | undefined
+  let longPressPointerId: number | undefined
+  let longPressStart: { x: number; y: number } | undefined
+  let longPressBlocked = false
+  const activePointers = new Set<number>()
+  let suppression: { x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined
+
+  function clearLongPress(): void {
+    clearTimeout(longPressTimer)
+    longPressTimer = undefined
+    longPressPointerId = undefined
+    longPressStart = undefined
+  }
+
+  function clearSuppression(): void {
+    if (suppression) {
+      clearTimeout(suppression.timer)
+      suppression = undefined
+    }
+  }
+
+  onCleanup(() => {
+    clearLongPress()
+    clearSuppression()
+  })
+
+  function handlePointerDown(event: PointerEvent & { currentTarget: HTMLElement }): void {
+    clearLongPress()
+    if (!isTouchOrPen(event.pointerType) || disabled()) {
+      return
+    }
+    activePointers.add(event.pointerId)
+    if (activePointers.size > 1) {
+      // A second finger turns the gesture into a pinch or multi-touch scroll.
+      longPressBlocked = true
+      return
+    }
+    if (longPressBlocked) {
+      return
+    }
+    const target = event.currentTarget
+    const point = { x: event.clientX, y: event.clientY }
+    longPressPointerId = event.pointerId
+    longPressStart = point
+    longPressTimer = setTimeout(() => {
+      longPressTimer = undefined
+      longPressPointerId = undefined
+      longPressStart = undefined
+      if (disabled() || !target.isConnected) {
+        return
+      }
+      if (openAtPoint(target, point.x, point.y)) {
+        // Android follows a long press with its own `contextmenu` at the same point.
+        clearSuppression()
+        suppression = {
+          ...point,
+          timer: setTimeout(() => {
+            suppression = undefined
+          }, LONG_PRESS_SUPPRESSION_DELAY),
+        }
+      }
+    }, LONG_PRESS_DELAY)
+  }
+
+  function handlePointerMove(event: PointerEvent): void {
+    if (!isTouchOrPen(event.pointerType) || longPressPointerId !== event.pointerId) {
+      return
+    }
+    const start = longPressStart
+    if (
+      disabled() ||
+      (start &&
+        (event.clientX - start.x) ** 2 + (event.clientY - start.y) ** 2 >
+          LONG_PRESS_MOVE_TOLERANCE ** 2)
+    ) {
+      clearLongPress()
+    }
+  }
+
+  function handlePointerEnd(event: PointerEvent): void {
+    if (!isTouchOrPen(event.pointerType)) {
+      return
+    }
+    activePointers.delete(event.pointerId)
+    if (longPressPointerId === event.pointerId) {
+      clearLongPress()
+    }
+    if (activePointers.size === 0) {
+      longPressBlocked = false
+    }
+  }
+
+  /** Swallows the native `contextmenu` that repeats a completed long press. */
+  function consumeSuppressedContextMenu(event: MouseEvent): boolean {
+    if (
+      !suppression ||
+      Math.abs(event.clientX - suppression.x) > 1 ||
+      Math.abs(event.clientY - suppression.y) > 1
+    ) {
+      return false
+    }
+    clearSuppression()
+    event.preventDefault()
+    event.stopPropagation()
+    return true
   }
 
   return (
@@ -83,6 +240,10 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
           'onTouchMove',
           'onTouchEnd',
           'onTouchCancel',
+          'onPointerDown',
+          'onPointerMove',
+          'onPointerUp',
+          'onPointerCancel',
         )
         return (
           <Dynamic
@@ -102,28 +263,52 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
             })}
             disabled={isNativeButton() ? disabled() : undefined}
             onContextMenu={(event: MouseEvent & { currentTarget: HTMLElement }) => {
+              if (event === syntheticContextMenu) {
+                if (!disabled()) {
+                  callHandler(event, uiProps.onContextMenu)
+                }
+                return
+              }
+              if (consumeSuppressedContextMenu(event)) {
+                return
+              }
               callHandler(event, local.onContextMenu)
-              if (!disabled() && !event.defaultPrevented) {
+              if (event.defaultPrevented) {
+                clearLongPress()
+                return
+              }
+              if (!disabled()) {
                 callHandler(event, uiProps.onContextMenu)
               }
             }}
-            onTouchStart={(event: TouchEvent & { currentTarget: HTMLElement }) => {
-              callHandler(event, local.onTouchStart)
-              if (!disabled() && !event.defaultPrevented) {
-                callHandler(event, uiProps.onTouchStart)
+            // brace-ui's own touch long press (500ms, touch events only) is replaced by the
+            // pointer-based one above; touch handlers only reach the caller.
+            onTouchStart={(event: TouchEvent) => callHandler(event, local.onTouchStart)}
+            onTouchMove={(event: TouchEvent) => callHandler(event, local.onTouchMove)}
+            onTouchEnd={(event: TouchEvent) => callHandler(event, local.onTouchEnd)}
+            onTouchCancel={(event: TouchEvent) => callHandler(event, local.onTouchCancel)}
+            onPointerDown={(event: PointerEvent & { currentTarget: HTMLElement }) => {
+              callHandler(event, local.onPointerDown)
+              callHandler(event, uiProps.onPointerDown)
+              if (!event.defaultPrevented) {
+                handlePointerDown(event)
               }
             }}
-            onTouchMove={(event: TouchEvent & { currentTarget: HTMLElement }) => {
-              callHandler(event, local.onTouchMove)
-              callHandler(event, uiProps.onTouchMove)
+            onPointerMove={(event: PointerEvent) => {
+              callHandler(event, local.onPointerMove)
+              callHandler(event, uiProps.onPointerMove)
+              handlePointerMove(event)
             }}
-            onTouchEnd={(event: TouchEvent & { currentTarget: HTMLElement }) => {
-              callHandler(event, local.onTouchEnd)
-              callHandler(event, uiProps.onTouchEnd)
+            onPointerUp={(event: PointerEvent) => {
+              callHandler(event, local.onPointerUp)
+              callHandler(event, uiProps.onPointerUp)
+              // Pointer-up cleanup must run even when a caller prevents the native event.
+              handlePointerEnd(event)
             }}
-            onTouchCancel={(event: TouchEvent & { currentTarget: HTMLElement }) => {
-              callHandler(event, local.onTouchCancel)
-              callHandler(event, uiProps.onTouchCancel)
+            onPointerCancel={(event: PointerEvent) => {
+              callHandler(event, local.onPointerCancel)
+              callHandler(event, uiProps.onPointerCancel)
+              handlePointerEnd(event)
             }}
             onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
               callHandler(event, local.onKeyDown)
@@ -131,7 +316,7 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
                 handleKeyDown(event)
               }
             }}
-            ref={[uiProps.ref as Ref<HTMLDivElement>, local.ref]}
+            ref={[uiProps.ref as Ref<HTMLDivElement>, context.setTriggerElement, local.ref]}
           >
             {local.children}
           </Dynamic>

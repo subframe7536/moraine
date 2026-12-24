@@ -2,9 +2,11 @@ import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
-import { createMemo, createSignal } from 'solid-js'
+import type { Accessor } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
+import { attachEventListenerMap } from '../../shared/event-listener'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
@@ -23,6 +25,14 @@ import { DrawerHeader } from './drawer-header'
 import { DrawerTitle } from './drawer-title'
 import { DrawerTrigger } from './drawer-trigger'
 import type { DrawerProps, DrawerT } from './drawer.types'
+
+interface CloseWatcherLike extends EventTarget {
+  destroy: () => void
+}
+
+function isAndroidUserAgent(): boolean {
+  return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)
+}
 
 function toSwipeDirection(
   side: DrawerT.Variants['side'] | null | undefined,
@@ -80,15 +90,72 @@ export function Drawer(props: DrawerProps): JSX.Element {
   })
 
   useOverlayScrollLock({
-    enabled: () => isOpen() && shouldPreventScroll(),
+    // Hold the lock through exit motion: the content unmounts once the close animation ends.
+    enabled: () => shouldPreventScroll() && (isOpen() || contentElement() !== undefined),
     element: contentElement,
     ownerDocument: owner.ownerDocument,
     isSettled: owner.isSettled,
   })
 
+  const [contentSide, setContentSide] = createSignal<
+    Accessor<DrawerT.Variants['side']> | undefined
+  >(undefined, { ownedWrite: true })
+  // The content resolves `side` through the theme; before it mounts, use the root prop.
+  const side = (): DrawerT.Variants['side'] => contentSide()?.() ?? props.side ?? 'bottom'
   const isVertical = () => {
-    const side = props.side ?? 'bottom'
-    return side === 'bottom' || side === 'top'
+    const current = side()
+    return current === 'bottom' || current === 'top'
+  }
+
+  // brace-ui resets the snap point when closing starts; the documented contract resets it after the
+  // close finishes, so moraine owns the active point and defers that reset to exit complete.
+  const resolvedDefaultSnapPoint = (): DrawerT.SnapPoint | null =>
+    props.defaultSnapPoint !== undefined ? props.defaultSnapPoint : (props.snapPoints?.[0] ?? null)
+  const [uncontrolledSnapPoint, setUncontrolledSnapPoint] = createSignal<DrawerT.SnapPoint | null>(
+    untrack(resolvedDefaultSnapPoint),
+  )
+  const activeSnapPoint = createMemo((): DrawerT.SnapPoint | null => {
+    if (props.snapPoint !== undefined) {
+      return props.snapPoint
+    }
+    const current = uncontrolledSnapPoint()
+    const points = props.snapPoints
+    if (!points || points.length === 0) {
+      return current
+    }
+    return current !== null && points.some((point) => Object.is(point, current))
+      ? current
+      : resolvedDefaultSnapPoint()
+  })
+  // True only while brace-ui handles a close request: it reports its reset synchronously after
+  // `onOpenChange`, so the window is too short to swallow a swipe snap change.
+  let closeRequestActive = false
+
+  const commitSnapPoint = (next: DrawerT.SnapPoint | null): void => {
+    if (props.snapPoint === undefined) {
+      setUncontrolledSnapPoint(() => next)
+    }
+    props.onSnapPointChange?.(next)
+  }
+
+  const handleSnapPointChange = (next: DrawerT.SnapPoint | null): void => {
+    if (!closeRequestActive) {
+      commitSnapPoint(next)
+    }
+  }
+
+  const handleOpenChangeComplete = (nextOpen: boolean): void => {
+    if (nextOpen) {
+      return
+    }
+    // Covers both close requests and a controlled `open` prop set to `false`.
+    if (isVertical() && (props.snapPoints?.length ?? 0) > 0) {
+      const next = resolvedDefaultSnapPoint()
+      if (!Object.is(next, untrack(activeSnapPoint))) {
+        commitSnapPoint(next)
+      }
+    }
+    props.onExitComplete?.()
   }
 
   const handleOpenChange = (nextOpen: boolean, details: DrawerRootChangeEventDetails) => {
@@ -111,11 +178,53 @@ export function Drawer(props: DrawerProps): JSX.Element {
         return
       }
     }
+    if (!nextOpen) {
+      closeRequestActive = true
+      queueMicrotask(() => {
+        closeRequestActive = false
+      })
+    }
     if (props.open === undefined) {
       setUncontrolledOpen(nextOpen)
     }
     props.onOpenChange?.(nextOpen)
   }
+
+  // Android back gesture. brace-ui's CloseWatcher only handles `cancel`, which the browser skips
+  // without recent user activation, firing `close` alone. This second watcher, created with
+  // brace-ui's in the same close group, also handles `close`; a prevented `cancel` stops the group.
+  createEffect(
+    () => (isOpen() ? contentElement() : undefined),
+    (element) => {
+      const ownerWindow = element?.ownerDocument.defaultView as
+        | (Window & { CloseWatcher?: new () => CloseWatcherLike })
+        | null
+        | undefined
+      const CloseWatcherCtor = ownerWindow?.CloseWatcher
+      if (!element || !CloseWatcherCtor || !isAndroidUserAgent()) {
+        return
+      }
+      const watcher = new CloseWatcherCtor()
+      const detach = attachEventListenerMap(watcher, {
+        cancel: (event) => {
+          if (props.closeOnEscape === false && event.cancelable) {
+            // Keeps both watchers active for the next close request.
+            event.preventDefault()
+            props.onClosePrevented?.()
+          }
+        },
+        close: () => {
+          if (untrack(isOpen)) {
+            context.close()
+          }
+        },
+      })
+      return () => {
+        detach()
+        watcher.destroy()
+      }
+    },
+  )
 
   const context: DrawerContextValue = {
     open: isOpen,
@@ -132,6 +241,11 @@ export function Drawer(props: DrawerProps): JSX.Element {
     clearTriggerElement: (element) => {
       if (!isServer) {
         setTriggerElement((current) => (current === element ? undefined : current))
+      }
+    },
+    setContentSide: (accessor) => {
+      if (!isServer) {
+        setContentSide(() => accessor)
       }
     },
     close: () => {
@@ -195,18 +309,13 @@ export function Drawer(props: DrawerProps): JSX.Element {
           modal={isModal()}
           preventScroll={false}
           disablePointerDismissal={false}
-          swipeDirection={toSwipeDirection(props.side)}
+          swipeDirection={toSwipeDirection(side())}
           snapPoints={isVertical() ? props.snapPoints : undefined}
-          snapPoint={isVertical() ? props.snapPoint : undefined}
-          defaultSnapPoint={isVertical() ? props.defaultSnapPoint : undefined}
+          snapPoint={isVertical() ? activeSnapPoint() : undefined}
           snapToSequentialPoints={props.snapToSequentialPoints}
-          onSnapPointChange={(next) => props.onSnapPointChange?.(next as DrawerT.SnapPoint | null)}
+          onSnapPointChange={(next) => handleSnapPointChange(next as DrawerT.SnapPoint | null)}
           onOpenChange={handleOpenChange}
-          onOpenChangeComplete={(nextOpen) => {
-            if (!nextOpen) {
-              props.onExitComplete?.()
-            }
-          }}
+          onOpenChangeComplete={handleOpenChangeComplete}
           actionsRef={(nextActions) => {
             actions = nextActions
           }}

@@ -249,9 +249,11 @@ export interface OverlayScrollLockOptions {
  * reactive portal remounting moves it to another document.
  */
 export function useOverlayScrollLock(options: OverlayScrollLockOptions): void {
+  // Memoized so a flip that keeps the lock enabled (open -> exiting) does not re-acquire it.
+  const enabled = createMemo(() => options.enabled())
   createEffect(
     () => {
-      if (isServer || !options.enabled()) {
+      if (isServer || !enabled()) {
         return undefined
       }
       if (options.isSettled && !options.isSettled()) {

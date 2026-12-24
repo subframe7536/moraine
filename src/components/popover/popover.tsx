@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Popover as UIPopover } from 'brace-ui/popover'
 import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
-import { createEffect, createSignal, flush, onSettled, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, onSettled, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'
 import { createTransitionPresence } from '../../shared/transition-presence'
@@ -34,11 +34,13 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const [open, setOpenState] = createControllableValue({
+  const [requestedOpen, setOpenState] = createControllableValue({
     value: () => props.open,
     defaultValue: () => Boolean(props.defaultOpen),
     onChange: (next) => props.onOpenChange?.(next),
   })
+  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
+  const open = createMemo(() => requestedOpen() && !props.disabled)
 
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
@@ -53,10 +55,16 @@ export function Popover(props: PopoverProps): JSX.Element {
     onExitComplete: () => props.onExitComplete?.(),
   })
 
+  // `preventScroll` is read when the popover opens and kept through its exit motion.
+  const preventScroll = createMemo<boolean>((previous) =>
+    open() ? untrack(() => Boolean(props.preventScroll)) : (previous ?? false),
+  )
+
+  // The lock lives with the mounted content, so conditional content releases it on unmount.
   createEffect(
     () => ({
-      locked: Boolean(props.preventScroll) && presence.present(),
-      refEl: contentElement() ?? triggerElement(),
+      locked: preventScroll() && presence.present(),
+      refEl: contentElement(),
     }),
     ({ locked, refEl }) => {
       if (!locked || !refEl) {

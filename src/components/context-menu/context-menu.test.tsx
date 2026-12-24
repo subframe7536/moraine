@@ -5,6 +5,7 @@ import { describe, expect, vi, it } from 'vitest'
 import { finishMenuExitMotion } from '../../test-util/overlay-test'
 
 import { ContextMenu } from './context-menu'
+import { CONTEXT_MENU_PORTAL_CLASS } from './context-menu.recipe'
 describe('contextMenu', () => {
   it('keeps ordinary Enter and Space inert while supporting the ContextMenu key', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
@@ -164,8 +165,11 @@ describe('contextMenu', () => {
     fireEvent.keyDown(screen.getByText('Row Item'), { key: 'F10', shiftKey: true })
 
     await waitFor(() => {
-      const content = document.body.querySelector('[data-slot="context-menu-content"]')
-      expect(content?.textContent).toContain('Keyboard action')
+      const highlighted = document.body.querySelector(
+        '[data-slot="context-menu-item"][data-highlighted]',
+      )
+      expect(highlighted?.textContent).toContain('Keyboard action')
+      expect(document.activeElement).toBe(highlighted)
     })
   })
 
@@ -410,34 +414,67 @@ describe('contextMenu', () => {
     expect(content.getAttribute('data-align')).toBe('center')
   })
 
-  it('opens after 500ms touch long press', async () => {
+  it.each(['touch', 'pen'] as const)('opens after a 700ms %s long press', async (pointerType) => {
     vi.useFakeTimers()
 
     try {
       const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const onContextMenu = vi.fn<(event: MouseEvent) => void>()
       const screen = render(() => (
         <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
+          <ContextMenu.Trigger as="div" onContextMenu={onContextMenu}>
+            Row Item
+          </ContextMenu.Trigger>
           <ContextMenu.Content items={[{ label: 'Touch action' }]} />
         </ContextMenu>
       ))
 
-      fireEvent.touchStart(screen.getByText('Row Item'), {
-        touches: [{ clientX: 21, clientY: 34 }],
+      fireEvent.pointerDown(screen.getByText('Row Item'), {
+        pointerType,
+        clientX: 21,
+        clientY: 34,
       })
 
-      await vi.advanceTimersByTimeAsync(499)
+      await vi.advanceTimersByTimeAsync(699)
       expect(onOpenChange).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
-      expect(onOpenChange).toHaveBeenCalledWith(true)
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+      expect(onContextMenu).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('cancels a pending long press when a second touch joins the gesture', async () => {
+  it('does not start a long press from touch events or a mouse press', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const onTouchStart = vi.fn<(event: TouchEvent) => void>()
+      const screen = render(() => (
+        <ContextMenu onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger as="div" onTouchStart={onTouchStart}>
+            Row Item
+          </ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
+        </ContextMenu>
+      ))
+      const row = screen.getByText('Row Item')
+
+      fireEvent.touchStart(row, { touches: [{ clientX: 21, clientY: 34 }] })
+      fireEvent.pointerDown(row, { pointerType: 'mouse', clientX: 21, clientY: 34 })
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(onTouchStart).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels a pending long press when a second pointer joins the gesture', async () => {
     vi.useFakeTimers()
 
     try {
@@ -450,19 +487,110 @@ describe('contextMenu', () => {
       ))
       const row = screen.getByText('Row Item')
 
-      fireEvent.touchStart(row, {
-        touches: [{ clientX: 21, clientY: 34 }],
+      fireEvent.pointerDown(row, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 21,
+        clientY: 34,
       })
-      fireEvent.touchStart(row, {
-        touches: [
-          { clientX: 21, clientY: 34 },
-          { clientX: 31, clientY: 34 },
-        ],
+      fireEvent.pointerDown(row, {
+        pointerId: 2,
+        pointerType: 'touch',
+        clientX: 31,
+        clientY: 34,
       })
       await vi.advanceTimersByTimeAsync(700)
 
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('uses live controlled state and open handler when the long press completes', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const firstHandler = vi.fn<(...args: Array<any>) => void>()
+      const secondHandler = vi.fn<(...args: Array<any>) => void>()
+      const [controlledOpen, setControlledOpen] = createSignal<boolean | undefined>(undefined)
+      const [onOpenChange, setOnOpenChange] = createSignal(() => firstHandler)
+      const screen = render(() => (
+        <ContextMenu open={controlledOpen()} onOpenChange={onOpenChange()}>
+          <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
+        </ContextMenu>
+      ))
+
+      fireEvent.pointerDown(screen.getByText('Row Item'), {
+        pointerId: 5,
+        pointerType: 'touch',
+        clientX: 21,
+        clientY: 34,
+      })
+      flush(() => setControlledOpen(false))
+      flush(() => setOnOpenChange(() => secondHandler))
+      await vi.advanceTimersByTimeAsync(700)
+
+      expect(firstHandler).not.toHaveBeenCalled()
+      expect(secondHandler).toHaveBeenCalledExactlyOnceWith(true)
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('consumes only the matching follow-up contextmenu and expires stale suppression', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onContextMenu = vi.fn<(event: MouseEvent) => void>()
+      const screen = render(() => (
+        <ContextMenu>
+          <ContextMenu.Trigger as="div" onContextMenu={onContextMenu}>
+            Row Item
+          </ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
+        </ContextMenu>
+      ))
+      const row = screen.getByText('Row Item')
+
+      fireEvent.pointerDown(row, {
+        pointerId: 9,
+        pointerType: 'touch',
+        clientX: 21,
+        clientY: 34,
+      })
+      await vi.advanceTimersByTimeAsync(700)
+      const followUp = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 21,
+        clientY: 34,
+      })
+      row.dispatchEvent(followUp)
+      expect(followUp.defaultPrevented).toBe(true)
+      expect(onContextMenu).not.toHaveBeenCalled()
+      fireEvent.pointerUp(row, { pointerId: 9, pointerType: 'touch' })
+      expect(
+        document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
+      ).not.toBeNull()
+
+      fireEvent.contextMenu(row, { clientX: 21, clientY: 34 })
+      expect(onContextMenu).toHaveBeenCalledTimes(1)
+
+      fireEvent.pointerDown(row, {
+        pointerId: 11,
+        pointerType: 'touch',
+        clientX: 40,
+        clientY: 50,
+      })
+      await vi.advanceTimersByTimeAsync(700)
+      fireEvent.pointerUp(row, { pointerId: 11, pointerType: 'touch' })
+      await vi.advanceTimersByTimeAsync(1000)
+      fireEvent.contextMenu(row, { clientX: 40, clientY: 50 })
+      expect(onContextMenu).toHaveBeenCalledTimes(2)
     } finally {
       vi.useRealTimers()
     }
@@ -482,8 +610,10 @@ describe('contextMenu', () => {
       ))
 
       const row = screen.getByText('Row Item')
-      fireEvent.touchStart(row, {
-        touches: [{ clientX: 21, clientY: 34 }],
+      fireEvent.pointerDown(row, {
+        pointerType: 'touch',
+        clientX: 21,
+        clientY: 34,
       })
 
       flush(() => setDisabled(true))
@@ -496,82 +626,54 @@ describe('contextMenu', () => {
     }
   })
 
-  it('runs user onTouchStart and still opens after 500ms unless prevented', async () => {
+  it('vetoes a long press when the user onPointerDown prevents default', async () => {
     vi.useFakeTimers()
 
     try {
       const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-      const onTouchStart = vi.fn<(...args: Array<any>) => void>()
-      const screen = render(() => (
-        <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger as="div" onTouchStart={onTouchStart}>
-            Row Item
-          </ContextMenu.Trigger>
-          <ContextMenu.Content items={[{ label: 'Touch action' }]} />
-        </ContextMenu>
-      ))
-
-      fireEvent.touchStart(screen.getByText('Row Item'), {
-        touches: [{ clientX: 21, clientY: 34 }],
-      })
-      await vi.advanceTimersByTimeAsync(500)
-
-      expect(onTouchStart).toHaveBeenCalledTimes(1)
-      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('vetoes touch long press when user onTouchStart prevents default', async () => {
-    vi.useFakeTimers()
-
-    try {
-      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-      const onTouchStart = vi.fn<(event: TouchEvent) => void>((event) => {
+      const onPointerDown = vi.fn<(event: PointerEvent) => void>((event) => {
         event.preventDefault()
       })
       const screen = render(() => (
         <ContextMenu onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger as="div" onTouchStart={onTouchStart}>
+          <ContextMenu.Trigger as="div" onPointerDown={onPointerDown}>
             Row Item
           </ContextMenu.Trigger>
           <ContextMenu.Content items={[{ label: 'Touch action' }]} />
         </ContextMenu>
       ))
 
-      fireEvent.touchStart(screen.getByText('Row Item'), {
+      fireEvent.pointerDown(screen.getByText('Row Item'), {
         cancelable: true,
-        touches: [{ clientX: 21, clientY: 34 }],
+        pointerType: 'touch',
+        clientX: 21,
+        clientY: 34,
       })
       await vi.advanceTimersByTimeAsync(700)
 
-      expect(onTouchStart).toHaveBeenCalledTimes(1)
+      expect(onPointerDown).toHaveBeenCalledTimes(1)
       expect(onOpenChange).not.toHaveBeenCalled()
-      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it.each(['touchend', 'touchcancel', 'touchmove'] as const)(
-    'runs user handler and still clears a pending touch long press on %s even when prevented',
+  it.each(['pointerup', 'pointercancel'] as const)(
+    'runs the user handler and still clears a pending long press on a prevented %s',
     async (eventType) => {
       vi.useFakeTimers()
 
       try {
         const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-        const onUserTouch = vi.fn<(event: TouchEvent) => void>((event) => {
+        const onUserPointer = vi.fn<(event: PointerEvent) => void>((event) => {
           event.preventDefault()
         })
         const screen = render(() => (
           <ContextMenu onOpenChange={onOpenChange}>
             <ContextMenu.Trigger
               as="div"
-              onTouchEnd={eventType === 'touchend' ? onUserTouch : undefined}
-              onTouchCancel={eventType === 'touchcancel' ? onUserTouch : undefined}
-              onTouchMove={eventType === 'touchmove' ? onUserTouch : undefined}
+              onPointerUp={eventType === 'pointerup' ? onUserPointer : undefined}
+              onPointerCancel={eventType === 'pointercancel' ? onUserPointer : undefined}
             >
               Row Item
             </ContextMenu.Trigger>
@@ -580,25 +682,16 @@ describe('contextMenu', () => {
         ))
 
         const row = screen.getByText('Row Item')
-        fireEvent.touchStart(row, {
-          touches: [{ clientX: 21, clientY: 34 }],
-        })
-        if (eventType === 'touchend') {
-          fireEvent.touchEnd(row, { cancelable: true })
-        } else if (eventType === 'touchcancel') {
-          fireEvent.touchCancel(row, { cancelable: true })
+        fireEvent.pointerDown(row, { pointerType: 'touch', clientX: 21, clientY: 34 })
+        if (eventType === 'pointerup') {
+          fireEvent.pointerUp(row, { pointerType: 'touch', cancelable: true })
         } else {
-          fireEvent.touchMove(row, {
-            cancelable: true,
-            touches: [{ clientX: 45, clientY: 34 }],
-          })
+          fireEvent.pointerCancel(row, { pointerType: 'touch', cancelable: true })
         }
-
         await vi.advanceTimersByTimeAsync(700)
 
-        expect(onUserTouch).toHaveBeenCalledTimes(1)
+        expect(onUserPointer).toHaveBeenCalledTimes(1)
         expect(onOpenChange).not.toHaveBeenCalled()
-        expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
       } finally {
         vi.useRealTimers()
       }
@@ -621,14 +714,10 @@ describe('contextMenu', () => {
       ))
 
       const row = screen.getByText('Row Item')
-      fireEvent.touchStart(row, {
-        touches: [{ clientX: 21, clientY: 34 }],
-      })
-      fireEvent.touchMove(row, {
-        touches: [{ clientX: move.x, clientY: move.y }],
-      })
+      fireEvent.pointerDown(row, { pointerType: 'touch', clientX: 21, clientY: 34 })
+      fireEvent.pointerMove(row, { pointerType: 'touch', clientX: move.x, clientY: move.y })
 
-      await vi.advanceTimersByTimeAsync(500)
+      await vi.advanceTimersByTimeAsync(700)
 
       expect(onOpenChange.mock.calls).toEqual(opens ? [[true]] : [])
       expect(document.body.querySelector('[data-slot="context-menu-content"]') !== null).toBe(opens)
@@ -1227,5 +1316,164 @@ describe('contextMenu', () => {
         Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
       }
     }
+  })
+
+  it('lets outside presses reach the page through the transparent backdrop while scroll stays locked', async () => {
+    const onOutsideClick = vi.fn<() => void>()
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    const screen = render(() => (
+      <>
+        <button type="button" onClick={onOutsideClick}>
+          Outside
+        </button>
+        <ContextMenu onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger as="div">Surface</ContextMenu.Trigger>
+          <ContextMenu.Content items={[{ label: 'Copy' }]} />
+        </ContextMenu>
+      </>
+    ))
+    try {
+      fireEvent.contextMenu(screen.getByText('Surface'), { clientX: 20, clientY: 20 })
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+      // brace-ui always renders a modal backdrop for context menus; the portal makes it
+      // transparent to pointer events so the press lands on the page below.
+      const backdrop = document.body.querySelector('[data-base-ui-inert]')
+      expect(backdrop?.parentElement?.classList.contains(CONTEXT_MENU_PORTAL_CLASS)).toBe(true)
+
+      const outside = screen.getByRole('button', { name: 'Outside' })
+      fireEvent.pointerDown(outside, { pointerType: 'mouse' })
+      fireEvent.click(outside)
+      expect(onOutsideClick).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+      await finishMenuExitMotion()
+      expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
+      expect(document.body.style.overflow).toBe('')
+    } finally {
+      screen.unmount()
+    }
+  })
+
+  it('applies preventScroll only when the menu opens', async () => {
+    const [open, setOpen] = createSignal(true)
+    const [preventScroll, setPreventScroll] = createSignal(true)
+    const screen = render(() => (
+      <ContextMenu open={open()} preventScroll={preventScroll()}>
+        <ContextMenu.Trigger>Surface</ContextMenu.Trigger>
+        <ContextMenu.Content items={[{ label: 'Item' }]} />
+      </ContextMenu>
+    ))
+    try {
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+      flush(() => setPreventScroll(false))
+      await Promise.resolve()
+      expect(document.body.style.overflow).toBe('hidden')
+      flush(() => setOpen(false))
+      await finishMenuExitMotion()
+      await waitFor(() => expect(document.body.style.overflow).toBe(''))
+      flush(() => setOpen(true))
+      await Promise.resolve()
+      expect(document.body.style.overflow).toBe('')
+    } finally {
+      screen.unmount()
+    }
+  })
+
+  it('focuses content on open, supports typeahead, and restores trigger focus on escape', async () => {
+    const screen = render(() => (
+      <ContextMenu>
+        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
+        <ContextMenu.Content
+          items={[{ label: 'Archive' }, { label: 'Duplicate' }, { label: 'Delete' }]}
+        />
+      </ContextMenu>
+    ))
+    const row = screen.getByText('Row Item')
+    fireEvent.contextMenu(row, { clientX: 12, clientY: 18 })
+
+    const content = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>('[data-slot="context-menu-content"]')
+      expect(element).not.toBeNull()
+      expect(element!.contains(document.activeElement)).toBe(true)
+      return element!
+    })
+
+    fireEvent.keyDown(document.activeElement ?? content, { key: 'd' })
+    await waitFor(() => {
+      expect(
+        document.body.querySelector('[data-slot="context-menu-item"][data-highlighted]')
+          ?.textContent,
+      ).toContain('Duplicate')
+    })
+
+    fireEvent.keyDown(document.activeElement ?? content, { key: 'Escape' })
+    await finishMenuExitMotion()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(row.closest('[data-slot="context-menu-trigger"]'))
+    })
+  })
+
+  it('opens a submenu on the trailing side from the keyboard', async () => {
+    render(() => (
+      <ContextMenu defaultOpen>
+        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
+        <ContextMenu.Content items={[{ label: 'More', children: [{ label: 'Nested action' }] }]} />
+      </ContextMenu>
+    ))
+    const content = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>('[data-slot="context-menu-content"]')
+      expect(element?.querySelector('[data-slot="context-menu-item"]')).not.toBeNull()
+      return element!
+    })
+    fireEvent.keyDown(content, { key: 'ArrowDown' })
+    const subTrigger = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>(
+        '[data-slot="context-menu-item"][data-highlighted]',
+      )
+      expect(element).not.toBeNull()
+      return element!
+    })
+    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
+
+    const submenuContent = await waitFor(() => {
+      const element = Array.from(
+        document.body.querySelectorAll<HTMLElement>('[data-slot="context-menu-content"]'),
+      ).find((candidate) => candidate.textContent?.includes('Nested action'))
+      expect(element).toBeDefined()
+      return element!
+    })
+    await waitFor(() => expect(submenuContent.hasAttribute('data-expanded')).toBe(true))
+    // brace-ui reports the logical submenu side (main reported the physical `right`).
+    expect(submenuContent.getAttribute('data-side')).toBe('inline-end')
+    expect(submenuContent.getAttribute('data-align')).toBe('start')
+  })
+
+  it('dismisses the menu when right-clicking opened menu content', async () => {
+    const screen = render(() => (
+      <ContextMenu>
+        <ContextMenu.Trigger as="div">Row Item</ContextMenu.Trigger>
+        <ContextMenu.Content items={[{ label: 'Pinned action' }]} />
+      </ContextMenu>
+    ))
+    fireEvent.contextMenu(screen.getByText('Row Item'), { clientX: 12, clientY: 18 })
+    const content = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>('[data-slot="context-menu-content"]')
+      expect(element).not.toBeNull()
+      return element!
+    })
+
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 18,
+      clientY: 24,
+    })
+    content.dispatchEvent(event)
+    flush()
+    expect(event.defaultPrevented).toBe(true)
+    await finishMenuExitMotion()
+    expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
   })
 })

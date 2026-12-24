@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { PreviewCard } from 'brace-ui/preview-card'
-import { createSignal, untrack } from 'solid-js'
+import { createMemo, createSignal, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'
 import { createTransitionPresence } from '../../shared/transition-presence'
@@ -33,10 +33,12 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
   const parentContext = useHoverCardContext()
   const hoverCardId = createId(() => props.id, 'hover-card')
   const disabled = () => Boolean(props.disabled)
-  const [open, setOpen] = createControllableValue<boolean>({
+  const [requestedOpen, setOpen] = createControllableValue<boolean>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
   })
+  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
+  const open = createMemo(() => requestedOpen() && !disabled())
   const presence = createTransitionPresence({
     open,
     onExitComplete: () => props.onExitComplete?.(),
@@ -62,7 +64,7 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
     if (nextOpen !== wasOpen) {
       setOpen(nextOpen)
       props.onOpenChange?.(nextOpen)
-      if (props.open !== undefined && untrack(open) !== nextOpen) {
+      if (props.open !== undefined && untrack(requestedOpen) !== nextOpen) {
         eventDetails.cancel()
         return
       }

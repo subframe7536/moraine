@@ -1,11 +1,36 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { MoraineProvider } from '../../provider'
+import { defineTheme } from '../../theme'
 import { Dialog } from '../dialog'
 
 import { Drawer } from './drawer'
 import type { DrawerT } from './drawer.types'
+
+/** Gives closing elements a pending exit animation that finishes only when `finish` is called. */
+function stubPendingExitAnimation(): { finish: () => void; restore: () => void } {
+  let finish = (): void => undefined
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const prototype = Element.prototype as { getAnimations?: () => Array<Animation> }
+  const original = prototype.getAnimations
+  prototype.getAnimations = function (this: Element) {
+    return this.hasAttribute('data-closed') ? [{ finished } as unknown as Animation] : []
+  }
+  return {
+    finish: () => finish(),
+    restore: () => {
+      if (original) {
+        prototype.getAnimations = original
+      } else {
+        delete prototype.getAnimations
+      }
+    },
+  }
+}
 
 describe('drawer', () => {
   it('opens from the trigger with dialog semantics and a handle on bottom', async () => {
@@ -474,5 +499,192 @@ describe('drawer', () => {
     })
 
     view.unmount()
+  })
+
+  it('swipes toward the theme default side when the root has no side prop', async () => {
+    const theme = defineTheme({ drawer: { defaultVariants: { side: 'right' } } })
+    render(() => (
+      <MoraineProvider theme={theme}>
+        <Drawer defaultOpen>
+          <Drawer.Content title="Themed side">Body</Drawer.Content>
+        </Drawer>
+      </MoraineProvider>
+    ))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.getAttribute('data-swipe-direction')).toBe('right'))
+  })
+
+  it('reports the snap point reset only after a dismissed drawer finishes closing', async () => {
+    const exit = stubPendingExitAnimation()
+    const onSnapPointChange = vi.fn<(snapPoint: DrawerT.SnapPoint | null) => void>()
+    const onExitComplete = vi.fn<() => void>()
+    try {
+      render(() => (
+        <Drawer
+          defaultOpen
+          snapPoints={['148px', 1]}
+          defaultSnapPoint={1}
+          onSnapPointChange={onSnapPointChange}
+          onExitComplete={onExitComplete}
+        >
+          <Drawer.Content title="Snap">Body</Drawer.Content>
+        </Drawer>
+      ))
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog.hasAttribute('data-expanded')).toBe(true)
+
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 40)
+      })
+      expect(dialog.hasAttribute('data-closed')).toBe(true)
+      expect(onSnapPointChange).not.toHaveBeenCalled()
+      // The closing drawer keeps its snap point while the exit motion runs.
+      expect(dialog.hasAttribute('data-expanded')).toBe(true)
+
+      exit.finish()
+      await waitFor(() => expect(onExitComplete).toHaveBeenCalledTimes(1))
+      expect(onSnapPointChange).not.toHaveBeenCalled()
+    } finally {
+      exit.restore()
+    }
+  })
+
+  it('resets a moved snap point to the default after the drawer finishes closing', async () => {
+    const exit = stubPendingExitAnimation()
+    const onSnapPointChange = vi.fn<(snapPoint: DrawerT.SnapPoint | null) => void>()
+    const [open, setOpen] = createSignal(true)
+    try {
+      render(() => (
+        <Drawer
+          open={open()}
+          snapPoints={['148px', 1]}
+          snapPoint={1}
+          onSnapPointChange={onSnapPointChange}
+        >
+          <Drawer.Content title="Snap">Body</Drawer.Content>
+        </Drawer>
+      ))
+      await screen.findByRole('dialog')
+
+      flush(() => setOpen(false))
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 40)
+      })
+      expect(onSnapPointChange).not.toHaveBeenCalled()
+
+      exit.finish()
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
+      })
+      expect(onSnapPointChange).toHaveBeenCalledExactlyOnceWith('148px')
+    } finally {
+      exit.restore()
+    }
+  })
+
+  describe('android back gesture', () => {
+    interface FakeWatcher extends EventTarget {
+      destroy: ReturnType<typeof vi.fn>
+    }
+
+    const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36'
+    let watchers: Array<FakeWatcher>
+
+    function stubAndroidAndWatcher(): void {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ANDROID_UA)
+      watchers = []
+      const FakeCloseWatcher = class extends EventTarget {
+        destroy = vi.fn<() => void>()
+        constructor() {
+          super()
+          watchers.push(this)
+        }
+      }
+      vi.stubGlobal('CloseWatcher', FakeCloseWatcher)
+    }
+
+    /** Mirrors a close request on one close-watcher group, newest watcher first. */
+    function requestClose(withActivation: boolean): void {
+      let activation = withActivation
+      for (const watcher of [...watchers].reverse()) {
+        if (activation) {
+          activation = false
+          if (!watcher.dispatchEvent(new Event('cancel', { cancelable: true }))) {
+            return
+          }
+        }
+        watcher.dispatchEvent(new Event('close'))
+      }
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    })
+
+    it.each([true, false])(
+      'closes the drawer on a back gesture (user activation %s)',
+      async (withActivation) => {
+        stubAndroidAndWatcher()
+        const onOpenChange = vi.fn<(open: boolean) => void>()
+        render(() => (
+          <Drawer defaultOpen onOpenChange={onOpenChange}>
+            <Drawer.Content title="Back">Body</Drawer.Content>
+          </Drawer>
+        ))
+        await screen.findByRole('dialog')
+        expect(watchers.length).toBeGreaterThan(0)
+
+        requestClose(withActivation)
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+        await waitFor(() => {
+          for (const watcher of watchers) {
+            expect(watcher.destroy).toHaveBeenCalled()
+          }
+        })
+      },
+    )
+
+    it('no moraine watcher is created on a non-Android user agent', async () => {
+      watchers = []
+      const FakeCloseWatcher = class extends EventTarget {
+        destroy = vi.fn<() => void>()
+        constructor() {
+          super()
+          watchers.push(this)
+        }
+      }
+      vi.stubGlobal('CloseWatcher', FakeCloseWatcher)
+      render(() => (
+        <Drawer defaultOpen>
+          <Drawer.Content title="Desktop">Body</Drawer.Content>
+        </Drawer>
+      ))
+      await screen.findByRole('dialog')
+      expect(watchers).toHaveLength(0)
+    })
+
+    it('closeOnEscape={false} prevents a cancelable back gesture and reports it once', async () => {
+      stubAndroidAndWatcher()
+      const onClosePrevented = vi.fn<() => void>()
+      const onOpenChange = vi.fn<(open: boolean) => void>()
+      render(() => (
+        <Drawer
+          defaultOpen
+          closeOnEscape={false}
+          onClosePrevented={onClosePrevented}
+          onOpenChange={onOpenChange}
+        >
+          <Drawer.Content title="Kept">Body</Drawer.Content>
+        </Drawer>
+      ))
+      await screen.findByRole('dialog')
+
+      requestClose(true)
+      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
+    })
   })
 })

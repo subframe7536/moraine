@@ -123,6 +123,8 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
     },
   })
 
+  drawer.setContentSide?.(() => variants.side)
+  onCleanup(() => drawer.setContentSide?.(undefined))
   const vertical = (): boolean => variants.side === 'bottom' || variants.side === 'top'
   const hasHandle = () => merged.handle !== false && vertical()
   const registration = createDrawerContentRegistration()
@@ -133,6 +135,14 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
   const ariaDescribedBy = () => registration.descriptionIds().join(' ') || undefined
 
   function RenderDrawerPopup(): JSX.Element {
+    // The portal unmounts the popup after exit motion; drop the element so the root releases
+    // the scroll lock it holds while content is present.
+    onCleanup(() => {
+      if (!isServer) {
+        setContentElement(undefined)
+        drawer.setContentElement?.(undefined)
+      }
+    })
     const contentShorthand = createShorthandContent(local)
     const child = resolvePropsChildren(local as { children?: JSX.Element })
     const explicitChildren = createMemo(() =>

@@ -1601,4 +1601,35 @@ describe('popover', () => {
       }
     }
   })
+
+  it('keeps defaultOpen content hidden while disabled and closes when disabled while open', async () => {
+    const screen = render(() => (
+      <Popover defaultOpen disabled>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Content>Disabled content</Popover.Content>
+      </Popover>
+    ))
+    await Promise.resolve()
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    screen.unmount()
+
+    const [disabled, setDisabled] = createSignal(false)
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Popover defaultOpen disabled={disabled()} onOpenChange={onOpenChange}>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Content>Toggled content</Popover.Content>
+      </Popover>
+    ))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    })
+
+    flush(() => setDisabled(true))
+    await finishExitMotion()
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
 })

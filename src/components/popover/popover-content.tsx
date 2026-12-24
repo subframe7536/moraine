@@ -45,7 +45,11 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
     if (!node) {
       return
     }
-    return behavior.presence.registerElement(node)
+    const unregister = behavior.presence.registerElement(node)
+    return () => {
+      unregister()
+      behavior.setContentElement(undefined)
+    }
   })
 
   createEffect(

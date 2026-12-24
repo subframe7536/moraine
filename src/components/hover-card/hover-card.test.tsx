@@ -525,4 +525,29 @@ describe('hoverCard', () => {
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse', clientX: 12, clientY: 34 })
     await waitFor(() => expect(document.body.querySelector(contentSelector)).not.toBeNull())
   })
+
+  it('keeps defaultOpen content hidden while disabled and closes when disabled while open', async () => {
+    const screen = render(() => (
+      <HoverCard defaultOpen disabled>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+    await Promise.resolve()
+    expect(document.body.querySelector(contentSelector)).toBeNull()
+    screen.unmount()
+
+    const [disabled, setDisabled] = createSignal(false)
+    render(() => (
+      <HoverCard defaultOpen disabled={disabled()}>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+    await waitFor(() => expect(document.body.querySelector(contentSelector)).not.toBeNull())
+
+    flush(() => setDisabled(true))
+    await finishExitMotion()
+    await waitFor(() => expect(document.body.querySelector(contentSelector)).toBeNull())
+  })
 })

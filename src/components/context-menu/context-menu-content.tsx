@@ -11,7 +11,7 @@ import { OverlayMenuItems } from '../shared/overlay/menu'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useContextMenuContext } from './context-menu-context'
-import { contextMenuRecipe } from './context-menu.recipe'
+import { CONTEXT_MENU_PORTAL_CLASS, contextMenuRecipe } from './context-menu.recipe'
 import type { ContextMenuT } from './context-menu.types'
 
 /**
@@ -46,7 +46,7 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
     resolveCollisionAvoidance({ flip: context.flip(), slide: context.slide() })
 
   return (
-    <UiContextMenu.Portal container={context.mount()}>
+    <UiContextMenu.Portal container={context.mount()} class={CONTEXT_MENU_PORTAL_CLASS}>
       <UiContextMenu.Positioner
         data-slot="context-menu-positioner"
         side={context.placement()}
@@ -60,6 +60,14 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
         <UiContextMenu.Popup
           id={context.contentId()}
           data-slot="context-menu-content"
+          // A 1-argument getter: `undefined` skips focus restoration.
+          finalFocus={(_closeType: unknown) => context.finalFocus()}
+          onContextMenu={(event: MouseEvent) => {
+            // A secondary press on the open menu dismisses it instead of opening the native menu.
+            event.preventDefault()
+            event.stopPropagation()
+            context.close()
+          }}
           render={(popupProps, state) => (
             <div
               {...popupProps}

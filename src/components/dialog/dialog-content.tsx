@@ -74,7 +74,13 @@ export function DialogContent<T extends ValidComponent = 'div'>(
   })
   const registration = createDialogContentRegistration()
   const overlayScroll = (): boolean => variants.scrollable && isOverlay() && !variants.fullscreen
-  onCleanup(() => shell.setOverlayElement(undefined))
+  // Resolved variants include theme defaults, so a theme-level `scrollable` also moves the
+  // scroll-lock anchor to the overlay.
+  shell.setOverlayScroll(overlayScroll)
+  onCleanup(() => {
+    shell.setOverlayElement(undefined)
+    shell.setOverlayScroll(undefined)
+  })
 
   const ariaLabel = () => (rest as { 'aria-label'?: string })['aria-label']
   const ariaLabelledBy = () =>

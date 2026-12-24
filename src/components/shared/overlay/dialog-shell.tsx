@@ -32,6 +32,12 @@ export interface DialogShellContext {
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
   setOverlayElement: (element: HTMLElement | undefined) => void
+  /**
+   * Registers whether the mounted content scrolls inside its overlay, resolved from the content's
+   * theme-aware variants. The scroll lock then anchors on the overlay so the overlay itself is
+   * not locked.
+   */
+  setOverlayScroll: (overlayScroll: Accessor<boolean> | undefined) => void
   setTriggerElement: (element: HTMLElement | undefined) => void
   clearTriggerElement: (element: HTMLElement) => void
   isModal: Accessor<boolean>
@@ -45,9 +51,7 @@ export interface DialogShellContext {
 export const [DialogShellProvider, useDialogShellContext] =
   /* @__PURE__ */ createContextProvider<DialogShellContext>('DialogShell')
 
-export interface DialogShellRootProps extends DialogShellBase {
-  overlayScroll?: boolean
-}
+export type DialogShellRootProps = DialogShellBase
 
 export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const rootId = createId(() => props.id, 'dialog')
@@ -65,7 +69,10 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const closeOnOutsideClick = () => props.closeOnOutsideClick !== false
   const closeOnEscape = () => props.closeOnEscape !== false
   const shouldPreventScroll = createMemo(() => props.preventScroll ?? isModal())
-  const isOverlayScroll = createMemo(() => Boolean(props.overlayScroll))
+  const [overlayScroll, setOverlayScroll] = createSignal<Accessor<boolean> | undefined>(undefined, {
+    ownedWrite: true,
+  })
+  const isOverlayScroll = createMemo(() => Boolean(overlayScroll()?.()))
   let hadOpen = false
 
   const owner = createOverlayOwner({
@@ -76,7 +83,8 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   })
 
   useOverlayScrollLock({
-    enabled: () => open() && shouldPreventScroll(),
+    // Hold the lock through exit motion: the content unmounts once the close animation ends.
+    enabled: () => shouldPreventScroll() && (open() || contentElement() !== undefined),
     element: () => (isOverlayScroll() ? overlayElement() : contentElement()),
     ownerDocument: owner.ownerDocument,
     isSettled: owner.isSettled,
@@ -121,6 +129,11 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     setOverlayElement: (element) => {
       if (!isServer) {
         setOverlayElement(element)
+      }
+    },
+    setOverlayScroll: (accessor) => {
+      if (!isServer) {
+        setOverlayScroll(() => accessor)
       }
     },
     setTriggerElement: (element) => {

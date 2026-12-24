@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Menu as UiMenu } from 'brace-ui/menu'
-import { createEffect, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { DropdownMenuContent } from './dropdown-menu-content'
 import { DropdownMenuProvider, createDropdownMenu } from './dropdown-menu-context'
@@ -18,7 +18,15 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
   const context = createDropdownMenu(props)
   const isControlled = () => props.open !== undefined
   let menuActions: UiMenu.Root.Actions | undefined
-  let openState = untrack(() => Boolean(props.open ?? props.defaultOpen))
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
+  )
+  const isOpen = () => (isControlled() ? Boolean(props.open) : uncontrolledOpen())
+  // `preventScroll` is read when the menu opens; changing it while open applies to the next open.
+  const preventScroll = createMemo(() => {
+    isOpen()
+    return untrack(() => props.preventScroll ?? true)
+  })
 
   createEffect(
     () => context.disabled(),
@@ -32,7 +40,7 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
         }
         return
       }
-      if (openState) {
+      if (untrack(uncontrolledOpen)) {
         menuActions?.close()
       }
     },
@@ -43,7 +51,9 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
       open={props.open}
       defaultOpen={context.disabled() ? false : props.defaultOpen}
       disabled={context.disabled()}
-      modal={props.preventScroll ?? true}
+      // Non-modal: no internal backdrop swallows the first outside press, matching ContextMenu.
+      modal={false}
+      preventScroll={preventScroll()}
       actionsRef={(actions) => {
         menuActions = actions
       }}
@@ -60,11 +70,12 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
             return
           }
         }
-        openState = nextOpen
+        if (!isControlled()) {
+          setUncontrolledOpen(nextOpen)
+        }
         props.onOpenChange?.(nextOpen)
       }}
       onOpenChangeComplete={(open) => {
-        openState = open
         if (!open) {
           props.onExitComplete?.()
         }

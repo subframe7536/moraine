@@ -6,6 +6,7 @@ import { DropdownMenu } from '../../components/dropdown-menu/dropdown-menu'
 import { Popover } from '../../components/popover/popover'
 import { Sheet } from '../../components/sheet/sheet'
 import { Slider } from '../../components/slider/slider'
+import { stubViewportSize } from '../../test-util/overlay-test'
 import { MoraineProvider } from '../moraine-provider'
 describe('moraine direction', () => {
   it('flips slider arrow keys from html dir without a provider', () => {
@@ -161,4 +162,71 @@ describe('moraine direction', () => {
       'ltr',
     )
   })
+
+  it.each([
+    ['html dir without a provider', 'rtl', false, undefined, 70],
+    ['html dir under a provider without dir', 'rtl', true, undefined, 70],
+    ['ltr html dir under a provider without dir', 'ltr', true, undefined, 100],
+    ['provider dir over html dir', 'ltr', true, 'rtl' as const, 70],
+  ])(
+    'resolves start-aligned popup placement from %s',
+    async (_name, htmlDir, withProvider, providerDir, expectedX) => {
+      const previousDirection = document.documentElement.getAttribute('dir')
+      document.documentElement.setAttribute('dir', htmlDir)
+      const restoreViewport = stubViewportSize(1000)
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          const slot = this.getAttribute('data-slot')
+          const left = slot === 'popover-trigger' ? 100 : 0
+          const width = slot === 'popover-trigger' ? 50 : slot === 'popover-positioner' ? 80 : 0
+          return {
+            x: left,
+            y: 0,
+            left,
+            top: 0,
+            width,
+            height: 20,
+            right: left + width,
+            bottom: 20,
+            toJSON: () => ({}),
+          }
+        })
+      const offsetWidth = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.getAttribute('data-slot') === 'popover-positioner' ? 80 : 0
+        })
+      try {
+        const popover = () => (
+          <Popover defaultOpen placement="bottom" align="start">
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Content>Panel</Popover.Content>
+          </Popover>
+        )
+        render(() =>
+          withProvider ? (
+            <MoraineProvider dir={providerDir}>{popover()}</MoraineProvider>
+          ) : (
+            popover()
+          ),
+        )
+        await waitFor(() => {
+          const positioner = document.body.querySelector<HTMLElement>(
+            '[data-slot="popover-positioner"]',
+          )
+          expect(positioner?.style.transform).toBe(`translate3d(${expectedX}px, 24px, 0px)`)
+        })
+      } finally {
+        rect.mockRestore()
+        offsetWidth.mockRestore()
+        restoreViewport()
+        if (previousDirection === null) {
+          document.documentElement.removeAttribute('dir')
+        } else {
+          document.documentElement.setAttribute('dir', previousDirection)
+        }
+      }
+    },
+  )
 })

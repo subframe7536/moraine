@@ -1988,4 +1988,68 @@ describe('dropdownMenu', () => {
       }
     }
   })
+
+  it.each([true, false])(
+    'lets outside presses reach the page without a backdrop when preventScroll is %s',
+    async (preventScroll) => {
+      const onOutsideClick = vi.fn<() => void>()
+      const onOpenChange = vi.fn<(open: boolean) => void>()
+      const screen = render(() => (
+        <>
+          <button type="button" onClick={onOutsideClick}>
+            Outside
+          </button>
+          <DropdownMenu defaultOpen preventScroll={preventScroll} onOpenChange={onOpenChange}>
+            <DropdownMenu.Trigger as="button" type="button">
+              Actions
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content items={[{ label: 'Archive' }]} />
+          </DropdownMenu>
+        </>
+      ))
+      try {
+        await waitFor(() => {
+          expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
+        })
+        expect(document.body.querySelector('[data-base-ui-inert]')).toBeNull()
+        expect(document.body.style.overflow).toBe(preventScroll ? 'hidden' : '')
+
+        const outside = screen.getByRole('button', { name: 'Outside' })
+        fireEvent.pointerDown(outside, { pointerType: 'mouse' })
+        fireEvent.click(outside)
+        expect(onOutsideClick).toHaveBeenCalledTimes(1)
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+        await finishMenuExitMotion()
+        expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
+        expect(document.body.style.overflow).toBe('')
+      } finally {
+        screen.unmount()
+      }
+    },
+  )
+
+  it('applies preventScroll only when the menu opens', async () => {
+    const [open, setOpen] = createSignal(true)
+    const [preventScroll, setPreventScroll] = createSignal(true)
+    const screen = render(() => (
+      <DropdownMenu open={open()} preventScroll={preventScroll()}>
+        <DropdownMenu.Trigger>Open</DropdownMenu.Trigger>
+        <DropdownMenu.Content items={[{ label: 'Item' }]} />
+      </DropdownMenu>
+    ))
+    try {
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+      flush(() => setPreventScroll(false))
+      await Promise.resolve()
+      expect(document.body.style.overflow).toBe('hidden')
+      flush(() => setOpen(false))
+      await finishMenuExitMotion()
+      await waitFor(() => expect(document.body.style.overflow).toBe(''))
+      flush(() => setOpen(true))
+      await Promise.resolve()
+      expect(document.body.style.overflow).toBe('')
+    } finally {
+      screen.unmount()
+    }
+  })
 })

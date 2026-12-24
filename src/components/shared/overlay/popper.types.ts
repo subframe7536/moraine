@@ -289,9 +289,6 @@ export interface PopperContentProps extends PopperContentOptions {
    */
   children: JSX.Element | Component<PopperContentContext>
 
-  /** Viewport coordinates to transition from when content is first positioned. */
-  initialPosition?: Coords
-
   /**
    * Pointer coordinates used by Floating UI's `inline` middleware so content can
    * anchor to the hovered line of a wrapped trigger.

@@ -9,11 +9,7 @@ import { KbdGroup } from '../kbd-group'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useTooltipContext } from './tooltip-context'
-import {
-  TOOLTIP_INSTANT_POSITIONER_CLASS,
-  TOOLTIP_POSITIONER_CLASS,
-  tooltipRecipe,
-} from './tooltip.recipe'
+import { TOOLTIP_POSITIONER_CLASS, tooltipRecipe } from './tooltip.recipe'
 import type { TooltipT } from './tooltip.types'
 
 function syncPopperCssVars(node: HTMLElement): void {
@@ -110,9 +106,7 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
             collisionPadding={behavior.options.overflowPadding ?? 4}
             collisionAvoidance={collisionAvoidance()}
             hidden={isHidden()}
-            class={
-              behavior.instantMotion() ? TOOLTIP_INSTANT_POSITIONER_CLASS : TOOLTIP_POSITIONER_CLASS
-            }
+            class={TOOLTIP_POSITIONER_CLASS}
             ref={setPositionerElement}
           >
             <UITooltip.Popup

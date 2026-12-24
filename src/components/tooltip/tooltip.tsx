@@ -6,7 +6,6 @@ import { createControllableValue } from '../../shared/controllable-value'
 import { attachEventListener } from '../../shared/event-listener'
 import { createTransitionPresence } from '../../shared/transition-presence'
 import { createId } from '../../shared/utils'
-import type { Coords } from '../shared/overlay/types'
 
 import { TooltipContent } from './tooltip-content'
 import type { useTooltipContext } from './tooltip-context'
@@ -21,7 +20,8 @@ interface TooltipTimers {
 
 interface ActiveTooltip {
   close: () => boolean
-  getPosition: () => Coords | undefined
+  /** Whether the content is currently shown, so a replacing tooltip can skip its enter motion. */
+  isVisible: () => boolean
   id: string
 }
 
@@ -72,21 +72,21 @@ function startSkipDelay(ownerDocument: Document, id: string, duration: number): 
   }
 }
 
-function setActiveTooltip(ownerDocument: Document, tooltip: ActiveTooltip): Coords | undefined {
+/** Makes `tooltip` the active one and returns whether it replaced a visible tooltip. */
+function setActiveTooltip(ownerDocument: Document, tooltip: ActiveTooltip): boolean {
   const scope = getTooltipScope(ownerDocument)
-  let initialPosition: Coords | undefined
+  let replacedVisible = false
   if (scope.activeTooltip?.id !== tooltip.id) {
     const previous = scope.activeTooltip
-    const position = previous?.getPosition()
     if (previous !== undefined) {
+      replacedVisible = previous.isVisible()
       previous.close()
-      initialPosition = position
     }
   }
 
   scope.activeTooltip = tooltip
   clearSkipDelay(ownerDocument)
-  return initialPosition
+  return replacedVisible
 }
 
 function clearActiveTooltip(ownerDocument: Document, id: string): void {
@@ -145,7 +145,6 @@ export function Tooltip(props: TooltipProps): JSX.Element {
 
   const timers: TooltipTimers = {}
   const [shouldUseInstantMotion, setShouldUseInstantMotion] = createSignal(false)
-  const [initialPosition, setInitialPosition] = createSignal<Coords>()
   let ownerAlive = true
   let timerVersion = 0
   let activeDocument: Document | undefined
@@ -331,26 +330,24 @@ export function Tooltip(props: TooltipProps): JSX.Element {
 
       if (isResolvedOpen && currentDocument) {
         if (!activeDocument) {
-          const position = untrack(() =>
+          // brace-ui positions a newly opened tooltip without a transition and exposes no
+          // starting position, so switching between adjacent tooltips swaps them instantly
+          // (no enter or exit motion) instead of sliding from the previous position.
+          const replacedVisible = untrack(() =>
             setActiveTooltip(currentDocument, {
               id,
               close: closeImmediatelyInner,
-              getPosition: () => {
+              isVisible: () => {
                 const positioner = contentElement()?.parentElement
                 if (!positioner?.isConnected) {
-                  return undefined
+                  return false
                 }
                 const style = currentDocument.defaultView?.getComputedStyle(positioner)
-                if (style?.visibility !== 'visible' || style.display === 'none') {
-                  return undefined
-                }
-                const rect = positioner.getBoundingClientRect()
-                return { x: rect.left, y: rect.top }
+                return style?.visibility === 'visible' && style.display !== 'none'
               },
             }),
           )
-          setInitialPosition(position)
-          if (position) {
+          if (replacedVisible) {
             setShouldUseInstantMotion(true)
           }
           activeDocument = currentDocument
@@ -380,7 +377,6 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     contentElement,
     setContentElement,
     instantMotion: shouldUseInstantMotion,
-    initialPosition,
     scheduleOpen,
     scheduleClose,
     dismiss: () => {

@@ -14,6 +14,11 @@ export interface DrawerContextValue {
   readonly setContentElement?: (element: HTMLElement | undefined) => void
   readonly setTriggerElement?: (element: HTMLElement | undefined) => void
   readonly clearTriggerElement?: (element: HTMLElement) => void
+  /**
+   * Registers the content's theme-resolved `side`, so swipe direction and snap points follow a
+   * theme default side and not only the root `side` prop.
+   */
+  readonly setContentSide?: (side: Accessor<DrawerT.Variants['side']> | undefined) => void
   id?: string
   side?: DrawerT.Variants['side'] | null
   overlay?: boolean

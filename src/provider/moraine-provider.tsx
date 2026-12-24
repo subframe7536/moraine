@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
-import { createMemo } from 'solid-js'
+import { Show, createMemo } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'
 import { cn as defaultCn, createCn } from '../theme/cn'
@@ -68,6 +68,13 @@ export interface MoraineProviderProps {
   children?: JSX.Element
 }
 
+function readDocumentDirection(): 'ltr' | 'rtl' {
+  if (typeof document === 'undefined') {
+    return 'ltr'
+  }
+  return (document.dir || document.documentElement.getAttribute('dir')) === 'rtl' ? 'rtl' : 'ltr'
+}
+
 /** Provides theme overrides and class merging rules to descendant components. */
 export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
   const parent = useMoraineContext()
@@ -97,6 +104,15 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
     })
   })
 
+  // brace-ui treats any `DirectionProvider` as an explicit direction that wins over `<html dir>`
+  // and `[dir]` ancestors, so provide one only when this provider or an ancestor sets `dir`.
+  // `dir={null}` under a directional ancestor still needs a provider to shadow it; it then
+  // reports the document direction.
+  const providesDirection = createMemo(
+    () => locale().dir !== undefined || parent?.dir !== undefined,
+  )
+  const direction = (): 'ltr' | 'rtl' => locale().dir ?? readDocumentDirection()
+
   return (
     <MoraineContextProvider
       value={{
@@ -117,7 +133,9 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
         },
       }}
     >
-      <DirectionProvider direction={locale().dir}>{props.children}</DirectionProvider>
+      <Show when={providesDirection()} fallback={props.children}>
+        <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
+      </Show>
     </MoraineContextProvider>
   )
 }

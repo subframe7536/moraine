@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
-import { createEffect, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'
@@ -17,8 +17,15 @@ import type { ContextMenuProps } from './context-menu.types'
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
   const context = createContextMenu(props)
   const isControlled = () => props.open !== undefined
-  let menuActions: UiContextMenu.Root.Actions | undefined
-  let openState = untrack(() => Boolean(props.open ?? props.defaultOpen))
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
+  )
+  const isOpen = () => (isControlled() ? Boolean(props.open) : uncontrolledOpen())
+  // `preventScroll` is read when the menu opens; changing it while open applies to the next open.
+  const preventScroll = createMemo(() => {
+    isOpen()
+    return untrack(() => props.preventScroll ?? true)
+  })
 
   createEffect(
     () => context.disabled(),
@@ -32,8 +39,8 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         }
         return
       }
-      if (openState) {
-        menuActions?.close()
+      if (untrack(uncontrolledOpen)) {
+        context.close()
       }
     },
   )
@@ -43,10 +50,8 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       open={props.open}
       defaultOpen={context.disabled() ? false : props.defaultOpen}
       disabled={context.disabled()}
-      preventScroll={props.preventScroll}
-      actionsRef={(actions) => {
-        menuActions = actions
-      }}
+      preventScroll={preventScroll()}
+      actionsRef={context.setActions}
       onOpenChange={(nextOpen, eventDetails) => {
         if (!nextOpen) {
           if (eventDetails.reason === 'escape-key' && props.closeOnEscape === false) {
@@ -60,11 +65,13 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
             return
           }
         }
-        openState = nextOpen
+        context.setCloseReason(nextOpen ? undefined : eventDetails.reason)
+        if (!isControlled()) {
+          setUncontrolledOpen(nextOpen)
+        }
         props.onOpenChange?.(nextOpen)
       }}
       onOpenChangeComplete={(open) => {
-        openState = open
         if (!open) {
           props.onExitComplete?.()
         }
