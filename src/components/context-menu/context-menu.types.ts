@@ -70,8 +70,8 @@ export namespace ContextMenuT {
     shift?: number
     /**
      * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. The value
-     * is read when the menu opens. It only controls scrolling: the menu never blocks the page, so
-     * an outside press closes it and still reaches the element below.
+     * is read when the menu opens. It only controls scrolling: the menu is always modal, so an
+     * outside press closes it without reaching the element below.
      * @default true
      */
     preventScroll?: boolean

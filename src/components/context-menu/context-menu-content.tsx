@@ -11,7 +11,7 @@ import { OverlayMenuItems } from '../shared/overlay/menu'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useContextMenuContext } from './context-menu-context'
-import { CONTEXT_MENU_PORTAL_CLASS, contextMenuRecipe } from './context-menu.recipe'
+import { contextMenuRecipe } from './context-menu.recipe'
 import type { ContextMenuT } from './context-menu.types'
 
 /**
@@ -46,7 +46,7 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
     resolveCollisionAvoidance({ flip: context.flip(), slide: context.slide() })
 
   return (
-    <UiContextMenu.Portal container={context.mount()} class={CONTEXT_MENU_PORTAL_CLASS}>
+    <UiContextMenu.Portal container={context.mount()}>
       <UiContextMenu.Positioner
         data-slot="context-menu-positioner"
         side={context.placement()}

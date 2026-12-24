@@ -5,7 +5,6 @@ import { describe, expect, vi, it } from 'vitest'
 import { finishMenuExitMotion } from '../../test-util/overlay-test'
 
 import { ContextMenu } from './context-menu'
-import { CONTEXT_MENU_PORTAL_CLASS } from './context-menu.recipe'
 describe('contextMenu', () => {
   it('keeps ordinary Enter and Space inert while supporting the ContextMenu key', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
@@ -1318,7 +1317,7 @@ describe('contextMenu', () => {
     }
   })
 
-  it('lets outside presses reach the page through the transparent backdrop while scroll stays locked', async () => {
+  it('closes on an outside press through the modal backdrop without activating the page', async () => {
     const onOutsideClick = vi.fn<() => void>()
     const onOpenChange = vi.fn<(open: boolean) => void>()
     const screen = render(() => (
@@ -1338,15 +1337,14 @@ describe('contextMenu', () => {
         expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
       })
       expect(document.body.style.overflow).toBe('hidden')
-      // brace-ui always renders a modal backdrop for context menus; the portal makes it
-      // transparent to pointer events so the press lands on the page below.
-      const backdrop = document.body.querySelector('[data-base-ui-inert]')
-      expect(backdrop?.parentElement?.classList.contains(CONTEXT_MENU_PORTAL_CLASS)).toBe(true)
+      // brace-ui keeps context menus modal: the backdrop takes the outside press, so it closes
+      // the menu and does not activate what lies beneath.
+      const backdrop = document.body.querySelector<HTMLElement>('[data-base-ui-inert]')
+      expect(backdrop).not.toBeNull()
 
-      const outside = screen.getByRole('button', { name: 'Outside' })
-      fireEvent.pointerDown(outside, { pointerType: 'mouse' })
-      fireEvent.click(outside)
-      expect(onOutsideClick).toHaveBeenCalledTimes(1)
+      fireEvent.pointerDown(backdrop!, { pointerType: 'mouse' })
+      fireEvent.click(backdrop!)
+      expect(onOutsideClick).not.toHaveBeenCalled()
       expect(onOpenChange).toHaveBeenLastCalledWith(false)
       await finishMenuExitMotion()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
