@@ -793,7 +793,7 @@ describe('combobox form and keyboard regressions', () => {
     await waitFor(() => expect(screen.getByText('Choose a fruit')).toBeTruthy())
   })
 
-  it('moves the highlight by a page on PageUp and PageDown', () => {
+  it('leaves PageUp and PageDown to brace-ui, which does not move the highlight', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
     const screen = render(() => <Combobox items={items} defaultOpen />)
     const input = screen.getByRole('combobox')
@@ -801,13 +801,9 @@ describe('combobox form and keyboard regressions', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(highlighted()).toBe('Item 2')
     fireEvent.keyDown(input, { key: 'PageDown' })
-    expect(highlighted()).toBe('Item 12')
-    fireEvent.keyDown(input, { key: 'PageDown' })
-    expect(highlighted()).toBe('Item 22')
-    fireEvent.keyDown(input, { key: 'PageDown' })
-    expect(highlighted()).toBe('Item 25')
+    expect(highlighted()).toBe('Item 2')
     fireEvent.keyDown(input, { key: 'PageUp' })
-    expect(highlighted()).toBe('Item 15')
+    expect(highlighted()).toBe('Item 2')
   })
 
   it('closes on Tab when closeOnOutsideClick is false', async () => {
