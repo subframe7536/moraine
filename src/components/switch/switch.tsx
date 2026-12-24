@@ -1,7 +1,16 @@
 import type { JSX } from '@solidjs/web'
 import { Switch as UiSwitch } from 'brace-ui/switch'
 import type { Ref } from 'solid-js'
-import { Show, createEffect, createMemo, merge, onFlush, untrack, omit } from 'solid-js'
+import {
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  merge,
+  onFlush,
+  untrack,
+  omit,
+} from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
@@ -16,6 +25,7 @@ import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import { useFormField, useFieldContext } from '../field/field-context'
 import type { IconT } from '../icon'
 import { Icon } from '../icon'
+import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
 import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 
@@ -166,6 +176,11 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
   const descriptionId = () => `${field.id()}-description`
 
   let inputEl: HTMLInputElement | undefined
+  const [inputElement, setInputElement] = createSignal<HTMLInputElement>()
+  useHiddenInputAttributes(inputElement, () => ({
+    id: `${field.id()}-input`,
+    slot: 'switch-input',
+  }))
   const initialDefaultChecked = untrack(() => toCheckedState(merged.defaultChecked))
 
   function toCheckedState(value: unknown): boolean {
@@ -343,6 +358,7 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
         inputRef={[
           (element: HTMLInputElement) => {
             inputEl = element
+            setInputElement(element)
           },
           local.inputRef,
         ]}

@@ -1,9 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { NumberField as UiNumberField } from 'brace-ui/number-field'
-import { createEffect, createMemo, onCleanup, onSettled, omit, Show, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, onSettled, omit, Show, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
+import { attachEventListener } from '../../shared/event-listener'
 import { isComposingKeyboardEvent } from '../../shared/keyboard'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
@@ -11,7 +12,7 @@ import {
   FORM_CONTROL_OMIT_KEYS,
   ROOT_STYLE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, clamp, createId, mergeDefinedProps } from '../../shared/utils'
+import { callHandler, clamp, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
 
@@ -20,6 +21,22 @@ import type { TouchRepeatConfig } from './number-input-touch-repeat'
 import { defaultNumberInputMessages } from './number-input.messages'
 import { numberInputRecipe } from './number-input.recipe'
 import type { NumberInputProps, NumberInputT } from './number-input.types'
+
+/** Without `formatOptions`, the value is shown in full: no grouping and no fraction rounding. */
+const DEFAULT_FORMAT_OPTIONS: Intl.NumberFormatOptions = {
+  useGrouping: false,
+  maximumFractionDigits: 20,
+}
+
+function isIOSPlatform(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  return (
+    /iP(?:hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+}
 
 function mapStepEmitter(reason: string): NumberInputT.StepDetails['emitter'] | undefined {
   if (reason === 'increment-press' || reason === 'decrement-press') {
@@ -74,6 +91,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     'orientation',
     'ref',
     'aria-label',
+    'aria-describedby',
   )
 
   const themeField = useFieldContext()
@@ -176,6 +194,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   })
 
   let visibleInputEl: HTMLInputElement | undefined
+  let rootEl: HTMLDivElement | undefined
   let pendingPageStepEvent: KeyboardEvent | undefined
   let restoreFocusOnOrientationChange = false
 
@@ -254,8 +273,23 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       (kind === 'increment' ? merged.incrementDisabled : merged.decrementDisabled),
   })
 
+  // brace renders the submitted hidden input after the root without forwarding handlers. Handle
+  // its native `invalid` event like the other form controls: suppress the browser bubble and move
+  // focus to the visible input.
+  const [hiddenInput, setHiddenInput] = createSignal<HTMLInputElement>()
+  createEffect(hiddenInput, (input) =>
+    attachEventListener(input, 'invalid', (event) => {
+      event.preventDefault()
+      visibleInputEl?.focus()
+    }),
+  )
+
   let autoFocused = false
   onSettled(() => {
+    const sibling = rootEl?.nextElementSibling
+    if (sibling instanceof HTMLInputElement && sibling.getAttribute('aria-hidden') === 'true') {
+      setHiddenInput(sibling)
+    }
     if (autoFocused || !merged.autoFocus || field.disabled()) {
       return
     }
@@ -267,11 +301,19 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     }
     if (merged.autoFocusDelay > 0) {
       const timer = window.setTimeout(focusNow, merged.autoFocusDelay)
-      onCleanup(() => window.clearTimeout(timer))
-    } else {
-      focusNow()
+      return () => window.clearTimeout(timer)
     }
+    focusNow()
+    return undefined
   })
+
+  // A completed click on a step button moves focus to the input; holds keep focus where it was.
+  const focusInputAfterClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented || field.disabled()) {
+      return
+    }
+    visibleInputEl?.focus({ preventScroll: true })
+  }
 
   const DecrementButton = (): JSX.Element => (
     <UiNumberField.Decrement
@@ -319,6 +361,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             }}
             onClick={(event) => {
               touchRepeat.handleClick('decrement', event, uiProps.onClick)
+              focusInputAfterClick(event)
             }}
           />
         )
@@ -374,6 +417,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             }}
             onClick={(event) => {
               touchRepeat.handleClick('increment', event, uiProps.onClick)
+              focusInputAfterClick(event)
             }}
           />
         )
@@ -391,16 +435,24 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       id={field.id()}
       form={merged.form}
       placeholder={merged.placeholder}
+      // Off iOS, keep a keyboard with a decimal separator; on iOS brace picks `decimal` or `text`
+      // (for negative values) itself.
+      inputmode={isIOSPlatform() ? undefined : 'decimal'}
       aria-label={props['aria-label']}
       aria-invalid={field.invalid() ? 'true' : undefined}
       {...field.ariaAttrs()}
+      aria-describedby={
+        [props['aria-describedby'], field.ariaAttrs()['aria-describedby']]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
       ref={(el: HTMLInputElement) => {
         visibleInputEl = el
         field.setControlRef(el)
-        const ref = untrack(() => props.inputRef)
-        if (typeof ref === 'function') {
-          ref(el)
-        }
+        invokeRef(
+          untrack(() => props.inputRef),
+          el,
+        )
       }}
       onFocus={(event) => {
         callHandler(event, props.onFocus)
@@ -409,9 +461,13 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         }
       }}
       onKeyDown={(event) => {
+        // Keys that finish or navigate an IME composition belong to the composition.
+        if (isComposingKeyboardEvent(event)) {
+          ;(event as KeyboardEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+          return
+        }
         if (
           event.defaultPrevented ||
-          isComposingKeyboardEvent(event) ||
           field.disabled() ||
           field.readOnly() ||
           event.altKey ||
@@ -460,7 +516,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       largeStep={effectiveLargeStep()}
       snapOnStep={merged.stepSnapping}
       allowWheelScrub={merged.wheel}
-      format={merged.formatOptions}
+      format={merged.formatOptions ?? DEFAULT_FORMAT_OPTIONS}
       locale={effectiveLocale()}
       repeat={uiRepeat()}
       name={field.name()}
@@ -512,10 +568,11 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       {...rootSlot}
       {...rest}
       ref={(el: HTMLDivElement) => {
-        const ref = untrack(() => props.ref)
-        if (typeof ref === 'function') {
-          ref(el)
-        }
+        rootEl = el
+        invokeRef(
+          untrack(() => props.ref),
+          el,
+        )
       }}
     >
       <Show when={!isVertical() && merged.decrement}>

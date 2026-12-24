@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Checkbox as UiCheckbox } from 'brace-ui/checkbox'
 import type { Ref } from 'solid-js'
-import { Show, createEffect, createMemo, onFlush, untrack, omit } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onFlush, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
@@ -12,10 +12,11 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
+import { callHandler, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
 import { VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
 import { Icon } from '../icon'
+import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
 import { isInteractiveTarget } from '../shared/form/is-interactive-target'
 import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
@@ -181,6 +182,11 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
   const initialDefaultChecked = untrack(defaultCheckedState)
 
   let inputEl: HTMLInputElement | undefined
+  const [inputElement, setInputElement] = createSignal<HTMLInputElement>()
+  useHiddenInputAttributes(inputElement, () => ({
+    id: `${field.id()}-input`,
+    slot: 'checkbox-input',
+  }))
 
   function toCheckedState(value: unknown): boolean | 'indeterminate' {
     if (value === 'indeterminate') {
@@ -413,12 +419,13 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
           inputRef={[
             (element: HTMLInputElement) => {
               inputEl = element
+              setInputElement(element)
             },
             (element: HTMLInputElement) => {
-              const ref = untrack(() => props.inputRef)
-              if (typeof ref === 'function') {
-                ref(element)
-              }
+              invokeRef(
+                untrack(() => props.inputRef),
+                element,
+              )
             },
           ]}
           onCheckedChange={(nextChecked) => {

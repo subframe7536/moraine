@@ -7,9 +7,9 @@ export type SliderDataAttributes = DefineDataAttributes<
   keyof SliderStyleSlot,
   {
     root: 'invalid' | 'multiple' | 'readonly' | 'required' | 'swipe-ignore'
-    range: 'empty' | 'multiple'
+    range: 'dragging' | 'empty' | 'multiple'
     marker: 'active'
-    thumb: 'invalid' | 'required'
+    thumb: 'dragging' | 'invalid' | 'required'
   }
 >
 

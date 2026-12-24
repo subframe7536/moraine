@@ -6,6 +6,8 @@ import type { resizableRecipe } from './resizable.recipe'
 
 export interface ResizableStyleContextValue {
   slotWith: UseRecipeResult<typeof resizableRecipe>['slotWith']
+  /** Tracks a mounted panel id so unkeyed panels get a share of the layout; returns the cleanup. */
+  registerPanel: (id: () => string) => () => void
 }
 
 export const ResizableStyleContext = createContext<ResizableStyleContextValue>()

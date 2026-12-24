@@ -15,6 +15,8 @@ import {
 
 import { useCn, useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
+import { resolveTextDirection } from '../../shared/direction'
+import type { TextDirection } from '../../shared/direction'
 import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
@@ -27,6 +29,7 @@ import {
   callHandler,
   clamp,
   createId,
+  invokeRef,
   mergeDefinedProps,
   resolvePropsChildren,
 } from '../../shared/utils'
@@ -120,6 +123,8 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
         swipeIgnore: () => (merged.orientation === 'vertical' ? 'y' : 'x'),
       },
       range: {
+        // Dragging state belongs to the root and the dragged thumb only.
+        dragging: () => false,
         empty: () => {
           const values = currentValues()
           if (values.length !== 1) {
@@ -219,20 +224,23 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   const getValuePercent = (value: number): number =>
     clamp((value - merged.min) / (merged.max - merged.min), 0, 1)
 
-  const effectiveDir = createMemo<'ltr' | 'rtl'>(() => {
-    const explicit = (props as { dir?: string }).dir
-    if (explicit === 'rtl' || explicit === 'ltr') {
-      return explicit
-    }
-    const providerDir = dir()
-    if (providerDir === 'rtl' || providerDir === 'ltr') {
-      return providerDir
-    }
-    if (typeof document !== 'undefined' && document.documentElement.getAttribute('dir') === 'rtl') {
-      return 'rtl'
-    }
-    return 'ltr'
-  })
+  const [rootElement, setRootElement] = createSignal<HTMLDivElement>()
+  const [firstInput, setFirstInput] = createSignal<HTMLInputElement>()
+  // The first range input carries the control id, so a Field label's `for` targets it. brace only
+  // assigns its own generated id, so the control id is applied once the input exists.
+  createEffect(
+    () => ({ input: firstInput(), id: field.id() }),
+    ({ input, id }) => {
+      if (input) {
+        input.id = id
+      }
+    },
+  )
+  // Without an explicit or provider direction, follow a `dir` ancestor, `<html dir>`, or the
+  // computed style of the mounted root.
+  const effectiveDir = createMemo<TextDirection>(() =>
+    resolveTextDirection((props as { dir?: string }).dir, dir(), rootElement()),
+  )
 
   const startEdge = createMemo(
     () =>
@@ -251,31 +259,22 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
 
   const markerValues = createMemo<Array<number>>(() => {
     const step = markerStep()
-    if (!step) {
+    if (!step || merged.max <= merged.min) {
       return []
     }
-    const count = Math.floor((merged.max - merged.min) / step)
-    if (count < 2) {
-      return []
-    }
-    const values: Array<number> = []
-    for (let index = 1; index < count; index++) {
-      const value = merged.min + index * step
-      if (value < merged.max) {
-        values.push(value)
-      }
-    }
-    return values
+    // Markers sit strictly between min and max; the epsilon absorbs float error such as 0.3 / 0.1,
+    // and the last marker before max is kept when the range is not a multiple of the interval.
+    const count = Math.ceil((merged.max - merged.min) / step - 1e-9) - 1
+    return Array.from({ length: Math.max(count, 0) }, (_, index) => merged.min + step * (index + 1))
   })
 
   const isMarkerInRange = (value: number): boolean => {
     const values = currentValues()
-    if (values.length <= 1) {
-      return value <= (values[0] ?? merged.min)
-    }
-    const first = values[0] ?? merged.min
-    const last = values.at(-1) ?? merged.min
-    return value >= first && value <= last
+    const start = values.length > 1 ? Math.min(...values) : merged.min
+    const end = values.length > 0 ? Math.max(...values) : merged.min
+    // Step multiples accumulate float error, e.g. 0.1 * 6 = 0.6000000000000001.
+    const tolerance = Math.abs(merged.max - merged.min) * 1e-9
+    return value >= start - tolerance && value <= end + tolerance
   }
 
   const getMarkerStyle = (value: number): JSX.CSSProperties => {
@@ -284,6 +283,21 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   }
 
   const thumbCount = createMemo(() => currentValues().length)
+  // brace marks every thumb while any of them drags. The dragged thumb is the focused one, or the
+  // pressed one until brace moves focus to it on the next frame.
+  const [pressedThumb, setPressedThumb] = createSignal(-1)
+  const isDraggedThumb = (
+    state: { dragging: boolean; activeThumbIndex: number },
+    index: number,
+  ): boolean => {
+    if (!state.dragging) {
+      return false
+    }
+    if (state.activeThumbIndex >= 0) {
+      return state.activeThumbIndex === index
+    }
+    return thumbCount() === 1 || pressedThumb() === index
+  }
   const isMultiple = createMemo(() => thumbCount() > 1)
 
   let rootEl: HTMLDivElement | undefined
@@ -308,6 +322,20 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     }
     flushKeyboardCommit()
   }
+
+  // A drag whose value the parent replaced with a different controlled value is not committed.
+  let lastEmittedValue: TValue | undefined
+  let hasEmittedValue = false
+  let staleInteraction = false
+  createEffect(
+    () => merged.value,
+    (controlled) => {
+      if (controlled !== undefined && hasEmittedValue) {
+        staleInteraction = !sameSliderValue(controlled, lastEmittedValue)
+      }
+    },
+    { defer: true },
+  )
 
   createEffect(
     () => merged.value,
@@ -354,6 +382,8 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   })
 
   onSettled(() => {
+    // Refs run before the root is attached, so read its inherited direction once it is mounted.
+    setRootElement(rootEl)
     if (field.value() === undefined) {
       field.setFormValue(toPublicValue(currentValues()))
     }
@@ -374,11 +404,12 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   }
 
   const handleThumbBlur = (event: FocusEvent): void => {
-    flushKeyboardCommit()
     const related = event.relatedTarget as Node | null
+    // Moving focus between thumbs keeps a pending keyboard commit until focus leaves the slider.
     if (related && rootEl?.contains(related)) {
       return
     }
+    flushKeyboardCommit()
     callHandler(
       event as FocusEvent & { currentTarget: HTMLDivElement; target: Element },
       props.onBlur,
@@ -413,6 +444,9 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
             setUncontrolledValues(nextArray)
           }
           const pub = toPublicValue(nextArray)
+          lastEmittedValue = pub
+          hasEmittedValue = true
+          staleInteraction = false
           field.setFormValue(pub)
           merged.onValueChange?.(pub)
           field.emit('input')
@@ -427,6 +461,13 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
           }
           hasPendingKeyboardCommit = false
           pendingKeyboardCommit = undefined
+          const stale = staleInteraction
+          staleInteraction = false
+          hasEmittedValue = false
+          lastEmittedValue = undefined
+          if (stale) {
+            return
+          }
           field.setFormValue(pub)
           merged.onValueCommit?.(pub)
           field.emit('change')
@@ -441,14 +482,12 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
             aria-label={props['aria-label']}
             {...field.ariaAttrs()}
             ref={(element: HTMLDivElement) => {
-              if (typeof uiRootProps.ref === 'function') {
-                uiRootProps.ref(element)
-              }
+              invokeRef(uiRootProps.ref, element)
               rootEl = element
-              const ref = untrack(() => props.ref)
-              if (typeof ref === 'function') {
-                ref(element)
-              }
+              invokeRef(
+                untrack(() => props.ref),
+                element,
+              )
             }}
           >
             {uiRootProps.children}
@@ -511,6 +550,8 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                   {(thumbIndex) => {
                     const thumbSlot = slotWith('thumb', {
                       data: {
+                        // brace marks every thumb while any drags; only the dragged one scales.
+                        dragging: () => isDraggedThumb(uiState, thumbIndex),
                         invalid: field.invalid,
                         required: field.required,
                       },
@@ -521,17 +562,20 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                         index={thumbIndex}
                         data-slot="slider-thumb"
                         {...thumbSlot}
+                        onPointerDown={() => setPressedThumb(thumbIndex)}
                         inputRef={
                           thumbIndex === 0
                             ? (element) => {
                                 field.setControlRef(element)
-                                const ref = untrack(() => Reflect.get(props, 'inputRef'))
-                                if (typeof ref === 'function') {
-                                  ref(element)
-                                }
+                                setFirstInput(element)
+                                invokeRef(
+                                  untrack(() => Reflect.get(props, 'inputRef')),
+                                  element,
+                                )
                               }
                             : undefined
                         }
+                        aria-labelledby={field.ariaAttrs()['aria-labelledby']}
                         getAriaLabel={(index) =>
                           messages().thumb({
                             index,

@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Resizable as UiResizable } from 'brace-ui/resizable'
-import { omit } from 'solid-js'
+import { createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
@@ -10,6 +10,41 @@ import { ResizableHandle } from './resizable-handle'
 import { ResizablePanel } from './resizable-panel'
 import { resizableRecipe } from './resizable.recipe'
 import type { ResizableProps, ResizableT } from './resizable.types'
+
+const LAYOUT_EPSILON = 1e-6
+
+/**
+ * Gives panels without a layout entry a size when the keyed entries leave no remainder: each
+ * missing panel starts at `100 / panelCount` and the record is normalized back to 100%. When a
+ * remainder is left, brace already splits it equally between the missing panels.
+ */
+function fillMissingPanelSizes(
+  layout: ResizableT.Layout | undefined,
+  panelIds: ReadonlyArray<string>,
+): ResizableT.Layout | undefined {
+  if (!layout || panelIds.length === 0) {
+    return layout
+  }
+  let keyedSum = 0
+  const missing: Array<string> = []
+  for (const id of panelIds) {
+    const size = layout[id]
+    if (size === undefined) {
+      missing.push(id)
+    } else if (Number.isFinite(size)) {
+      keyedSum += Math.max(0, size)
+    }
+  }
+  if (missing.length === 0 || 100 - keyedSum > LAYOUT_EPSILON) {
+    return layout
+  }
+  const share = 100 / panelIds.length
+  const filled = { ...layout }
+  for (const id of missing) {
+    filled[id] = share
+  }
+  return filled
+}
 
 function ResizableRoot(props: ResizableProps): JSX.Element {
   const rest = omit(
@@ -31,14 +66,36 @@ function ResizableRoot(props: ResizableProps): JSX.Element {
     slotWith,
   } = useRecipe(resizableRecipe, props)
 
+  // The layout is kept here and passed to brace as `value`, so a panel mounted without an entry
+  // can be given a size (see `fillMissingPanelSizes`).
+  const [uncontrolledLayout, setUncontrolledLayout] = createSignal<ResizableT.Layout | undefined>(
+    untrack(() => (props.defaultValue ? { ...props.defaultValue } : undefined)),
+  )
+  const [panelIds, setPanelIds] = createSignal<ReadonlyArray<() => string>>([])
+  const layout = createMemo(() =>
+    fillMissingPanelSizes(
+      props.value ?? uncontrolledLayout(),
+      panelIds().map((id) => id()),
+    ),
+  )
+
+  function registerPanel(id: () => string): () => void {
+    setPanelIds((previous) => [...previous, id])
+    return () => setPanelIds((previous) => previous.filter((entry) => entry !== id))
+  }
+
   return (
-    <ResizableStyleContext value={{ slotWith }}>
+    <ResizableStyleContext value={{ slotWith, registerPanel }}>
       <UiResizable.Root
         id={props.id}
-        value={props.value}
-        defaultValue={props.defaultValue}
-        onValueChange={(layout) => props.onValueChange?.(layout)}
-        onValueCommitted={(layout) => props.onValueCommit?.(layout)}
+        value={layout()}
+        onValueChange={(nextLayout) => {
+          if (props.value === undefined) {
+            setUncontrolledLayout(nextLayout)
+          }
+          props.onValueChange?.(nextLayout)
+        }}
+        onValueCommitted={(nextLayout) => props.onValueCommit?.(nextLayout)}
         orientation={variants.orientation ?? 'horizontal'}
         step={props.step}
         disabled={props.disabled}

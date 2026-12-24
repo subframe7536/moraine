@@ -107,7 +107,7 @@ describe('fileUpload', () => {
     expect(onBlur.mock.calls[0]?.[0].target).toBe(control)
   })
 
-  it('opens the picker from click, Enter, and Space while respecting cancellation', async () => {
+  it('opens the picker from clicks and leaves Enter and Space to native button activation', async () => {
     const onKeyDown = vi.fn<(event: KeyboardEvent) => any>((event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -120,12 +120,22 @@ describe('fileUpload', () => {
 
     fireEvent.click(control)
     fireEvent.click(screen.getByText('Upload files'))
+    expect(inputClick).toHaveBeenCalledTimes(2)
+
+    // The control is a native button: browsers turn Enter and Space into a `click`, which jsdom
+    // does not synthesize. The keydown itself must not open the picker, or the native activation
+    // click would open it a second time.
+    expect(control.tagName).toBe('BUTTON')
+    expect(control.getAttribute('type')).toBe('button')
     fireEvent.keyDown(control, { key: 'Enter' })
     fireEvent.keyDown(control, { key: ' ' })
     fireEvent.keyDown(control, { key: 'Escape' })
-
     expect(inputClick).toHaveBeenCalledTimes(2)
     expect(onKeyDown).toHaveBeenCalledTimes(3)
+
+    // The activation click the browser dispatches after Enter or Space opens the picker.
+    fireEvent.click(control)
+    expect(inputClick).toHaveBeenCalledTimes(3)
 
     inputClick.mockRestore()
 
@@ -698,7 +708,7 @@ describe('fileUpload', () => {
     expect(onValueChange).toHaveBeenCalledWith(first)
     expect(onValueInvalid).toHaveBeenCalledWith({
       rejections: [
-        { file: invalid, reasons: ['typeMismatch'] },
+        { file: invalid, reasons: ['typeMismatch', 'rangeOverflow'] },
         { file: second, reasons: ['tooLong'] },
       ],
     })
@@ -851,6 +861,7 @@ describe('fileUpload', () => {
 
       expect(control.getAttribute('aria-readonly')).toBe(locked ? 'true' : null)
       expect(root.hasAttribute('data-readonly')).toBe(locked)
+      expect(input.readOnly).toBe(locked)
       expect(removal.disabled).toBe(locked)
       fireEvent.click(control)
       if (dropzone) {
@@ -859,6 +870,8 @@ describe('fileUpload', () => {
         await dropFiles(control, [createFile('dropped.txt')])
       }
       await setInputFiles(input, [createFile('picked.txt')])
+      // Enter and Space reach the picker through native button activation (a `click`), which
+      // jsdom does not synthesize, so only the explicit click counts here.
       expect(inputClick).toHaveBeenCalledTimes(locked ? 0 : 1)
       if (locked) {
         fireEvent.click(removal)

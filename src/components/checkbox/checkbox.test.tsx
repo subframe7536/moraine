@@ -14,7 +14,9 @@ function expectCheckboxChecked(element: Element, checked: boolean | 'mixed'): vo
 }
 
 function getHiddenCheckbox(container: HTMLElement): HTMLInputElement {
-  return container.querySelector('input[type="checkbox"]') as HTMLInputElement
+  return container.querySelector(
+    'input[type="checkbox"][data-slot="checkbox-input"]',
+  ) as HTMLInputElement
 }
 
 describe('checkbox', () => {
@@ -308,6 +310,10 @@ describe('checkbox', () => {
     const control = screen.container.querySelector('[data-slot="checkbox-control"]')
 
     expect(checkbox.getAttribute('id')).toBe('terms-checkbox')
+    expect(input.getAttribute('id')).toBe('terms-checkbox-input')
+    expect(input.classList.contains('peer')).toBe(true)
+    expect(input.tabIndex).toBe(-1)
+    expect(input.getAttribute('aria-hidden')).toBe('true')
     expect(input.getAttribute('name')).toBe('terms')
     expect(input.getAttribute('value')).toBe('accepted')
     expect(input.getAttribute('required')).not.toBeNull()

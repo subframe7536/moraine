@@ -62,12 +62,16 @@ export namespace ResizableT {
      * Controlled layout keyed by panel id (percent 0-100).
      * When provided the component is fully controlled: user resizing only calls `onValueChange`
      * and the panels follow whatever `value` you pass back. Panels without an entry share the
-     * remaining space, and sizes are clamped to each panel's `min` and `max`.
+     * remaining space; when the entries already add up to 100, each of those panels starts at
+     * `100 / panelCount` and the whole layout is scaled back to 100. Sizes are clamped to each
+     * panel's `min` and `max`.
      */
     value?: Layout
     /**
      * Initial layout keyed by panel id (percent 0-100) for uncontrolled usage.
-     * Panels without an entry share the remaining space.
+     * Panels without an entry, including panels mounted later, share the remaining space; when the
+     * entries already add up to 100, each of those panels starts at `100 / panelCount` and the
+     * whole layout is scaled back to 100.
      */
     defaultValue?: Layout
     /**

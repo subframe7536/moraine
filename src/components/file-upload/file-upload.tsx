@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { FileField as UiFileField } from 'brace-ui/file-field'
 import type { FileFieldRoot } from 'brace-ui/file-field'
-import { For, Show, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -12,7 +12,7 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
+import { callHandler, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
 import { useFormReset } from '../shared/form/use-form-reset'
@@ -61,22 +61,46 @@ function mapRejectionReason(reason: FileFieldRoot.RejectionReason): FileUploadT.
   }
 }
 
+/**
+ * brace stops at the first failed check, so a file rejected for its type is checked against the
+ * size limits here to report `typeMismatch` together with a size reason.
+ */
+function getRejectionReasons(
+  entry: FileFieldRoot.FileRejection,
+  limits: { minSize: number | undefined; maxSize: number | undefined },
+): Array<FileUploadT.Reason> {
+  const mapped = mapRejectionReason(entry.reason)
+  if (!mapped) {
+    return []
+  }
+  if (mapped !== 'typeMismatch') {
+    return [mapped]
+  }
+  const size = entry.file.size
+  if (limits.minSize !== undefined && size < limits.minSize) {
+    return [mapped, 'rangeUnderflow']
+  }
+  if (limits.maxSize !== undefined && size > limits.maxSize) {
+    return [mapped, 'rangeOverflow']
+  }
+  return [mapped]
+}
+
 function groupRejections(
   rejections: ReadonlyArray<FileFieldRoot.FileRejection>,
+  limits: { minSize: number | undefined; maxSize: number | undefined },
 ): Array<FileUploadT.Rejection> {
   const byFile = new Map<File, Array<FileUploadT.Reason>>()
   for (const entry of rejections) {
-    const mapped = mapRejectionReason(entry.reason)
-    if (!mapped) {
-      continue
-    }
-    const list = byFile.get(entry.file)
-    if (list) {
-      if (!list.includes(mapped)) {
-        list.push(mapped)
+    for (const reason of getRejectionReasons(entry, limits)) {
+      const list = byFile.get(entry.file)
+      if (list) {
+        if (!list.includes(reason)) {
+          list.push(reason)
+        }
+      } else {
+        byFile.set(entry.file, [reason])
       }
-    } else {
-      byFile.set(entry.file, [mapped])
     }
   }
   return [...byFile.entries()].map(([file, reasons]) => ({ file, reasons }))
@@ -230,6 +254,16 @@ export function FileUpload<TMultiple extends boolean = false>(
     },
   )
 
+  // brace's hidden input does not reflect read-only state; keep the native attribute in sync.
+  createEffect(
+    () => ({ input: hiddenInput(), readOnly: field.readOnly() }),
+    ({ input, readOnly }) => {
+      if (input) {
+        input.readOnly = readOnly
+      }
+    },
+  )
+
   const labelId = () => `${field.id()}-label`
   const descriptionId = () => (description() ? `${field.id()}-description` : undefined)
   const invalid = createMemo(() => field.invalid() || nativeInvalid())
@@ -297,7 +331,10 @@ export function FileUpload<TMultiple extends boolean = false>(
         setFormValue((merged.multiple ? files : (files[0] ?? null)) as FileUploadT.Value<TMultiple>)
       }}
       onReject={(rejections) => {
-        const grouped = groupRejections(rejections)
+        const grouped = groupRejections(rejections, {
+          minSize: merged.minSize,
+          maxSize: merged.maxSize,
+        })
         if (grouped.length > 0) {
           merged.onValueInvalid?.({ rejections: grouped })
         }
@@ -311,13 +348,11 @@ export function FileUpload<TMultiple extends boolean = false>(
           {...rest}
           id={`${field.id()}-root`}
           ref={(el) => {
-            if (typeof uiRootProps.ref === 'function') {
-              uiRootProps.ref(el)
-            }
-            const userRef = untrack(() => props.ref)
-            if (typeof userRef === 'function') {
-              userRef(el)
-            }
+            invokeRef(uiRootProps.ref, el)
+            invokeRef(
+              untrack(() => props.ref),
+              el,
+            )
           }}
           aria-labelledby={labelling()['aria-labelledby']}
           aria-label={labelling()['aria-label']}
@@ -369,9 +404,7 @@ export function FileUpload<TMultiple extends boolean = false>(
                 {...controlSlot}
                 {...controlAriaAttrs()}
                 ref={(el) => {
-                  if (typeof dropzoneProps.ref === 'function') {
-                    dropzoneProps.ref(el)
-                  }
+                  invokeRef(dropzoneProps.ref, el)
                   setControlElement(el)
                   field.setControlRef(el)
                 }}
@@ -404,10 +437,10 @@ export function FileUpload<TMultiple extends boolean = false>(
             onInvalid={onInvalid}
             ref={(el) => {
               setHiddenInput(el)
-              const userInputRef = untrack(() => props.inputRef)
-              if (typeof userInputRef === 'function') {
-                userInputRef(el)
-              }
+              invokeRef(
+                untrack(() => props.inputRef),
+                el,
+              )
             }}
           />
 

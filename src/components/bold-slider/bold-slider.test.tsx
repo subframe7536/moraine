@@ -93,6 +93,33 @@ describe('boldSlider', () => {
     expect(range.hasAttribute('data-empty')).toBe(false)
   })
 
+  it('mirrors the fill clip and indicator inside an inherited RTL direction', () => {
+    const screen = render(() => (
+      <div dir="rtl">
+        <BoldSlider defaultValue={25} />
+      </div>
+    ))
+    const indicator = query(screen.container, '[data-slot="bold-slider-indicator"]')
+    const input = query<HTMLInputElement>(screen.container, 'input[type="range"]')
+
+    // The fill grows from the right edge, so the indicator gradient runs right to left.
+    expect(indicator.style.getPropertyValue('background-image')).toContain(
+      'linear-gradient(to left',
+    )
+
+    const onValueChange = vi.fn<(value: number) => void>()
+    const ltr = render(() => <BoldSlider defaultValue={25} onValueChange={onValueChange} />)
+    expect(
+      query(ltr.container, '[data-slot="bold-slider-indicator"]').style.getPropertyValue(
+        'background-image',
+      ),
+    ).toContain('linear-gradient(to right')
+
+    // ArrowRight decreases in RTL.
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(input.getAttribute('aria-valuenow')).toBe('24')
+  })
+
   it('keeps the fill visible at value 0 when min is negative', () => {
     const screen = render(() => <BoldSlider min={-50} max={50} value={0} />)
     const range = query(screen.container, '[data-slot="slider-range"]')

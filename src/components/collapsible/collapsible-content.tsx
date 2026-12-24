@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { Collapsible as UiCollapsible } from 'brace-ui/collapsible'
-import { createEffect, createSignal, Show, omit, untrack } from 'solid-js'
+import { createEffect, createSignal, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
@@ -90,17 +90,7 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
       class={COLLAPSIBLE_CONTENT_WRAPPER_CLASS}
     >
       <Show when={shouldRenderContent()}>
-        <Root
-          data-slot="collapsible-content"
-          {...contentSlot}
-          {...rest}
-          ref={(element: HTMLDivElement) => {
-            const ref = untrack(() => local.ref)
-            if (typeof ref === 'function') {
-              ref(element)
-            }
-          }}
-        />
+        <Root data-slot="collapsible-content" {...contentSlot} {...rest} ref={local.ref} />
       </Show>
     </UiCollapsible.Panel>
   )

@@ -21,7 +21,13 @@ import { createKeyDownHandler } from '../../shared/keyboard'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
-import { callHandler, createId, isAndroidUserAgent, mergeDefinedProps } from '../../shared/utils'
+import {
+  callHandler,
+  createId,
+  invokeRef,
+  isAndroidUserAgent,
+  mergeDefinedProps,
+} from '../../shared/utils'
 import { Icon } from '../icon'
 import { KbdGroup } from '../kbd-group'
 import { List } from '../list'
@@ -818,10 +824,10 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
   // `List` takes a single ref callback rather than an array, so compose with the caller's ref here.
   function handleListboxRef(element: HTMLDivElement): void {
     setListboxElement(element)
-    const ref = untrack(() => merged.listboxProps?.ref)
-    if (typeof ref === 'function') {
-      ref(element)
-    }
+    invokeRef(
+      untrack(() => merged.listboxProps?.ref),
+      element,
+    )
   }
 
   const footerRender = createLazyMemo(() => merged.footerRender)

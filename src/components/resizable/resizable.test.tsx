@@ -4,7 +4,7 @@ import { Show, createSignal, flush } from 'solid-js'
 import { afterAll, beforeAll, describe, expect, vi, it } from 'vitest'
 
 import { Resizable } from './resizable'
-import type { ResizableT } from './resizable.types'
+import type { ResizableProps, ResizableT } from './resizable.types'
 function createRect(input: { top: number; right: number; bottom: number; left: number }): DOMRect {
   const { top, right, bottom, left } = input
 
@@ -140,13 +140,13 @@ function innerHandleOf(container: HTMLElement): HTMLElement {
 }
 
 /** Two nested groups whose outer vertical bar and inner horizontal bar cross at (100, 80). */
-async function renderNestedGroups() {
+async function renderNestedGroups(innerProps: Partial<ResizableProps> = {}) {
   const screen = render(() => (
     <Resizable>
       <Resizable.Panel id="outer-a">Outer Left</Resizable.Panel>
       <Resizable.Handle intersection />
       <Resizable.Panel id="outer-b">
-        <Resizable orientation="vertical">
+        <Resizable orientation="vertical" {...innerProps}>
           <Resizable.Panel id="inner-a">Inner Top</Resizable.Panel>
           <Resizable.Handle intersection />
           <Resizable.Panel id="inner-b">Inner Bottom</Resizable.Panel>
@@ -218,10 +218,11 @@ describe('resizable', () => {
 
     const panels = panelsOf(screen.container)
     expect(panels.map((panel) => panel.id)).toEqual(['a', 'b', 'c'])
-    // 'a' and 'c' already account for 100%, so they keep their keyed sizes and 'b' gets the 0 remainder.
-    expectPanelBasis(panels[0], 50)
-    expectPanelBasis(panels[1], 0)
-    expectPanelBasis(panels[2], 50)
+    // 'b' has no entry and there is no remainder left, so it starts at
+    // 100 / panelCount and the whole record normalizes back to sum 100.
+    expectPanelBasis(panels[0], 37.5)
+    expectPanelBasis(panels[1], 25)
+    expectPanelBasis(panels[2], 37.5)
   })
 
   it('does not fire collapse callbacks when a same-id panel remounts', async () => {
@@ -529,7 +530,7 @@ describe('resizable', () => {
   it('nested roots still intersect and a cross drag moves both handles', async () => {
     const screen = await renderNestedGroups()
     const crossTarget = innerHandleOf(screen.container).querySelector<HTMLElement>(
-      '[data-resizable-start-target], [data-resizable-end-target]',
+      '[data-slot="resizable-intersection"]',
     )!
 
     // Drag from the cross target on the inner handle: both axes resize.
@@ -541,6 +542,26 @@ describe('resizable', () => {
     // outer-a shrank from 50% (20px of ~999px outer space), inner-a grew
     expect(panelBasis(screen.container.querySelector<HTMLElement>('#outer-a'))).toBeLessThan(50)
     expect(panelBasis(screen.container.querySelector<HTMLElement>('#inner-a'))).toBeGreaterThan(50)
+  })
+
+  it('applies the intersection slot classes, styles, and data-slot to the cross targets', async () => {
+    const screen = await renderNestedGroups({
+      classes: { intersection: 'custom-intersection' },
+      styles: { intersection: { outline: '1px solid red' } },
+    })
+    const targets = innerHandleOf(screen.container).querySelectorAll<HTMLElement>(
+      '[data-resizable-start-target], [data-resizable-end-target]',
+    )
+
+    expect(targets.length).toBeGreaterThan(0)
+    for (const target of targets) {
+      expect(target.getAttribute('data-slot')).toBe('resizable-intersection')
+      expect(target.classList.contains('custom-intersection')).toBe(true)
+      expect(target.classList.contains('cursor-move')).toBe(true)
+      expect(target.style.outline).toBe('1px solid red')
+      // brace's positioning stays in place.
+      expect(target.style.position).toBe('absolute')
+    }
   })
 
   it('pressing the handle body near a crossed edge drags both axes', async () => {

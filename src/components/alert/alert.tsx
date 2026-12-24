@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, Show, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -149,15 +149,7 @@ export function Alert<T extends ValidComponent = 'div'>(props: AlertT.Props<T>):
             aria-live={defaultAriaLive()}
             {...rootSlot}
             {...(rest as Record<string, unknown>)}
-            ref={[
-              setElement,
-              (element: HTMLElement) => {
-                const ref = untrack(() => local.ref)
-                if (typeof ref === 'function') {
-                  ref(element)
-                }
-              },
-            ]}
+            ref={[setElement, local.ref]}
           >
             <Show when={hasIcon()}>
               <div data-slot="alert-icon" {...iconSlot}>
