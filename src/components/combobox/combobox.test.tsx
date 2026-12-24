@@ -716,3 +716,153 @@ it('custom emptyRender shows the selected value and its close action dismisses t
   fireEvent.click(within(document.body).getByRole('button', { name: 'Custom empty Banana' }))
   expect(screen.getByRole('combobox').getAttribute('aria-expanded')).toBe('false')
 })
+
+describe('combobox form and keyboard regressions', () => {
+  const highlighted = () =>
+    document.body.querySelector('[data-slot="combobox-item"][data-highlighted]')?.textContent
+
+  it('keeps the hidden form input out of the tab order and accessibility tree', () => {
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} defaultValue="apple" />
+      </form>
+    ))
+    const named = Array.from(
+      screen.container.querySelectorAll<HTMLInputElement>('input[name="choice"]'),
+    )
+    expect(named).toHaveLength(1)
+    expect(named[0]!.type).toBe('text')
+    expect(named[0]!.tabIndex).toBe(-1)
+    expect(named[0]!.getAttribute('aria-hidden')).toBe('true')
+    expect(named[0]!.value).toBe('apple')
+  })
+
+  it('matches browser autofill on the hidden form input against the full collection', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} onValueChange={onChange} />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[name="choice"]')
+    expect(input).toBeNull()
+    const formInput = screen.container.querySelector<HTMLInputElement>(
+      'input[aria-hidden="true"][type="text"]:not([data-slot])',
+    )!
+    fireEvent.change(formInput, { target: { value: 'Banana' } })
+    expect(onChange).toHaveBeenLastCalledWith('banana')
+    expect(formInput.value).toBe('banana')
+    fireEvent.change(formInput, { target: { value: 'unknown' } })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(formInput.value).toBe('banana')
+  })
+
+  it('omits a selected disabled item from submission', () => {
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} defaultValue="cherry" />
+      </form>
+    ))
+    expect(new FormData(screen.container.querySelector('form')!).has('choice')).toBe(false)
+  })
+
+  it('emits field blur when focus leaves the input', async () => {
+    const { screen } = renderWithOwner(
+      () =>
+        createForm({
+          schema: v.object({
+            choice: v.pipe(v.nullable(v.string()), v.nonNullable(v.string(), 'Choose a fruit')),
+          }),
+          initialInput: { choice: null },
+          validate: 'blur',
+        }),
+      (form) => (
+        <form.Form>
+          <form.Field name="choice" label="Choice">
+            <Combobox items={ITEMS} />
+          </form.Field>
+          <button type="button">Outside</button>
+        </form.Form>
+      ),
+    )
+    const input = screen.getByRole('combobox')
+    input.focus()
+    await Promise.resolve()
+    expect(screen.queryByText('Choose a fruit')).toBeNull()
+    screen.getByRole('button', { name: 'Outside' }).focus()
+    await waitFor(() => expect(screen.getByText('Choose a fruit')).toBeTruthy())
+  })
+
+  it('moves the highlight by a page on PageUp and PageDown', () => {
+    const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
+    const screen = render(() => <Combobox items={items} defaultOpen />)
+    const input = screen.getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(highlighted()).toBe('Item 2')
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(highlighted()).toBe('Item 12')
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(highlighted()).toBe('Item 22')
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(highlighted()).toBe('Item 25')
+    fireEvent.keyDown(input, { key: 'PageUp' })
+    expect(highlighted()).toBe('Item 15')
+  })
+
+  it('closes on Tab when closeOnOutsideClick is false', async () => {
+    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <>
+        <Combobox items={ITEMS} closeOnOutsideClick={false} onClosePrevented={onClosePrevented} />
+        <button type="button">Next</button>
+      </>
+    ))
+    const input = screen.getByRole('combobox')
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    await waitFor(() => expect(input.getAttribute('aria-expanded')).toBe('true'))
+    fireEvent.keyDown(input, { key: 'Tab' })
+    screen.getByRole('button', { name: 'Next' }).focus()
+    await waitFor(() => expect(input.getAttribute('aria-expanded')).toBe('false'))
+    expect(onClosePrevented).not.toHaveBeenCalled()
+  })
+
+  it('stays open when focus moves elsewhere without Tab and closeOnOutsideClick is false', async () => {
+    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <>
+        <Combobox items={ITEMS} closeOnOutsideClick={false} onClosePrevented={onClosePrevented} />
+        <button type="button">Next</button>
+      </>
+    ))
+    const input = screen.getByRole('combobox')
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    await waitFor(() => expect(input.getAttribute('aria-expanded')).toBe('true'))
+    screen.getByRole('button', { name: 'Next' }).focus()
+    await waitFor(() => expect(onClosePrevented).toHaveBeenCalled())
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('locks body scroll by default without a click-swallowing backdrop', async () => {
+    const screen = render(() => <Combobox items={ITEMS} defaultOpen />)
+    await waitFor(() => expect(document.body.style.getPropertyValue('overflow')).toBe('hidden'))
+    expect(document.body.querySelector('[data-base-ui-inert]')).toBeNull()
+    screen.unmount()
+    expect(document.body.style.getPropertyValue('overflow')).toBe('')
+  })
+
+  it('associates grouped options with their group through aria-owns', () => {
+    render(() => (
+      <Combobox defaultOpen items={[{ type: 'group', label: 'Fruit', children: ITEMS }]} />
+    ))
+    const group = within(document.body).getByRole('group', { hidden: true })
+    expect(
+      group
+        .getAttribute('aria-owns')!
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent),
+    ).toEqual(['Apple', 'Banana', 'Cherry'])
+  })
+})

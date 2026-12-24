@@ -26,7 +26,7 @@ import {
   SINGLE_SELECT_ROOT_FORWARD_PROP_KEYS,
 } from '../shared/form/select/props'
 import { useComboboxSearch } from '../shared/form/select/search'
-import { createSelectState } from '../shared/form/select/select-state'
+import { createSelectState, handleComboboxPageKey } from '../shared/form/select/select-state'
 
 import { defaultComboboxMessages } from './combobox.messages'
 import { comboboxRecipe } from './combobox.recipe'
@@ -69,6 +69,7 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
     slotOwner: 'combobox',
     multiple: false,
     items: () => search.view().items,
+    autofillItems: () => source().items,
     getItemByValue: (value) => source().byValue.get(value),
     serializeValue: (value) => serializeSourceValue(source(), value),
     value: selection,
@@ -228,7 +229,8 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
       items={uiItemValues()}
       filter={null}
       openOnInputClick={props.openOnControlClick ?? false}
-      modal={props.preventScroll ?? true}
+      modal={false}
+      preventScroll={props.preventScroll ?? true}
       disabled={state.disabled()}
       readOnly={state.readOnly()}
       required={state.required()}
@@ -243,6 +245,14 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
         {...rootProps}
         {...controlPress}
         ref={[state.setAnchor, props.ref]}
+        onFocusIn={(event) => {
+          callHandler(event, rootProps.onFocusIn)
+          state.onFocusIn(event)
+        }}
+        onFocusOut={(event) => {
+          callHandler(event, rootProps.onFocusOut)
+          state.onFocusOut(event)
+        }}
       >
         <Show when={props.leading}>
           {(icon) => <Icon name={icon()} data-slot="combobox-leading" {...leadingSlot} />}
@@ -311,6 +321,14 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
                 }
                 if (!state.locked()) {
                   dispatchInputKeyDown(event)
+                }
+                if (
+                  !event.defaultPrevented &&
+                  handleComboboxPageKey(event, state, search.view().items, (step) =>
+                    callHandler(step, uiProps.onKeyDown),
+                  )
+                ) {
+                  return
                 }
                 if (!event.defaultPrevented) {
                   callHandler(event, uiProps.onKeyDown)

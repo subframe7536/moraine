@@ -33,7 +33,11 @@ import {
   SELECT_LOADING_ICON_CLASS,
   selectLoadingData,
 } from '../shared/form/select/select-field.recipe'
-import { createSelectState, matchClosedTypeahead } from '../shared/form/select/select-state'
+import {
+  createClosedTypeahead,
+  createSelectState,
+  handleComboboxPageKey,
+} from '../shared/form/select/select-state'
 import { createTagsField } from '../shared/form/select/tags-field'
 
 import { defaultMultiSelectMessages } from './multi-select.messages'
@@ -71,6 +75,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     slotOwner: 'multi-select',
     multiple: true,
     items: () => search.view().items,
+    autofillItems: () => source().items,
     getItemByValue: (value) => source().byValue.get(value),
     serializeValue: (value) => serializeSourceValue(source(), value),
     value: () => props.value,
@@ -484,6 +489,18 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     )
   }
 
+  const closedTypeahead = createClosedTypeahead<Item>({
+    items: () => source().items,
+    getLabel: (item) => labelString(item, props.getItemLabel),
+    isDisabled: state.itemDisabled,
+    currentValue: () => state.value().at(-1),
+    onMatch: (item) => {
+      if (!state.isSelected(item.value)) {
+        state.change([...state.value(), item.value])
+      }
+    },
+  })
+
   const uiSelectItems = createMemo(() =>
     source().items.map((item) => ({
       value: item.value,
@@ -516,6 +533,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           onItemHighlighted={(val) => state.setHighlightedValue(val)}
           items={uiSelectItems()}
           modal={false}
+          preventScroll={props.preventScroll ?? true}
           disabled={state.disabled()}
           readOnly={state.readOnly()}
           required={state.required()}
@@ -526,6 +544,14 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
             {...rootProps}
             {...controlPress}
             ref={[state.setAnchor, props.ref]}
+            onFocusIn={(event) => {
+              callHandler(event, rootProps.onFocusIn)
+              state.onFocusIn(event)
+            }}
+            onFocusOut={(event) => {
+              callHandler(event, rootProps.onFocusOut)
+              state.onFocusOut(event)
+            }}
           >
             <Show when={props.leading}>
               {(icon) => <Icon name={icon()} data-slot="multi-select-leading" {...leadingSlot} />}
@@ -570,21 +596,8 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                       if (tags.onFocusOwnerKeyDown(event, '')) {
                         return
                       }
-                      if (!state.open()) {
-                        const matched = matchClosedTypeahead(
-                          event,
-                          source().items,
-                          (item) => labelString(item, props.getItemLabel),
-                          state.itemDisabled,
-                          state.value().at(-1),
-                        )
-                        if (matched) {
-                          event.preventDefault()
-                          if (!state.isSelected(matched.value)) {
-                            state.change([...state.value(), matched.value])
-                          }
-                          return
-                        }
+                      if (!state.open() && closedTypeahead(event)) {
+                        return
                       }
                       dispatchNonEditableKeyDown(event)
                     }
@@ -669,6 +682,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
         autoHighlight
         openOnInputClick={props.openOnControlClick ?? false}
         modal={false}
+        preventScroll={props.preventScroll ?? true}
         disabled={state.disabled()}
         readOnly={state.readOnly()}
         required={state.required()}
@@ -683,6 +697,14 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           {...rootProps}
           {...controlPress}
           ref={[state.setAnchor, props.ref]}
+          onFocusIn={(event) => {
+            callHandler(event, rootProps.onFocusIn)
+            state.onFocusIn(event)
+          }}
+          onFocusOut={(event) => {
+            callHandler(event, rootProps.onFocusOut)
+            state.onFocusOut(event)
+          }}
         >
           <Show when={props.leading}>
             {(icon) => <Icon name={icon()} data-slot="multi-select-leading" {...leadingSlot} />}
@@ -732,6 +754,14 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                       return
                     }
                     dispatchEditableInputKeyDown(event)
+                    if (
+                      !event.defaultPrevented &&
+                      handleComboboxPageKey(event, state, search.view().items, (step) =>
+                        callHandler(step, uiProps.onKeyDown),
+                      )
+                    ) {
+                      return
+                    }
                     if (!event.defaultPrevented) {
                       callHandler(event, uiProps.onKeyDown)
                     }

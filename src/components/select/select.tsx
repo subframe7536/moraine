@@ -22,7 +22,7 @@ import {
   SINGLE_SELECT_LOCAL_PROP_KEYS,
   SINGLE_SELECT_ROOT_FORWARD_PROP_KEYS,
 } from '../shared/form/select/props'
-import { createSelectState, matchClosedTypeahead } from '../shared/form/select/select-state'
+import { createClosedTypeahead, createSelectState } from '../shared/form/select/select-state'
 
 import { defaultSelectMessages } from './select.messages'
 import { selectRecipe } from './select.recipe'
@@ -122,6 +122,14 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
     clear,
   })
 
+  const closedTypeahead = createClosedTypeahead<Item>({
+    items: () => source().items,
+    getLabel: (item) => labelString(item, props.getItemLabel),
+    isDisabled: state.itemDisabled,
+    currentValue: () => state.value()[0],
+    onMatch: (item) => state.change([item.value]),
+  })
+
   const uiItems = createMemo(() =>
     source().items.map((item) => ({
       value: item.value,
@@ -148,6 +156,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
       onItemHighlighted={(val) => state.setHighlightedValue(val)}
       items={uiItems()}
       modal={false}
+      preventScroll={props.preventScroll ?? true}
       disabled={state.disabled()}
       readOnly={state.readOnly()}
       required={state.required()}
@@ -157,6 +166,14 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
         {...controlSlot}
         {...rootProps}
         ref={[state.setAnchor, props.ref]}
+        onFocusIn={(event) => {
+          callHandler(event, rootProps.onFocusIn)
+          state.onFocusIn(event)
+        }}
+        onFocusOut={(event) => {
+          callHandler(event, rootProps.onFocusOut)
+          state.onFocusOut(event)
+        }}
       >
         <UiSelect.Trigger
           disabled={state.disabled()}
@@ -179,19 +196,13 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
               ref={[uiProps.ref, state.setFocusOwner, props.triggerRef]}
               onKeyDown={(event) => {
                 clearKeyDown(event)
-                if (!event.defaultPrevented && !state.open() && !state.locked()) {
-                  const matched = matchClosedTypeahead(
-                    event,
-                    source().items,
-                    (item) => labelString(item, props.getItemLabel),
-                    state.itemDisabled,
-                    state.value()[0],
-                  )
-                  if (matched) {
-                    event.preventDefault()
-                    state.change([matched.value])
-                    return
-                  }
+                if (
+                  !event.defaultPrevented &&
+                  !state.open() &&
+                  !state.locked() &&
+                  closedTypeahead(event)
+                ) {
+                  return
                 }
                 if (!event.defaultPrevented) {
                   callHandler(event, uiProps.onKeyDown)

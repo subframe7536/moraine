@@ -115,6 +115,15 @@ function scrollOptionIntoListbox(listboxEl: HTMLElement, optionEl: HTMLElement):
   }
 }
 
+function enabledOption(element: HTMLElement): boolean {
+  return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('data-disabled')
+}
+
+function focusOption(listboxEl: HTMLElement, option: HTMLElement): void {
+  option.focus({ preventScroll: true })
+  scrollOptionIntoListbox(listboxEl, option)
+}
+
 export function DefaultSelectContent<T extends SelectItem>(
   props: DefaultSelectContentProps<T>,
 ): JSX.Element {
@@ -156,6 +165,114 @@ export function DefaultSelectContent<T extends SelectItem>(
           )
         if (option) {
           scrollOptionIntoListbox(listboxEl, option)
+        }
+      })
+      return () => {
+        cancelled = true
+      }
+    },
+  )
+
+  const groupOwns = (values: ReadonlyArray<T['value']>) =>
+    values.length > 0 ? values.map(props.state.itemId).join(' ') : undefined
+
+  /**
+   * `Select` popup navigation over enabled options only: brace-ui highlights disabled options on
+   * arrows and `Home` / `End`, while moraine documents them as unreachable. Returns whether the
+   * key was handled.
+   */
+  function moveSelectHighlight(event: KeyboardEvent): boolean {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return false
+    }
+    const key = event.key
+    if (
+      key !== 'ArrowDown' &&
+      key !== 'ArrowUp' &&
+      key !== 'Home' &&
+      key !== 'End' &&
+      key !== 'PageDown' &&
+      key !== 'PageUp'
+    ) {
+      return false
+    }
+    const listboxEl = listbox()
+    if (!listboxEl) {
+      return false
+    }
+    const options = Array.from(listboxEl.querySelectorAll<HTMLElement>('[role="option"]'))
+    const enabled = options.filter(enabledOption)
+    if (enabled.length === 0) {
+      return false
+    }
+    const highlighted = listboxEl.querySelector<HTMLElement>('[role="option"][data-highlighted]')
+    const currentIndex = highlighted ? options.indexOf(highlighted) : -1
+    // Position among enabled options; a disabled highlight sits between its enabled neighbours.
+    const enabledBefore =
+      currentIndex < 0 ? -1 : options.slice(0, currentIndex).filter(enabledOption).length
+    const currentEnabled = highlighted && enabledOption(highlighted) ? enabledBefore : -1
+    let target: HTMLElement | undefined
+    if (key === 'Home') {
+      target = enabled[0]
+    } else if (key === 'End') {
+      target = enabled.at(-1)
+    } else if (key === 'ArrowDown') {
+      target = currentIndex < 0 ? enabled[0] : enabled[enabledBefore + (currentEnabled < 0 ? 0 : 1)]
+      target ??= enabled[0]
+    } else if (key === 'ArrowUp') {
+      target = currentIndex < 0 ? enabled.at(-1) : enabled[enabledBefore - 1]
+      target ??= enabled.at(-1)
+    } else if (currentIndex < 0) {
+      target =
+        key === 'PageDown'
+          ? enabled[Math.min(enabled.length - 1, PAGE_STEP - 1)]
+          : enabled[Math.max(0, enabled.length - PAGE_STEP)]
+    } else {
+      const from =
+        currentEnabled < 0 ? enabledBefore - (key === 'PageDown' ? 1 : 0) : currentEnabled
+      const delta = key === 'PageDown' ? PAGE_STEP : -PAGE_STEP
+      target = enabled[Math.max(0, Math.min(enabled.length - 1, from + delta))]
+    }
+    if (!target) {
+      return false
+    }
+    event.preventDefault()
+    focusOption(listboxEl, target)
+    return true
+  }
+
+  // brace-ui highlights the first or last option on open even when it is disabled; move that
+  // highlight to the nearest enabled option. Pointer hover never highlights disabled options.
+  const disabledHighlight = createMemo(() => {
+    const highlighted = props.state.highlightedValue()
+    if (props.mode !== 'select' || !props.state.open() || highlighted === undefined) {
+      return undefined
+    }
+    const item =
+      props.view.byValue?.get(highlighted) ??
+      props.view.items.find((candidate) => sameValue(candidate.value, highlighted))
+    return item && props.state.itemDisabled(item) ? props.state.itemId(highlighted) : undefined
+  })
+
+  createEffect(
+    () => [disabledHighlight(), listbox()] as const,
+    ([optionId, listboxEl]) => {
+      if (optionId === undefined || !listboxEl) {
+        return
+      }
+      let cancelled = false
+      queueMicrotask(() => {
+        const option = listboxEl.ownerDocument.getElementById(optionId)
+        if (cancelled || !option || !listboxEl.contains(option)) {
+          return
+        }
+        const options = Array.from(listboxEl.querySelectorAll<HTMLElement>('[role="option"]'))
+        const index = options.indexOf(option)
+        const target =
+          options.slice(index + 1).find(enabledOption) ??
+          options.slice(0, index).reverse().find(enabledOption)
+        if (target) {
+          focusOption(listboxEl, target)
         }
       })
       return () => {
@@ -299,16 +416,7 @@ export function DefaultSelectContent<T extends SelectItem>(
               ? itemProps.rowProps?.style
               : undefined),
           }}
-          ref={[
-            rowElProps.uiProps.ref,
-            (element: HTMLDivElement) => {
-              const ref = untrack(() => attributes()?.ref)
-              if (typeof ref === 'function') {
-                ref(element)
-              }
-            },
-            (element: HTMLDivElement) => itemProps.rowProps?.ref?.(element),
-          ]}
+          ref={[rowElProps.uiProps.ref, attributes()?.ref, itemProps.rowProps?.ref]}
           onClick={(event) => {
             callHandler(event, attributes()?.onClick)
             callHandler(event, itemProps.rowProps?.onClick)
@@ -353,6 +461,7 @@ export function DefaultSelectContent<T extends SelectItem>(
         when={props.mode === 'combobox'}
         fallback={
           <UiSelect.Item
+            id={props.state.itemId(itemValue)}
             value={itemValue}
             label={labelString(item(), props.getItemLabel)}
             disabled={disabled()}
@@ -361,6 +470,7 @@ export function DefaultSelectContent<T extends SelectItem>(
         }
       >
         <UiCombobox.Item
+          id={props.state.itemId(itemValue)}
           value={itemValue}
           disabled={disabled()}
           render={(uiProps, uiState) => <ItemRowElement uiProps={uiProps} uiState={uiState} />}
@@ -387,6 +497,7 @@ export function DefaultSelectContent<T extends SelectItem>(
                       {...rowProps.props}
                       {...mergeUiSlotProps(uiProps, props.slot('group'), cn)}
                       data-slot={props.state.slotName('group')}
+                      aria-owns={groupOwns(entry().values)}
                     >
                       <UiSelect.GroupLabel
                         render={(labelProps) => (
@@ -411,6 +522,7 @@ export function DefaultSelectContent<T extends SelectItem>(
                     {...rowProps.props}
                     {...mergeUiSlotProps(uiProps, props.slot('group'), cn)}
                     data-slot={props.state.slotName('group')}
+                    aria-owns={groupOwns(entry().values)}
                   >
                     <UiCombobox.GroupLabel
                       render={(labelProps) => (
@@ -440,6 +552,8 @@ export function DefaultSelectContent<T extends SelectItem>(
                     {...rowProps.props}
                     {...mergeUiSlotProps(uiProps, props.slot('separator'), cn)}
                     data-slot={props.state.slotName('separator')}
+                    role="presentation"
+                    aria-hidden="true"
                   />
                 )}
               />
@@ -452,6 +566,8 @@ export function DefaultSelectContent<T extends SelectItem>(
                   {...rowProps.props}
                   {...mergeUiSlotProps(uiProps, props.slot('separator'), cn)}
                   data-slot={props.state.slotName('separator')}
+                  role="presentation"
+                  aria-hidden="true"
                 />
               )}
             />
@@ -527,41 +643,18 @@ export function DefaultSelectContent<T extends SelectItem>(
                     side: () => popupState.side,
                   })}
                   data-slot={props.state.slotName('content')}
+                  ref={[popupProps.ref, props.state.setPopup]}
+                  onFocusIn={(event) => {
+                    callHandler(event, popupProps.onFocusIn)
+                    props.state.onFocusIn(event)
+                  }}
+                  onFocusOut={(event) => {
+                    callHandler(event, popupProps.onFocusOut)
+                    props.state.onFocusOut(event)
+                  }}
                   onKeyDown={(event) => {
-                    if (
-                      !event.defaultPrevented &&
-                      (event.key === 'PageDown' || event.key === 'PageUp')
-                    ) {
-                      const listboxEl = listbox()
-                      if (listboxEl) {
-                        const options = Array.from(
-                          listboxEl.querySelectorAll<HTMLElement>('[role="option"]'),
-                        ).filter(
-                          (el) =>
-                            el.getAttribute('aria-disabled') !== 'true' &&
-                            !el.hasAttribute('data-disabled'),
-                        )
-                        if (options.length > 0) {
-                          const highlighted = listboxEl.querySelector<HTMLElement>(
-                            '[role="option"][data-highlighted]',
-                          )
-                          const currentIndex = highlighted ? options.indexOf(highlighted) : -1
-                          const delta = event.key === 'PageDown' ? PAGE_STEP : -PAGE_STEP
-                          const nextIndex =
-                            currentIndex < 0
-                              ? event.key === 'PageDown'
-                                ? Math.min(options.length - 1, PAGE_STEP - 1)
-                                : Math.max(0, options.length - PAGE_STEP)
-                              : Math.max(0, Math.min(options.length - 1, currentIndex + delta))
-                          const target = options[nextIndex]
-                          if (target) {
-                            event.preventDefault()
-                            target.focus({ preventScroll: true })
-                            scrollOptionIntoListbox(listboxEl, target)
-                            return
-                          }
-                        }
-                      }
+                    if (!event.defaultPrevented && moveSelectHighlight(event)) {
+                      return
                     }
                     callHandler(event, popupProps.onKeyDown)
                   }}
@@ -625,6 +718,15 @@ export function DefaultSelectContent<T extends SelectItem>(
                   side: () => popupState.side,
                 })}
                 data-slot={props.state.slotName('content')}
+                ref={[popupProps.ref, props.state.setPopup]}
+                onFocusIn={(event) => {
+                  callHandler(event, popupProps.onFocusIn)
+                  props.state.onFocusIn(event)
+                }}
+                onFocusOut={(event) => {
+                  callHandler(event, popupProps.onFocusOut)
+                  props.state.onFocusOut(event)
+                }}
               >
                 <UiCombobox.List
                   id={props.state.listboxId()}

@@ -1,9 +1,11 @@
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
-import { createEffect, createMemo, createSignal, For, onSettled, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, For, onSettled, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../../../shared/controllable-value'
+import { attachEventListener } from '../../../../shared/event-listener'
 import { HiddenInput } from '../../../../shared/hidden-input'
+import { createTypeahead } from '../../../../shared/typeahead'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
@@ -12,7 +14,13 @@ import type { ResolvedCollisionAvoidance } from '../../overlay/placement'
 import { useFormReset } from '../use-form-reset'
 import { useHiddenInputValidation } from '../use-hidden-input-validation'
 
-import { diagnoseDuplicateItems, normalizeSelection, selectionEqual } from './collection'
+import {
+  diagnoseDuplicateItems,
+  labelString,
+  normalizeSelection,
+  sameValue,
+  selectionEqual,
+} from './collection'
 import type {
   SelectBaseItem,
   SelectDisclosureProps,
@@ -57,6 +65,11 @@ export interface CreateSelectStateOptions<T extends SelectBaseItem> {
   slotOwner: string
   multiple: boolean
   items: Accessor<ReadonlyArray<T>>
+  /**
+   * Every selectable item, used to match browser autofill text. Defaults to `items`; pass the
+   * unfiltered collection when `items` is a search view.
+   */
+  autofillItems?: Accessor<ReadonlyArray<T>>
   getItemByValue?: (value: T['value']) => T | undefined
   serializeValue: (value: T['value']) => string | undefined
   value: Accessor<ReadonlyArray<T['value']> | undefined>
@@ -100,9 +113,19 @@ export interface SelectState<T extends SelectBaseItem> {
   setAnchor: (el: HTMLElement | undefined) => void
   focusOwner: Accessor<HTMLElement | undefined>
   setFocusOwner: (el: HTMLElement | undefined) => void
+  setPopup: (el: HTMLElement | undefined) => void
+  itemId: (value: T['value']) => string
+  /** Emits field `focus` when focus enters the control or popup from outside both. */
+  onFocusIn: (event: FocusEvent) => void
+  /** Emits field `blur` when focus leaves both the control and the popup. */
+  onFocusOut: (event: FocusEvent) => void
   change: (next: ReadonlyArray<T['value']>) => void
   collisionAvoidance: Accessor<ResolvedCollisionAvoidance>
   HiddenInputs: () => JSX.Element
+}
+
+function isTabKey(event: Event | undefined): boolean {
+  return event?.type === 'keydown' && (event as KeyboardEvent).key === 'Tab'
 }
 
 export function createSelectState<T extends SelectBaseItem>(
@@ -184,6 +207,7 @@ export function createSelectState<T extends SelectBaseItem>(
   const [highlightedValue, setHighlightedValue] = createSignal<T['value'] | undefined>()
   const [anchor, setAnchor] = createSignal<HTMLElement>()
   const [focusOwner, setFocusOwner] = createSignal<HTMLElement>()
+  const [popup, setPopup] = createSignal<HTMLElement>()
 
   createEffect(focusOwner, (element) => {
     field.setControlRef(element)
@@ -196,6 +220,8 @@ export function createSelectState<T extends SelectBaseItem>(
   })
 
   const listboxId = () => `${field.id()}-listbox`
+  const itemId = (v: T['value']) =>
+    `${listboxId()}-${encodeURIComponent(`${typeof v}:${String(v)}`)}`
   const locked = () => field.disabled() || field.readOnly()
   const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
     focusTarget: focusOwner,
@@ -212,7 +238,10 @@ export function createSelectState<T extends SelectBaseItem>(
     }
   }
 
-  function handleOpenChange(next: boolean, eventDetails: { reason: string; cancel: () => void }) {
+  function handleOpenChange(
+    next: boolean,
+    eventDetails: { reason: string; event?: Event; cancel: () => void },
+  ) {
     if (next && field.disabled()) {
       eventDetails.cancel()
       return
@@ -223,9 +252,11 @@ export function createSelectState<T extends SelectBaseItem>(
         props.onClosePrevented?.()
         return
       }
+      // Pointer presses and focus moving elsewhere are blocked; `Tab` out of the control still closes.
       if (
-        (eventDetails.reason === 'outside-press' || eventDetails.reason === 'focus-out') &&
-        props.closeOnOutsideClick === false
+        props.closeOnOutsideClick === false &&
+        (eventDetails.reason === 'outside-press' ||
+          (eventDetails.reason === 'focus-out' && !tabbing && !isTabKey(eventDetails.event)))
       ) {
         eventDetails.cancel()
         props.onClosePrevented?.()
@@ -237,6 +268,53 @@ export function createSelectState<T extends SelectBaseItem>(
       }
     }
     setOpen(next)
+  }
+
+  // Set while a `Tab` keydown from the control or popup moves focus, so the resulting
+  // `focus-out` close is told apart from focus moved by a pointer or script.
+  let tabbing = false
+  createEffect(
+    () => (open() ? (anchor()?.ownerDocument ?? undefined) : undefined),
+    (doc) =>
+      attachEventListener(
+        doc,
+        'keydown',
+        (event) => {
+          if (event.key !== 'Tab' || !containsFocusTarget(event.target)) {
+            return
+          }
+          tabbing = true
+          setTimeout(() => {
+            tabbing = false
+          })
+        },
+        true,
+      ),
+  )
+
+  let focusWithin = false
+
+  function containsFocusTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) {
+      return false
+    }
+    return Boolean(untrack(anchor)?.contains(target) || untrack(popup)?.contains(target))
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    if (focusWithin || containsFocusTarget(event.relatedTarget)) {
+      return
+    }
+    focusWithin = true
+    field.emit('focus', event)
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    if (!focusWithin || containsFocusTarget(event.relatedTarget)) {
+      return
+    }
+    focusWithin = false
+    field.emit('blur', event)
   }
 
   function change(next: Value) {
@@ -282,29 +360,71 @@ export function createSelectState<T extends SelectBaseItem>(
 
   const collisionAvoidance = createMemo(() => resolveCollisionAvoidance(props))
 
-  const submittedValues = () =>
-    value().length > 0 ? value().map((v) => options.serializeValue(v) ?? '') : ['']
+  /** Form strings of the selection; disabled items serialize to `undefined` and are omitted. */
+  const serialized = createMemo(
+    () => value().flatMap((selected) => options.serializeValue(selected) ?? []),
+    { equals: selectionEqual },
+  )
+  const primarySerialized = () => serialized()[0] ?? ''
+  const secondarySerialized = createMemo(() => serialized().slice(1), { equals: selectionEqual })
+
+  /** Native autofill writes the form string or label of an enabled item into the input. */
+  function findAutofillItem(text: string): T | undefined {
+    const target = text.toLowerCase()
+    if (!target) {
+      return undefined
+    }
+    return (options.autofillItems ?? options.items)().find(
+      (item) =>
+        !itemDisabled(item) &&
+        (options.serializeValue(item.value)?.toLowerCase() === target ||
+          labelString(item, props.getItemLabel).toLowerCase() === target),
+    )
+  }
+
+  function handleFormInputEdit(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget
+    const match = multiple || locked() ? undefined : findAutofillItem(input.value)
+    if (match) {
+      change([match.value])
+    }
+    // Typed or unmatched text never becomes the submitted value.
+    input.value = match ? (options.serializeValue(match.value) ?? '') : primarySerialized()
+  }
 
   function HiddenInputs(): JSX.Element {
     return (
-      <For each={submittedValues()}>
-        {(serialized, index) => (
-          <HiddenInput
-            ref={(el) => {
-              if (index() === 0) {
-                formInput = el
-              }
-            }}
-            name={field.name()}
-            form={props.form}
-            value={serialized}
-            defaultValue={serialized}
-            disabled={field.disabled() || (value().length === 0 && !field.required())}
-            required={index() === 0 && field.required() && value().length === 0}
-            onInvalid={index() === 0 ? onInvalid : undefined}
-          />
-        )}
-      </For>
+      <>
+        <HiddenInput
+          ref={(el) => {
+            formInput = el
+          }}
+          type="text"
+          aria-hidden="true"
+          tabindex={-1}
+          name={serialized().length > 0 ? field.name() : undefined}
+          form={props.form}
+          value={primarySerialized()}
+          defaultValue={primarySerialized()}
+          disabled={field.disabled()}
+          required={field.required() && value().length === 0}
+          onInput={handleFormInputEdit}
+          onChange={handleFormInputEdit}
+          onInvalid={onInvalid}
+        />
+        <For each={secondarySerialized()} keyed={false}>
+          {(serializedValue) => (
+            <HiddenInput
+              type="hidden"
+              visuallyHidden={false}
+              name={field.name()}
+              form={props.form}
+              value={serializedValue()}
+              disabled={field.disabled()}
+            />
+          )}
+        </For>
+      </>
     )
   }
 
@@ -331,42 +451,89 @@ export function createSelectState<T extends SelectBaseItem>(
     setAnchor,
     focusOwner,
     setFocusOwner,
+    setPopup,
+    itemId,
+    onFocusIn,
+    onFocusOut,
     change,
     collisionAvoidance,
     HiddenInputs,
   }
 }
 
-export function matchClosedTypeahead<T extends SelectBaseItem>(
+/**
+ * Closed-trigger typeahead: buffers typed characters for a short timeout, so typing `ba` matches
+ * `Banana` before `Avocado`, starting after `currentValue` and skipping disabled items. Returns the
+ * `handleKeyDown` that reports whether the key was consumed.
+ */
+export function createClosedTypeahead<T extends SelectBaseItem>(options: {
+  items: Accessor<ReadonlyArray<T>>
+  getLabel: (item: T) => string
+  isDisabled: (item: T) => boolean
+  currentValue: Accessor<T['value'] | undefined>
+  onMatch: (item: T) => void
+}): (event: KeyboardEvent) => boolean {
+  const typeahead = createTypeahead<T>({
+    getItems: options.items,
+    getStartIndex: () => {
+      const current = options.currentValue()
+      return current === undefined
+        ? -1
+        : options.items().findIndex((item) => sameValue(item.value, current))
+    },
+    getText: options.getLabel,
+    isDisabled: options.isDisabled,
+    onMatch: (item) => options.onMatch(item),
+  })
+  return (event) => !event.isComposing && typeahead.handleKeyDown(event)
+}
+
+const PAGE_STEP = 10
+
+/**
+ * `PageUp` / `PageDown` for an editable combobox input: moves the highlight by a page of enabled
+ * items, clamped to the ends. brace-ui only exposes single-step list navigation, so the move is
+ * replayed as arrow key steps through `step` (the brace-ui input key handler). Returns whether the
+ * key was handled.
+ */
+export function handleComboboxPageKey<T extends SelectBaseItem>(
   event: KeyboardEvent,
+  state: Pick<SelectState<T>, 'open' | 'highlightedValue' | 'itemDisabled'>,
   items: ReadonlyArray<T>,
-  getLabel: (item: T) => string,
-  isDisabled: (item: T) => boolean,
-  currentValue: T['value'] | undefined,
-): T | undefined {
+  step: (event: KeyboardEvent) => void,
+): boolean {
   if (
+    (event.key !== 'PageDown' && event.key !== 'PageUp') ||
+    event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
-    event.altKey ||
-    event.key.length !== 1 ||
-    event.key === ' '
+    event.shiftKey ||
+    !state.open()
   ) {
-    return undefined
+    return false
   }
-  const needle = event.key.toLocaleLowerCase()
-  const enabled = items.filter((item) => !isDisabled(item))
+  const enabled = items.filter((item) => !state.itemDisabled(item))
   if (enabled.length === 0) {
-    return undefined
+    return false
   }
-  const startIndex =
-    currentValue !== undefined
-      ? enabled.findIndex((item) => Object.is(item.value, currentValue))
-      : -1
-  for (let offset = 1; offset <= enabled.length; offset += 1) {
-    const candidate = enabled[(startIndex + offset) % enabled.length]
-    if (candidate && getLabel(candidate).toLocaleLowerCase().startsWith(needle)) {
-      return candidate
-    }
+  event.preventDefault()
+  const down = event.key === 'PageDown'
+  const highlighted = state.highlightedValue()
+  const current =
+    highlighted === undefined ? -1 : enabled.findIndex((item) => sameValue(item.value, highlighted))
+  // Without a highlight the first arrow step lands on the first (or last) enabled item.
+  const steps =
+    current < 0
+      ? Math.min(enabled.length, PAGE_STEP)
+      : Math.abs(
+          Math.max(0, Math.min(enabled.length - 1, current + (down ? PAGE_STEP : -PAGE_STEP))) -
+            current,
+        )
+  const key = down ? 'ArrowDown' : 'ArrowUp'
+  for (let index = 0; index < steps; index += 1) {
+    step(new KeyboardEvent('keydown', { key, cancelable: true }))
+    // Each step reads the highlight the previous one wrote.
+    flush()
   }
-  return undefined
+  return true
 }

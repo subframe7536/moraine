@@ -915,3 +915,136 @@ describe('multiSelect', () => {
     expect(clear.className).not.toContain('focus-visible:ring-')
   })
 })
+
+describe('multiSelect form and keyboard regressions', () => {
+  it('submits values through non-focusable hidden inputs without one tab stop per value', () => {
+    const screen = render(() => (
+      <form>
+        <MultiSelect
+          name="choice"
+          items={[...ITEMS, { label: 'Date', value: 'date' }]}
+          defaultValue={['apple', 'banana', 'date']}
+        />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    const named = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="choice"]'))
+    expect(named).toHaveLength(3)
+    expect(named[0]!.type).toBe('text')
+    expect(named[0]!.tabIndex).toBe(-1)
+    expect(named[0]!.getAttribute('aria-hidden')).toBe('true')
+    expect(named.slice(1).map((input) => input.type)).toEqual(['hidden', 'hidden'])
+    expect(new FormData(form).getAll('choice')).toEqual(['apple', 'banana', 'date'])
+
+    fireEvent.input(named[0]!, { target: { value: 'typed' } })
+    fireEvent.change(named[0]!, { target: { value: 'banana' } })
+    expect(named[0]!.value).toBe('apple')
+    expect(new FormData(form).getAll('choice')).toEqual(['apple', 'banana', 'date'])
+  })
+
+  it.each([false, true])('toggles off an active option, searchable=%s', (searchable) => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    render(() => (
+      <MultiSelect items={ITEMS} searchable={searchable} defaultOpen onValueChange={onChange} />
+    ))
+    fireEvent.click(within(document.body).getByRole('option', { hidden: true, name: 'Apple' }))
+    expect(onChange).toHaveBeenLastCalledWith(['apple'])
+    fireEvent.click(within(document.body).getByRole('option', { hidden: true, name: 'Apple' }))
+    expect(onChange).toHaveBeenLastCalledWith([])
+  })
+
+  it('omits selected disabled items and drops the name when nothing serializes', () => {
+    const screen = render(() => (
+      <form>
+        <MultiSelect name="mixed" items={ITEMS} defaultValue={['cherry', 'apple']} />
+        <MultiSelect name="locked" items={ITEMS} defaultValue={['cherry']} />
+      </form>
+    ))
+    const data = new FormData(screen.container.querySelector('form')!)
+    expect(data.getAll('mixed')).toEqual(['apple'])
+    expect(data.has('locked')).toBe(false)
+  })
+
+  it('emits field blur when focus leaves the trigger', async () => {
+    const { screen } = renderWithOwner(
+      () =>
+        createForm({
+          schema: v.object({
+            choice: v.pipe(v.array(v.string()), v.minLength(1, 'Choose a fruit')),
+          }),
+          initialInput: { choice: [] },
+          validate: 'blur',
+        }),
+      (form) => (
+        <form.Form>
+          <form.Field name="choice" label="Choice">
+            <MultiSelect items={ITEMS} />
+          </form.Field>
+          <button type="button">Outside</button>
+        </form.Form>
+      ),
+    )
+    screen.getByRole('combobox').focus()
+    await Promise.resolve()
+    expect(screen.queryByText('Choose a fruit')).toBeNull()
+    screen.getByRole('button', { name: 'Outside' }).focus()
+    await vi.waitFor(() => expect(screen.getByText('Choose a fruit')).toBeTruthy())
+  })
+
+  it('buffers closed-trigger typeahead characters', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <MultiSelect items={['Apple', 'Banana', 'Avocado']} onValueChange={onChange} />
+    ))
+    const trigger = screen.getByRole('combobox')
+    fireEvent.keyDown(trigger, { key: 'b' })
+    fireEvent.keyDown(trigger, { key: 'a' })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenLastCalledWith(['Banana'])
+  })
+
+  it('skips disabled items during non-editable arrow navigation', () => {
+    render(() => <MultiSelect defaultOpen items={[...ITEMS, { label: 'Date', value: 'date' }]} />)
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    const active = () =>
+      document.body.querySelector('[data-slot="multi-select-item"][data-highlighted]')?.textContent
+    fireEvent.keyDown(listbox, { key: 'Home' })
+    expect(active()).toBe('Apple')
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(active()).toBe('Date')
+    fireEvent.keyDown(listbox, { key: 'ArrowUp' })
+    expect(active()).toBe('Banana')
+  })
+
+  it('moves the editable highlight by a page on PageUp and PageDown', () => {
+    const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
+    const screen = render(() => <MultiSelect items={items} searchable defaultOpen />)
+    const input = screen.getByRole('combobox')
+    const active = () =>
+      document.body.querySelector('[data-slot="multi-select-item"][data-highlighted]')?.textContent
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    const start = Number(active()?.replace('Item ', ''))
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(active()).toBe(`Item ${start + 10}`)
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(active()).toBe('Item 25')
+    fireEvent.keyDown(input, { key: 'PageUp' })
+    expect(active()).toBe('Item 15')
+  })
+
+  it.each([false, true])(
+    'locks body scroll by default without a click-swallowing backdrop, searchable=%s',
+    async (searchable) => {
+      const screen = render(() => <MultiSelect items={ITEMS} searchable={searchable} defaultOpen />)
+      await vi.waitFor(() =>
+        expect(document.body.style.getPropertyValue('overflow')).toBe('hidden'),
+      )
+      expect(document.body.querySelector('[data-base-ui-inert]')).toBeNull()
+      screen.unmount()
+      expect(document.body.style.getPropertyValue('overflow')).toBe('')
+    },
+  )
+})
