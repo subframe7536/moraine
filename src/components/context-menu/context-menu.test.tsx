@@ -413,7 +413,7 @@ describe('contextMenu', () => {
     expect(content.getAttribute('data-align')).toBe('center')
   })
 
-  it.each(['touch', 'pen'] as const)('opens after a 700ms %s long press', async (pointerType) => {
+  it.each(['touch', 'pen'] as const)('opens after a 500ms %s long press', async (pointerType) => {
     vi.useFakeTimers()
 
     try {
@@ -429,12 +429,13 @@ describe('contextMenu', () => {
       ))
 
       fireEvent.pointerDown(screen.getByText('Row Item'), {
+        isPrimary: true,
         pointerType,
         clientX: 21,
         clientY: 34,
       })
 
-      await vi.advanceTimersByTimeAsync(699)
+      await vi.advanceTimersByTimeAsync(499)
       expect(onOpenChange).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
@@ -446,7 +447,7 @@ describe('contextMenu', () => {
     }
   })
 
-  it('does not start a long press from touch events or a mouse press', async () => {
+  it('long presses from touch events alone but not from a mouse press', async () => {
     vi.useFakeTimers()
 
     try {
@@ -462,12 +463,15 @@ describe('contextMenu', () => {
       ))
       const row = screen.getByText('Row Item')
 
-      fireEvent.touchStart(row, { touches: [{ clientX: 21, clientY: 34 }] })
       fireEvent.pointerDown(row, { pointerType: 'mouse', clientX: 21, clientY: 34 })
       await vi.advanceTimersByTimeAsync(1000)
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      fireEvent.touchStart(row, { touches: [{ clientX: 21, clientY: 34 }] })
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(onTouchStart).toHaveBeenCalledTimes(1)
-      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     } finally {
       vi.useRealTimers()
     }
@@ -487,18 +491,20 @@ describe('contextMenu', () => {
       const row = screen.getByText('Row Item')
 
       fireEvent.pointerDown(row, {
+        isPrimary: true,
         pointerId: 1,
         pointerType: 'touch',
         clientX: 21,
         clientY: 34,
       })
       fireEvent.pointerDown(row, {
+        isPrimary: false,
         pointerId: 2,
         pointerType: 'touch',
         clientX: 31,
         clientY: 34,
       })
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
@@ -523,6 +529,7 @@ describe('contextMenu', () => {
       ))
 
       fireEvent.pointerDown(screen.getByText('Row Item'), {
+        isPrimary: true,
         pointerId: 5,
         pointerType: 'touch',
         clientX: 21,
@@ -530,7 +537,7 @@ describe('contextMenu', () => {
       })
       flush(() => setControlledOpen(false))
       flush(() => setOnOpenChange(() => secondHandler))
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(firstHandler).not.toHaveBeenCalled()
       expect(secondHandler).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
@@ -540,13 +547,14 @@ describe('contextMenu', () => {
     }
   })
 
-  it('consumes only the matching follow-up contextmenu and expires stale suppression', async () => {
+  it('swallows the follow-up contextmenu once and expires stale suppression', async () => {
     vi.useFakeTimers()
 
     try {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
       const onContextMenu = vi.fn<(event: MouseEvent) => void>()
       const screen = render(() => (
-        <ContextMenu>
+        <ContextMenu onOpenChange={onOpenChange}>
           <ContextMenu.Trigger as="div" onContextMenu={onContextMenu}>
             Row Item
           </ContextMenu.Trigger>
@@ -556,12 +564,13 @@ describe('contextMenu', () => {
       const row = screen.getByText('Row Item')
 
       fireEvent.pointerDown(row, {
+        isPrimary: true,
         pointerId: 9,
         pointerType: 'touch',
         clientX: 21,
         clientY: 34,
       })
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
       const followUp = new MouseEvent('contextmenu', {
         bubbles: true,
         cancelable: true,
@@ -570,26 +579,29 @@ describe('contextMenu', () => {
       })
       row.dispatchEvent(followUp)
       expect(followUp.defaultPrevented).toBe(true)
-      expect(onContextMenu).not.toHaveBeenCalled()
+      // The caller's handler still observes the native event brace-ui swallows.
+      expect(onContextMenu).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
       fireEvent.pointerUp(row, { pointerId: 9, pointerType: 'touch' })
       expect(
         document.body.querySelector('[data-slot="context-menu-content"][data-expanded]'),
       ).not.toBeNull()
 
       fireEvent.contextMenu(row, { clientX: 21, clientY: 34 })
-      expect(onContextMenu).toHaveBeenCalledTimes(1)
+      expect(onContextMenu).toHaveBeenCalledTimes(2)
 
       fireEvent.pointerDown(row, {
+        isPrimary: true,
         pointerId: 11,
         pointerType: 'touch',
         clientX: 40,
         clientY: 50,
       })
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
       fireEvent.pointerUp(row, { pointerId: 11, pointerType: 'touch' })
       await vi.advanceTimersByTimeAsync(1000)
       fireEvent.contextMenu(row, { clientX: 40, clientY: 50 })
-      expect(onContextMenu).toHaveBeenCalledTimes(2)
+      expect(onContextMenu).toHaveBeenCalledTimes(3)
     } finally {
       vi.useRealTimers()
     }
@@ -610,13 +622,14 @@ describe('contextMenu', () => {
 
       const row = screen.getByText('Row Item')
       fireEvent.pointerDown(row, {
+        isPrimary: true,
         pointerType: 'touch',
         clientX: 21,
         clientY: 34,
       })
 
       flush(() => setDisabled(true))
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
@@ -643,12 +656,13 @@ describe('contextMenu', () => {
       ))
 
       fireEvent.pointerDown(screen.getByText('Row Item'), {
+        isPrimary: true,
         cancelable: true,
         pointerType: 'touch',
         clientX: 21,
         clientY: 34,
       })
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(onPointerDown).toHaveBeenCalledTimes(1)
       expect(onOpenChange).not.toHaveBeenCalled()
@@ -681,13 +695,18 @@ describe('contextMenu', () => {
         ))
 
         const row = screen.getByText('Row Item')
-        fireEvent.pointerDown(row, { pointerType: 'touch', clientX: 21, clientY: 34 })
+        fireEvent.pointerDown(row, {
+          isPrimary: true,
+          pointerType: 'touch',
+          clientX: 21,
+          clientY: 34,
+        })
         if (eventType === 'pointerup') {
           fireEvent.pointerUp(row, { pointerType: 'touch', cancelable: true })
         } else {
           fireEvent.pointerCancel(row, { pointerType: 'touch', cancelable: true })
         }
-        await vi.advanceTimersByTimeAsync(700)
+        await vi.advanceTimersByTimeAsync(500)
 
         expect(onUserPointer).toHaveBeenCalledTimes(1)
         expect(onOpenChange).not.toHaveBeenCalled()
@@ -713,10 +732,15 @@ describe('contextMenu', () => {
       ))
 
       const row = screen.getByText('Row Item')
-      fireEvent.pointerDown(row, { pointerType: 'touch', clientX: 21, clientY: 34 })
+      fireEvent.pointerDown(row, {
+        isPrimary: true,
+        pointerType: 'touch',
+        clientX: 21,
+        clientY: 34,
+      })
       fireEvent.pointerMove(row, { pointerType: 'touch', clientX: move.x, clientY: move.y })
 
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual(opens ? [true] : [])
       expect(document.body.querySelector('[data-slot="context-menu-content"]') !== null).toBe(opens)
@@ -937,7 +961,7 @@ describe('contextMenu', () => {
       fireEvent.touchStart(row, {
         touches: [{ clientX: 30, clientY: 42 }],
       })
-      await vi.advanceTimersByTimeAsync(700)
+      await vi.advanceTimersByTimeAsync(500)
 
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
     } finally {

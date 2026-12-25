@@ -50,8 +50,13 @@ describe('contextMenu SSR Hydration', () => {
       })
 
       vi.useFakeTimers()
-      fireEvent.pointerDown(serverTrigger, { pointerType: 'touch', clientX: 30, clientY: 40 })
-      await vi.advanceTimersByTimeAsync(700)
+      fireEvent.pointerDown(serverTrigger, {
+        isPrimary: true,
+        pointerType: 'touch',
+        clientX: 30,
+        clientY: 40,
+      })
+      await vi.advanceTimersByTimeAsync(500)
       await vi.advanceTimersByTimeAsync(16)
 
       expect(
