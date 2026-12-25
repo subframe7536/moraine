@@ -20,6 +20,15 @@ function resolveMaxValue(max: number | undefined): number {
   return 100
 }
 
+const UI_STATE_OMIT_KEYS = [
+  'children',
+  'class',
+  'style',
+  'data-complete',
+  'data-progressing',
+  'data-indeterminate',
+] as const
+
 /**
  * Progress bar for measurable task completion, or for work whose end is not yet known. Pass a
  * numeric `value` for determinate progress and omit it for indeterminate progress; only use a
@@ -136,15 +145,7 @@ export function Progress(props: ProgressProps): JSX.Element {
       max={resolvedMax()}
       getAriaValueText={() => valueText()}
       render={(uiProps) => {
-        const uiRest = omit(
-          uiProps,
-          'children',
-          'class',
-          'style',
-          'data-complete',
-          'data-progressing',
-          'data-indeterminate',
-        )
+        const uiRest = omit(uiProps, ...UI_STATE_OMIT_KEYS)
         return (
           <div
             data-slot="progress"
@@ -159,15 +160,7 @@ export function Progress(props: ProgressProps): JSX.Element {
             <Show when={hasLabel()}>
               <UiProgress.Label
                 render={(labelProps) => {
-                  const labelRest = omit(
-                    labelProps,
-                    'children',
-                    'class',
-                    'style',
-                    'data-complete',
-                    'data-progressing',
-                    'data-indeterminate',
-                  )
+                  const labelRest = omit(labelProps, ...UI_STATE_OMIT_KEYS)
                   return (
                     <span data-slot="progress-label" {...labelSlot} {...labelRest}>
                       {labelContent()}
@@ -180,15 +173,7 @@ export function Progress(props: ProgressProps): JSX.Element {
             <Show when={showValueSlot()}>
               <UiProgress.Value
                 render={(valueProps) => {
-                  const valueRest = omit(
-                    valueProps,
-                    'children',
-                    'class',
-                    'style',
-                    'data-complete',
-                    'data-progressing',
-                    'data-indeterminate',
-                  )
+                  const valueRest = omit(valueProps, ...UI_STATE_OMIT_KEYS)
                   return (
                     <span data-slot="progress-value" {...valueSlot} {...valueRest}>
                       {displayText()}
@@ -200,28 +185,12 @@ export function Progress(props: ProgressProps): JSX.Element {
 
             <UiProgress.Track
               render={(trackProps) => {
-                const trackRest = omit(
-                  trackProps,
-                  'children',
-                  'class',
-                  'style',
-                  'data-complete',
-                  'data-progressing',
-                  'data-indeterminate',
-                )
+                const trackRest = omit(trackProps, ...UI_STATE_OMIT_KEYS)
                 return (
                   <div data-slot="progress-track" {...trackSlot} {...trackRest}>
                     <UiProgress.Indicator
                       render={(indicatorProps) => {
-                        const indicatorRest = omit(
-                          indicatorProps,
-                          'children',
-                          'class',
-                          'style',
-                          'data-complete',
-                          'data-progressing',
-                          'data-indeterminate',
-                        )
+                        const indicatorRest = omit(indicatorProps, ...UI_STATE_OMIT_KEYS)
                         return (
                           <div
                             data-slot="progress-indicator"
