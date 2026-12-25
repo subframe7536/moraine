@@ -255,9 +255,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
           'tabindex',
           'disabled',
           'aria-disabled',
-          'aria-haspopup',
           'aria-controls',
-          'aria-expanded',
           'data-popup-open',
           'data-disabled',
           'onClick',
@@ -268,13 +266,11 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
         return (
           <Root
             data-slot={local['data-slot']}
-            aria-haspopup="dialog"
             aria-controls={
               context.contentElement()
                 ? context.contentElement()?.id || context.contentId()
                 : undefined
             }
-            aria-expanded={context.open() ? 'true' : 'false'}
             // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- Trigger slot carries its own data attributes when bound via useRecipe.
             {...toDataAttributes<OverlayTriggerDataAttributes>({
               expanded: context.open,
