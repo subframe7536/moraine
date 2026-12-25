@@ -82,6 +82,16 @@ export function callHandler<E extends Event = Event, R = unknown>(
   }
 }
 
+/**
+ * Forwards a moraine `preventDefault()` to brace-ui so its own handler for the
+ * same event is skipped. Internal bridge for `BaseUIEvent` handlers.
+ */
+export function bridgePrevented(event: Event & { preventBaseUIHandler: () => void }): void {
+  if (event.defaultPrevented) {
+    event.preventBaseUIHandler()
+  }
+}
+
 /** Whether the current user agent belongs to an Android browser. */
 export function isAndroidUserAgent(): boolean {
   return /android/i.test(globalThis.navigator?.userAgent ?? '')

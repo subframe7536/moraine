@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_TONE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { mergeDefinedProps } from '../../shared/utils'
+import { bridgePrevented, mergeDefinedProps } from '../../shared/utils'
 import { VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
 import { Button } from '../button'
 import type { ButtonProps } from '../button'
@@ -266,9 +266,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                 <li data-slot="pagination-list-item" {...listItemSlot}>
                   <UiPagination.Previous
                     onClick={(event) => {
-                      if (event.defaultPrevented) {
-                        event.preventBaseUIHandler()
-                      }
+                      bridgePrevented(event)
                     }}
                     render={(prevProps) => (
                       <Button
@@ -335,9 +333,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                             <UiPagination.Item
                               page={pageNumber()}
                               onClick={(event) => {
-                                if (event.defaultPrevented) {
-                                  event.preventBaseUIHandler()
-                                }
+                                bridgePrevented(event)
                               }}
                               render={(itemProps) => (
                                 <Button
@@ -377,9 +373,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                 <li data-slot="pagination-list-item" {...listItemSlot}>
                   <UiPagination.Next
                     onClick={(event) => {
-                      if (event.defaultPrevented) {
-                        event.preventBaseUIHandler()
-                      }
+                      bridgePrevented(event)
                     }}
                     render={(nextProps) => (
                       <Button

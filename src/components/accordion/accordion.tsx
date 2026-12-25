@@ -11,7 +11,7 @@ import { createDisclosureState } from '../../shared/disclosure-state'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
-import { createId, mergeDefinedProps } from '../../shared/utils'
+import { bridgePrevented, createId, mergeDefinedProps } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { accordionRecipe } from './accordion.recipe'
@@ -430,9 +430,7 @@ export function Accordion(props: AccordionProps): JSX.Element {
                   data-slot="accordion-trigger"
                   {...triggerSlot}
                   onClick={(event) => {
-                    if (event.defaultPrevented) {
-                      event.preventBaseUIHandler()
-                    }
+                    bridgePrevented(event)
                   }}
                   onKeyDown={(event) => {
                     if (

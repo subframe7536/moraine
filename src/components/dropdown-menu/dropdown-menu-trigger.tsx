@@ -9,7 +9,7 @@ import { useCn } from '../../provider/cn-context'
 import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { callHandler } from '../../shared/utils'
+import { bridgePrevented, callHandler } from '../../shared/utils'
 
 import { useDropdownMenuContext } from './dropdown-menu-context'
 import { dropdownMenuRecipe } from './dropdown-menu.recipe'
@@ -54,9 +54,7 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
       nativeButton={isNativeButton()}
       onClick={(event) => {
         callHandler(event as never, local.onClick)
-        if (event.defaultPrevented) {
-          event.preventBaseUIHandler()
-        }
+        bridgePrevented(event)
       }}
       render={(uiProps, state) => {
         const uiRest = omit(

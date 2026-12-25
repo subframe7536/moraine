@@ -12,7 +12,13 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
+import {
+  bridgePrevented,
+  callHandler,
+  createId,
+  invokeRef,
+  mergeDefinedProps,
+} from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
 import { useFormReset } from '../shared/form/use-form-reset'
@@ -363,30 +369,22 @@ export function FileUpload<TMultiple extends boolean = false>(
             noDrag={!dropzone()}
             onClick={(event) => {
               callHandler(event as unknown as MouseEvent, merged.onClick)
-              if (event.defaultPrevented) {
-                event.preventBaseUIHandler()
-              }
+              bridgePrevented(event)
             }}
             onKeyDown={(event) => {
               callHandler(event as unknown as KeyboardEvent, merged.onKeyDown)
-              if (event.defaultPrevented) {
-                event.preventBaseUIHandler()
-              }
+              bridgePrevented(event)
             }}
             onDragOver={(event) => {
               callHandler(event as unknown as DragEvent, merged.onDragOver)
-              if (event.defaultPrevented) {
-                event.preventBaseUIHandler()
-              }
+              bridgePrevented(event)
             }}
             onDragLeave={(event) => {
               callHandler(event as unknown as DragEvent, merged.onDragLeave)
             }}
             onDrop={(event) => {
               callHandler(event as unknown as DragEvent, merged.onDrop)
-              if (event.defaultPrevented) {
-                event.preventBaseUIHandler()
-              }
+              bridgePrevented(event)
             }}
             onFocus={(event) => {
               callHandler(event as unknown as FocusEvent, props.onFocus)
