@@ -20,7 +20,7 @@ import type { DialogStyleSlot, DialogStyleVariants } from './dialog.style-types'
 export namespace DialogT {
   export type Kind = 'composite'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DialogStyleSlot<T>

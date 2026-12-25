@@ -2,7 +2,11 @@ import type { JSX } from '@solidjs/web'
 import { Menu as UiMenu } from 'brace-ui/menu'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { createDismissGuard, toOpenChangeDetails } from '../shared/overlay/dismiss-guard'
+import {
+  createDismissGuard,
+  emitOpenChange,
+  programmaticOpenChange,
+} from '../shared/overlay/dismiss-guard'
 
 import { DropdownMenuContent } from './dropdown-menu-content'
 import { DropdownMenuProvider, createDropdownMenu } from './dropdown-menu-context'
@@ -43,7 +47,7 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
       }
       if (isControlled()) {
         if (props.open) {
-          props.onOpenChange?.(false, { reason: 'disabled' })
+          props.onOpenChange?.(false, programmaticOpenChange('disabled'))
         }
         return
       }
@@ -68,10 +72,12 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
         if (!nextOpen && guardDismiss(eventDetails)) {
           return
         }
+        if (!emitOpenChange(nextOpen, eventDetails, props.onOpenChange, props.onClosePrevented)) {
+          return
+        }
         if (!isControlled()) {
           setUncontrolledOpen(nextOpen)
         }
-        props.onOpenChange?.(nextOpen, toOpenChangeDetails(eventDetails))
       }}
       onOpenChangeComplete={(open) => {
         if (!open) {

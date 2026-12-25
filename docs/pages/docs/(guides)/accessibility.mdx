@@ -33,7 +33,7 @@ Dismissible overlays (`Dialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `HoverC
 
 - Only the topmost active overlay handles <kbd>Escape</kbd>, so closing a nested overlay leaves its parent open.
 - <kbd>Escape</kbd> is ignored while an IME composition is active.
-- On overlays with `closeOnEscape`, pass `closeOnEscape={false}` to block <kbd>Escape</kbd> dismissal; `onClosePrevented` reports the blocked attempt.
+- On overlays with `closeOnEscape`, pass `closeOnEscape={false}` to block <kbd>Escape</kbd> dismissal; `onClosePrevented` (deprecated) reports the blocked attempt. To decide per attempt, call `details.cancel()` inside `onOpenChange`.
 
 ## Focus Management
 

@@ -5,10 +5,11 @@ import { createEffect, createMemo, createSignal, flush, onSettled, untrack } fro
 
 import { createControllableValue } from '../../shared/controllable-value'
 import { createTransitionPresence } from '../../shared/transition-presence'
-import { createDismissGuard, toOpenChangeDetails } from '../shared/overlay/dismiss-guard'
+import { createDismissGuard, emitOpenChange } from '../shared/overlay/dismiss-guard'
+import type { OpenChangeRequest } from '../shared/overlay/dismiss-guard'
 import { createHoverDelay } from '../shared/overlay/hover-delay'
 import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
-import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../shared/overlay/types'
+import type { OverlayOpenChangeReason } from '../shared/overlay/types'
 
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
@@ -36,11 +37,16 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const [requestedOpen, setOpenState] = createControllableValue<boolean, OverlayOpenChangeDetails>({
+  const [requestedOpen, setOpenState] = createControllableValue<boolean, OpenChangeRequest>({
     value: () => props.open,
     defaultValue: () => Boolean(props.defaultOpen),
-    onChange: (next, details) =>
-      props.onOpenChange?.(next, details ?? { reason: 'imperative-action' }),
+    beforeChange: (next, details) =>
+      emitOpenChange(
+        next,
+        details ?? { reason: 'imperative-action' },
+        props.onOpenChange,
+        props.onClosePrevented,
+      ),
   })
   // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
   const open = createMemo(() => requestedOpen() && !props.disabled)
@@ -133,7 +139,7 @@ export function Popover(props: PopoverProps): JSX.Element {
         return
       }
       lastCloseReason = undefined
-      setOpenState(true, toOpenChangeDetails(details))
+      setOpenState(true, details)
       return
     }
 
@@ -156,7 +162,7 @@ export function Popover(props: PopoverProps): JSX.Element {
     }
 
     lastCloseReason = details.reason
-    flush(() => setOpenState(false, toOpenChangeDetails(details)))
+    flush(() => setOpenState(false, details))
   }
 
   function shouldRestoreFocus(): boolean {

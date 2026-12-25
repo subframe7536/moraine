@@ -67,7 +67,7 @@ export function Example() {
 
 ### Trigger modes and state
 
-Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`.
+Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event, cancel })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`. Call `details.cancel()` inside `onOpenChange` to keep the current state; a cancelled close also calls `onClosePrevented`, which is deprecated in favor of `cancel()`.
 
 Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger receives keyboard focus, and close `closeDelay` ms after the pointer or focus leaves both trigger and content (`openDelay` and `closeDelay` default to `100` ms). When `openOnHover` is enabled:
 
@@ -111,7 +111,14 @@ Escape and outside interaction close a popover. Closing restores focus to the tr
   <Popover.Trigger as={Button}>Filter</Popover.Trigger>
   <Popover.Content aria-label="Filter settings">Press Escape or click outside.</Popover.Content>
 </Popover>
-<Popover closeOnEscape={false} closeOnOutsideClick={false} onClosePrevented={onBlocked}>
+<Popover
+  onOpenChange={(open, details) => {
+    if (!open && (details.reason === 'escape-key' || details.reason === 'outside-press')) {
+      details.cancel()
+      onBlocked()
+    }
+  }}
+>
   <Popover.Trigger as={Button}>Keep open</Popover.Trigger>
   <Popover.Content>Outside click and Escape are blocked.</Popover.Content>
 </Popover>

@@ -19,7 +19,7 @@ import type { AlertDialogStyleSlot, AlertDialogStyleVariants } from './alert-dia
 export namespace AlertDialogT {
   export type Kind = 'single'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = AlertDialogStyleSlot<T>

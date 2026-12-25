@@ -181,8 +181,8 @@ Compose body and footer regions to keep the task content separate from its actio
 ### State and dismissal
 
 Use controlled open state when a layout owns visibility. Disable normal dismissal only when the
-sheet has a clear explicit close action; `onClosePrevented` receives blocked outside or Escape
-attempts.
+sheet has a clear explicit close action; `onClosePrevented` (deprecated) receives blocked outside or
+Escape attempts. To decide per attempt, call `details.cancel()` inside `onOpenChange`.
 
 ```tsx
 <Sheet open={open()} onOpenChange={setOpen}>

@@ -59,10 +59,41 @@ export function createDismissGuard(
   }
 }
 
-/** Copies the public `{ reason, event }` out of a brace-ui open-change event, leaving `cancel` internal. */
-export function toOpenChangeDetails(details: {
+/** A change request as it reaches `emitOpenChange`: brace-ui's details, or moraine's own. */
+export interface OpenChangeRequest {
   reason: string
   event?: Event
-}): OverlayOpenChangeDetails {
-  return { reason: details.reason as OverlayOpenChangeReason, event: details.event }
+  /** Cancels the underlying brace-ui request. Absent for changes moraine starts itself. */
+  cancel?: () => void
+}
+
+/**
+ * Calls the user's `onOpenChange` before the change is committed, with a `cancel` that withdraws
+ * it, and returns whether the change should go ahead. A cancelled close also calls
+ * `onClosePrevented`, as a close blocked by `closeOnEscape` or `closeOnOutsideClick` does.
+ */
+export function emitOpenChange(
+  open: boolean,
+  request: OpenChangeRequest,
+  onOpenChange: ((open: boolean, details: OverlayOpenChangeDetails) => void) | undefined,
+  onClosePrevented: (() => void) | undefined,
+): boolean {
+  let cancelled = false
+  onOpenChange?.(open, {
+    reason: request.reason as OverlayOpenChangeReason,
+    event: request.event,
+    cancel: () => {
+      cancelled = true
+      request.cancel?.()
+    },
+  })
+  if (cancelled && !open) {
+    onClosePrevented?.()
+  }
+  return !cancelled
+}
+
+/** Details for a change that has nothing to cancel, such as an overlay closing because it got disabled. */
+export function programmaticOpenChange(reason: OverlayOpenChangeReason): OverlayOpenChangeDetails {
+  return { reason, cancel: () => {} }
 }

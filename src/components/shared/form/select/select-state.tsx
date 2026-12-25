@@ -9,10 +9,11 @@ import { createTypeahead } from '../../../../shared/typeahead'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
-import { createDismissGuard, toOpenChangeDetails } from '../../overlay/dismiss-guard'
+import { createDismissGuard, emitOpenChange } from '../../overlay/dismiss-guard'
+import type { OpenChangeRequest } from '../../overlay/dismiss-guard'
 import { resolveCollisionAvoidance } from '../../overlay/placement'
 import type { ResolvedCollisionAvoidance } from '../../overlay/placement'
-import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../../overlay/types'
+import type { OverlayOpenChangeReason } from '../../overlay/types'
 import { useFormReset } from '../use-form-reset'
 import { useHiddenInputValidation } from '../use-hidden-input-validation'
 
@@ -201,11 +202,16 @@ export function createSelectState<T extends SelectBaseItem>(
     )
   }
 
-  const [open, setOpenValue] = createControllableValue<boolean, OverlayOpenChangeDetails>({
+  const [open, setOpenValue] = createControllableValue<boolean, OpenChangeRequest>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
-    onChange: (next, details) =>
-      props.onOpenChange?.(next, details ?? { reason: 'imperative-action' }),
+    beforeChange: (next, details) =>
+      emitOpenChange(
+        next,
+        details ?? { reason: 'imperative-action' },
+        props.onOpenChange,
+        props.onClosePrevented,
+      ),
   })
   const [highlightedValue, setHighlightedValue] = createSignal<T['value'] | undefined>()
   const [anchor, setAnchor] = createSignal<HTMLElement>()
@@ -268,7 +274,7 @@ export function createSelectState<T extends SelectBaseItem>(
         return
       }
     }
-    setOpenValue(next, toOpenChangeDetails(eventDetails))
+    setOpenValue(next, eventDetails)
   }
 
   // Set while a `Tab` keydown from the control or popup moves focus, so the resulting

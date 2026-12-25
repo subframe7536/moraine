@@ -20,7 +20,7 @@ import type { DrawerStyleSlot, DrawerStyleVariants } from './drawer.style-types'
 export namespace DrawerT {
   export type Kind = 'composite'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DrawerStyleSlot<T>

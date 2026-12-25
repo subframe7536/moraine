@@ -185,12 +185,30 @@ topmost dialog or popover, then returns focus to its trigger inside the parent d
 
 Use controlled `open` with `onOpenChange` when the surrounding flow owns visibility.
 `closeOnOutsideClick={false}` blocks an outside pointer press, and `closeOnEscape={false}` blocks
-Escape. Both report the attempt through `onClosePrevented`. Provide a clear explicit close path when
-either one is blocked.
+Escape. Both report the attempt through `onClosePrevented` (deprecated, see below). Provide a clear
+explicit close path when either one is blocked.
 
-`onOpenChange` receives `(open, { reason, event })`. `reason` names the cause, such as `escape-key`,
-`outside-press`, `trigger-press`, or `close-press`, and `event` is the DOM event when there is one.
-Branch on `reason` to treat dismissal differently from an explicit close.
+`onOpenChange` receives `(open, { reason, event, cancel })`. `reason` names the cause, such as
+`escape-key`, `outside-press`, `trigger-press`, or `close-press`, and `event` is the DOM event when
+there is one. Branch on `reason` to treat dismissal differently from an explicit close.
+
+To decide per attempt, call `details.cancel()` inside `onOpenChange`. The dialog stays open, and
+`onClosePrevented` is called for a cancelled close. `onClosePrevented` is deprecated; prefer `cancel()`.
+
+```tsx
+<Dialog
+  open={open()}
+  onOpenChange={(next, details) => {
+    if (!next && details.reason === 'escape-key' && isDirty()) {
+      details.cancel()
+      return
+    }
+    setOpen(next)
+  }}
+>
+  <Dialog.Content title="Unsaved changes">{/* ... */}</Dialog.Content>
+</Dialog>
+```
 
 ```tsx
 <Dialog

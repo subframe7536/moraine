@@ -2,7 +2,11 @@ import type { JSX } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { createDismissGuard, toOpenChangeDetails } from '../shared/overlay/dismiss-guard'
+import {
+  createDismissGuard,
+  emitOpenChange,
+  programmaticOpenChange,
+} from '../shared/overlay/dismiss-guard'
 
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'
@@ -42,7 +46,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       }
       if (isControlled()) {
         if (props.open) {
-          props.onOpenChange?.(false, { reason: 'disabled' })
+          props.onOpenChange?.(false, programmaticOpenChange('disabled'))
         }
         return
       }
@@ -63,11 +67,13 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         if (!nextOpen && guardDismiss(eventDetails)) {
           return
         }
+        if (!emitOpenChange(nextOpen, eventDetails, props.onOpenChange, props.onClosePrevented)) {
+          return
+        }
         context.setCloseReason(nextOpen ? undefined : eventDetails.reason)
         if (!isControlled()) {
           setUncontrolledOpen(nextOpen)
         }
-        props.onOpenChange?.(nextOpen, toOpenChangeDetails(eventDetails))
       }}
       onOpenChangeComplete={(open) => {
         if (!open) {

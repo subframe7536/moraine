@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createDismissGuard } from './dismiss-guard'
+import { createDismissGuard, emitOpenChange } from './dismiss-guard'
 
 function details(reason: string, event?: Event) {
   return { reason, event, cancel: vi.fn<() => void>() }
@@ -68,5 +68,52 @@ describe('createDismissGuard', () => {
     expect(guard(details('focus-out'))).toBe(true)
     expect(guard(details('outside-press'))).toBe(false)
     expect(onClosePrevented).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('emitOpenChange', () => {
+  it('passes reason and event with a cancel that forwards to the request', () => {
+    const event = new Event('keydown')
+    const requestCancel = vi.fn<() => void>()
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>()
+    const proceed = emitOpenChange(
+      false,
+      { reason: 'escape-key', event, cancel: requestCancel },
+      onOpenChange,
+      undefined,
+    )
+    expect(proceed).toBe(true)
+    expect(onOpenChange).toHaveBeenCalledWith(false, {
+      reason: 'escape-key',
+      event,
+      cancel: expect.any(Function),
+    })
+    expect(requestCancel).not.toHaveBeenCalled()
+  })
+
+  it('cancels the request and reports a cancelled close', () => {
+    const requestCancel = vi.fn<() => void>()
+    const onClosePrevented = vi.fn<() => void>()
+    const proceed = emitOpenChange(
+      false,
+      { reason: 'outside-press', cancel: requestCancel },
+      (_open, details) => details.cancel(),
+      onClosePrevented,
+    )
+    expect(proceed).toBe(false)
+    expect(requestCancel).toHaveBeenCalledTimes(1)
+    expect(onClosePrevented).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report a cancelled open as a prevented close', () => {
+    const onClosePrevented = vi.fn<() => void>()
+    const proceed = emitOpenChange(
+      true,
+      { reason: 'trigger-press' },
+      (_open, details) => details.cancel(),
+      onClosePrevented,
+    )
+    expect(proceed).toBe(false)
+    expect(onClosePrevented).not.toHaveBeenCalled()
   })
 })

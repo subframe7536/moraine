@@ -14,7 +14,8 @@ import { createId, invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
-import { createDismissGuard, toOpenChangeDetails } from './dismiss-guard'
+import { createDismissGuard, emitOpenChange } from './dismiss-guard'
+import type { OpenChangeRequest } from './dismiss-guard'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
@@ -25,11 +26,10 @@ import type { ResolvedOverlayInitialFocus } from './owner-mount'
 import type { OverlayTriggerComponentProps } from './trigger'
 import { validateOverlayTrigger } from './trigger'
 import type { OverlayTriggerDataAttributes } from './trigger.recipe'
-import type { OverlayOpenChangeDetails } from './types'
 
 export interface DialogShellContext {
   open: Accessor<boolean>
-  updateOpen: (open: boolean, details?: OverlayOpenChangeDetails) => void
+  updateOpen: (open: boolean, details?: OpenChangeRequest) => void
   contentId: Accessor<string>
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
@@ -58,14 +58,19 @@ export type DialogShellRootProps = DialogShellBase
 export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const rootId = createId(() => props.id, 'dialog')
   const contentId = () => `${rootId()}-content`
-  const [open, setOpenValue] = createControllableValue<boolean, OverlayOpenChangeDetails>({
+  const [open, setOpenValue] = createControllableValue<boolean, OpenChangeRequest>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
-    onChange: (nextOpen, details) =>
-      props.onOpenChange?.(nextOpen, details ?? { reason: 'imperative-action' }),
+    beforeChange: (nextOpen, details) =>
+      emitOpenChange(
+        nextOpen,
+        details ?? { reason: 'imperative-action' },
+        props.onOpenChange,
+        props.onClosePrevented,
+      ),
   })
   // Opens come from a trigger press and closes from a close press unless the caller says otherwise.
-  function updateOpen(nextOpen: boolean, details?: OverlayOpenChangeDetails): void {
+  function updateOpen(nextOpen: boolean, details?: OpenChangeRequest): void {
     setOpenValue(nextOpen, details ?? { reason: nextOpen ? 'trigger-press' : 'close-press' })
   }
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
@@ -119,7 +124,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         return
       }
     }
-    updateOpen(nextOpen, toOpenChangeDetails(details))
+    updateOpen(nextOpen, details)
   }
 
   const context: DialogShellContext = {

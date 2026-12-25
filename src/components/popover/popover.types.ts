@@ -15,7 +15,7 @@ import type { PopoverStyleSlot, PopoverStyleVariants } from './popover.style-typ
 export namespace PopoverT {
   export type Kind = 'composite'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = PopoverStyleSlot<T>

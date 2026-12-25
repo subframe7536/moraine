@@ -29,7 +29,7 @@ import type { MultiSelectStyleSlot, MultiSelectStyleVariants } from './multi-sel
 export namespace MultiSelectT {
   export type Kind = 'single'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = MultiSelectStyleSlot<T>
   export type Variants = MultiSelectStyleVariants

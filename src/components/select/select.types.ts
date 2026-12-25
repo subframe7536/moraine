@@ -25,7 +25,7 @@ import type { SelectStyleSlot, SelectStyleVariants } from './select.style-types'
 export namespace SelectT {
   export type Kind = 'single'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = SelectStyleSlot<T>
   export type Variants = SelectStyleVariants

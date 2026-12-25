@@ -46,6 +46,11 @@ export interface OverlayOpenChangeDetails {
   reason: OverlayOpenChangeReason
   /** The DOM event behind the request, when there is one. Absent for programmatic changes. */
   event?: Event
+  /**
+   * Cancels the change: the overlay keeps its current state. Call it synchronously inside
+   * `onOpenChange`. When a close is cancelled this way, `onClosePrevented` is called.
+   */
+  cancel: () => void
 }
 
 /** Shared open/close lifecycle props for interactive overlay roots. */
@@ -64,8 +69,9 @@ export interface OverlayDisclosureProps {
 
   /**
    * Called with the next open state when the user opens or closes the overlay, and with
-   * `{ reason, event }` describing the cause (for example `escape-key` or `outside-press`). Not
-   * called when `open` is changed from outside.
+   * `{ reason, event, cancel }` describing the cause (for example `escape-key` or `outside-press`).
+   * Call `details.cancel()` to keep the current state. Not called when `open` is changed from
+   * outside.
    */
   onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 

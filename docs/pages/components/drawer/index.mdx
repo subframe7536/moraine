@@ -197,7 +197,7 @@ Content declares these variables. Override them with `styles.content`, or read t
 | <kbd>Shift + Tab</kbd> | Moves focus backward; modal drawers contain focus.      |
 
 On Android, the system back gesture closes the drawer in browsers that support `CloseWatcher`. It
-follows `closeOnEscape` and reports blocked requests through `onClosePrevented`.
+follows `closeOnEscape` and reports blocked requests through `onClosePrevented` (deprecated). Call `details.cancel()` inside `onOpenChange` to keep the drawer open for a single attempt.
 
 ## Examples
 

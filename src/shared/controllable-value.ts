@@ -6,6 +6,12 @@ export interface CreateControllableValueOptions<T, M = undefined> {
   /** Receives the optional `meta` passed to the setter, for callers that forward change details. */
   onChange?: (value: T, meta?: M) => void
   /**
+   * Runs before a changed value is committed or `onChange` is called. Returning `false` drops the
+   * update, so the value stays as it was and `onChange` is not called. Runs for controlled values
+   * too, where the update is only a request.
+   */
+  beforeChange?: (value: T, meta?: M) => boolean | void
+  /**
    * Compares previous and next values to suppress redundant updates and `onChange` calls.
    *
    * @default Object.is
@@ -48,25 +54,40 @@ export function createControllableValue<T, M = undefined>(
   }
 
   function setValue(update: ControllableValueUpdate<T>, meta?: M): void {
+    const beforeChange = options.beforeChange
+    const accepts = (nextValue: T): boolean =>
+      !beforeChange ||
+      untrack(() =>
+        meta === undefined ? beforeChange(nextValue) : beforeChange(nextValue, meta),
+      ) !== false
+
     const controlled = untrack(options.value)
     if (controlled !== undefined) {
       const nextValue = resolveUpdate(update, controlled)
-      if (!equals(controlled, nextValue)) {
+      if (!equals(controlled, nextValue) && accepts(nextValue)) {
         untrack(() => notify(nextValue, meta))
       }
       return
     }
 
     let changed = false
+    let previousValue!: T
     let nextValue!: T
     setUncontrolledValue((previous) => {
+      previousValue = previous
       nextValue = resolveUpdate(update, previous)
       changed = !equals(previous, nextValue)
       return changed ? nextValue : previous
     })
-    if (changed) {
-      untrack(() => notify(nextValue, meta))
+    if (!changed) {
+      return
     }
+    if (!accepts(nextValue)) {
+      // Both writes land in one batch, so nothing observes the rolled-back value.
+      setUncontrolledValue(() => previousValue)
+      return
+    }
+    untrack(() => notify(nextValue, meta))
   }
 
   return [value, setValue] as const

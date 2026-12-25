@@ -28,7 +28,7 @@ import type { ComboboxStyleSlot, ComboboxStyleVariants } from './combobox.style-
 export namespace ComboboxT {
   export type Kind = 'single'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = ComboboxStyleSlot<T>
   export type Variants = ComboboxStyleVariants

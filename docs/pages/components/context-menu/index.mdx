@@ -158,7 +158,7 @@ handling, and selection.
 
 The menu is modal: an outside press closes it without activating the element beneath, and
 Escape closes it too. Set `closeOnEscape` or `closeOnOutsideClick` to `false` to
-block them, and use `onClosePrevented` to react to the blocked attempt. While the menu is open, body
+block them, or call `details.cancel()` inside `onOpenChange` to keep the menu open for one attempt. `onClosePrevented` (deprecated) reports blocked and cancelled closes. While the menu is open, body
 scroll is locked by default; set `preventScroll` to `false` to keep the page scrollable.
 
 ### Keyboard interaction

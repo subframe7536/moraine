@@ -20,7 +20,7 @@ import type { SheetStyleSlot, SheetStyleVariants } from './sheet.style-types'
 export namespace SheetT {
   export type Kind = 'composite'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = SheetStyleSlot<T>

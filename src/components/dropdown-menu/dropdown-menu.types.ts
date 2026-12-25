@@ -23,7 +23,7 @@ import type { DropdownMenuStyleSlot, DropdownMenuStyleVariants } from './dropdow
 export namespace DropdownMenuT {
   export type Kind = 'composite'
 
-  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
   export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DropdownMenuStyleSlot<T>
