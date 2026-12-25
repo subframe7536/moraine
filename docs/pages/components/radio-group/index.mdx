@@ -90,8 +90,19 @@ item. `variant` sets the layout (`list`, `card`, or `table`), and `orientation` 
 ### Keyboard interaction
 
 The group is one tab stop. The arrow keys that match `orientation` move focus to the next enabled
-item and select it. `Home`, `End`, and `Shift` with an arrow key move focus without selecting.
-`Space` selects the focused item. Navigation wraps unless `loop={false}`.
+item and select it, and follow the text direction in RTL. `Home`, `End`, and `Shift` with an arrow
+key move focus without selecting. `Space` selects the focused item, and `Enter` submits the
+surrounding form without changing the selection. Navigation wraps unless `loop={false}`. A
+`readOnly` group still moves focus with the arrow keys but does not change the selection.
+
+### Rendered elements
+
+Each option renders a `<span role="radio">` (the `control` slot) that receives focus, `aria-checked`,
+and the `data-checked`, `data-disabled`, `data-readonly`, `data-required`, and `data-invalid`
+attributes. A visually hidden native `<input type="radio">` (`data-slot="radio-group-input"`)
+follows it and carries `name`, `value`, `form`, `required`, and the checked state for form
+submission and constraint validation. Query and assert the span (`getByRole('radio')`,
+`aria-checked`), not `input.checked`, and give each item a unique `value`.
 
 ### Forms
 

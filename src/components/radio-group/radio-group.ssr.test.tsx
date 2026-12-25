@@ -5,6 +5,14 @@ import { describe, expect, vi, it } from 'vitest'
 import { hydrateFixture } from '../../test-util/ssr-test'
 
 import { RadioGroup } from './radio-group'
+function getRadios(container: ParentNode): Array<HTMLElement> {
+  return Array.from(container.querySelectorAll<HTMLElement>('[role="radio"]'))
+}
+
+function isChecked(radio: Element): boolean {
+  return radio.getAttribute('aria-checked') === 'true'
+}
+
 const FIXTURE_PATH = '/src/components/radio-group/radio-group.ssr.fixture.tsx'
 
 describe('radioGroup SSR Hydration', () => {
@@ -32,19 +40,22 @@ describe('radioGroup SSR Hydration', () => {
 
     const root = container.querySelector('#plans')!
     const items = Array.from(container.querySelectorAll('[data-slot="radio-group-item"]'))
+    const radios = getRadios(container)
     const inputs = Array.from(
       container.querySelectorAll<HTMLInputElement>('[data-slot="radio-group-input"]'),
     )
 
     expect(root).not.toBeNull()
     expect(items.length).toBe(3)
+    expect(radios.map(isChecked)).toEqual([false, true, false])
     expect(inputs.map((input) => input.checked)).toEqual([false, true, false])
-    expect(inputs.map((input) => input.getAttribute('tabindex'))).toEqual(['-1', '0', '-1'])
+    expect(radios.map((radio) => radio.getAttribute('tabindex'))).toEqual(['-1', '0', '-1'])
 
-    inputs[1]?.focus()
-    fireEvent.keyDown(inputs[1]!, { key: 'ArrowDown' })
+    radios[1]?.focus()
+    fireEvent.keyDown(radios[1]!, { key: 'ArrowDown' })
+    expect(radios.map(isChecked)).toEqual([false, false, true])
     expect(inputs.map((input) => input.checked)).toEqual([false, false, true])
-    expect(document.activeElement).toBe(inputs[2])
+    expect(document.activeElement).toBe(radios[2])
   })
 
   it('hydrates items that have a label or description on only some entries without mismatch', () => {
@@ -79,23 +90,21 @@ describe('radioGroup SSR Hydration', () => {
         }),
       )
 
-      const inputs = Array.from(
-        container.querySelectorAll<HTMLInputElement>('[data-slot="radio-group-input"]'),
-      )
+      const radios = getRadios(container)
       const labels = Array.from(container.querySelectorAll('[data-slot="radio-group-label"]'))
       const descriptions = Array.from(
         container.querySelectorAll('[data-slot="radio-group-description"]'),
       )
 
-      expect(inputs.map((input) => input.checked)).toEqual([false, true, false])
+      expect(radios.map(isChecked)).toEqual([false, true, false])
       expect(labels.map((label) => label.textContent)).toEqual(['Pro'])
       expect(descriptions.map((description) => description.textContent)).toEqual([
         'Basic description',
       ])
 
-      inputs[1]?.focus()
-      fireEvent.keyDown(inputs[1]!, { key: 'ArrowDown' })
-      expect(inputs.map((input) => input.checked)).toEqual([false, false, true])
+      radios[1]?.focus()
+      fireEvent.keyDown(radios[1]!, { key: 'ArrowDown' })
+      expect(radios.map(isChecked)).toEqual([false, false, true])
 
       expect(consoleError).not.toHaveBeenCalled()
       expect(consoleWarn).not.toHaveBeenCalled()

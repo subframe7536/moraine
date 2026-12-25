@@ -250,7 +250,7 @@ describe('field', () => {
     const radio = screen.getByRole('radio', { name: 'B' })
     expect(radio.getAttribute('aria-readonly')).toBe('true')
     fireEvent.click(radio)
-    expect((radio as HTMLInputElement).checked).toBe(false)
+    expect(radio.getAttribute('aria-checked')).toBe('false')
 
     const sliderInput = screen.getByRole('slider')
     expect(sliderInput.getAttribute('aria-readonly')).toBe('true')
@@ -297,7 +297,7 @@ describe('field', () => {
 
     const radio = screen.getByRole('radio', { name: 'B' })
     fireEvent.click(radio)
-    expect((radio as HTMLInputElement).checked).toBe(true)
+    expect(radio.getAttribute('aria-checked')).toBe('true')
 
     const sliderInput = screen.getByRole('slider')
     fireEvent.keyDown(sliderInput, { key: 'ArrowRight' })
