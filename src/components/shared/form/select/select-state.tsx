@@ -5,7 +5,6 @@ import { createEffect, createMemo, createSignal, flush, For, onSettled, untrack 
 import { createControllableValue } from '../../../../shared/controllable-value'
 import { attachEventListener } from '../../../../shared/event-listener'
 import { HiddenInput } from '../../../../shared/hidden-input'
-import { createTypeahead } from '../../../../shared/typeahead'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
@@ -466,33 +465,6 @@ export function createSelectState<T extends SelectBaseItem>(
     collisionAvoidance,
     HiddenInputs,
   }
-}
-
-/**
- * Closed-trigger typeahead: buffers typed characters for a short timeout, so typing `ba` matches
- * `Banana` before `Avocado`, starting after `currentValue` and skipping disabled items. Returns the
- * `handleKeyDown` that reports whether the key was consumed.
- */
-export function createClosedTypeahead<T extends SelectBaseItem>(options: {
-  items: Accessor<ReadonlyArray<T>>
-  getLabel: (item: T) => string
-  isDisabled: (item: T) => boolean
-  currentValue: Accessor<T['value'] | undefined>
-  onMatch: (item: T) => void
-}): (event: KeyboardEvent) => boolean {
-  const typeahead = createTypeahead<T>({
-    getItems: options.items,
-    getStartIndex: () => {
-      const current = options.currentValue()
-      return current === undefined
-        ? -1
-        : options.items().findIndex((item) => sameValue(item.value, current))
-    },
-    getText: options.getLabel,
-    isDisabled: options.isDisabled,
-    onMatch: (item) => options.onMatch(item),
-  })
-  return (event) => !event.isComposing && typeahead.handleKeyDown(event)
 }
 
 const PAGE_STEP = 10

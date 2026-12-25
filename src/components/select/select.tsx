@@ -22,7 +22,7 @@ import {
   SINGLE_SELECT_LOCAL_PROP_KEYS,
   SINGLE_SELECT_ROOT_FORWARD_PROP_KEYS,
 } from '../shared/form/select/props'
-import { createClosedTypeahead, createSelectState } from '../shared/form/select/select-state'
+import { createSelectState } from '../shared/form/select/select-state'
 
 import { defaultSelectMessages } from './select.messages'
 import { selectRecipe } from './select.recipe'
@@ -122,18 +122,11 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
     clear,
   })
 
-  const closedTypeahead = createClosedTypeahead<Item>({
-    items: () => source().items,
-    getLabel: (item) => labelString(item, props.getItemLabel),
-    isDisabled: state.itemDisabled,
-    currentValue: () => state.value()[0],
-    onMatch: (item) => state.change([item.value]),
-  })
-
   const uiItems = createMemo(() =>
     source().items.map((item) => ({
       value: item.value,
       label: labelString(item, props.getItemLabel),
+      disabled: state.itemDisabled(item),
     })),
   )
 
@@ -196,14 +189,6 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
               ref={[uiProps.ref, state.setFocusOwner, props.triggerRef]}
               onKeyDown={(event) => {
                 clearKeyDown(event)
-                if (
-                  !event.defaultPrevented &&
-                  !state.open() &&
-                  !state.locked() &&
-                  closedTypeahead(event)
-                ) {
-                  return
-                }
                 if (!event.defaultPrevented) {
                   callHandler(event, uiProps.onKeyDown)
                 }
