@@ -165,6 +165,7 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).toBeNull()
@@ -189,8 +190,10 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.focus(trigger)
+    trigger.tabIndex = 0
+    trigger.focus()
     fireEvent.blur(window)
+    fireEvent.blur(trigger)
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).toBeNull()

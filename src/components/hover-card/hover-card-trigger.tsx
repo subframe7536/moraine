@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { PreviewCard } from 'brace-ui/preview-card'
-import { createEffect, createSignal, omit } from 'solid-js'
+import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -55,33 +55,12 @@ export function HoverCardTrigger<T extends ValidComponent = 'a'>(
 
   const Root = dynamic<ValidComponent>(() => local.as ?? 'a')
 
-  const [triggerEl, setTriggerEl] = createSignal<HTMLElement>()
-  let isTriggerFocused = false
-  let ignoreNextWindowFocus = false
-  let uiBlurHandler: unknown
-
-  createEffect(triggerEl, (node) => {
-    const win = node?.ownerDocument.defaultView
-    if (!node || !win) {
-      return
-    }
-    const handleWindowBlur = (event: FocusEvent) => {
-      if (isTriggerFocused || node.ownerDocument.activeElement === node) {
-        ignoreNextWindowFocus = true
-        callHandler(event, uiBlurHandler)
-      }
-    }
-    win.addEventListener('blur', handleWindowBlur)
-    return () => {
-      win.removeEventListener('blur', handleWindowBlur)
-    }
-  })
-
   return (
     <PreviewCard.Trigger<string>
       payload={local.value}
       delay={context.options.openDelay ?? 600}
       closeDelay={context.options.closeDelay ?? 300}
+      disabled={disabled()}
       render={(uiProps) => {
         const uiRest = omit(
           uiProps,
@@ -90,13 +69,12 @@ export function HoverCardTrigger<T extends ValidComponent = 'a'>(
           'onMouseEnter',
           'onMouseMove',
           'onMouseLeave',
-          'onFocus',
-          'onBlur',
           'ref',
           'data-popup-open',
         )
-        uiBlurHandler = uiProps.onBlur
         const uiRefs = Array.isArray(uiProps.ref) ? uiProps.ref : uiProps.ref ? [uiProps.ref] : []
+        // brace-ui gates touch pointers, :focus-visible, window blur and disabled itself. Only the
+        // pen gate and the pointer-to-mouse bridge for synthetic pointer-only events stay here.
         let lastPointerType: string | undefined
         return (
           <Root
@@ -104,7 +82,7 @@ export function HoverCardTrigger<T extends ValidComponent = 'a'>(
             {...uiRest}
             {...triggerSlot}
             {...rest}
-            ref={[...uiRefs, setTriggerEl, local.ref]}
+            ref={[...uiRefs, local.ref]}
             onPointerEnter={(event: PointerEvent) => {
               callHandler(event, rest.onPointerEnter)
               lastPointerType = event.pointerType
@@ -126,7 +104,7 @@ export function HoverCardTrigger<T extends ValidComponent = 'a'>(
             }}
             onMouseEnter={(event: MouseEvent) => {
               callHandler(event, rest.onMouseEnter)
-              if (!disabled() && lastPointerType !== 'touch' && lastPointerType !== 'pen') {
+              if (lastPointerType !== 'touch' && lastPointerType !== 'pen') {
                 callHandler(event, uiProps.onMouseEnter)
               }
             }}
@@ -138,32 +116,6 @@ export function HoverCardTrigger<T extends ValidComponent = 'a'>(
               callHandler(event, rest.onMouseLeave)
               lastPointerType = undefined
               callHandler(event, uiProps.onMouseLeave)
-            }}
-            onFocus={(event: FocusEvent) => {
-              isTriggerFocused = true
-              callHandler(event, rest.onFocus)
-              if (ignoreNextWindowFocus) {
-                ignoreNextWindowFocus = false
-                return
-              }
-              const trigger = event.currentTarget as HTMLElement | null
-              let focusVisible = true
-              if (trigger) {
-                try {
-                  focusVisible = trigger.matches(':focus-visible')
-                } catch {
-                  // Engines without :focus-visible support still open on keyboard focus.
-                }
-              }
-              if (focusVisible && !disabled()) {
-                callHandler(event, uiProps.onFocus)
-              }
-            }}
-            onBlur={(event: FocusEvent) => {
-              isTriggerFocused = false
-              ignoreNextWindowFocus = false
-              callHandler(event, rest.onBlur)
-              callHandler(event, uiProps.onBlur)
             }}
           />
         )
