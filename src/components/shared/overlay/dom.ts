@@ -15,14 +15,6 @@ export function isHTMLElement(value: unknown): value is HTMLElement {
   )
 }
 
-export function isPointerEvent(value: unknown): value is PointerEvent {
-  return (
-    isNode((value as Event | undefined)?.target) &&
-    typeof (value as PointerEvent).pointerId === 'number' &&
-    typeof (value as PointerEvent).pointerType === 'string'
-  )
-}
-
 function getComposedParent(node: Node): Node | null {
   if (isElement(node) && node.assignedSlot) {
     return node.assignedSlot

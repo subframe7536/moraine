@@ -1,5 +1,4 @@
 import {
-  containsComposed,
   getActiveElement,
   getComposedElementAncestors,
   getComposedElementDescendants,
@@ -141,78 +140,4 @@ export function focusContent(container: HTMLElement | undefined): void {
   }
 
   focusWithoutScrolling(container)
-}
-
-export function focusTrigger(triggerElement: HTMLElement | undefined): boolean {
-  if (!triggerElement) {
-    return false
-  }
-
-  const [firstFocusable] = getFocusableElements(triggerElement)
-  const target = firstFocusable ?? triggerElement
-  if (
-    !target.isConnected ||
-    target.tabIndex < 0 ||
-    target.hasAttribute('disabled') ||
-    target.getAttribute('aria-disabled') === 'true' ||
-    target.getAttribute('aria-hidden') === 'true' ||
-    (target as HTMLElement & { inert?: boolean }).inert === true
-  ) {
-    return false
-  }
-
-  focusWithoutScrolling(target)
-  return getActiveElement(target.ownerDocument) === target
-}
-
-export function containFocusInContainer(
-  event: KeyboardEvent,
-  container: HTMLElement | undefined,
-): void {
-  if (event.key !== 'Tab' || !container) {
-    return
-  }
-
-  const focusableElements = getFocusableElements(container)
-
-  if (focusableElements.length === 0) {
-    event.preventDefault()
-    container.focus()
-    return
-  }
-
-  const firstFocusable = focusableElements[0]
-  const lastFocusable = focusableElements.at(-1)
-
-  if (!firstFocusable || !lastFocusable) {
-    event.preventDefault()
-    container.focus()
-    return
-  }
-
-  const activeElement = getActiveElement(container.ownerDocument)
-
-  if (event.shiftKey) {
-    if (
-      activeElement === container ||
-      activeElement === firstFocusable ||
-      !activeElement ||
-      !containsComposed(container, activeElement)
-    ) {
-      event.preventDefault()
-      lastFocusable.focus()
-    }
-
-    return
-  }
-
-  if (
-    activeElement === container ||
-    activeElement === lastFocusable ||
-    !activeElement ||
-    !containsComposed(container, activeElement)
-  ) {
-    event.preventDefault()
-    firstFocusable.focus()
-  }
 }

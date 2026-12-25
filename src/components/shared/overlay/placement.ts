@@ -1,29 +1,9 @@
-import type { OverlayAlign, OverlayPlacement } from '../../../theme/style-types'
-
 import type { Placement } from './types'
 
 export interface ResolvedCollisionAvoidance {
   side: 'flip' | 'none'
   align: 'shift' | 'none'
   fallbackPlacements?: ReadonlyArray<Placement>
-}
-
-export function resolveFloatingPlacement(
-  placement: OverlayPlacement,
-  align: OverlayAlign,
-): Placement {
-  return align === 'center' ? placement : `${placement}-${align}`
-}
-
-export function parseFloatingPlacement(placement: Placement): {
-  side: OverlayPlacement
-  align: OverlayAlign
-} {
-  const [side, align] = placement.split('-') as [OverlayPlacement, OverlayAlign | undefined]
-  return {
-    side,
-    align: align ?? 'center',
-  }
 }
 
 export function resolveCollisionAvoidance(options: {
