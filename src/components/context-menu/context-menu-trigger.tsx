@@ -21,20 +21,9 @@ const LONG_PRESS_DELAY = 700
 const LONG_PRESS_MOVE_TOLERANCE = 10
 /** How long the native `contextmenu` that follows a completed long press is swallowed. */
 const LONG_PRESS_SUPPRESSION_DELAY = 1000
-const MENU_ITEM_SELECTOR = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'
 
 function isTouchOrPen(pointerType: string): boolean {
   return pointerType === 'touch' || pointerType === 'pen'
-}
-
-/** Focuses (and so highlights) the first enabled item of a just-opened menu popup. */
-function focusFirstItem(doc: Document, contentId: string): void {
-  const popup = doc.getElementById(contentId)
-  const items = popup ? Array.from(popup.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)) : []
-  const first = items.find(
-    (item) => item.getAttribute('aria-disabled') !== 'true' && !item.hasAttribute('data-disabled'),
-  )
-  first?.focus({ preventScroll: true })
 }
 
 /**
@@ -76,8 +65,8 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
     own: { trigger: () => ({ class: CONTEXT_MENU_TRIGGER_CLASS }) },
   })
 
-  // brace-ui opens the menu at a point only from a `contextmenu` event, so keyboard and pointer
-  // long-press entry points dispatch one. It is internal: user `onContextMenu` does not see it.
+  // brace-ui opens the menu at a point only from a `contextmenu` event, so the pointer
+  // long-press entry point dispatches one. It is internal: user `onContextMenu` does not see it.
   let syntheticContextMenu: MouseEvent | undefined
   function openAtPoint(target: HTMLElement, x: number, y: number): boolean {
     const event = new MouseEvent('contextmenu', {
@@ -93,29 +82,6 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
       syntheticContextMenu = undefined
     }
     return event.defaultPrevented
-  }
-
-  function handleKeyDown(event: KeyboardEvent & { currentTarget: HTMLElement }): void {
-    if (disabled()) {
-      return
-    }
-    const isContextKey = event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')
-    if (!isContextKey) {
-      return
-    }
-    event.preventDefault()
-    event.stopPropagation()
-    if (event.currentTarget.getAttribute('aria-expanded') === 'true') {
-      context.close()
-      return
-    }
-    const rect = event.currentTarget.getBoundingClientRect()
-    const doc = event.currentTarget.ownerDocument
-    if (openAtPoint(event.currentTarget, rect.left + rect.width / 2, rect.top + rect.height / 2)) {
-      // Match the keyboard entry of `DropdownMenu`: brace-ui mounts the popup in the flush
-      // queued by the open, so highlight its first item right after.
-      queueMicrotask(() => focusFirstItem(doc, context.contentId()))
-    }
   }
 
   // Touch and pen long press, using pointer events so pens (which fire no touch events) work.
@@ -313,7 +279,7 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
             onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
               callHandler(event, local.onKeyDown)
               if (!event.defaultPrevented) {
-                handleKeyDown(event)
+                callHandler(event, uiProps.onKeyDown)
               }
             }}
             ref={[uiProps.ref as Ref<HTMLDivElement>, context.setTriggerElement, local.ref]}
