@@ -98,7 +98,9 @@ export namespace PaginationT {
     /**
      * Number of page buttons to show on either side of the current page.
      * Finite integer values are clamped between 0 and 100. When `2 * siblingCount + 5` is at least
-     * the page count, every page is shown without ellipses.
+     * the page count, every page is shown without ellipses. Otherwise the slot count stays constant, so
+     * near the edges more pages show instead of an ellipsis standing for a single page (20 pages,
+     * `siblingCount` 1, page 4 renders `1 2 3 4 5 … 20`).
      * @default 2
      */
     siblingCount?: number

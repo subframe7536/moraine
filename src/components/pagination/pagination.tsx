@@ -24,11 +24,6 @@ interface InteractiveProps {
 }
 
 const MAX_SIBLING_COUNT = 100
-const START_ELLIPSIS = { kind: 'ellipsis' } as const
-const END_ELLIPSIS = { kind: 'ellipsis' } as const
-
-type EllipsisEntry = typeof START_ELLIPSIS | typeof END_ELLIPSIS
-type PaginationEntry = number | EllipsisEntry
 
 function normalizeInteger(value: number | undefined, fallback: number, min: number, max: number) {
   if (value === undefined || !Number.isFinite(value)) {
@@ -36,36 +31,6 @@ function normalizeInteger(value: number | undefined, fallback: number, min: numb
   }
 
   return Math.min(Math.max(Math.trunc(value), min), max)
-}
-
-function createRange(start: number, end: number): Array<number> {
-  if (end < start) {
-    return []
-  }
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index)
-}
-
-function getPaginationItems(
-  page: number,
-  count: number,
-  siblingCount: number,
-): Array<number | EllipsisEntry> {
-  if (siblingCount * 2 + 5 >= count) {
-    return createRange(1, count)
-  }
-
-  const left = Math.max(page - siblingCount, 1)
-  const right = Math.min(page + siblingCount, count)
-  const showLeft = left > 2
-  const showRight = right < count - 1
-
-  if (!showLeft && showRight) {
-    return [...createRange(1, 3 + siblingCount * 2), END_ELLIPSIS, count]
-  }
-  if (showLeft && !showRight) {
-    return [1, START_ELLIPSIS, ...createRange(count - (2 + siblingCount * 2), count)]
-  }
-  return [1, START_ELLIPSIS, ...createRange(left, right), END_ELLIPSIS, count]
 }
 
 function getSize(size: string | null | undefined, text?: string): ButtonProps['size'] {
@@ -215,7 +180,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
       pageCount={pageCount()}
       page={merged.page}
       defaultPage={merged.defaultPage}
-      siblingCount={merged.siblingCount}
+      siblingCount={normalizeInteger(merged.siblingCount, 2, 0, MAX_SIBLING_COUNT)}
       boundaryCount={1}
       disabled={merged.disabled}
       onPageChange={(nextPage) => merged.onPageChange?.(nextPage)}
@@ -244,22 +209,6 @@ export function Pagination(props: PaginationProps): JSX.Element {
         data-slot="pagination-list"
         {...listSlot}
         render={(listProps, listState) => {
-          const items = createMemo((previous: Array<PaginationEntry> | undefined) => {
-            const next = getPaginationItems(
-              listState.page,
-              listState.pageCount,
-              normalizeInteger(merged.siblingCount, 2, 0, MAX_SIBLING_COUNT),
-            )
-            if (
-              previous &&
-              previous.length === next.length &&
-              previous.every((item, index) => item === next[index])
-            ) {
-              return previous
-            }
-            return next
-          })
-
           return (
             <ul {...listProps}>
               <Show when={merged.controls}>
@@ -292,7 +241,7 @@ export function Pagination(props: PaginationProps): JSX.Element {
                 </li>
               </Show>
 
-              <For each={items()}>
+              <For each={listState.items}>
                 {(item) => {
                   const isEllipsis = () => typeof item !== 'number'
                   const itemListItemSlot = slotWith('listItem', {
