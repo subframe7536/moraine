@@ -177,23 +177,16 @@ export function DefaultSelectContent<T extends SelectItem>(
     values.length > 0 ? values.map(props.state.itemId).join(' ') : undefined
 
   /**
-   * `Select` popup navigation over enabled options only: brace-ui highlights disabled options on
-   * arrows and `Home` / `End`, while moraine documents them as unreachable. Returns whether the
-   * key was handled.
+   * `PageUp` / `PageDown` in the `Select` popup: moves the highlight by a page of enabled options,
+   * clamped to the ends. brace-ui (`skipDisabled`) handles arrows, `Home` and `End`, but has no
+   * page keys. Returns whether the key was handled.
    */
-  function moveSelectHighlight(event: KeyboardEvent): boolean {
+  function movePageHighlight(event: KeyboardEvent): boolean {
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return false
     }
     const key = event.key
-    if (
-      key !== 'ArrowDown' &&
-      key !== 'ArrowUp' &&
-      key !== 'Home' &&
-      key !== 'End' &&
-      key !== 'PageDown' &&
-      key !== 'PageUp'
-    ) {
+    if (key !== 'PageDown' && key !== 'PageUp') {
       return false
     }
     const listboxEl = listbox()
@@ -212,17 +205,7 @@ export function DefaultSelectContent<T extends SelectItem>(
       currentIndex < 0 ? -1 : options.slice(0, currentIndex).filter(enabledOption).length
     const currentEnabled = highlighted && enabledOption(highlighted) ? enabledBefore : -1
     let target: HTMLElement | undefined
-    if (key === 'Home') {
-      target = enabled[0]
-    } else if (key === 'End') {
-      target = enabled.at(-1)
-    } else if (key === 'ArrowDown') {
-      target = currentIndex < 0 ? enabled[0] : enabled[enabledBefore + (currentEnabled < 0 ? 0 : 1)]
-      target ??= enabled[0]
-    } else if (key === 'ArrowUp') {
-      target = currentIndex < 0 ? enabled.at(-1) : enabled[enabledBefore - 1]
-      target ??= enabled.at(-1)
-    } else if (currentIndex < 0) {
+    if (currentIndex < 0) {
       target =
         key === 'PageDown'
           ? enabled[Math.min(enabled.length - 1, PAGE_STEP - 1)]
@@ -240,46 +223,6 @@ export function DefaultSelectContent<T extends SelectItem>(
     focusOption(listboxEl, target)
     return true
   }
-
-  // brace-ui highlights the first or last option on open even when it is disabled; move that
-  // highlight to the nearest enabled option. Pointer hover never highlights disabled options.
-  const disabledHighlight = createMemo(() => {
-    const highlighted = props.state.highlightedValue()
-    if (props.mode !== 'select' || !props.state.open() || highlighted === undefined) {
-      return undefined
-    }
-    const item =
-      props.view.byValue?.get(highlighted) ??
-      props.view.items.find((candidate) => sameValue(candidate.value, highlighted))
-    return item && props.state.itemDisabled(item) ? props.state.itemId(highlighted) : undefined
-  })
-
-  createEffect(
-    () => [disabledHighlight(), listbox()] as const,
-    ([optionId, listboxEl]) => {
-      if (optionId === undefined || !listboxEl) {
-        return
-      }
-      let cancelled = false
-      queueMicrotask(() => {
-        const option = listboxEl.ownerDocument.getElementById(optionId)
-        if (cancelled || !option || !listboxEl.contains(option)) {
-          return
-        }
-        const options = Array.from(listboxEl.querySelectorAll<HTMLElement>('[role="option"]'))
-        const index = options.indexOf(option)
-        const target =
-          options.slice(index + 1).find(enabledOption) ??
-          options.slice(0, index).reverse().find(enabledOption)
-        if (target) {
-          focusOption(listboxEl, target)
-        }
-      })
-      return () => {
-        cancelled = true
-      }
-    },
-  )
 
   let atBottom = false
 
@@ -653,7 +596,7 @@ export function DefaultSelectContent<T extends SelectItem>(
                     props.state.onFocusOut(event)
                   }}
                   onKeyDown={(event) => {
-                    if (!event.defaultPrevented && moveSelectHighlight(event)) {
+                    if (!event.defaultPrevented && movePageHighlight(event)) {
                       return
                     }
                     callHandler(event, popupProps.onKeyDown)

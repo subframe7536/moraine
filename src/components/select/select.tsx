@@ -148,6 +148,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
       }}
       onItemHighlighted={(val) => state.setHighlightedValue(val)}
       items={uiItems()}
+      skipDisabled
       modal={false}
       preventScroll={props.preventScroll ?? true}
       disabled={state.disabled()}

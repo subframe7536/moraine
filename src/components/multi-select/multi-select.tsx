@@ -516,6 +516,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           }}
           onItemHighlighted={(val) => state.setHighlightedValue(val)}
           items={uiSelectItems()}
+          skipDisabled
           modal={false}
           preventScroll={props.preventScroll ?? true}
           disabled={state.disabled()}
