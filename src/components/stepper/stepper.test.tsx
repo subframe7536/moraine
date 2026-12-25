@@ -452,7 +452,9 @@ describe('stepper', () => {
     expect(document.activeElement).toBe(shipping)
     expect(shipping.getAttribute('aria-selected')).toBe('false')
 
+    // Enter on a native button activates through the browser click, which jsdom does not synthesize.
     fireEvent.keyDown(shipping, { key: 'Enter' })
+    fireEvent.click(shipping)
 
     expect(shipping.getAttribute('aria-selected')).toBe('true')
     expect(onValueChange).toHaveBeenCalledWith('shipping')
