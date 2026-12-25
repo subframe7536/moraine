@@ -7,6 +7,7 @@ import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
 import { attachEventListenerMap } from '../../shared/event-listener'
+import { createDismissGuard, toOpenChangeDetails } from '../shared/overlay/dismiss-guard'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
@@ -158,23 +159,20 @@ export function Drawer(props: DrawerProps): JSX.Element {
     props.onExitComplete?.()
   }
 
+  const guardDismiss = createDismissGuard({
+    closeOnEscape: () => props.closeOnEscape,
+    closeOnOutsideClick: () => props.closeOnOutsideClick,
+    onClosePrevented: () => props.onClosePrevented?.(),
+    escapeReasons: ['escape-key', 'close-watcher'],
+  })
+
   const handleOpenChange = (nextOpen: boolean, details: DrawerRootChangeEventDetails) => {
     if (!nextOpen) {
-      if (
-        (details.reason === 'escape-key' || details.reason === 'close-watcher') &&
-        props.closeOnEscape === false
-      ) {
-        details.cancel()
-        props.onClosePrevented?.()
+      if (guardDismiss(details)) {
         return
       }
       if (details.reason === 'focus-out') {
         details.cancel()
-        return
-      }
-      if (details.reason === 'outside-press' && props.closeOnOutsideClick === false) {
-        details.cancel()
-        props.onClosePrevented?.()
         return
       }
     }
@@ -187,7 +185,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
     if (props.open === undefined) {
       setUncontrolledOpen(nextOpen)
     }
-    props.onOpenChange?.(nextOpen)
+    props.onOpenChange?.(nextOpen, toOpenChangeDetails(details))
   }
 
   // Android back gesture. brace-ui's CloseWatcher only handles `cancel`, which the browser skips
@@ -255,7 +253,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
         if (props.open === undefined) {
           setUncontrolledOpen(false)
         }
-        props.onOpenChange?.(false)
+        props.onOpenChange?.(false, { reason: 'close-press' })
       }
     },
     get id() {

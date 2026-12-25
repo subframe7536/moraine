@@ -561,7 +561,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
@@ -870,7 +870,7 @@ describe('dialog', () => {
     expect(explicit.classList.contains('automatic-close')).toBe(false)
 
     fireEvent.click(explicit)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('hides close button when closable=false', () => {
@@ -980,7 +980,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
       expect(window.getSelection()?.toString()).toBe('')
     })
@@ -1031,7 +1031,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
@@ -1080,7 +1080,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
@@ -1108,7 +1108,7 @@ describe('dialog', () => {
 
     await waitFor(() => {
       expect(onClosePrevented).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
@@ -1240,7 +1240,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onInnerChange).toHaveBeenCalledWith(false)
+      expect(onInnerChange).toHaveBeenCalledWith(false, expect.anything())
       expect(onOuterChange).not.toHaveBeenCalled()
       expect(document.body.querySelectorAll('[data-slot="dialog-content"]').length).toBe(1)
     })
@@ -1346,7 +1346,7 @@ describe('dialog', () => {
     )!
     expect(closeButton).not.toBeNull()
     fireEvent.click(closeButton)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('reacts to Show control flow and zero-argument accessors inside Dialog.Content', () => {

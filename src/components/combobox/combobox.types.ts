@@ -20,11 +20,16 @@ import type {
   SelectRow,
   SelectVirtualizer,
 } from '../shared/form/select/types'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultComboboxMessages } from './combobox.messages'
 import type { ComboboxStyleSlot, ComboboxStyleVariants } from './combobox.style-types'
+
 export namespace ComboboxT {
   export type Kind = 'single'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = ComboboxStyleSlot<T>
   export type Variants = ComboboxStyleVariants
   export type Classes = Slot<SlotClassValue>

@@ -21,11 +21,16 @@ import type {
   SelectRow,
   SelectVirtualizer,
 } from '../shared/form/select/types'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultMultiSelectMessages } from './multi-select.messages'
 import type { MultiSelectStyleSlot, MultiSelectStyleVariants } from './multi-select.style-types'
+
 export namespace MultiSelectT {
   export type Kind = 'single'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = MultiSelectStyleSlot<T>
   export type Variants = MultiSelectStyleVariants
   export type Classes = Slot<SlotClassValue>

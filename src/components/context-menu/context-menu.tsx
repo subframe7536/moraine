@@ -2,6 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
+import { createDismissGuard, toOpenChangeDetails } from '../shared/overlay/dismiss-guard'
+
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'
 import { ContextMenuTrigger } from './context-menu-trigger'
@@ -17,6 +19,11 @@ import type { ContextMenuProps } from './context-menu.types'
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
   const context = createContextMenu(props)
   const isControlled = () => props.open !== undefined
+  const guardDismiss = createDismissGuard({
+    closeOnEscape: () => props.closeOnEscape,
+    closeOnOutsideClick: () => props.closeOnOutsideClick,
+    onClosePrevented: () => props.onClosePrevented?.(),
+  })
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
   )
@@ -35,7 +42,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       }
       if (isControlled()) {
         if (props.open) {
-          props.onOpenChange?.(false)
+          props.onOpenChange?.(false, { reason: 'disabled' })
         }
         return
       }
@@ -53,23 +60,14 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       preventScroll={preventScroll()}
       actionsRef={context.setActions}
       onOpenChange={(nextOpen, eventDetails) => {
-        if (!nextOpen) {
-          if (eventDetails.reason === 'escape-key' && props.closeOnEscape === false) {
-            eventDetails.cancel()
-            props.onClosePrevented?.()
-            return
-          }
-          if (eventDetails.reason === 'outside-press' && props.closeOnOutsideClick === false) {
-            eventDetails.cancel()
-            props.onClosePrevented?.()
-            return
-          }
+        if (!nextOpen && guardDismiss(eventDetails)) {
+          return
         }
         context.setCloseReason(nextOpen ? undefined : eventDetails.reason)
         if (!isControlled()) {
           setUncontrolledOpen(nextOpen)
         }
-        props.onOpenChange?.(nextOpen)
+        props.onOpenChange?.(nextOpen, toOpenChangeDetails(eventDetails))
       }}
       onOpenChangeComplete={(open) => {
         if (!open) {

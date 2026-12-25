@@ -9,8 +9,10 @@ import { createTypeahead } from '../../../../shared/typeahead'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
+import { createDismissGuard, toOpenChangeDetails } from '../../overlay/dismiss-guard'
 import { resolveCollisionAvoidance } from '../../overlay/placement'
 import type { ResolvedCollisionAvoidance } from '../../overlay/placement'
+import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../../overlay/types'
 import { useFormReset } from '../use-form-reset'
 import { useHiddenInputValidation } from '../use-hidden-input-validation'
 
@@ -105,7 +107,7 @@ export interface SelectState<T extends SelectBaseItem> {
   isSelected: (value: T['value']) => boolean
   itemDisabled: (item: T) => boolean
   open: Accessor<boolean>
-  setOpen: (next: boolean) => void
+  setOpen: (next: boolean, reason?: OverlayOpenChangeReason) => void
   handleOpenChange: (next: boolean, eventDetails: { reason: string; cancel: () => void }) => void
   highlightedValue: Accessor<T['value'] | undefined>
   setHighlightedValue: (value: T['value'] | undefined) => void
@@ -199,10 +201,11 @@ export function createSelectState<T extends SelectBaseItem>(
     )
   }
 
-  const [open, setOpenValue] = createControllableValue<boolean>({
+  const [open, setOpenValue] = createControllableValue<boolean, OverlayOpenChangeDetails>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
-    onChange: (next) => props.onOpenChange?.(next),
+    onChange: (next, details) =>
+      props.onOpenChange?.(next, details ?? { reason: 'imperative-action' }),
   })
   const [highlightedValue, setHighlightedValue] = createSignal<T['value'] | undefined>()
   const [anchor, setAnchor] = createSignal<HTMLElement>()
@@ -232,11 +235,21 @@ export function createSelectState<T extends SelectBaseItem>(
 
   let formInput: HTMLInputElement | undefined
 
-  function setOpen(next: boolean) {
+  function setOpen(next: boolean, reason: OverlayOpenChangeReason = 'imperative-action') {
     if (!next || !field.disabled()) {
-      setOpenValue(next)
+      setOpenValue(next, { reason })
     }
   }
+
+  const guardDismiss = createDismissGuard({
+    closeOnEscape: () => props.closeOnEscape,
+    closeOnOutsideClick: () => props.closeOnOutsideClick,
+    onClosePrevented: () => props.onClosePrevented?.(),
+    // Pointer presses and focus moving elsewhere are blocked; `Tab` out of the control still closes.
+    isOutside: (details) =>
+      details.reason === 'outside-press' ||
+      (details.reason === 'focus-out' && !tabbing && !isTabKey(details.event)),
+  })
 
   function handleOpenChange(
     next: boolean,
@@ -247,19 +260,7 @@ export function createSelectState<T extends SelectBaseItem>(
       return
     }
     if (!next) {
-      if (eventDetails.reason === 'escape-key' && props.closeOnEscape === false) {
-        eventDetails.cancel()
-        props.onClosePrevented?.()
-        return
-      }
-      // Pointer presses and focus moving elsewhere are blocked; `Tab` out of the control still closes.
-      if (
-        props.closeOnOutsideClick === false &&
-        (eventDetails.reason === 'outside-press' ||
-          (eventDetails.reason === 'focus-out' && !tabbing && !isTabKey(eventDetails.event)))
-      ) {
-        eventDetails.cancel()
-        props.onClosePrevented?.()
+      if (guardDismiss(eventDetails)) {
         return
       }
       if (eventDetails.reason === 'item-press' && options.closeOnSelect?.() === false) {
@@ -267,7 +268,7 @@ export function createSelectState<T extends SelectBaseItem>(
         return
       }
     }
-    setOpen(next)
+    setOpenValue(next, toOpenChangeDetails(eventDetails))
   }
 
   // Set while a `Tab` keydown from the control or popup moves focus, so the resulting

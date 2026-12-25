@@ -15,11 +15,16 @@ import type {
   OverlayDismissProps,
   OverlayPortalProps,
   OverlayPositionProps,
+  OverlayOpenChangeDetails,
 } from '../shared/overlay/types'
 
 import type { DropdownMenuStyleSlot, DropdownMenuStyleVariants } from './dropdown-menu.style-types'
+
 export namespace DropdownMenuT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DropdownMenuStyleSlot<T>
   export type Variants = DropdownMenuStyleVariants

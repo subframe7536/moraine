@@ -6,6 +6,48 @@ export interface Coords {
   x: number
   y: number
 }
+/**
+ * Why an overlay asked to open or close. Interaction reasons: `trigger-press`, `trigger-hover`,
+ * `trigger-focus`, `outside-press`, `item-press`, `close-press`, `link-press`, `clear-press`,
+ * `input-change`, `input-clear`, `input-blur`, `focus-out`, `escape-key`, `close-watcher`
+ * (the platform back gesture), `list-navigation`, `keyboard`, `pointer`, `cancel-open`,
+ * `sibling-open`, `window-resize`. Programmatic reasons: `disabled` (the overlay became disabled),
+ * `imperative-action` (closed by a component API call), `reset`, `none`.
+ */
+export type OverlayOpenChangeReason =
+  | 'none'
+  | 'trigger-press'
+  | 'trigger-hover'
+  | 'trigger-focus'
+  | 'outside-press'
+  | 'item-press'
+  | 'close-press'
+  | 'link-press'
+  | 'clear-press'
+  | 'input-change'
+  | 'input-clear'
+  | 'input-blur'
+  | 'focus-out'
+  | 'escape-key'
+  | 'close-watcher'
+  | 'list-navigation'
+  | 'keyboard'
+  | 'pointer'
+  | 'cancel-open'
+  | 'sibling-open'
+  | 'disabled'
+  | 'imperative-action'
+  | 'reset'
+  | 'window-resize'
+
+/** Second argument of `onOpenChange`: what caused the change. */
+export interface OverlayOpenChangeDetails {
+  /** What requested the change. See {@link OverlayOpenChangeReason} for the values. */
+  reason: OverlayOpenChangeReason
+  /** The DOM event behind the request, when there is one. Absent for programmatic changes. */
+  event?: Event
+}
+
 /** Shared open/close lifecycle props for interactive overlay roots. */
 export interface OverlayDisclosureProps {
   /**
@@ -21,10 +63,11 @@ export interface OverlayDisclosureProps {
   defaultOpen?: boolean
 
   /**
-   * Called with the next open state when the user opens or closes the overlay. Not called when
-   * `open` is changed from outside.
+   * Called with the next open state when the user opens or closes the overlay, and with
+   * `{ reason, event }` describing the cause (for example `escape-key` or `outside-press`). Not
+   * called when `open` is changed from outside.
    */
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 
   /**
    * Called once each time the overlay finishes its exit after closing. It is not called while the
@@ -53,6 +96,7 @@ export interface OverlayDismissProps {
   /**
    * Called with no arguments when Escape (`closeOnEscape` is `false`) or an outside interaction
    * (`closeOnOutsideClick` is `false`) tried to close the overlay and was blocked.
+   * @deprecated May be replaced in a future major version.
    */
   onClosePrevented?: () => void
 }

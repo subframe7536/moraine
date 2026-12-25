@@ -4,6 +4,7 @@ import type { ClassValue } from 'cn'
 import type { SlotBinding as ComponentSlotBinding } from '../../../../theme/use-recipe'
 import type { IconT } from '../../../icon'
 import type { KbdT } from '../../../kbd/kbd.types'
+import type { OverlayOpenChangeDetails } from '../types'
 
 import type { OverlayMenuStyleSlot } from './style-types'
 
@@ -82,9 +83,10 @@ export interface OverlayMenuActionItem extends OverlayMenuBaseItem {
 
   /**
    * Called with the next open state when the submenu opens (pointer hover delay, click or arrow
-   * key) or closes. Not called when `open` is changed from outside.
+   * key) or closes, with `{ reason, event }` naming the cause. Not called when `open` is changed
+   * from outside.
    */
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 
   /**
    * Items of the submenu, in the same shape as the menu `items` (flat items and `group` objects).

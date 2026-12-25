@@ -188,6 +188,10 @@ Use controlled `open` with `onOpenChange` when the surrounding flow owns visibil
 Escape. Both report the attempt through `onClosePrevented`. Provide a clear explicit close path when
 either one is blocked.
 
+`onOpenChange` receives `(open, { reason, event })`. `reason` names the cause, such as `escape-key`,
+`outside-press`, `trigger-press`, or `close-press`, and `event` is the DOM event when there is one.
+Branch on `reason` to treat dismissal differently from an explicit close.
+
 ```tsx
 <Dialog
   open={open()}

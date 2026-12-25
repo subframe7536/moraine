@@ -67,7 +67,7 @@ export function Example() {
 
 ### Trigger modes and state
 
-Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility.
+Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`.
 
 Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger receives keyboard focus, and close `closeDelay` ms after the pointer or focus leaves both trigger and content (`openDelay` and `closeDelay` default to `100` ms). When `openOnHover` is enabled:
 

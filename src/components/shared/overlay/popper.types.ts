@@ -183,6 +183,7 @@ export interface PopperContentOptions
   /**
    * Called with no arguments when Escape (`closeOnEscape` is `false`) or an outside press or focus
    * move (`closeOnOutsideClick` is `false`) tried to close the content and was blocked.
+   * @deprecated May be replaced in a future major version.
    */
   onClosePrevented?: () => void
 

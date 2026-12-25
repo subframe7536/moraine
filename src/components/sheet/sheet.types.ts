@@ -12,12 +12,16 @@ import type {
   DialogShellContentRenderProps,
 } from '../shared/overlay/dialog-types'
 import type { OverlayTriggerBase, OverlayTriggerComponentProps } from '../shared/overlay/trigger'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultSheetMessages } from './sheet.messages'
 import type { SheetStyleSlot, SheetStyleVariants } from './sheet.style-types'
 
 export namespace SheetT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = SheetStyleSlot<T>
 

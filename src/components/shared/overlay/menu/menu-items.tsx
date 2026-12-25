@@ -376,7 +376,7 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
         open={entryProps.item.open}
         defaultOpen={entryProps.item.defaultOpen}
         disabled={entryProps.item.disabled}
-        onOpenChange={(nextOpen) => entryProps.item.onOpenChange?.(nextOpen)}
+        onOpenChange={(nextOpen, details) => entryProps.item.onOpenChange?.(nextOpen, details)}
       >
         <UiMenu.SubmenuTrigger
           disabled={entryProps.item.disabled}

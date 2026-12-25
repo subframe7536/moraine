@@ -351,7 +351,7 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
           trailing={props.trailing}
           disabled={state.disabled()}
           onFocusOwner={focusInput}
-          onClick={() => state.setOpen(!state.open())}
+          onClick={() => state.setOpen(!state.open(), 'trigger-press')}
         />
         <state.HiddenInputs />
       </div>

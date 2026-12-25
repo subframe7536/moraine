@@ -9,10 +9,14 @@ import type {
   OverlayTriggerBase,
   OverlayTriggerComponentProps,
 } from '../shared/overlay/trigger'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { PopoverStyleSlot, PopoverStyleVariants } from './popover.style-types'
 export namespace PopoverT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = PopoverStyleSlot<T>
 
@@ -28,7 +32,6 @@ export namespace PopoverT {
     | 'id'
     | 'open'
     | 'defaultOpen'
-    | 'onOpenChange'
     | 'onExitComplete'
     | 'mount'
     | 'disabled'
@@ -50,6 +53,26 @@ export namespace PopoverT {
      * @default 4
      */
     gutter?: number
+
+    /**
+     * Called with the next open state when an interaction (trigger press, hover or focus delay,
+     * Escape, outside press) requests a change, and with `{ reason, event }` naming the cause. It
+     * is not called when `open` is changed from outside, and it does not apply the change itself
+     * when `open` is controlled: update `open` in the handler.
+     * @example
+     * ```tsx
+     * import { Button, Popover } from 'moraine'
+     * import { createSignal } from 'solid-js'
+     *
+     * const [open, setOpen] = createSignal(false)
+     *
+     * <Popover open={open()} onOpenChange={(next, { reason }) => reason !== 'outside-press' && setOpen(next)}>
+     *   <Popover.Trigger as={Button}>Details</Popover.Trigger>
+     *   <Popover.Content>More information</Popover.Content>
+     * </Popover>
+     * ```
+     */
+    onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 
     /**
      * Opens the popover when a mouse pointer enters the trigger or the trigger receives keyboard

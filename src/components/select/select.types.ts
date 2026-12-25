@@ -17,11 +17,16 @@ import type {
   SelectItemRenderProps,
   SelectResetProps,
 } from '../shared/form/select/types'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultSelectMessages } from './select.messages'
 import type { SelectStyleSlot, SelectStyleVariants } from './select.style-types'
+
 export namespace SelectT {
   export type Kind = 'single'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = SelectStyleSlot<T>
   export type Variants = SelectStyleVariants
   export type Classes = Slot<SlotClassValue>

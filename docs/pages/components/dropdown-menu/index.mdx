@@ -152,7 +152,8 @@ reports every open or close request from pointer, keyboard, or click interaction
 
 Escape and outside interaction close the menu by default. Set `closeOnEscape={false}` or
 `closeOnOutsideClick={false}` to keep it open and receive `onClosePrevented` for each blocked
-attempt.
+attempt. `onOpenChange` receives `(open, { reason, event })`, such as `escape-key`, `outside-press`,
+`trigger-press`, or `item-press`.
 
 By default the menu locks body scroll while open; set `preventScroll={false}` to keep the page
 scrollable. `placement` (default `'bottom'`), `align`, `gutter`, `shift`, `flip`, and `slide` tune

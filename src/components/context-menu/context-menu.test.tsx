@@ -22,7 +22,7 @@ describe('contextMenu', () => {
     }
     expect(onOpenChange).not.toHaveBeenCalled()
     fireEvent.keyDown(trigger, { key: 'ContextMenu' })
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
   })
 
   it('renders a div trigger root by default', () => {
@@ -328,7 +328,7 @@ describe('contextMenu', () => {
     })
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(true)
+      expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
     })
 
@@ -370,7 +370,7 @@ describe('contextMenu', () => {
     fireEvent.contextMenu(screen.getByText('Row Item'), { clientX: 12, clientY: 18 })
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(true)
+      expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
     })
   })
@@ -438,7 +438,7 @@ describe('contextMenu', () => {
       expect(onOpenChange).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
-      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
       expect(onContextMenu).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
     } finally {
@@ -533,7 +533,7 @@ describe('contextMenu', () => {
       await vi.advanceTimersByTimeAsync(700)
 
       expect(firstHandler).not.toHaveBeenCalled()
-      expect(secondHandler).toHaveBeenCalledExactlyOnceWith(true)
+      expect(secondHandler).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -718,7 +718,7 @@ describe('contextMenu', () => {
 
       await vi.advanceTimersByTimeAsync(700)
 
-      expect(onOpenChange.mock.calls).toEqual(opens ? [[true]] : [])
+      expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual(opens ? [true] : [])
       expect(document.body.querySelector('[data-slot="context-menu-content"]') !== null).toBe(opens)
     } finally {
       vi.useRealTimers()
@@ -1230,7 +1230,7 @@ describe('contextMenu', () => {
     fireEvent.pointerDown(outside)
     fireEvent.click(outside)
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+      expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
     })
     unlockedView.unmount()
@@ -1345,7 +1345,7 @@ describe('contextMenu', () => {
       fireEvent.pointerDown(backdrop!, { pointerType: 'mouse' })
       fireEvent.click(backdrop!)
       expect(onOutsideClick).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+      expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
       await finishMenuExitMotion()
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).toBeNull()
       expect(document.body.style.overflow).toBe('')

@@ -5,8 +5,10 @@ import { createEffect, createMemo, createSignal, flush, onSettled, untrack } fro
 
 import { createControllableValue } from '../../shared/controllable-value'
 import { createTransitionPresence } from '../../shared/transition-presence'
+import { createDismissGuard, toOpenChangeDetails } from '../shared/overlay/dismiss-guard'
 import { createHoverDelay } from '../shared/overlay/hover-delay'
 import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
+import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../shared/overlay/types'
 
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
@@ -34,10 +36,11 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const [requestedOpen, setOpenState] = createControllableValue({
+  const [requestedOpen, setOpenState] = createControllableValue<boolean, OverlayOpenChangeDetails>({
     value: () => props.open,
     defaultValue: () => Boolean(props.defaultOpen),
-    onChange: (next) => props.onOpenChange?.(next),
+    onChange: (next, details) =>
+      props.onOpenChange?.(next, details ?? { reason: 'imperative-action' }),
   })
   // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
   const open = createMemo(() => requestedOpen() && !props.disabled)
@@ -79,7 +82,10 @@ export function Popover(props: PopoverProps): JSX.Element {
   let resetTimeout: ReturnType<typeof setTimeout> | undefined
   onSettled(() => () => clearTimeout(resetTimeout))
 
-  function setOpen(next: boolean) {
+  function setOpen(
+    next: boolean,
+    reason: OverlayOpenChangeReason = next ? 'trigger-press' : 'close-press',
+  ) {
     if (next && props.disabled) {
       return
     }
@@ -88,14 +94,14 @@ export function Popover(props: PopoverProps): JSX.Element {
     } else {
       lastCloseReason = undefined
     }
-    flush(() => setOpenState(next))
+    flush(() => setOpenState(next, { reason }))
   }
 
   const hoverDelay = createHoverDelay({
     openDelay: () => props.openDelay ?? 100,
     closeDelay: () => props.closeDelay ?? 100,
     enabled: () => Boolean(props.openOnHover) && !props.disabled,
-    setOpen,
+    setOpen: (next) => setOpen(next, 'trigger-hover'),
   })
 
   createEffect(
@@ -106,6 +112,20 @@ export function Popover(props: PopoverProps): JSX.Element {
     { defer: true },
   )
 
+  const guardDismiss = createDismissGuard({
+    closeOnEscape: () => props.closeOnEscape ?? true,
+    closeOnOutsideClick: () => props.closeOnOutsideClick ?? true,
+    onClosePrevented: () => props.onClosePrevented?.(),
+    onOutsideBlocked: () => {
+      hasPreventedPointerAttempt = true
+      clearTimeout(resetTimeout)
+      resetTimeout = setTimeout(() => {
+        hasPreventedPointerAttempt = false
+        resetTimeout = undefined
+      }, 0)
+    },
+  })
+
   function handleOpenChange(nextOpen: boolean, details: PopoverRootChangeEventDetails) {
     if (nextOpen) {
       if (props.disabled) {
@@ -113,25 +133,11 @@ export function Popover(props: PopoverProps): JSX.Element {
         return
       }
       lastCloseReason = undefined
-      setOpenState(true)
+      setOpenState(true, toOpenChangeDetails(details))
       return
     }
 
-    if (details.reason === 'escape-key' && !(props.closeOnEscape ?? true)) {
-      details.cancel()
-      props.onClosePrevented?.()
-      return
-    }
-
-    if (details.reason === 'outside-press' && !(props.closeOnOutsideClick ?? true)) {
-      details.cancel()
-      hasPreventedPointerAttempt = true
-      clearTimeout(resetTimeout)
-      resetTimeout = setTimeout(() => {
-        hasPreventedPointerAttempt = false
-        resetTimeout = undefined
-      }, 0)
-      props.onClosePrevented?.()
+    if (guardDismiss(details)) {
       return
     }
 
@@ -150,7 +156,7 @@ export function Popover(props: PopoverProps): JSX.Element {
     }
 
     lastCloseReason = details.reason
-    flush(() => setOpenState(false))
+    flush(() => setOpenState(false, toOpenChangeDetails(details)))
   }
 
   function shouldRestoreFocus(): boolean {

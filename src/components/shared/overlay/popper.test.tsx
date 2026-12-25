@@ -91,7 +91,7 @@ describe('popper behavior through Popover', () => {
     fireEvent.keyDown(document.body.querySelector('[data-slot="popover-content"]')!, {
       key: 'Escape',
     })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     screen.unmount()
     outside.remove()
   })
@@ -116,7 +116,7 @@ describe('popper behavior through Popover', () => {
       setTimeout(resolve, 100)
     })
     fireEvent.keyDown(input, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     screen.unmount()
   })
 
@@ -264,7 +264,7 @@ describe('popper behavior through Popover', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     fireEvent.pointerUp(outside, { pointerId: 1, pointerType: 'touch' })
     fireEvent.click(outside)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     screen.unmount()
     outside.remove()
   })

@@ -12,12 +12,16 @@ import type {
   DialogShellContentRenderProps,
 } from '../shared/overlay/dialog-types'
 import type { OverlayTriggerBase, OverlayTriggerComponentProps } from '../shared/overlay/trigger'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultDialogMessages } from './dialog.messages'
 import type { DialogStyleSlot, DialogStyleVariants } from './dialog.style-types'
 
 export namespace DialogT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DialogStyleSlot<T>
 

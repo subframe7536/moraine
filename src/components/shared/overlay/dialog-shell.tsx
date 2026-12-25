@@ -14,6 +14,7 @@ import { createId, invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
+import { createDismissGuard, toOpenChangeDetails } from './dismiss-guard'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
@@ -24,10 +25,11 @@ import type { ResolvedOverlayInitialFocus } from './owner-mount'
 import type { OverlayTriggerComponentProps } from './trigger'
 import { validateOverlayTrigger } from './trigger'
 import type { OverlayTriggerDataAttributes } from './trigger.recipe'
+import type { OverlayOpenChangeDetails } from './types'
 
 export interface DialogShellContext {
   open: Accessor<boolean>
-  updateOpen: (open: boolean) => void
+  updateOpen: (open: boolean, details?: OverlayOpenChangeDetails) => void
   contentId: Accessor<string>
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
@@ -56,11 +58,16 @@ export type DialogShellRootProps = DialogShellBase
 export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const rootId = createId(() => props.id, 'dialog')
   const contentId = () => `${rootId()}-content`
-  const [open, updateOpen] = createControllableValue<boolean>({
+  const [open, setOpenValue] = createControllableValue<boolean, OverlayOpenChangeDetails>({
     value: () => props.open,
     defaultValue: () => props.defaultOpen ?? false,
-    onChange: (nextOpen) => props.onOpenChange?.(nextOpen),
+    onChange: (nextOpen, details) =>
+      props.onOpenChange?.(nextOpen, details ?? { reason: 'imperative-action' }),
   })
+  // Opens come from a trigger press and closes from a close press unless the caller says otherwise.
+  function updateOpen(nextOpen: boolean, details?: OverlayOpenChangeDetails): void {
+    setOpenValue(nextOpen, details ?? { reason: nextOpen ? 'trigger-press' : 'close-press' })
+  }
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   const [overlayElement, setOverlayElement] = createSignal<HTMLElement | undefined>()
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
@@ -90,18 +97,17 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     isSettled: owner.isSettled,
   })
 
+  const guardDismiss = createDismissGuard({
+    closeOnEscape,
+    closeOnOutsideClick,
+    onClosePrevented: () => props.onClosePrevented?.(),
+  })
+
   function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
     if (nextOpen) {
       hadOpen = true
     } else {
-      if (details.reason === 'escape-key' && !closeOnEscape()) {
-        details.cancel()
-        props.onClosePrevented?.()
-        return
-      }
-      if (details.reason === 'outside-press' && !closeOnOutsideClick()) {
-        details.cancel()
-        props.onClosePrevented?.()
+      if (guardDismiss(details)) {
         return
       }
       if (details.reason === 'focus-out') {
@@ -113,7 +119,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         return
       }
     }
-    updateOpen(nextOpen)
+    updateOpen(nextOpen, toOpenChangeDetails(details))
   }
 
   const context: DialogShellContext = {
@@ -214,7 +220,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
       element: root.element,
       onPress: () => {
         if (!context.isModal()) {
-          context.updateOpen(!context.open())
+          context.updateOpen(!context.open(), { reason: 'trigger-press' })
         } else {
           context.updateOpen(true)
         }

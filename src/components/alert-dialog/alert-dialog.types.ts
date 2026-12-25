@@ -12,10 +12,15 @@ import type {
   FeedbackId,
   FeedbackPending,
 } from '../shared/overlay/feedback/feedback.types'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { AlertDialogStyleSlot, AlertDialogStyleVariants } from './alert-dialog.style-types'
+
 export namespace AlertDialogT {
   export type Kind = 'single'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = AlertDialogStyleSlot<T>
   export type Variants = AlertDialogStyleVariants

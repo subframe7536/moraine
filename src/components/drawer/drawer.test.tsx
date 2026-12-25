@@ -153,7 +153,7 @@ describe('drawer', () => {
 
     await screen.findByRole('dialog')
     fireEvent.click(screen.getByRole('button', { name: 'Render close' }))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('blocks Escape dismissal and fires onClosePrevented when closeOnEscape is false', async () => {
@@ -425,7 +425,7 @@ describe('drawer', () => {
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+      expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
     })
     view.unmount()
@@ -486,7 +486,7 @@ describe('drawer', () => {
 
     fireEvent.keyDown(innerButton, { key: 'Escape' })
     await waitFor(() => {
-      expect(innerOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+      expect(innerOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
       expect(outerOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(1)
     })
@@ -494,7 +494,7 @@ describe('drawer', () => {
     const outerContent = document.body.querySelector<HTMLElement>('[data-slot="drawer-content"]')!
     fireEvent.keyDown(outerContent, { key: 'Escape' })
     await waitFor(() => {
-      expect(outerOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+      expect(outerOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
       expect(document.body.querySelectorAll('[data-slot="drawer-content"]')).toHaveLength(0)
     })
 
@@ -637,7 +637,7 @@ describe('drawer', () => {
         expect(watchers.length).toBeGreaterThan(0)
 
         requestClose(withActivation)
-        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
         await waitFor(() => {
           for (const watcher of watchers) {
             expect(watcher.destroy).toHaveBeenCalled()

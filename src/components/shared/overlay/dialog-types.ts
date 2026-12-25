@@ -3,7 +3,12 @@ import type { JSX } from '@solidjs/web'
 import type { ValidComponent } from '../../../shared/types'
 
 import type { OverlayCloseBase, OverlayCloseComponentProps } from './trigger'
-import type { OverlayDisclosureProps, OverlayDismissProps, OverlayPortalProps } from './types'
+import type {
+  OverlayDisclosureProps,
+  OverlayDismissProps,
+  OverlayOpenChangeDetails,
+  OverlayPortalProps,
+} from './types'
 
 export interface DialogShellContentRenderProps {
   /** Closes the modal. */
@@ -21,9 +26,11 @@ export interface DialogShellBase
   /**
    * Called with the next open state when the trigger, a close part, Escape or an outside press
    * requests a change. It is not called when `open` is changed from outside, and it does not
-   * apply the change itself when `open` is controlled: update `open` in the handler.
+   * apply the change itself when `open` is controlled: update `open` in the handler. The second
+   * argument names the cause, such as `escape-key`, `outside-press`, `trigger-press`, or
+   * `close-press`.
    */
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 
   /**
    * Called once after a close has finished: the exit motion is over and the content is

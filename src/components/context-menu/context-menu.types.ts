@@ -20,11 +20,16 @@ import type {
   OverlayDismissProps,
   OverlayPortalProps,
   OverlayPositionProps,
+  OverlayOpenChangeDetails,
 } from '../shared/overlay/types'
 
 import type { ContextMenuStyleSlot, ContextMenuStyleVariants } from './context-menu.style-types'
+
 export namespace ContextMenuT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = ContextMenuStyleSlot<T>
   export type Variants = ContextMenuStyleVariants

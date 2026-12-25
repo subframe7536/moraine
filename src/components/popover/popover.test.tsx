@@ -159,7 +159,7 @@ describe('popover', () => {
     fireEvent.click(trigger)
     await vi.advanceTimersByTimeAsync(200)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(onOpenChange.mock.calls).toEqual([[true]])
+    expect(onOpenChange.mock.calls).toEqual([[true, expect.anything()]])
     fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(100)
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
@@ -356,13 +356,13 @@ describe('popover', () => {
 
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
     const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
     expect(content).not.toBeNull()
 
     fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
 
     await finishExitMotion(content)
 
@@ -387,7 +387,7 @@ describe('popover', () => {
 
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
     const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
     expect(content).not.toBeNull()
 
@@ -398,7 +398,7 @@ describe('popover', () => {
 
     fireEvent.pointerLeave(content!, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
 
     await finishExitMotion(content)
 
@@ -443,13 +443,13 @@ describe('popover', () => {
     ))
     const trigger = screen.getByRole('button')
     fireEvent.click(trigger)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
     const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
     expect(content).not.toBeNull()
 
     content!.focus()
     fireEvent.keyDown(content!, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     await finishExitMotion(content)
 
     expect(document.activeElement).not.toBe(trigger)
@@ -471,12 +471,12 @@ describe('popover', () => {
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
 
     onOpenChange.mockClear()
     fireEvent.click(trigger, { detail: 0 })
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
   })
 
   it('bridges keyboard-open hover content and cancels its close timer', async () => {
@@ -509,7 +509,7 @@ describe('popover', () => {
 
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector('[data-testid="popover-action"]')).not.toBeNull()
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     const reverse = new KeyboardEvent('keydown', {
       bubbles: true,
@@ -539,7 +539,7 @@ describe('popover', () => {
     expect(document.activeElement).toBe(screen.getByTestId('following-page-control'))
 
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
   })
 
   it('does not bridge a controlled hover popover that rejected opening', async () => {
@@ -565,7 +565,7 @@ describe('popover', () => {
     const forward = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab' })
     trigger.dispatchEvent(forward)
     expect(forward.defaultPrevented).toBe(false)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
@@ -621,7 +621,7 @@ describe('popover', () => {
     await vi.advanceTimersByTimeAsync(50)
 
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
   })
 
   it('emits one controlled close request after rapid pointer leave', async () => {
@@ -643,7 +643,7 @@ describe('popover', () => {
     await vi.advanceTimersByTimeAsync(50)
 
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('provides an explicit accessible name for dialog content', () => {
@@ -853,7 +853,7 @@ describe('popover', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
   })
@@ -897,7 +897,7 @@ describe('popover', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
   })
@@ -1007,7 +1007,7 @@ describe('popover', () => {
 
     await waitFor(() => {
       expect(onClosePrevented).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
 
       const trigger = document.body.querySelector('[data-slot="popover-trigger"]')
@@ -1042,7 +1042,7 @@ describe('popover', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
   })
@@ -1236,7 +1236,7 @@ describe('popover', () => {
 
     await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
     fireEvent.click(document.body.querySelector('[data-slot="popover-close"]')!)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
     expect(content.hasAttribute('data-closed')).toBe(true)
     expect(document.body.style.overflow).toBe('hidden')
 
@@ -1326,7 +1326,7 @@ describe('popover', () => {
     fireEvent.click(closeInner)
     await finishExitMotion()
     await waitFor(() => {
-      expect(innerChanges).toHaveBeenCalledExactlyOnceWith(false)
+      expect(innerChanges).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
       expect(outerChanges).not.toHaveBeenCalled()
       expect(document.body.textContent).toContain('Close outer')
     })
@@ -1400,7 +1400,7 @@ describe('popover', () => {
 
     await waitFor(() => {
       expect(onFirstOpenChange).not.toHaveBeenCalled()
-      expect(onSecondOpenChange).toHaveBeenCalledWith(false)
+      expect(onSecondOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.textContent).toContain('First content')
       expect(document.body.textContent).not.toContain('Second content')
     })

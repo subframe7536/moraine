@@ -12,11 +12,16 @@ import type {
   DialogShellContentRenderProps,
 } from '../shared/overlay/dialog-types'
 import type { OverlayTriggerBase, OverlayTriggerComponentProps } from '../shared/overlay/trigger'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultDrawerMessages } from './drawer.messages'
 import type { DrawerStyleSlot, DrawerStyleVariants } from './drawer.style-types'
+
 export namespace DrawerT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DrawerStyleSlot<T>
 

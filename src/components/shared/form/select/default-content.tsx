@@ -605,7 +605,7 @@ export function DefaultSelectContent<T extends SelectItem>(
               get selectedValue() {
                 return props.state.value()[0] ?? null
               },
-              close: () => props.state.setOpen(false),
+              close: () => props.state.setOpen(false, 'close-press'),
             })}
           </div>
         )}

@@ -353,7 +353,7 @@ describe('dialog shell behavior through Dialog', () => {
       setTimeout(resolve, 100)
     })
     fireEvent.keyDown(editor, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     screen.unmount()
   })
 
@@ -463,7 +463,7 @@ describe('dialog shell behavior through Dialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     fireEvent.pointerUp(overlay, { pointerId: 1, pointerType: 'touch' })
     fireEvent.click(overlay)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     screen.unmount()
   })
 })

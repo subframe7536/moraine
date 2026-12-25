@@ -25,7 +25,7 @@ describe('dropdownMenu', () => {
       fireEvent.keyUp(trigger, { key })
     }
     await waitFor(() => expect(document.activeElement?.textContent).toBe(label))
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     fireEvent.keyDown(trigger, { key: 'Escape' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
@@ -74,7 +74,7 @@ describe('dropdownMenu', () => {
     fireEvent.click(trigger)
 
     expect(onClick).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
@@ -129,7 +129,7 @@ describe('dropdownMenu', () => {
     ))
 
     fireEvent.click(screen.getByText('Actions'))
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
   })
 
   it('opens and restores focus in a foreign Document', async () => {
@@ -428,7 +428,7 @@ describe('dropdownMenu', () => {
     fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     })
     expect(subTrigger.getAttribute('aria-expanded')).toBe('false')
     expect(document.body.textContent).not.toContain('Nested action')
@@ -538,7 +538,7 @@ describe('dropdownMenu', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     })
 
     expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
@@ -865,7 +865,7 @@ describe('dropdownMenu', () => {
       expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
     })
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('reports one controlled close attempt when an open menu becomes disabled', async () => {
@@ -885,7 +885,7 @@ describe('dropdownMenu', () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledTimes(1)
     })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     await waitFor(() => {
       expect(
         document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
@@ -1922,11 +1922,11 @@ describe('dropdownMenu', () => {
     const trigger = screen.getByRole('button', { name: 'Open' })
     fireEvent.click(trigger)
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
 
     fireEvent.click(trigger)
     expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('forwards flip fallback placements with alignment and respects flip=false', async () => {
@@ -2047,7 +2047,7 @@ describe('dropdownMenu', () => {
         fireEvent.pointerDown(outside, { pointerType: 'mouse' })
         fireEvent.click(outside)
         expect(onOutsideClick).toHaveBeenCalledTimes(1)
-        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
         await finishMenuExitMotion()
         expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
         expect(document.body.style.overflow).toBe('')

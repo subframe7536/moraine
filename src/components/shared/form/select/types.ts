@@ -8,6 +8,7 @@ import type { IconT } from '../../../icon/index'
 import type {
   OverlayDisclosureProps,
   OverlayDismissProps,
+  OverlayOpenChangeDetails,
   OverlayPositionProps,
 } from '../../overlay/types'
 
@@ -50,9 +51,10 @@ export interface SelectDisclosureProps extends OverlayDisclosureProps {
   /**
    * Called with the next state whenever the popup should open or close (typing, arrow keys,
    * selecting an item, `Escape`, `Tab`, or an outside press). Not called when the state would not
-   * change. A disabled select never opens.
+   * change. A disabled select never opens. The second argument names the cause, such as
+   * `escape-key`, `outside-press`, `item-press`, or `focus-out`.
    */
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 }
 
 export interface SelectPopupProps extends OverlayDismissProps, OverlayPositionProps {
@@ -108,6 +110,7 @@ export interface SelectPopupProps extends OverlayDismissProps, OverlayPositionPr
   /**
    * Called, without arguments, when `Escape` or an outside interaction was blocked by
    * `closeOnEscape={false}` or `closeOnOutsideClick={false}`. The popup remains open.
+   * @deprecated May be replaced in a future major version.
    */
   onClosePrevented?: () => void
 }

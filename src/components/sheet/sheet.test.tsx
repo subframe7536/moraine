@@ -534,7 +534,7 @@ describe('sheet', () => {
     expect(explicit.classList.contains('automatic-close')).toBe(false)
 
     fireEvent.click(explicit)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('hides close button when closable=false', () => {
@@ -602,7 +602,7 @@ describe('sheet', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()
     })
   })
@@ -752,7 +752,7 @@ describe('sheet', () => {
 
     await waitFor(() => {
       expect(onClosePrevented).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()
     })
   })
@@ -891,7 +891,7 @@ describe('sheet', () => {
     )!
     expect(closeButton).not.toBeNull()
     fireEvent.click(closeButton)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('reacts to Show control flow and zero-argument accessors inside Sheet.Content', () => {

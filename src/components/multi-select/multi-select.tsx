@@ -782,7 +782,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
             trailing={props.trailing}
             disabled={state.disabled()}
             onFocusOwner={focusControl}
-            onClick={() => state.setOpen(!state.open())}
+            onClick={() => state.setOpen(!state.open(), 'trigger-press')}
           />
           <state.HiddenInputs />
         </div>
