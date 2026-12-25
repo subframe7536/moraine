@@ -8,7 +8,7 @@ import type { SlotOverrides } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
 import type { DisclosureState } from '../../shared/disclosure-state'
 import { createDisclosureState } from '../../shared/disclosure-state'
-import { createKeyDownHandler, createKeyUpHandler } from '../../shared/keyboard'
+import { createKeyDownHandler } from '../../shared/keyboard'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createId, mergeDefinedProps } from '../../shared/utils'
@@ -297,7 +297,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
       value={selectedValues()}
       multiple={merged.multiple}
       disabled={merged.disabled}
-      loopFocus={merged.loop}
       keepMounted
       collapsible={merged.multiple || merged.collapsible}
       onValueChange={setValue}
@@ -345,7 +344,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
 
           const triggerId = () => `${rootId()}-${itemIdSegment()}-trigger`
           const contentId = () => `${rootId()}-${itemIdSegment()}-content`
-          let spaceKeyDown = false
 
           function Content(): JSX.Element {
             // Create this memo only after the expanded branch mounts so closed content is not evaluated and hydration creates nodes in the same order.
@@ -384,33 +382,10 @@ export function Accordion(props: AccordionProps): JSX.Element {
 
           const handleTriggerKeyDown = createKeyDownHandler<HTMLButtonElement>({
             keys: {
-              Enter: (event) => {
-                if (!event.repeat && !disabled()) {
-                  toggleValue(itemValue())
-                }
-              },
-              ' ': (event) => {
-                if (!event.repeat) {
-                  spaceKeyDown = true
-                }
-              },
               ArrowDown: () => focusTriggerByOffset(itemValue(), 1),
               ArrowUp: () => focusTriggerByOffset(itemValue(), -1),
               Home: () => focusTriggerBoundary(),
               End: () => focusTriggerBoundary(true),
-            },
-          })
-
-          const onTriggerKeyUp = createKeyUpHandler<HTMLButtonElement>({
-            keys: {
-              ' ': () => {
-                const shouldToggle = spaceKeyDown && !disabled()
-                spaceKeyDown = false
-
-                if (shouldToggle) {
-                  toggleValue(itemValue())
-                }
-              },
             },
           })
 
@@ -455,7 +430,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
                   data-slot="accordion-trigger"
                   {...triggerSlot}
                   onClick={(event) => {
-                    spaceKeyDown = false
                     if (event.defaultPrevented) {
                       event.preventBaseUIHandler()
                     }
@@ -470,10 +444,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
                       event.preventBaseUIHandler()
                     }
                     handleTriggerKeyDown(event)
-                  }}
-                  onKeyUp={onTriggerKeyUp}
-                  onBlur={() => {
-                    spaceKeyDown = false
                   }}
                   onFocus={() => {
                     lastFocusedIndex = items().indexOf(item)

@@ -113,21 +113,22 @@ describe('accordion', () => {
     expect(triggerTwo.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('collapsible mode toggles with Enter on the focused trigger', async () => {
+  it('collapsible mode toggles when the focused trigger is activated', async () => {
     const screen = render(() => <Accordion items={BASE_ITEMS} collapsible defaultValue={['one']} />)
 
     const triggerOne = screen.getByRole('button', { name: 'One' })
 
     triggerOne.focus()
 
-    fireEvent.keyDown(triggerOne, { key: 'Enter' })
+    // A native button turns Enter/Space into click in browsers, so activation is a click.
+    fireEvent.click(triggerOne)
     expect(triggerOne.getAttribute('aria-expanded')).toBe('false')
 
-    fireEvent.keyDown(triggerOne, { key: 'Enter' })
+    fireEvent.click(triggerOne)
     expect(triggerOne.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('multiple mode toggles with Space on the focused trigger', async () => {
+  it('multiple mode toggles once per activation of the focused trigger', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Accordion items={BASE_ITEMS} multiple defaultValue={['one']} onValueChange={onValueChange} />
@@ -137,22 +138,11 @@ describe('accordion', () => {
 
     triggerOne.focus()
 
-    fireEvent.keyDown(triggerOne, { key: ' ' })
-    expect(triggerOne.getAttribute('aria-expanded')).toBe('true')
-    expect(onValueChange).not.toHaveBeenCalled()
-
-    fireEvent.keyUp(triggerOne, { key: ' ' })
+    fireEvent.click(triggerOne)
     expect(triggerOne.getAttribute('aria-expanded')).toBe('false')
     expect(onValueChange).toHaveBeenCalledTimes(1)
 
-    fireEvent.keyUp(triggerOne, { key: ' ' })
-    expect(onValueChange).toHaveBeenCalledTimes(1)
-
-    fireEvent.keyDown(triggerOne, { key: 'Enter' })
-    expect(triggerOne.getAttribute('aria-expanded')).toBe('true')
-    expect(onValueChange).toHaveBeenCalledTimes(2)
-
-    fireEvent.keyDown(triggerOne, { key: 'Enter', repeat: true })
+    fireEvent.click(triggerOne)
     expect(triggerOne.getAttribute('aria-expanded')).toBe('true')
     expect(onValueChange).toHaveBeenCalledTimes(2)
   })
