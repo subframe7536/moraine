@@ -3,10 +3,9 @@ import type { JSX } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
 import type { Accessor } from 'solid-js'
-import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import { createMemo, createSignal, untrack } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { attachEventListenerMap } from '../../shared/event-listener'
 import {
   createDismissGuard,
   emitOpenChange,
@@ -30,14 +29,6 @@ import { DrawerHeader } from './drawer-header'
 import { DrawerTitle } from './drawer-title'
 import { DrawerTrigger } from './drawer-trigger'
 import type { DrawerProps, DrawerT } from './drawer.types'
-
-interface CloseWatcherLike extends EventTarget {
-  destroy: () => void
-}
-
-function isAndroidUserAgent(): boolean {
-  return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)
-}
 
 function toSwipeDirection(
   side: DrawerT.Variants['side'] | null | undefined,
@@ -112,8 +103,8 @@ export function Drawer(props: DrawerProps): JSX.Element {
     return current === 'bottom' || current === 'top'
   }
 
-  // brace-ui resets the snap point when closing starts; the documented contract resets it after the
-  // close finishes, so moraine owns the active point and defers that reset to exit complete.
+  // Moraine owns the active snap point so the reset to the default also runs when a controlled
+  // `open` becomes `false`, which brace-ui's own exit-complete reset does not cover.
   const resolvedDefaultSnapPoint = (): DrawerT.SnapPoint | null =>
     props.defaultSnapPoint !== undefined ? props.defaultSnapPoint : (props.snapPoints?.[0] ?? null)
   const [uncontrolledSnapPoint, setUncontrolledSnapPoint] = createSignal<DrawerT.SnapPoint | null>(
@@ -132,10 +123,6 @@ export function Drawer(props: DrawerProps): JSX.Element {
       ? current
       : resolvedDefaultSnapPoint()
   })
-  // True only while brace-ui handles a close request: it reports its reset synchronously after
-  // `onOpenChange`, so the window is too short to swallow a swipe snap change.
-  let closeRequestActive = false
-
   const commitSnapPoint = (next: DrawerT.SnapPoint | null): void => {
     if (props.snapPoint === undefined) {
       setUncontrolledSnapPoint(() => next)
@@ -144,9 +131,10 @@ export function Drawer(props: DrawerProps): JSX.Element {
   }
 
   const handleSnapPointChange = (next: DrawerT.SnapPoint | null): void => {
-    // Newer brace-ui defers its reset to exit complete, when the drawer is already closed. Moraine
-    // commits that reset itself, so a change reported while closed is brace-ui's own reset.
-    if (!closeRequestActive && untrack(isOpen)) {
+    // brace-ui resets the snap point at exit complete, when the drawer is already closed. Moraine
+    // commits that reset itself (it also covers a controlled `open` set to `false`), so a change
+    // reported while closed is brace-ui's own reset.
+    if (untrack(isOpen)) {
       commitSnapPoint(next)
     }
   }
@@ -185,52 +173,10 @@ export function Drawer(props: DrawerProps): JSX.Element {
     if (!emitOpenChange(nextOpen, details, props.onOpenChange, props.onClosePrevented)) {
       return
     }
-    if (!nextOpen) {
-      closeRequestActive = true
-      queueMicrotask(() => {
-        closeRequestActive = false
-      })
-    }
     if (props.open === undefined) {
       setUncontrolledOpen(nextOpen)
     }
   }
-
-  // Android back gesture. brace-ui's CloseWatcher only handles `cancel`, which the browser skips
-  // without recent user activation, firing `close` alone. This second watcher, created with
-  // brace-ui's in the same close group, also handles `close`; a prevented `cancel` stops the group.
-  createEffect(
-    () => (isOpen() ? contentElement() : undefined),
-    (element) => {
-      const ownerWindow = element?.ownerDocument.defaultView as
-        | (Window & { CloseWatcher?: new () => CloseWatcherLike })
-        | null
-        | undefined
-      const CloseWatcherCtor = ownerWindow?.CloseWatcher
-      if (!element || !CloseWatcherCtor || !isAndroidUserAgent()) {
-        return
-      }
-      const watcher = new CloseWatcherCtor()
-      const detach = attachEventListenerMap(watcher, {
-        cancel: (event) => {
-          if (props.closeOnEscape === false && event.cancelable) {
-            // Keeps both watchers active for the next close request.
-            event.preventDefault()
-            props.onClosePrevented?.()
-          }
-        },
-        close: () => {
-          if (untrack(isOpen)) {
-            context.close()
-          }
-        },
-      })
-      return () => {
-        detach()
-        watcher.destroy()
-      }
-    },
-  )
 
   const context: DrawerContextValue = {
     open: isOpen,

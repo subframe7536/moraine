@@ -646,7 +646,7 @@ describe('drawer', () => {
       },
     )
 
-    it('no moraine watcher is created on a non-Android user agent', async () => {
+    it('no close watcher is created on a non-Android user agent', async () => {
       watchers = []
       const FakeCloseWatcher = class extends EventTarget {
         destroy = vi.fn<() => void>()
