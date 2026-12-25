@@ -73,13 +73,17 @@ describe('multiSelect', () => {
     ).toBe('Banana')
   })
 
-  it('keeps typeahead navigation on the non-editable trigger', () => {
-    const screen = render(() => <MultiSelect items={ITEMS} defaultSearchValue="hidden" />)
+  it('does not select an item from typeahead on the closed non-editable trigger', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <MultiSelect items={ITEMS} defaultSearchValue="hidden" onValueChange={onValueChange} />
+    ))
     const trigger = screen.getByRole('combobox')
     fireEvent.keyDown(trigger, { key: 'b' })
-    expect(
-      screen.container.querySelector('[data-slot="multi-select-tag-label"]')?.textContent,
-    ).toBe('Banana')
+    fireEvent.keyDown(trigger, { key: 'a' })
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.container.querySelector('[data-slot="multi-select-tag-label"]')).toBeNull()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
   it.each([
@@ -989,18 +993,6 @@ describe('multiSelect form and keyboard regressions', () => {
     expect(screen.queryByText('Choose a fruit')).toBeNull()
     screen.getByRole('button', { name: 'Outside' }).focus()
     await vi.waitFor(() => expect(screen.getByText('Choose a fruit')).toBeTruthy())
-  })
-
-  it('buffers closed-trigger typeahead characters', () => {
-    const onChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <MultiSelect items={['Apple', 'Banana', 'Avocado']} onValueChange={onChange} />
-    ))
-    const trigger = screen.getByRole('combobox')
-    fireEvent.keyDown(trigger, { key: 'b' })
-    fireEvent.keyDown(trigger, { key: 'a' })
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenLastCalledWith(['Banana'])
   })
 
   it('skips disabled items during non-editable arrow navigation', () => {

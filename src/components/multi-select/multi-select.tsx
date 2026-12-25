@@ -33,11 +33,7 @@ import {
   SELECT_LOADING_ICON_CLASS,
   selectLoadingData,
 } from '../shared/form/select/select-field.recipe'
-import {
-  createClosedTypeahead,
-  createSelectState,
-  handleComboboxPageKey,
-} from '../shared/form/select/select-state'
+import { createSelectState, handleComboboxPageKey } from '../shared/form/select/select-state'
 import { createTagsField } from '../shared/form/select/tags-field'
 
 import { defaultMultiSelectMessages } from './multi-select.messages'
@@ -489,18 +485,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     )
   }
 
-  const closedTypeahead = createClosedTypeahead<Item>({
-    items: () => source().items,
-    getLabel: (item) => labelString(item, props.getItemLabel),
-    isDisabled: state.itemDisabled,
-    currentValue: () => state.value().at(-1),
-    onMatch: (item) => {
-      if (!state.isSelected(item.value)) {
-        state.change([...state.value(), item.value])
-      }
-    },
-  })
-
   const uiSelectItems = createMemo(() =>
     source().items.map((item) => ({
       value: item.value,
@@ -594,9 +578,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                   onKeyDown={(event) => {
                     if (!state.locked() && !event.isComposing) {
                       if (tags.onFocusOwnerKeyDown(event, '')) {
-                        return
-                      }
-                      if (!state.open() && closedTypeahead(event)) {
                         return
                       }
                       dispatchNonEditableKeyDown(event)
