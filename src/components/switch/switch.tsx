@@ -385,9 +385,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
             'role',
             'tabindex',
             'disabled',
-            'aria-checked',
-            'aria-readonly',
-            'aria-required',
             'aria-disabled',
             'aria-invalid',
             'aria-describedby',
@@ -421,7 +418,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
               id={field.id()}
               tabindex={local.tabindex}
               disabled={field.disabled()}
-              aria-checked={checked() ? 'true' : 'false'}
               onPointerDown={onPointerDown}
               onKeyDown={onTrackKeyDown}
               onFocus={onTrackFocus}
