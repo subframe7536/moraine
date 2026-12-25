@@ -140,7 +140,9 @@ export function Drawer(props: DrawerProps): JSX.Element {
   }
 
   const handleSnapPointChange = (next: DrawerT.SnapPoint | null): void => {
-    if (!closeRequestActive) {
+    // Newer brace-ui defers its reset to exit complete, when the drawer is already closed. Moraine
+    // commits that reset itself, so a change reported while closed is brace-ui's own reset.
+    if (!closeRequestActive && untrack(isOpen)) {
       commitSnapPoint(next)
     }
   }
