@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Menu as UiMenu } from 'brace-ui/menu'
 import type { Component } from 'solid-js'
-import { createMemo, createUniqueId, For, Match, Show, Switch } from 'solid-js'
+import { createMemo, For, Match, Show, Switch } from 'solid-js'
 
 import { useCn } from '../../../../provider/cn-context'
 import { mergeUiSlotProps } from '../../../../shared/merge-ui-slot-props'
@@ -436,12 +436,10 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
     group: OverlayMenuGroup
     radioGroup: OverlayMenuRadioGroupItem
   }): JSX.Element {
-    const labelId = createUniqueId()
     return (
       <UiMenu.RadioGroup
         value={sectionProps.radioGroup.value}
         defaultValue={sectionProps.radioGroup.defaultValue}
-        aria-labelledby={sectionProps.group.label !== undefined ? labelId : undefined}
         onValueChange={(value) => {
           if (typeof value === 'string') {
             sectionProps.radioGroup.onValueChange?.(value)
@@ -453,14 +451,17 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
           return (
             <div {...uiProps} {...mergeUiSlotProps(uiProps, groupSlot, cn)}>
               <Show when={sectionProps.group.label !== undefined}>
-                <div
-                  id={labelId}
-                  role="presentation"
+                <UiMenu.GroupLabel
                   data-slot={slotName('groupLabel')}
-                  {...props.slotBinding('groupLabel')}
-                >
-                  {sectionProps.group.label}
-                </div>
+                  render={(labelProps) => (
+                    <div
+                      {...labelProps}
+                      {...mergeUiSlotProps(labelProps, props.slotBinding('groupLabel'), cn)}
+                    >
+                      {sectionProps.group.label}
+                    </div>
+                  )}
+                />
               </Show>
               <For each={sectionProps.radioGroup.children}>
                 {(radioItem) => <RadioEntry item={radioItem} />}
