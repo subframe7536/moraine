@@ -439,7 +439,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       // (for negative values) itself.
       inputmode={isIOSPlatform() ? undefined : 'decimal'}
       aria-label={props['aria-label']}
-      aria-invalid={field.invalid() ? 'true' : undefined}
       {...field.ariaAttrs()}
       aria-describedby={
         [props['aria-describedby'], field.ariaAttrs()['aria-describedby']]
