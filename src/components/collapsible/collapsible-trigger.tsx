@@ -7,6 +7,7 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
+import { callHandler } from '../../shared/utils'
 
 import { useCollapsibleContext } from './collapsible-context'
 import { collapsibleRecipe } from './collapsible.recipe'
@@ -81,12 +82,7 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
         },
       ]}
       onClick={(event) => {
-        const userOnClick = local.onClick
-        if (typeof userOnClick === 'function') {
-          userOnClick(event)
-        } else if (Array.isArray(userOnClick)) {
-          userOnClick[0](userOnClick[1], event)
-        }
+        callHandler(event, local.onClick)
         if (event.defaultPrevented) {
           event.preventBaseUIHandler()
         }
