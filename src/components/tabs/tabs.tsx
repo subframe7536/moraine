@@ -15,6 +15,7 @@ import {
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
+import { resolveTextDirection } from '../../shared/direction'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   ROOT_STYLE_OMIT_KEYS,
@@ -24,7 +25,6 @@ import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
 import { Icon } from '../icon'
-import { resolveDirection } from '../shared/overlay/direction'
 
 import { tabsRecipe } from './tabs.recipe'
 import type { TabsProps, TabsT } from './tabs.types'
@@ -207,7 +207,7 @@ export function Tabs(props: TabsProps): JSX.Element {
     isDisabled: (item) => Boolean(merged.disabled || item.disabled),
     loop: () => merged.loop ?? true,
     activationMode: () => merged.activationMode ?? 'automatic',
-    getDirection: () => resolveDirection(untrack(listRef), direction()),
+    getDirection: () => resolveTextDirection(undefined, direction(), untrack(listRef)),
     focusValue: (key) => {
       setHighlightedKey(key)
       triggers[key]?.focus()

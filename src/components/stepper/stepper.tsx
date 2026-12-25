@@ -6,13 +6,13 @@ import { useRecipe } from '../../provider/index'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
+import { resolveTextDirection } from '../../shared/direction'
 import { hasContent } from '../../shared/jsx-content'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
 import { Icon } from '../icon/index'
-import { resolveDirection } from '../shared/overlay/direction'
 
 import { stepperRecipe } from './stepper.recipe'
 import type { StepperProps, StepperT } from './stepper.types'
@@ -157,7 +157,7 @@ export function Stepper(props: StepperProps): JSX.Element {
     isDisabled: isItemDisabled,
     loop: () => merged.loop,
     activationMode: () => merged.activationMode ?? 'automatic',
-    getDirection: () => resolveDirection(headerRef, direction()),
+    getDirection: () => resolveTextDirection(undefined, direction(), headerRef),
     focusValue: (key) => triggerRefs.get(key)?.focus(),
     onSelect: (key) => {
       const entry = normalizedItems().find((item) => item.instanceKey === key)

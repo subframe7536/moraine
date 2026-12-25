@@ -4,10 +4,10 @@ import { createEffect, createMemo, createSignal, omit, onFlush, untrack } from '
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
+import { resolveTextDirection } from '../../shared/direction'
 import { attachEventListener } from '../../shared/event-listener'
 import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import { createId } from '../../shared/utils'
-import { resolveDirection } from '../shared/overlay/direction'
 
 import { SidebarContent } from './sidebar-content'
 import { SidebarProvider, useSidebarContext } from './sidebar-context'
@@ -168,7 +168,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
   /** Physical edge for the mobile Drawer: `start` is the left edge in LTR and the right in RTL. */
   const drawerSide = (): 'left' | 'right' => {
-    const rtl = resolveDirection(rootElement(), localeDirection()) === 'rtl'
+    const rtl = resolveTextDirection(undefined, localeDirection(), rootElement()) === 'rtl'
     return (context.side === 'end') !== rtl ? 'right' : 'left'
   }
 

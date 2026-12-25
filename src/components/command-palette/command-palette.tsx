@@ -17,6 +17,7 @@ import { useRecipe } from '../../provider'
 import { collatorMatches, createSearchCollator } from '../../provider/locale/collator'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
+import { resolveTextDirection } from '../../shared/direction'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
@@ -34,7 +35,6 @@ import { List } from '../list'
 import type { ListT } from '../list'
 import { useSearchQuery } from '../shared/form/select/search-query'
 import { createCompositionState } from '../shared/overlay/composition'
-import { resolveDirection } from '../shared/overlay/direction'
 
 import { defaultCommandPaletteMessages } from './command-palette.messages'
 import { commandPaletteRecipe } from './command-palette.recipe'
@@ -482,7 +482,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     isDisabled: (item) => item.disabled,
     loop: () => true,
     activationMode: () => 'manual',
-    getDirection: () => resolveDirection(listboxElement(), direction()),
+    getDirection: () => resolveTextDirection(undefined, direction(), listboxElement()),
     focusValue: (value) => {
       setActiveKey(value)
     },
