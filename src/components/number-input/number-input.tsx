@@ -195,7 +195,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
 
   let visibleInputEl: HTMLInputElement | undefined
   let rootEl: HTMLDivElement | undefined
-  let pendingPageStepEvent: KeyboardEvent | undefined
   let restoreFocusOnOrientationChange = false
 
   const isVertical = createMemo<boolean>((prev) => {
@@ -463,35 +462,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         // Keys that finish or navigate an IME composition belong to the composition.
         if (isComposingKeyboardEvent(event)) {
           ;(event as KeyboardEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
-          return
-        }
-        if (
-          event.defaultPrevented ||
-          field.disabled() ||
-          field.readOnly() ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.metaKey
-        ) {
-          return
-        }
-        if (event.key !== 'PageUp' && event.key !== 'PageDown') {
-          return
-        }
-        event.preventDefault()
-        event.stopPropagation()
-        pendingPageStepEvent = event
-        try {
-          event.currentTarget.dispatchEvent(
-            new KeyboardEvent('keydown', {
-              key: event.key === 'PageUp' ? 'ArrowUp' : 'ArrowDown',
-              shiftKey: true,
-              bubbles: true,
-              cancelable: true,
-            }),
-          )
-        } finally {
-          pendingPageStepEvent = undefined
         }
       }}
       onBlur={(event) => {
@@ -537,7 +507,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             typeof details.offset === 'number' && Number.isFinite(details.offset)
               ? Math.abs(details.offset)
               : merged.step
-          const stepEvent = pendingPageStepEvent ?? details.event
+          const stepEvent = details.event
           const wasPrevented = stepEvent.defaultPrevented
           props.onStep({
             type,
