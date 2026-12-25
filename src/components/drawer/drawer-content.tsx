@@ -144,12 +144,16 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
       }
     })
     const contentShorthand = createShorthandContent(local)
-    const child = resolvePropsChildren(local as { children?: JSX.Element })
-    const explicitChildren = createMemo(() =>
-      renderWithProps(child(), {
-        close: () => drawer.close(),
-      }),
-    )
+    // Resolve nested drawers under the Brace popup, so they register in the correct layer order.
+    function ContentChildren(): JSX.Element {
+      const child = resolvePropsChildren(local as { children?: JSX.Element })
+      const explicitChildren = createMemo(() =>
+        renderWithProps(child(), {
+          close: () => drawer.close(),
+        }),
+      )
+      return <>{explicitChildren()}</>
+    }
     const tag = (): ValidComponent => local.as ?? 'div'
     const Root = dynamic(tag)
 
@@ -193,7 +197,7 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
             <Icon name={merged.closeIcon} />
           </UiDrawer.Close>
         </Show>
-        {explicitChildren()}
+        <ContentChildren />
       </UiDrawer.Popup>
     )
   }
