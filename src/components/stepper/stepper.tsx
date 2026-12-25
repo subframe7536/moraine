@@ -1,13 +1,16 @@
 import type { JSX } from '@solidjs/web'
 import { Stepper as UiStepper } from 'brace-ui/stepper'
-import { DEV, For, Show, createMemo, omit } from 'solid-js'
+import { DEV, For, Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider/index'
+import { useLocale } from '../../provider/locale/locale-context'
 import { createControllableValue } from '../../shared/controllable-value'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
+import { resolveTextDirection } from '../../shared/direction'
 import { hasContent } from '../../shared/jsx-content'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
+import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
 import { Icon } from '../icon/index'
 
@@ -84,6 +87,7 @@ export function Stepper(props: StepperProps): JSX.Element {
   } = useRecipe(stepperRecipe, props, {
     data: { content: { selected: true } },
   })
+  const direction = useLocale().dir
   const merged = mergeDefinedProps(
     {
       get orientation() {
@@ -101,7 +105,9 @@ export function Stepper(props: StepperProps): JSX.Element {
     value: () => merged.value,
     defaultValue: () => merged.defaultValue,
   })
+  const triggerRefs = new Map<string, HTMLButtonElement>()
   const warnedDuplicateValues = new Set<StepperT.Value>()
+  let headerRef: HTMLDivElement | undefined
 
   const normalizedItems = createMemo<Array<NormalizedStepperItem>>(() => {
     const occurrences = new Map<StepperT.Value, number>()
@@ -142,6 +148,25 @@ export function Stepper(props: StepperProps): JSX.Element {
   const currentIndex = createMemo(() => {
     return selectedItem()?.index ?? -1
   })
+  const { onNavigationKeyDown } = createSelectableCollectionNavigation<
+    NormalizedStepperItem,
+    StepperT.Value
+  >({
+    items: normalizedItems,
+    getValue: (entry) => entry.instanceKey,
+    isDisabled: isItemDisabled,
+    loop: () => merged.loop,
+    activationMode: () => merged.activationMode ?? 'automatic',
+    getDirection: () => resolveTextDirection(undefined, direction(), headerRef),
+    focusValue: (key) => triggerRefs.get(key)?.focus(),
+    onSelect: (key) => {
+      const entry = normalizedItems().find((item) => item.instanceKey === key)
+      if (entry) {
+        selectStep(entry.value)
+      }
+    },
+  })
+
   function getItemState(index: number): StepperState {
     const activeIndex = currentIndex()
     if (activeIndex >= 0 && index < activeIndex) {
@@ -209,17 +234,23 @@ export function Stepper(props: StepperProps): JSX.Element {
       disabled={Boolean(merged.disabled)}
       linear={false}
       loopFocus={merged.loop}
-      navigationMode={merged.activationMode === 'manual' ? 'manual' : 'auto'}
+      navigationMode="manual"
       data-slot="stepper"
       {...rootSlot}
       {...rest}
     >
       <UiStepper.List
+        ref={(element) => {
+          headerRef = element
+        }}
         role="tablist"
         aria-owns={tabIds()}
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
         aria-orientation={merged.orientation ?? undefined}
+        onKeyDown={(event) => {
+          event.preventBaseUIHandler()
+        }}
         data-slot="stepper-header"
         {...headerSlot}
       >
@@ -253,6 +284,21 @@ export function Stepper(props: StepperProps): JSX.Element {
             const separatorSlot = slotWith('separator', {
               data: { state, disabled },
             })
+            const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
+            createEffect(
+              () => [trigger(), entry.instanceKey] as const,
+              ([element, key]) => {
+                if (!element) {
+                  return
+                }
+                triggerRefs.set(key, element)
+                return () => {
+                  if (triggerRefs.get(key) === element) {
+                    triggerRefs.delete(key)
+                  }
+                }
+              },
+            )
 
             return (
               <UiStepper.Item
@@ -265,6 +311,7 @@ export function Stepper(props: StepperProps): JSX.Element {
               >
                 <UiStepper.Trigger
                   id={triggerId()}
+                  ref={setTrigger}
                   disabled={disabled()}
                   role="tab"
                   tabindex={selected() ? 0 : -1}
@@ -273,6 +320,13 @@ export function Stepper(props: StepperProps): JSX.Element {
                   aria-current={selected() ? 'step' : undefined}
                   aria-labelledby={hasContent(label()) ? labelId() : undefined}
                   aria-describedby={hasContent(description()) ? descriptionId() : undefined}
+                  onKeyDown={(event) => {
+                    onNavigationKeyDown(
+                      event,
+                      entry.instanceKey,
+                      merged.orientation ?? 'horizontal',
+                    )
+                  }}
                   render={(triggerProps) => <button {...triggerProps} disabled={disabled()} />}
                   data-slot="stepper-trigger"
                   {...triggerSlot}
