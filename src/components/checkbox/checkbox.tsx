@@ -452,9 +452,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
               'role',
               'tabindex',
               'disabled',
-              'aria-checked',
-              'aria-readonly',
-              'aria-required',
               'aria-disabled',
               'aria-invalid',
               'aria-describedby',
@@ -489,7 +486,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
                 id={field.id()}
                 tabindex={props.tabindex}
                 disabled={field.disabled()}
-                aria-checked={indeterminate() ? 'mixed' : resolvedChecked() ? 'true' : 'false'}
                 onPointerDown={onPointerDown}
                 onClick={onControlClick}
                 onKeyDown={onControlKeyDown}
