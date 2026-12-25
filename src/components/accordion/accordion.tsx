@@ -223,18 +223,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
     setValue([itemValue])
   }
 
-  function handleRootValueChange(nextValue: Array<string>): void {
-    if (
-      !merged.multiple &&
-      !merged.collapsible &&
-      nextValue.length === 0 &&
-      selectedValues().length > 0
-    ) {
-      return
-    }
-    setValue(nextValue)
-  }
-
   function focusTriggerByOffset(currentKey: string, offset: number): void {
     const enabled = getEnabledItems()
     const currentIndex = enabled.indexOf(currentKey)
@@ -311,7 +299,8 @@ export function Accordion(props: AccordionProps): JSX.Element {
       disabled={merged.disabled}
       loopFocus={merged.loop}
       keepMounted
-      onValueChange={handleRootValueChange}
+      collapsible={merged.collapsible}
+      onValueChange={setValue}
       data-slot="accordion"
       {...rootSlot}
       {...rest}
