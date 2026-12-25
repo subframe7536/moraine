@@ -15,7 +15,6 @@ import {
   createOverlayOwner,
   OverlayOwnerProvider,
   resolveOverlayInitialFocus,
-  useOverlayScrollLock,
 } from '../shared/overlay/owner-mount'
 
 import { DrawerBody } from './drawer-body'
@@ -71,26 +70,16 @@ function toSwipeDirection(
 export function Drawer(props: DrawerProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
   const isOpen = () => (props.open !== undefined ? props.open : uncontrolledOpen())
-  const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   let actions: DrawerRootActions | undefined
 
   const isModal = () => props.modal !== false
-  const shouldPreventScroll = createMemo(() => props.preventScroll ?? isModal())
 
   const owner = createOverlayOwner<Node>({
     open: isOpen,
     takesInitialFocus: () => isModal() && props.initialFocus !== false,
     explicitMount: () => props.mount,
     triggerElement,
-  })
-
-  useOverlayScrollLock({
-    // Hold the lock through exit motion: the content unmounts once the close animation ends.
-    enabled: () => shouldPreventScroll() && (isOpen() || contentElement() !== undefined),
-    element: contentElement,
-    ownerDocument: owner.ownerDocument,
-    isSettled: owner.isSettled,
   })
 
   const [contentSide, setContentSide] = createSignal<
@@ -180,11 +169,6 @@ export function Drawer(props: DrawerProps): JSX.Element {
 
   const context: DrawerContextValue = {
     open: isOpen,
-    setContentElement: (element) => {
-      if (!isServer) {
-        setContentElement(element)
-      }
-    },
     setTriggerElement: (element) => {
       if (!isServer) {
         setTriggerElement(element)
@@ -259,7 +243,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
           open={props.open}
           defaultOpen={props.defaultOpen}
           modal={isModal()}
-          preventScroll={false}
+          preventScroll={props.preventScroll}
           disablePointerDismissal={false}
           swipeDirection={toSwipeDirection(side())}
           snapPoints={isVertical() ? props.snapPoints : undefined}

@@ -85,7 +85,6 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
       return
     }
     setContentElement(undefined)
-    drawer.setContentElement?.(undefined)
   })
 
   const {
@@ -140,7 +139,6 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
     onCleanup(() => {
       if (!isServer) {
         setContentElement(undefined)
-        drawer.setContentElement?.(undefined)
       }
     })
     const contentShorthand = createShorthandContent(local)
@@ -170,7 +168,6 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
         {...(rest as Record<string, unknown>)}
         ref={(el: HTMLElement) => {
           setContentElement(el)
-          drawer.setContentElement?.(el)
           invokeRef(local.ref, el)
         }}
         render={local.as ? (uiProps) => <Root {...uiProps} /> : undefined}
