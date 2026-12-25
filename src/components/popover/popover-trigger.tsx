@@ -108,10 +108,6 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
           },
         })
         const merged = merge(uiRest, triggerSlot, rest, {
-          'aria-haspopup': 'dialog' as const,
-          get 'aria-expanded'() {
-            return context.open() ? ('true' as const) : ('false' as const)
-          },
           get 'aria-controls'() {
             return context.presence.present()
               ? (context.contentElement()?.id ?? uiProps['aria-controls'])
@@ -144,15 +140,15 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
             if (event.defaultPrevented || disabled()) {
               return
             }
-            if (tag() !== 'button' && (event.key === 'Enter' || event.key === ' ')) {
+            if (
+              context.options.openOnHover &&
+              tag() !== 'button' &&
+              (event.key === 'Enter' || event.key === ' ')
+            ) {
               event.preventDefault()
-              if (context.options.openOnHover) {
-                context.invalidateHoverTimers()
-                if (!context.open()) {
-                  context.setOpen(true)
-                }
-              } else {
-                context.setOpen(!context.open())
+              context.invalidateHoverTimers()
+              if (!context.open()) {
+                context.setOpen(true)
               }
               return
             }
