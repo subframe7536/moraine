@@ -83,6 +83,20 @@ describe('accordion', () => {
     expect(triggerOne.getAttribute('aria-expanded')).toBe('true')
   })
 
+  it('multiple mode closes the last open item even when collapsible=false', async () => {
+    const screen = render(() => (
+      <Accordion items={BASE_ITEMS} multiple collapsible={false} defaultValue={['one']} />
+    ))
+
+    const triggerOne = screen.getByRole('button', { name: 'One' })
+    expect(triggerOne.getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.click(triggerOne)
+    await Promise.resolve()
+
+    expect(triggerOne.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('multiple mode allows expanding multiple items', async () => {
     const screen = render(() => <Accordion items={BASE_ITEMS} multiple defaultValue={['one']} />)
 

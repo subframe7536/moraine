@@ -299,7 +299,7 @@ export function Accordion(props: AccordionProps): JSX.Element {
       disabled={merged.disabled}
       loopFocus={merged.loop}
       keepMounted
-      collapsible={merged.collapsible}
+      collapsible={merged.multiple || merged.collapsible}
       onValueChange={setValue}
       data-slot="accordion"
       {...rootSlot}

@@ -1016,6 +1016,35 @@ describe('dropdownMenu', () => {
     expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
   })
 
+  it('labels a radio group through its group label element', async () => {
+    render(() => (
+      <DropdownMenu defaultOpen>
+        <DropdownMenu.Trigger as="button" type="button">
+          Actions
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content
+          items={[
+            {
+              type: 'radio-group',
+              label: 'Density',
+              defaultValue: 'compact',
+              children: [{ type: 'radio', value: 'compact', label: 'Compact' }],
+            },
+          ]}
+        />
+      </DropdownMenu>
+    ))
+
+    await waitFor(() => {
+      const group = document.body.querySelector('[role="group"]') as HTMLElement
+      const labelId = group.getAttribute('aria-labelledby')
+      expect(labelId).toBeTruthy()
+      const label = document.getElementById(labelId!)
+      expect(label?.textContent).toBe('Density')
+      expect(label?.getAttribute('data-slot')).toContain('group-label')
+    })
+  })
+
   it('supports uncontrolled radio groups with pointer and keyboard selection and disabled prevention', async () => {
     const onCompactSelect = vi.fn<(...args: Array<any>) => void>()
     const onDensityChange = vi.fn<(...args: Array<any>) => void>()
