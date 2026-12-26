@@ -45,13 +45,13 @@ describe('hoverCard', () => {
     await vi.advanceTimersByTimeAsync(1)
     const content = document.body.querySelector<HTMLElement>(contentSelector)
     expect(content?.textContent).toContain('Card content')
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(299)
     expect(content?.hasAttribute('data-expanded')).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
     expect(content?.hasAttribute('data-closed')).toBe(true)
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
@@ -224,11 +224,11 @@ describe('hoverCard', () => {
     fireEvent.pointerEnter(content, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(100)
     expect(content.hasAttribute('data-expanded')).toBe(true)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     fireEvent.pointerLeave(content, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
   })
 
   it('does not close an externally opened card when leaving its content', async () => {
@@ -251,7 +251,7 @@ describe('hoverCard', () => {
 
     fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
   })
 
   it('does not treat a refused hover request as the origin of a later external open', async () => {
@@ -295,7 +295,7 @@ describe('hoverCard', () => {
 
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
@@ -320,7 +320,31 @@ describe('hoverCard', () => {
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
 
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
+    expect(document.body.querySelector(contentSelector)).toBeNull()
+  })
+
+  it('keeps the card closed when onOpenChange cancels the hover open', async () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
+    const screen = render(() => (
+      <HoverCard openDelay={50} onOpenChange={onOpenChange}>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+
+    fireEvent.pointerEnter(screen.getByText('Trigger'), { pointerType: 'mouse' })
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(onOpenChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
     expect(document.body.querySelector(contentSelector)).toBeNull()
   })
 
@@ -341,7 +365,10 @@ describe('hoverCard', () => {
     expect(content.hasAttribute('data-instant-motion')).toBe(false)
 
     fireEvent.keyDown(content, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'escape-key' }),
+    )
     expect(content.hasAttribute('data-closed')).toBe(true)
     expect(content.hasAttribute('data-instant-motion')).toBe(true)
     await finishExitMotion(content)
@@ -349,7 +376,7 @@ describe('hoverCard', () => {
 
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
     expect(document.body.querySelector(contentSelector)).not.toBeNull()
   })
 
@@ -375,14 +402,17 @@ describe('hoverCard', () => {
     expect(content).not.toBeNull()
 
     fireEvent.pointerDown(screen.getByTestId('outside'))
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'outside-press' }),
+    )
     expect(content.hasAttribute('data-instant-motion')).toBe(true)
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
   })
 
   it('does not close or prevent default when the trigger is clicked', async () => {
@@ -457,8 +487,8 @@ describe('hoverCard', () => {
     // Leaving the child content closes the child and the parent together.
     fireEvent.pointerLeave(childContent, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(childChange).toHaveBeenLastCalledWith(false)
-    expect(parentChange).toHaveBeenLastCalledWith(false)
+    expect(childChange).toHaveBeenLastCalledWith(false, expect.anything())
+    expect(parentChange).toHaveBeenLastCalledWith(false, expect.anything())
   })
 
   it('moves one shared card across triggers and exposes each trigger value', async () => {
@@ -480,7 +510,7 @@ describe('hoverCard', () => {
     await vi.advanceTimersByTimeAsync(50)
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
     expect(content.textContent).toContain('Profile: ananya')
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     // Hovering another trigger moves the open card without closing it.
     fireEvent.pointerLeave(first, { pointerType: 'mouse' })
@@ -488,12 +518,12 @@ describe('hoverCard', () => {
     await vi.advanceTimersByTimeAsync(50)
     expect(content.textContent).toContain('Profile: jules')
     expect(content.hasAttribute('data-expanded')).toBe(true)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     // Leaving the last trigger closes the shared card once.
     fireEvent.pointerLeave(second, { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
     await finishExitMotion(content)
   })
 

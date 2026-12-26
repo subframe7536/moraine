@@ -114,7 +114,7 @@ Configure timing and positioning on `Tooltip`:
   Set to `0` to disable.
 - `placement` and `gutter`: default to `'top'` and `4` px.
 
-Control the open state with `open` and `onOpenChange`, or start open with `defaultOpen`. `disabled`
+Control the open state with `open` and `onOpenChange` (called with `(open, { reason, event, cancel })`; call `details.cancel()` to keep the current state), or start open with `defaultOpen`. `disabled`
 keeps the tooltip closed, and `forceMount` keeps its content in the DOM while closed.
 
 ### Keyboard interaction

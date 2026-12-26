@@ -498,7 +498,7 @@ describe('tooltip', () => {
     expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
 
     flush(() => setDisabled(true))
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
     const closingTooltip = document.body.querySelector('[role="tooltip"]')
     expect(closingTooltip?.hasAttribute('data-closed')).toBe(true)
     await Promise.resolve()
@@ -523,7 +523,33 @@ describe('tooltip', () => {
     await vi.advanceTimersByTimeAsync(50)
 
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  it('keeps the tooltip closed when onOpenChange cancels the hover open', async () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn<
+      (open: boolean, details: { reason: string; cancel: () => void }) => void
+    >((_open, details) => {
+      details.cancel()
+    })
+    const screen = render(() => (
+      <Tooltip openDelay={50} onOpenChange={onOpenChange}>
+        <Tooltip.Trigger as="button" type="button">
+          Trigger
+        </Tooltip.Trigger>
+        <Tooltip.Content>Vetoed tooltip</Tooltip.Content>
+      </Tooltip>
+    ))
+
+    fireEvent.pointerEnter(screen.getByRole('button'), { pointerType: 'mouse' })
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(onOpenChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
   })
 
   it('does not coordinate globally from a rejected controlled open', async () => {

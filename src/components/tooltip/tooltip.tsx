@@ -6,6 +6,7 @@ import { createControllableValue } from '../../shared/controllable-value'
 import { attachEventListener } from '../../shared/event-listener'
 import { createTransitionPresence } from '../../shared/transition-presence'
 import { createId } from '../../shared/utils'
+import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../shared/overlay/types'
 
 import { TooltipContent } from './tooltip-content'
 import type { useTooltipContext } from './tooltip-context'
@@ -179,39 +180,65 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     clearCloseTimer()
   }
 
-  function requestOpen(nextOpen: boolean): void {
+  // `braceDetails` is brace-ui's own event details when it asked for the change (Escape, outside
+  // press); changes moraine starts itself (timers, press dismissal) build their own.
+  function requestOpen(
+    nextOpen: boolean,
+    reason: OverlayOpenChangeReason,
+    braceDetails?: OverlayOpenChangeDetails & { readonly isCanceled?: boolean },
+  ): boolean {
     if (nextOpen && disabled()) {
-      return
+      return false
     }
     if (nextOpen === untrack(open)) {
-      return
+      return false
+    }
+    let canceled = false
+    props.onOpenChange?.(
+      nextOpen,
+      braceDetails ?? {
+        reason,
+        cancel: () => {
+          canceled = true
+        },
+      },
+    )
+    if (canceled || braceDetails?.isCanceled) {
+      return false
     }
     setOpen(nextOpen)
-    props.onOpenChange?.(nextOpen)
+    return true
   }
 
-  function closeImmediately(): boolean {
-    return closeImmediatelyInner()
+  function closeImmediately(
+    reason: OverlayOpenChangeReason = 'imperative-action',
+    braceDetails?: OverlayOpenChangeDetails & { readonly isCanceled?: boolean },
+  ): boolean {
+    return closeImmediatelyInner(reason, braceDetails)
   }
 
-  function closeImmediatelyInner(): boolean {
+  function closeImmediatelyInner(
+    reason: OverlayOpenChangeReason = 'imperative-action',
+    braceDetails?: OverlayOpenChangeDetails & { readonly isCanceled?: boolean },
+  ): boolean {
     invalidateTimers()
     setShouldUseInstantMotion(true)
+    let accepted = true
     if (open()) {
-      requestOpen(false)
+      accepted = requestOpen(false, reason, braceDetails)
     }
 
-    const closed = props.open === undefined || !open()
+    const closed = accepted && (props.open === undefined || !open())
     if (!closed) {
       setShouldUseInstantMotion(false)
     }
     return closed
   }
 
-  function requestTooltipOpen(instantMotion: boolean): void {
+  function requestTooltipOpen(instantMotion: boolean, fromFocus: boolean): void {
     clearOpenTimer()
     setShouldUseInstantMotion(instantMotion)
-    requestOpen(true)
+    requestOpen(true, fromFocus ? 'trigger-focus' : 'trigger-hover')
   }
 
   function scheduleOpen(fromFocus = false): void {
@@ -240,12 +267,12 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     }
 
     if (shouldOpenImmediately(ownerDocument())) {
-      requestTooltipOpen(true)
+      requestTooltipOpen(true, fromFocus)
       return
     }
 
     if ((props.openDelay ?? 600) <= 0) {
-      requestTooltipOpen(false)
+      requestTooltipOpen(false, fromFocus)
       return
     }
 
@@ -256,7 +283,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
         return
       }
 
-      requestTooltipOpen(false)
+      requestTooltipOpen(false, fromFocus)
     }, props.openDelay ?? 600)
   }
 
@@ -276,7 +303,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
 
     if ((props.closeDelay ?? 200) <= 0) {
       setShouldUseInstantMotion(false)
-      requestOpen(false)
+      requestOpen(false, 'trigger-hover')
       return
     }
 
@@ -287,7 +314,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
       }
 
       setShouldUseInstantMotion(false)
-      requestOpen(false)
+      requestOpen(false, 'trigger-hover')
       clearCloseTimer()
     }, props.closeDelay ?? 200)
   }
@@ -300,7 +327,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
         setShouldUseInstantMotion(false)
 
         if (untrack(open)) {
-          requestOpen(false)
+          requestOpen(false, 'disabled')
         }
       }
     },
@@ -359,7 +386,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   const handleUiOpenChange: UITooltip.Root.Props['onOpenChange'] = (nextOpen, eventDetails) => {
     if (!nextOpen && untrack(resolvedOpen)) {
       if (eventDetails.reason === 'escape-key' || eventDetails.reason === 'outside-press') {
-        closeImmediately()
+        closeImmediately(eventDetails.reason, eventDetails)
       }
     }
   }
@@ -381,7 +408,7 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     scheduleClose,
     dismiss: () => {
       dismissedByPress = true
-      closeImmediately()
+      closeImmediately('trigger-press')
     },
     resetPress: () => {
       dismissedByPress = false

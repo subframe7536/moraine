@@ -62,8 +62,11 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
     }
     const wasOpen = untrack(open)
     if (nextOpen !== wasOpen) {
+      props.onOpenChange?.(nextOpen, eventDetails)
+      if (eventDetails.isCanceled) {
+        return
+      }
       setOpen(nextOpen)
-      props.onOpenChange?.(nextOpen)
       if (props.open !== undefined && untrack(requestedOpen) !== nextOpen) {
         eventDetails.cancel()
         return
@@ -87,8 +90,17 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
           activeValue: () => rootProps.payload,
           closeFromChild: () => {
             if (untrack(open)) {
+              let canceled = false
+              props.onOpenChange?.(false, {
+                reason: 'trigger-hover',
+                cancel: () => {
+                  canceled = true
+                },
+              })
+              if (canceled) {
+                return
+              }
               setOpen(false)
-              props.onOpenChange?.(false)
               parentContext?.closeFromChild?.()
             }
           },

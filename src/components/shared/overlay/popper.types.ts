@@ -7,6 +7,7 @@ import type { OverlayAlign, OverlayPlacement } from '../../../theme/style-types'
 import type { OverlayTriggerComponentProps } from './trigger'
 import type {
   Coords,
+  OverlayOpenChangeDetails,
   Placement,
   OverlayDisclosureProps,
   OverlayPortalProps,
@@ -60,8 +61,10 @@ export interface PopperProps extends OverlayDisclosureProps, OverlayPortalProps 
 
   /**
    * Called with the next open state when an interaction (trigger press, hover or focus delay,
-   * Escape, outside press) requests a change. It is not called when `open` is changed from outside,
-   * and it does not apply the change itself when `open` is controlled: update `open` in the handler.
+   * Escape, outside press) requests a change, and with `{ reason, event, cancel }` naming the
+   * cause. Call `details.cancel()` to keep the current state. It is not called when `open` is
+   * changed from outside, and it does not apply the change itself when `open` is controlled:
+   * update `open` in the handler.
    * @example
    * ```tsx
    * import { Button, Popover } from 'moraine'
@@ -75,7 +78,7 @@ export interface PopperProps extends OverlayDisclosureProps, OverlayPortalProps 
    * </Popover>
    * ```
    */
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 
   /**
    * Controlled open state. Pair it with `onOpenChange`; leave it `undefined` to let the component
