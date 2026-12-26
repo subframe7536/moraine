@@ -7,7 +7,7 @@ export type TabsDataAttributes = DefineDataAttributes<
   keyof TabsStyleSlot,
   {
     root: 'disabled'
-    trigger: 'disabled' | 'highlighted' | 'selected'
+    trigger: 'disabled' | 'selected'
     content: 'selected'
   }
 >
@@ -20,7 +20,8 @@ export const tabsRecipe = /* @__PURE__ */ defineRecipe<
   base: {
     root: '',
     list: 'p-1 inline-flex items-center relative',
-    indicator: 'rounded-md transition-transform absolute',
+    indicator:
+      'rounded-md transition-[left,top,width,height] absolute motion-reduce:transition-none',
     trigger: `text-muted-foreground font-medium px-2 py-1.5 outline-none rounded-md inline-flex gap-1.5 min-w-0 cursor-pointer transition-colors items-center justify-center relative hover:text-foreground ${FOCUS_VISIBLE_CLASS}  ${DISABLED_CLASS}`,
     leading: 'inline-flex shrink-0 items-center justify-center',
     label: 'truncate',
@@ -36,13 +37,13 @@ export const tabsRecipe = /* @__PURE__ */ defineRecipe<
       horizontal: {
         root: 'flex-col w-full',
         list: 'w-full',
-        indicator: 'left-0',
+        indicator: 'w-(--active-tab-width) left-(--active-tab-left)',
         trigger: 'flex-1',
       },
       vertical: {
         root: 'flex-row',
         list: 'flex-col h-fit',
-        indicator: 'top-0',
+        indicator: 'h-(--active-tab-height) top-(--active-tab-top)',
         trigger: 'w-full justify-start',
       },
     },
@@ -54,7 +55,7 @@ export const tabsRecipe = /* @__PURE__ */ defineRecipe<
       link: {
         list: 'rounded-none bg-transparent',
         indicator: 'bg-primary',
-        trigger: 'data-selected:text-primary hover:data-highlighted:not-disabled:text-foreground',
+        trigger: 'data-selected:text-primary',
       },
     },
     size: {

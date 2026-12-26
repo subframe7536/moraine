@@ -1,17 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
 import { Tabs as UiTabs } from 'brace-ui/tabs'
-import {
-  DEV,
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  createStore,
-  omit,
-  untrack,
-} from 'solid-js'
+import { DEV, For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
@@ -93,7 +83,6 @@ export function Tabs(props: TabsProps): JSX.Element {
       },
       content: { selected: true },
     },
-    enforced: { indicator: () => ({ style: indicatorStyle() }) },
   })
   const direction = useLocale().dir
   const merged = mergeDefinedProps(
@@ -177,29 +166,6 @@ export function Tabs(props: TabsProps): JSX.Element {
   })
   const selectedValue = createMemo(() => selectedItem()?.value)
   const selectedKey = createMemo(() => selectedItem()?.instanceKey)
-  const [triggers, setTriggers] = createStore<Record<string, HTMLButtonElement | undefined>>({})
-  const [highlightedKey, setHighlightedKey] = createSignal<string | undefined>()
-  let lastFocusedTrigger: HTMLButtonElement | undefined
-  const [focusRecovery, setFocusRecovery] = createSignal<{ key: string | undefined }>()
-  let servedRecovery: { key: string | undefined } | undefined
-  const effectiveHighlighted = createMemo<string | undefined>(() => {
-    const focused = highlightedKey()
-
-    if (
-      focused !== undefined &&
-      normalizedItems().some((item) => item.instanceKey === focused && !item.disabled)
-    ) {
-      return focused
-    }
-
-    return selectedKey()
-  })
-  const [indicatorStyle, setIndicatorStyle] = createSignal<JSX.CSSProperties>({
-    transform: undefined,
-    width: undefined,
-    height: undefined,
-  })
-  const [listRef, setListRef] = createSignal<HTMLDivElement>()
   function getTriggerId(key: string): string {
     return `${rootId()}-${key}-trigger`
   }
@@ -218,143 +184,6 @@ export function Tabs(props: TabsProps): JSX.Element {
     merged.onValueChange?.(nextValue)
   }
 
-  const selectedTrigger = createMemo(() => {
-    const key = selectedKey()
-    return key === undefined ? undefined : triggers[key]
-  })
-
-  function computeIndicatorStyle(
-    currentKey: ReturnType<typeof selectedKey>,
-    currentTrigger: HTMLButtonElement | undefined,
-    orientation: typeof merged.orientation,
-    listElement: HTMLDivElement | undefined,
-  ): void {
-    if (currentKey === undefined) {
-      setIndicatorStyle({
-        transform: undefined,
-        width: undefined,
-        height: undefined,
-      })
-      return
-    }
-
-    if (!currentTrigger) {
-      return
-    }
-
-    const nextStyle: JSX.CSSProperties = {
-      transform: undefined,
-      width: undefined,
-      height: undefined,
-    }
-
-    if (orientation === 'vertical') {
-      nextStyle.transform = `translateY(${currentTrigger.offsetTop}px)`
-      nextStyle.height = `${currentTrigger.offsetHeight}px`
-    } else {
-      const direction = listElement ? getComputedStyle(listElement).direction : 'ltr'
-      const offset =
-        direction === 'rtl'
-          ? -1 *
-            (((currentTrigger.offsetParent as HTMLElement | null)?.offsetWidth ?? 0) -
-              currentTrigger.offsetWidth -
-              currentTrigger.offsetLeft)
-          : currentTrigger.offsetLeft
-
-      nextStyle.transform = `translateX(${offset}px)`
-      nextStyle.width = `${currentTrigger.offsetWidth}px`
-    }
-
-    setIndicatorStyle(nextStyle)
-  }
-
-  createEffect(
-    () =>
-      [normalizedItems(), selectedKey(), selectedTrigger(), merged.orientation, listRef()] as const,
-    ([, key, trigger, orientation, listElement]) => {
-      computeIndicatorStyle(key, trigger, orientation, listElement)
-    },
-  )
-
-  function recoverFocus(recoveryKey: string | undefined): void {
-    setFocusRecovery({ key: recoveryKey })
-  }
-
-  createEffect(
-    () => {
-      const request = focusRecovery()
-      if (!request || request === servedRecovery) {
-        return undefined
-      }
-      return [request, request.key === undefined ? undefined : triggers[request.key]] as const
-    },
-    (entry) => {
-      if (!entry) {
-        return
-      }
-      const [request, recoveryTrigger] = entry
-      const trigger = lastFocusedTrigger?.isConnected ? lastFocusedTrigger : recoveryTrigger
-      if (request.key !== undefined && trigger === undefined) {
-        return
-      }
-      servedRecovery = request
-      const ownerDocument = trigger?.ownerDocument ?? listRef()?.ownerDocument
-      if (ownerDocument !== undefined && ownerDocument.activeElement === ownerDocument.body) {
-        trigger?.focus()
-      }
-    },
-  )
-
-  createEffect(
-    () => normalizedItems(),
-    () => {
-      if (lastFocusedTrigger !== undefined) {
-        recoverFocus(untrack(effectiveHighlighted))
-      }
-    },
-  )
-
-  const observedResizeTargets = createMemo(
-    () => {
-      const currentKey = selectedKey()
-      const trigger = selectedTrigger()
-      if (!trigger || !normalizedItems().some((item) => item.instanceKey === currentKey)) {
-        return undefined
-      }
-      return { selectedTrigger: trigger, listElement: listRef() }
-    },
-    {
-      equals: (prev, next) =>
-        prev?.selectedTrigger === next?.selectedTrigger && prev?.listElement === next?.listElement,
-    },
-  )
-
-  createEffect(observedResizeTargets, (targets) => {
-    if (typeof ResizeObserver === 'undefined' || !targets) {
-      return
-    }
-    const { selectedTrigger, listElement } = targets
-
-    const resizeObserver = new ResizeObserver(() => {
-      computeIndicatorStyle(
-        untrack(selectedKey),
-        selectedTrigger,
-        untrack(() => merged.orientation),
-        untrack(listRef),
-      )
-    })
-
-    resizeObserver.observe(selectedTrigger)
-
-    if (listElement) {
-      resizeObserver.observe(listElement)
-    }
-
-    return () => {
-      resizeObserver.disconnect()
-    }
-  })
-
   return (
     <DirectionProvider direction={direction()}>
       <UiTabs.Root
@@ -372,7 +201,6 @@ export function Tabs(props: TabsProps): JSX.Element {
         id={rootId()}
       >
         <UiTabs.List
-          ref={setListRef}
           activateOnFocus={
             merged.activationMode === 'automatic' || merged.activationMode === undefined
           }
@@ -384,55 +212,22 @@ export function Tabs(props: TabsProps): JSX.Element {
           data-slot="tabs-list"
           {...listSlot}
         >
-          <div aria-hidden="true" data-slot="tabs-indicator" {...indicatorSlot} />
+          <UiTabs.Indicator data-slot="tabs-indicator" {...indicatorSlot} />
 
           <For each={normalizedItems()}>
             {(item) => {
               const selected = createMemo(() => selectedKey() === item.instanceKey)
-              const highlighted = createMemo(() => effectiveHighlighted() === item.instanceKey)
               const isDisabled = createMemo(() => Boolean(merged.disabled || item.disabled))
               const triggerSlot = slotWith('trigger', {
                 data: {
                   selected,
-                  highlighted,
                   disabled: isDisabled,
                 },
               })
-              const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
-
-              createEffect(
-                () => [trigger(), item.instanceKey] as const,
-                ([element, key]) => {
-                  if (!element) {
-                    return
-                  }
-                  setTriggers((draft) => {
-                    draft[key] = element
-                  })
-
-                  return () => {
-                    const wasFocused =
-                      element.ownerDocument.activeElement === element ||
-                      lastFocusedTrigger === element
-                    setTriggers((draft) => {
-                      if (draft[key] === element) {
-                        delete draft[key]
-                      }
-                    })
-
-                    if (wasFocused) {
-                      recoverFocus(untrack(effectiveHighlighted))
-                    }
-                  }
-                },
-              )
-
               return (
                 <UiTabs.Tab
                   value={item.instanceKey}
                   id={getTriggerId(item.instanceKey)}
-                  ref={setTrigger}
-                  tabindex={highlighted() ? 0 : -1}
                   aria-controls={selected() ? getContentId(item.instanceKey) : undefined}
                   aria-label={item.ariaLabel}
                   disabled={isDisabled()}
@@ -441,18 +236,6 @@ export function Tabs(props: TabsProps): JSX.Element {
                   )}
                   data-slot="tabs-trigger"
                   {...triggerSlot}
-                  onClick={() => {
-                    setHighlightedKey(item.instanceKey)
-                  }}
-                  onFocus={(event) => {
-                    lastFocusedTrigger = event.currentTarget
-                    setHighlightedKey(item.instanceKey)
-                  }}
-                  onBlur={(event) => {
-                    if (lastFocusedTrigger === event.currentTarget) {
-                      lastFocusedTrigger = undefined
-                    }
-                  }}
                 >
                   <Show when={item.icon}>
                     <span data-slot="tabs-leading" {...leadingSlot}>
