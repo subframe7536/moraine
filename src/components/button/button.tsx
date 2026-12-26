@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { Button as UiButton } from 'brace-ui/button'
-import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
@@ -10,10 +10,10 @@ import {
   POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
   VARIANT_SIZE_TONE_OMIT_KEYS,
 } from '../../shared/omit-keys'
+import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
 import { useAutoLoadingClick } from '../../shared/use-auto-loading'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
 import { resolvePropsChildren } from '../../shared/utils'
 import { useButtonGroupContext } from '../button-group/button-group-context'
 import { Icon } from '../icon'
@@ -136,19 +136,13 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
     return trailing()
   })
 
-  const interactionProps = useButtonInteraction(
-    {
-      disabled: isDisabledOrLoading,
-      disabledForComponent: true,
-      element: root.element,
-      focusableWhenDisabled: () => isLoading() && !local.disabled,
-      onClickOverride: onClick,
-      tag,
-    },
-    rest,
+  const binding = root.bind(
+    merge(rest, {
+      get onClick() {
+        return onClick
+      },
+    }),
   )
-
-  const binding = root.bind(interactionProps)
   const child = resolvePropsChildren(local as { children?: JSX.Element })
   const resolvedChildren = createMemo(() =>
     renderWithProps(child(), {
@@ -160,6 +154,8 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
   const hasChildren = () => hasContent(resolvedChildren())
 
   const isNativeButton = () => tag() === 'button'
+  // brace-ui gives every non-native root role="button"; a link keeps its own role.
+  const isLink = () => !isNativeButton() && rest.href !== undefined
   const Root = dynamic(tag)
 
   return (
@@ -173,25 +169,23 @@ export function Button<T extends ValidComponent = 'button'>(props: ButtonProps<T
         isNativeButton()
           ? undefined
           : (renderProps) => {
-              const cleanRenderProps = omit(renderProps, 'type')
-              const bindingType = (binding as { type?: string }).type
+              // brace-ui drops the caller's `type` for non-native roots, so forward it here.
+              const rootProps = omitUndefinedType(renderProps)
               return (
                 <Root
-                  {...cleanRenderProps}
-                  {...binding}
-                  role={(binding as { role?: string }).role}
-                  {...(bindingType !== undefined ? { type: bindingType } : undefined)}
-                  tabindex={(binding as { tabindex?: number | string }).tabindex}
-                  disabled={(binding as { disabled?: boolean }).disabled}
-                  aria-disabled={
-                    (binding as { 'aria-disabled'?: 'true' | undefined })['aria-disabled']
-                  }
+                  {...rootProps}
+                  {...(rest.type !== undefined ? { type: rest.type } : undefined)}
                 />
               )
             }
       }
       {...rootSlot}
-      {...(isNativeButton() ? binding : undefined)}
+      {...binding}
+      {...(isLink()
+        ? {
+            role: (rest as { role?: JSX.HTMLAttributes<HTMLElement>['role'] }).role,
+          }
+        : undefined)}
     >
       <Show when={resolvedLeading()}>
         {(leading) => (

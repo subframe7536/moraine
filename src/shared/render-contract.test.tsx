@@ -280,16 +280,20 @@ describe('render and polymorphic contracts', () => {
       ownerDocument.body.append(host)
       const onOpenChange = vi.fn<(...args: Array<any>) => void>()
       const customKeyDown = vi.fn<(...args: Array<any>) => void>()
-      const Custom = (props: JSX.HTMLAttributes<HTMLDivElement>) => (
-        <div
-          {...props}
-          onKeyDown={(event) => {
-            customKeyDown()
-            event.preventDefault()
-            callHandler(event, props.onKeyDown)
-          }}
-        />
-      )
+      // brace-ui only honors cancellation through its own event model, so a custom root that
+      // wants to veto activation does not forward the handler.
+      const Custom = (props: JSX.HTMLAttributes<HTMLDivElement>) => {
+        const rootProps = omit(props, 'onKeyDown')
+        return (
+          <div
+            {...rootProps}
+            onKeyDown={(event) => {
+              customKeyDown()
+              event.preventDefault()
+            }}
+          />
+        )
+      }
       const view = render(
         () => (
           <>

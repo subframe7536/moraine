@@ -62,7 +62,7 @@ export function MenuExample() {
 
 When writing a custom component target for `as={Component}`:
 
-- Spread the received props onto a single root DOM element and forward its `ref` so Moraine can resolve native element semantics and manage focus.
+- Spread the received props onto a single root DOM element and forward its `ref`.
 - `Dialog`, `Sheet`, `Drawer`, `DropdownMenu`, and `ContextMenu` triggers throw on mount if no DOM element resolves from the custom component.
 
 ## Overlay Triggers and Composition

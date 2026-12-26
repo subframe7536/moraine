@@ -95,7 +95,7 @@ describe('sheet', () => {
         </Sheet.Content>
       </Sheet>
     ))
-    const trigger = screen.getByRole('link', { name: 'Open', hidden: true })
+    const trigger = screen.getByRole('button', { name: 'Open', hidden: true })
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
     expect(trigger.getAttribute('aria-expanded')).toBe('true')

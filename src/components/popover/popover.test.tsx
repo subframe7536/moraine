@@ -1065,7 +1065,7 @@ describe('popover', () => {
     screen.unmount()
   })
 
-  it('resolves a custom Popover.Close DOM root before applying native button defaults', () => {
+  it('treats a custom Popover.Close as non-native, so a native button needs an explicit type', () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>()
     const CustomButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
       <button {...props} />
@@ -1080,7 +1080,9 @@ describe('popover', () => {
               onSubmit()
             }}
           >
-            <Popover.Close as={CustomButton}>Close</Popover.Close>
+            <Popover.Close as={CustomButton} type="button">
+              Close
+            </Popover.Close>
           </form>
         </Popover.Content>
       </Popover>

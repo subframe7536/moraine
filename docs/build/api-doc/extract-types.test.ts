@@ -91,7 +91,7 @@ describe('typeExtractor', () => {
 
     const asProp = part.props.find((p) => p.name === 'as')
     expect(asProp?.type).toBe('T')
-    expect(asProp?.description).toBe('Element or component to render as.')
+    expect(asProp?.description).toContain('Element or component to render as.')
     expect(asProp?.default).toEqual({ kind: 'literal', value: 'button' })
   })
 

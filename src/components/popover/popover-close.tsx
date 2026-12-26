@@ -5,8 +5,8 @@ import type { Accessor } from 'solid-js'
 import { omit } from 'solid-js'
 
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
+import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
 
 import type { PopoverT } from './popover.types'
 
@@ -33,31 +33,21 @@ export function PopoverClose<T extends ValidComponent = 'button'>(
   const refKey = 'ref' as keyof PopoverT.CloseProps<T>
   const rest = omit(props, 'as', 'disabled', refKey)
   const tag: Accessor<ValidComponent> = () => props.as ?? 'button'
-  let uiOnClick: ((event: MouseEvent) => void) | undefined
   const root = createPolymorphicRoot({
     tag,
     ref: () => (props as { ref?: (el: HTMLElement) => void }).ref,
   })
-  const interaction = useButtonInteraction(
-    {
-      disabled: () => Boolean(props.disabled),
-      disabledForComponent: true,
-      element: root.element,
-      onPress: (event) => uiOnClick?.(event),
-      tag,
-    },
-    rest,
-  )
-  const binding = root.bind(interaction)
+  const binding = root.bind(rest)
   const Root = dynamic(tag)
 
   return (
     <UIPopover.Close
+      {...binding}
       disabled={Boolean(props.disabled)}
       nativeButton={tag() === 'button'}
       render={(uiProps) => {
-        uiOnClick = uiProps.onClick as typeof uiOnClick
-        return <Root data-slot="popover-close" {...binding} />
+        const rootProps = omitUndefinedType(uiProps)
+        return <Root data-slot="popover-close" {...rootProps} />
       }}
     />
   )

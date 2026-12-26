@@ -275,7 +275,7 @@ describe('toggleButton', () => {
     expect(onDivToggle).toHaveBeenCalledWith(true)
     expect(divBtn.getAttribute('aria-pressed')).toBe('true')
 
-    // Keyboard activation (Enter) reuses Button's useButtonInteraction
+    // Keyboard activation (Enter) uses brace-ui Button's keyboard handling
     fireEvent.keyDown(divBtn, { key: 'Enter' })
     expect(onDivToggle).toHaveBeenCalledWith(false)
     expect(divBtn.getAttribute('aria-pressed')).toBe('false')

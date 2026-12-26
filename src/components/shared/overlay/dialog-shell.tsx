@@ -2,13 +2,13 @@ import type { JSX } from '@solidjs/web'
 import { dynamic, isServer } from '@solidjs/web'
 import { Dialog as UiDialog } from 'brace-ui/dialog'
 import type { DialogRootActions, DialogRootChangeEventDetails } from 'brace-ui/dialog'
-import type { Accessor } from 'solid-js'
-import { createSignal, merge, onCleanup, onSettled, omit, untrack } from 'solid-js'
+import type { Accessor, ComponentProps } from 'solid-js'
+import { createSignal, onCleanup, onSettled, omit, untrack } from 'solid-js'
 
 import { createContextProvider } from '../../../shared/create-context-provider'
 import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
+import { omitUndefinedType } from '../../../shared/omit-undefined-type'
 import type { ValidComponent } from '../../../shared/types'
-import { useButtonInteraction } from '../../../shared/use-button-interaction'
 import { invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
@@ -147,16 +147,12 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
   const rest = omit(local, 'as', 'disabled', 'ref', 'data-slot', 'componentName')
   const context = useDialogShellContext()
   const tag = () => local.as ?? 'button'
-  let uiRefTarget: unknown
-  let uiOnClick: ((event: MouseEvent) => void) | undefined
   let currentTrigger: HTMLElement | undefined
   const root = createPolymorphicRoot({
     tag,
-    bridgeClick: true,
     ref: () => (el: HTMLElement) => {
       currentTrigger = el
       context.setTriggerElement(el)
-      invokeRef(uiRefTarget, el)
       invokeRef(local.ref, el)
     },
   })
@@ -167,17 +163,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
     }
   })
   const disabled = () => Boolean(local.disabled)
-  const interactionProps = useButtonInteraction(
-    {
-      disabled,
-      disabledForComponent: true,
-      element: root.element,
-      onPress: (event) => uiOnClick?.(event),
-      tag,
-    },
-    rest,
-  )
-  const binding = root.bind(interactionProps)
+  const binding = root.bind(rest) as unknown as ComponentProps<typeof UiDialog.Trigger>
 
   onSettled(() => {
     let active = true
@@ -195,28 +181,11 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
 
   return (
     <UiDialog.Trigger
+      {...binding}
       nativeButton={tag() === 'button'}
       disabled={disabled()}
       render={(uiProps) => {
-        uiRefTarget = uiProps.ref
-        uiOnClick = uiProps.onClick as typeof uiOnClick
-        const uiRest = omit(
-          uiProps,
-          'children',
-          'ref',
-          'id',
-          'type',
-          'role',
-          'tabindex',
-          'disabled',
-          'aria-disabled',
-          'data-popup-open',
-          'data-disabled',
-          'onClick',
-          'onKeyDown',
-          'onKeyUp',
-        )
-        const mergedProps = merge(uiRest, binding)
+        const rootProps = omitUndefinedType(uiProps)
         return (
           <Root
             data-slot={local['data-slot']}
@@ -226,7 +195,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
               closed: () => !context.open(),
               disabled,
             })}
-            {...mergedProps}
+            {...rootProps}
           />
         )
       }}
@@ -241,43 +210,18 @@ export function DialogShellClose<T extends ValidComponent = 'button'>(
   const rest = omit(local, 'as', 'disabled', 'ref', 'data-slot')
   const tag: Accessor<ValidComponent> = () => local.as ?? 'button'
   const disabled = () => Boolean(local.disabled)
-  let uiOnClick: ((event: MouseEvent) => void) | undefined
   const root = createPolymorphicRoot({ tag, ref: () => local.ref })
-  const interaction = useButtonInteraction(
-    {
-      disabled,
-      disabledForComponent: true,
-      element: root.element,
-      onPress: (event) => uiOnClick?.(event),
-      tag,
-    },
-    rest,
-  )
-  const binding = root.bind(interaction)
+  const binding = root.bind(rest) as unknown as ComponentProps<typeof UiDialog.Close>
   const Root = dynamic(tag)
 
   return (
     <UiDialog.Close
+      {...binding}
       nativeButton={tag() === 'button'}
       disabled={disabled()}
       render={(uiProps) => {
-        uiOnClick = uiProps.onClick as typeof uiOnClick
-        const uiRest = omit(
-          uiProps,
-          'children',
-          'ref',
-          'type',
-          'role',
-          'tabindex',
-          'disabled',
-          'aria-disabled',
-          'data-disabled',
-          'onClick',
-          'onKeyDown',
-          'onKeyUp',
-        )
-        const mergedProps = merge(uiRest, binding)
-        return <Root data-slot={local['data-slot']} {...mergedProps} />
+        const rootProps = omitUndefinedType(uiProps)
+        return <Root data-slot={local['data-slot']} {...rootProps} />
       }}
     />
   )

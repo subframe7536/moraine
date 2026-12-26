@@ -1,10 +1,13 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { Button as UiButton } from 'brace-ui/button'
+import type { ComponentProps } from 'solid-js'
+import { merge, omit } from 'solid-js'
 
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
+import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
+import { callHandler } from '../../shared/utils'
 import { toDataAttributes } from '../../theme/style-contract'
 
 import { useSidebarContext } from './sidebar-context'
@@ -42,17 +45,19 @@ export function SidebarTrigger<T extends ValidComponent = 'button'>(
   const defaultAriaControls = () =>
     context.mobile() && !context.open() ? undefined : context.panelId()
 
-  const interactionProps = useButtonInteraction(
-    {
-      disabled,
-      element: root.element,
-      disabledForComponent: true,
-      onPress: context.toggle,
-      tag,
-    },
-    rest,
-  )
-  const binding = root.bind(interactionProps)
+  const binding = root.bind(
+    merge(rest, {
+      onClick: (event: MouseEvent) => {
+        const result = callHandler(
+          event,
+          (rest as { onClick?: JSX.EventHandlerUnion<HTMLElement, MouseEvent> }).onClick,
+        )
+        if (!result.defaultPrevented) {
+          context.toggle()
+        }
+      },
+    }),
+  ) as unknown as ComponentProps<typeof UiButton>
   // The trigger has no recipe slot, so its state stays a separate bag.
   // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- no recipe slot binding on this host
   const triggerData = toDataAttributes<SidebarDataAttributes['trigger']>({
@@ -64,8 +69,18 @@ export function SidebarTrigger<T extends ValidComponent = 'button'>(
   const Root = dynamic<ValidComponent>(tag)
 
   return (
-    <Root
+    <UiButton
       data-slot="sidebar-trigger"
+      disabled={disabled()}
+      nativeButton={tag() === 'button'}
+      render={
+        tag() === 'button'
+          ? undefined
+          : (renderProps) => {
+              const rootProps = omitUndefinedType(renderProps)
+              return <Root {...rootProps} />
+            }
+      }
       aria-expanded={context.open() ? 'true' : 'false'}
       aria-controls={defaultAriaControls()}
       {...triggerData}
