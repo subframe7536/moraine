@@ -84,6 +84,9 @@ describe('isolated built-dist UnoCSS consumer', () => {
         'peer-data-[focus-visible]:ring-3',
         '-translate-x-1/2',
         'data-transition:data-expanded:animate-accordion-down',
+        'data-transition:data-closed:animate-accordion-up',
+        'data-ending-style:h-0',
+        'data-starting-style:h-0',
         'data-[side=bottom]:-enter-translate-y-1',
         'data-[side=right]:-enter-translate-x-1',
       ]
@@ -123,6 +126,12 @@ describe('isolated built-dist UnoCSS consumer', () => {
       expect(css).toContain('width:var(--anchor-width)')
       expect(css).toContain('transform-origin:var(--mo-popper-content-transform-origin)')
       expect(css).toContain('@keyframes accordion-down')
+      expect(css).toContain('@keyframes accordion-up')
+      expect(css).toContain('[data-starting-style]')
+      expect(css).toContain('[data-ending-style]')
+      expect(css).toMatch(
+        /\[data-expanded\]\[data-transition\]|\[data-transition\]\[data-expanded\]/,
+      )
       expect(css).toContain('var(--bs-pad)')
       assertWindCss(css)
       expect(css).not.toContain('--st-')

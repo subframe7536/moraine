@@ -97,13 +97,33 @@ describe('presetMoraine', () => {
           .filter((token) => token.startsWith('peer-')),
       ]
       const css = await generate(tokens, false, wind)
+      expect(css).toMatch(/\[data-(?:transition\]\[data-expanded|expanded\]\[data-transition)\]/)
+      expect(css).toMatch(/\[data-(?:transition\]\[data-closed|closed\]\[data-transition)\]/)
       expect(css).toContain('@keyframes accordion-down')
+      expect(css).toContain('@keyframes accordion-up')
       expect(css).toContain('--mo-collapsible-content-height')
       expect(css).toContain('var(--collapsible-panel-height)')
       expect(css).toMatch(/\.peer\)?\[data-focus-visible\] ?~/)
       expect(css).toMatch(/\.peer\)?:hover ?~/)
       expect(css).toMatch(/\.peer\)?\[data-dragging\] ?~/)
       expect(css).not.toContain(':has(')
+    },
+  )
+
+  it.each(WIND_VERSIONS)(
+    'compiles data-starting-style and data-ending-style variants with %s',
+    async (_name, wind) => {
+      const css = await generate(
+        [
+          'data-ending-style:h-0',
+          'data-starting-style:h-0',
+          'data-[swipe-direction=down]:data-ending-style:translate-y-1',
+        ],
+        false,
+        wind,
+      )
+      expect(css).toContain('[data-starting-style]')
+      expect(css).toContain('[data-ending-style]')
     },
   )
 

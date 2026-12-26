@@ -262,13 +262,31 @@ describe('animations', () => {
         .filter((token) => token.startsWith('peer-')),
     ]
     const css = await compileCSS(tokens)
+    expect(css).toMatch(/\[data-(?:transition\]\[data-expanded|expanded\]\[data-transition)\]/)
+    expect(css).toMatch(/\[data-(?:transition\]\[data-closed|closed\]\[data-transition)\]/)
     expect(css).toContain('@keyframes accordion-down')
+    expect(css).toContain('@keyframes accordion-up')
     expect(css).toContain('--mo-collapsible-content-height')
     expect(css).toContain('var(--collapsible-panel-height)')
     expect(css).toMatch(/\.peer\)?\[data-focus-visible\] ?~/)
     expect(css).toMatch(/\.peer\)?:hover ?~/)
     expect(css).toMatch(/\.peer\)?\[data-dragging\] ?~/)
     expect(css).not.toContain(':has(')
+  })
+
+  it('compiles data-starting-style and data-ending-style variants used by Tree and Toast', async () => {
+    const css = await compileCSS([
+      ...'data-ending-style:h-0 data-starting-style:h-0 data-transition:h-(--tree-group-height)'.split(
+        ' ',
+      ),
+      'data-[swipe-direction=down]:data-ending-style:translate-y-1',
+    ])
+    expect(css).toMatch(/\[data-starting-style\]/)
+    expect(css).toMatch(/\[data-ending-style\]/)
+    expect(css).toContain('var(--tree-group-height)')
+    expect(css).toMatch(
+      /\[data-(?:transition\]\[data-starting-style|starting-style\]\[data-transition)\]|\[data-transition\]/,
+    )
   })
 
   it('compound data states compile for disclosure and instant motion', async () => {
