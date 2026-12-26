@@ -5,7 +5,6 @@ import { createEffect, createSignal, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
-import { callHandler } from '../../shared/utils'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useHoverCardContext } from './hover-card-context'
@@ -58,9 +57,6 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
   const isHidden = () =>
     Boolean(behavior.options.forceMount) && !behavior.presence.present() ? true : undefined
 
-  let posMouseEnter: unknown
-  let posMouseLeave: unknown
-
   return (
     <PreviewCard.Portal container={behavior.options.mount} keepMounted={keepMounted()}>
       <PreviewCard.Positioner
@@ -71,34 +67,6 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
         collisionPadding={behavior.options.overflowPadding ?? 4}
         collisionAvoidance={collisionAvoidance()}
         hidden={isHidden()}
-        render={(posProps) => {
-          const posRest = omit(posProps, 'onMouseEnter', 'onMouseLeave', 'ref')
-          const posRefs = Array.isArray(posProps.ref)
-            ? posProps.ref
-            : posProps.ref
-              ? [posProps.ref]
-              : []
-          posMouseEnter = posProps.onMouseEnter
-          posMouseLeave = posProps.onMouseLeave
-          return (
-            <div
-              {...posRest}
-              ref={posRefs}
-              onMouseEnter={posProps.onMouseEnter}
-              onMouseLeave={posProps.onMouseLeave}
-              onPointerEnter={(event: PointerEvent) => {
-                if (event.pointerType === 'mouse' || !event.pointerType) {
-                  callHandler(event, posProps.onMouseEnter)
-                }
-              }}
-              onPointerLeave={(event: PointerEvent) => {
-                if (event.pointerType === 'mouse' || !event.pointerType) {
-                  callHandler(event, posProps.onMouseLeave)
-                }
-              }}
-            />
-          )
-        }}
       >
         <PreviewCard.Popup
           hidden={isHidden()}
@@ -135,18 +103,6 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
                 {...contentSlot}
                 {...rest}
                 ref={[...uiRefs, setPopupElement, props.ref]}
-                onPointerEnter={(event: PointerEvent) => {
-                  callHandler(event, rest.onPointerEnter)
-                  if (event.pointerType === 'mouse' || !event.pointerType) {
-                    callHandler(event, posMouseEnter)
-                  }
-                }}
-                onPointerLeave={(event: PointerEvent) => {
-                  callHandler(event, rest.onPointerLeave)
-                  if (event.pointerType === 'mouse' || !event.pointerType) {
-                    callHandler(event, posMouseLeave)
-                  }
-                }}
               >
                 {renderWithProps(props.children, { value: behavior.activeValue })}
               </div>

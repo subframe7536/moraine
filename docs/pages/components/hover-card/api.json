@@ -134,7 +134,7 @@
           "name": "openDelay",
           "optional": true,
           "type": "number",
-          "description": "Delay in milliseconds between a mouse pointer entering the trigger and opening. Keyboard\nfocus on the trigger also opens it after this delay, but only for focus-visible (keyboard)\nfocus. Touch hover is ignored.",
+          "description": "Delay in milliseconds between a mouse pointer entering the trigger and opening. Keyboard\nfocus on the trigger also opens it after this delay, but only for focus-visible (keyboard)\nfocus. Touch hover is ignored; pen hover behaves like a mouse.",
           "default": {
             "kind": "literal",
             "value": 600
