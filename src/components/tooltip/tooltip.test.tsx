@@ -3,7 +3,7 @@ import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
-import { stubViewportSize } from '../../test-util/overlay-test'
+import { stubViewportSize, stubExitAnimations } from '../../test-util/overlay-test'
 import { defineTheme } from '../../theme'
 import { isHTMLElement } from '../shared/overlay/dom'
 
@@ -33,6 +33,37 @@ function mockInstantTooltipExit(): void {
 }
 
 describe('tooltip', () => {
+  it('keeps tooltip content mounted during exit motion and calls onExitComplete once it settles', async () => {
+    const motion = stubExitAnimations()
+    try {
+      const onExitComplete = vi.fn<() => void>()
+      const [open, setOpen] = createSignal(true)
+      render(() => (
+        <Tooltip open={open()} onExitComplete={onExitComplete}>
+          <Tooltip.Trigger>Trigger</Tooltip.Trigger>
+          <Tooltip.Content>Exit content</Tooltip.Content>
+        </Tooltip>
+      ))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="tooltip-content"]')).not.toBeNull(),
+      )
+
+      flush(() => setOpen(false))
+      await new Promise<void>((done) => {
+        setTimeout(() => done(), 50)
+      })
+      expect(document.body.querySelector('[data-slot="tooltip-content"]')).not.toBeNull()
+      expect(onExitComplete).not.toHaveBeenCalled()
+
+      await motion.finish()
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="tooltip-content"]')).toBeNull(),
+      )
+      expect(onExitComplete).toHaveBeenCalledTimes(1)
+    } finally {
+      motion.restore()
+    }
+  })
   it('coordinates independently across Documents', async () => {
     const firstFrame = document.createElement('iframe')
     const secondFrame = document.createElement('iframe')

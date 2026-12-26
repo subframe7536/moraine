@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
-import { finishExitMotion } from '../../test-util/overlay-test'
+import { finishExitMotion, stubExitAnimations } from '../../test-util/overlay-test'
 
 import { HoverCard } from './hover-card'
 
@@ -22,6 +22,37 @@ function stubFocusVisible(value: boolean): void {
 const contentSelector = '[data-slot="hover-card-content"]'
 
 describe('hoverCard', () => {
+  it('keeps hover-card content mounted during exit motion and calls onExitComplete once it settles', async () => {
+    const motion = stubExitAnimations()
+    try {
+      const onExitComplete = vi.fn<() => void>()
+      const [open, setOpen] = createSignal(true)
+      render(() => (
+        <HoverCard open={open()} onExitComplete={onExitComplete}>
+          <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+          <HoverCard.Content>Exit content</HoverCard.Content>
+        </HoverCard>
+      ))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="hover-card-content"]')).not.toBeNull(),
+      )
+
+      flush(() => setOpen(false))
+      await new Promise<void>((done) => {
+        setTimeout(() => done(), 50)
+      })
+      expect(document.body.querySelector('[data-slot="hover-card-content"]')).not.toBeNull()
+      expect(onExitComplete).not.toHaveBeenCalled()
+
+      await motion.finish()
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="hover-card-content"]')).toBeNull(),
+      )
+      expect(onExitComplete).toHaveBeenCalledTimes(1)
+    } finally {
+      motion.restore()
+    }
+  })
   afterEach(() => {
     vi.restoreAllMocks()
     vi.useRealTimers()

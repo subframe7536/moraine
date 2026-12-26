@@ -4,7 +4,11 @@ import { Show, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
 import { callHandler } from '../../shared/utils'
-import { finishExitMotion, stubViewportSize } from '../../test-util/overlay-test'
+import {
+  finishExitMotion,
+  stubViewportSize,
+  stubExitAnimations,
+} from '../../test-util/overlay-test'
 import { Button } from '../button'
 import type { ButtonProps } from '../button'
 
@@ -43,6 +47,37 @@ function clickPrimaryMouse(
 }
 
 describe('popover', () => {
+  it('keeps popover content mounted during exit motion and calls onExitComplete once it settles', async () => {
+    const motion = stubExitAnimations()
+    try {
+      const onExitComplete = vi.fn<() => void>()
+      const [open, setOpen] = createSignal(true)
+      render(() => (
+        <Popover open={open()} onExitComplete={onExitComplete}>
+          <Popover.Trigger>Trigger</Popover.Trigger>
+          <Popover.Content>Exit content</Popover.Content>
+        </Popover>
+      ))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull(),
+      )
+
+      flush(() => setOpen(false))
+      await new Promise<void>((done) => {
+        setTimeout(() => done(), 50)
+      })
+      expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+      expect(onExitComplete).not.toHaveBeenCalled()
+
+      await motion.finish()
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull(),
+      )
+      expect(onExitComplete).toHaveBeenCalledTimes(1)
+    } finally {
+      motion.restore()
+    }
+  })
   it('ignores a detached custom trigger root and rebinds its replacement', async () => {
     let setVisible!: (value: boolean) => void
     const errors: Array<string> = []
