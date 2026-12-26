@@ -5,7 +5,6 @@ import { createEffect, createMemo, createSignal, onSettled, omit, Show, untrack 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { attachEventListener } from '../../shared/event-listener'
-import { isComposingKeyboardEvent } from '../../shared/keyboard'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -16,8 +15,6 @@ import { callHandler, clamp, createId, invokeRef, mergeDefinedProps } from '../.
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
 
-import { createTouchRepeatController } from './number-input-touch-repeat'
-import type { TouchRepeatConfig } from './number-input-touch-repeat'
 import { defaultNumberInputMessages } from './number-input.messages'
 import { numberInputRecipe } from './number-input.recipe'
 import type { NumberInputProps, NumberInputT } from './number-input.types'
@@ -194,7 +191,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   })
 
   let visibleInputEl: HTMLInputElement | undefined
-  let rootEl: HTMLDivElement | undefined
   let restoreFocusOnOrientationChange = false
 
   const isVertical = createMemo<boolean>((prev) => {
@@ -222,59 +218,8 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   const effectiveDecrementIcon = createMemo(
     () => merged.decrementIcon ?? (isVertical() ? 'icon-chevron-down' : 'icon-minus'),
   )
-  const normalizedRepeat = createMemo<TouchRepeatConfig | false>(() => {
-    if (merged.repeat === false) {
-      return false
-    }
-    const cfg =
-      typeof merged.repeat === 'object' && merged.repeat !== null ? merged.repeat : undefined
-    const delay =
-      typeof cfg?.delay === 'number' && Number.isFinite(cfg.delay) ? Math.max(0, cfg.delay) : 500
-    const interval =
-      typeof cfg?.interval === 'number' && Number.isFinite(cfg.interval)
-        ? Math.max(16, cfg.interval)
-        : 80
-    const throttle =
-      typeof cfg?.throttle === 'number' && Number.isFinite(cfg.throttle)
-        ? Math.max(0, cfg.throttle)
-        : 0
-    return {
-      delay,
-      interval,
-      throttle,
-      pointerTypes: cfg?.pointerTypes ?? 'all',
-    }
-  })
-
-  // Brace handles mouse repeat natively; touch/pen holds are owned by touchRepeat so
-  // pre-delay cancellations never step early and short taps keep the real click path.
-  const uiRepeat = createMemo(() => {
-    const cfg = normalizedRepeat()
-    if (!cfg) {
-      return false
-    }
-    if (cfg.pointerTypes !== 'all' && cfg.pointerTypes !== 'mouse') {
-      return false
-    }
-    return {
-      delay: cfg.delay,
-      interval: cfg.interval,
-      throttle: cfg.throttle,
-      pointerTypes: 'mouse' as const,
-    }
-  })
-
-  const touchRepeat = createTouchRepeatController({
-    repeat: normalizedRepeat,
-    isDisabled: (kind) =>
-      field.disabled() ||
-      field.readOnly() ||
-      (kind === 'increment' ? merged.incrementDisabled : merged.decrementDisabled),
-  })
-
-  // brace renders the submitted hidden input after the root without forwarding handlers. Handle
-  // its native `invalid` event like the other form controls: suppress the browser bubble and move
-  // focus to the visible input.
+  // brace-ui forwards the hidden input through `inputRef`. Handle its native `invalid` event like
+  // the other form controls: suppress the browser bubble and move focus to the visible input.
   const [hiddenInput, setHiddenInput] = createSignal<HTMLInputElement>()
   createEffect(hiddenInput, (input) =>
     attachEventListener(input, 'invalid', (event) => {
@@ -285,10 +230,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
 
   let autoFocused = false
   onSettled(() => {
-    const sibling = rootEl?.nextElementSibling
-    if (sibling instanceof HTMLInputElement && sibling.getAttribute('aria-hidden') === 'true') {
-      setHiddenInput(sibling)
-    }
     if (autoFocused || !merged.autoFocus || field.disabled()) {
       return
     }
@@ -306,65 +247,12 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     return undefined
   })
 
-  // A completed click on a step button moves focus to the input; holds keep focus where it was.
-  const focusInputAfterClick = (event: MouseEvent): void => {
-    if (event.defaultPrevented || field.disabled()) {
-      return
-    }
-    visibleInputEl?.focus({ preventScroll: true })
-  }
-
   const DecrementButton = (): JSX.Element => (
     <UiNumberField.Decrement
       data-slot="number-input-decrement"
       {...decrementSlot}
       aria-label={messages().decrement}
       disabled={merged.decrementDisabled}
-      render={(uiProps) => {
-        const uiRest = omit(
-          uiProps,
-          'onPointerDown',
-          'onPointerMove',
-          'onPointerCancel',
-          'onPointerLeave',
-          'onContextMenu',
-          'onKeyDown',
-          'onClick',
-        )
-        return (
-          <button
-            {...uiRest}
-            onPointerDown={(event) => {
-              touchRepeat.handlePointerDown('decrement', event, uiProps.onClick)
-              callHandler(event, uiProps.onPointerDown)
-            }}
-            onPointerMove={(event) => {
-              touchRepeat.handlePointerMove('decrement', event)
-              callHandler(event, uiProps.onPointerMove)
-            }}
-            onPointerCancel={(event) => {
-              touchRepeat.handlePointerCancel('decrement', event)
-              callHandler(event, uiProps.onPointerCancel)
-            }}
-            onPointerLeave={(event) => {
-              touchRepeat.handlePointerLeave('decrement', event)
-              callHandler(event, uiProps.onPointerLeave)
-            }}
-            onContextMenu={(event) => {
-              touchRepeat.handleContextMenu('decrement', event)
-              callHandler(event, uiProps.onContextMenu)
-            }}
-            onKeyDown={(event) => {
-              touchRepeat.handleKeyDown('decrement')
-              callHandler(event, uiProps.onKeyDown)
-            }}
-            onClick={(event) => {
-              touchRepeat.handleClick('decrement', event, uiProps.onClick)
-              focusInputAfterClick(event)
-            }}
-          />
-        )
-      }}
     >
       <Icon name={effectiveDecrementIcon()} />
     </UiNumberField.Decrement>
@@ -376,51 +264,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       {...incrementSlot}
       aria-label={messages().increment}
       disabled={merged.incrementDisabled}
-      render={(uiProps) => {
-        const uiRest = omit(
-          uiProps,
-          'onPointerDown',
-          'onPointerMove',
-          'onPointerCancel',
-          'onPointerLeave',
-          'onContextMenu',
-          'onKeyDown',
-          'onClick',
-        )
-        return (
-          <button
-            {...uiRest}
-            onPointerDown={(event) => {
-              touchRepeat.handlePointerDown('increment', event, uiProps.onClick)
-              callHandler(event, uiProps.onPointerDown)
-            }}
-            onPointerMove={(event) => {
-              touchRepeat.handlePointerMove('increment', event)
-              callHandler(event, uiProps.onPointerMove)
-            }}
-            onPointerCancel={(event) => {
-              touchRepeat.handlePointerCancel('increment', event)
-              callHandler(event, uiProps.onPointerCancel)
-            }}
-            onPointerLeave={(event) => {
-              touchRepeat.handlePointerLeave('increment', event)
-              callHandler(event, uiProps.onPointerLeave)
-            }}
-            onContextMenu={(event) => {
-              touchRepeat.handleContextMenu('increment', event)
-              callHandler(event, uiProps.onContextMenu)
-            }}
-            onKeyDown={(event) => {
-              touchRepeat.handleKeyDown('increment')
-              callHandler(event, uiProps.onKeyDown)
-            }}
-            onClick={(event) => {
-              touchRepeat.handleClick('increment', event, uiProps.onClick)
-              focusInputAfterClick(event)
-            }}
-          />
-        )
-      }}
     >
       <Icon name={effectiveIncrementIcon()} />
     </UiNumberField.Increment>
@@ -458,12 +301,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           field.emit('focus', event)
         }
       }}
-      onKeyDown={(event) => {
-        // Keys that finish or navigate an IME composition belong to the composition.
-        if (isComposingKeyboardEvent(event)) {
-          ;(event as KeyboardEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
-        }
-      }}
       onBlur={(event) => {
         callHandler(event, props.onBlur)
         if (!event.defaultPrevented) {
@@ -487,7 +324,8 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       allowWheelScrub={merged.wheel}
       format={merged.formatOptions ?? DEFAULT_FORMAT_OPTIONS}
       locale={effectiveLocale()}
-      repeat={uiRepeat()}
+      repeat={merged.repeat}
+      inputRef={setHiddenInput}
       name={field.name()}
       form={merged.form}
       disabled={field.disabled()}
@@ -537,7 +375,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       {...rootSlot}
       {...rest}
       ref={(el: HTMLDivElement) => {
-        rootEl = el
         invokeRef(
           untrack(() => props.ref),
           el,

@@ -25,7 +25,9 @@ describe('numberInput press focus behavior', () => {
 
     try {
       const onFocus = vi.fn<(...args: Array<any>) => void>()
-      const screen = render(() => <NumberInput defaultValue={5} onFocus={onFocus} />)
+      const screen = render(() => (
+        <NumberInput defaultValue={5} onFocus={onFocus} repeat={{ pointerTypes: 'all' }} />
+      ))
       const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
       const button = screen.getByRole<HTMLButtonElement>('button', { name: buttonName })
 
