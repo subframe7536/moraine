@@ -409,7 +409,7 @@ describe('switch', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
-  it('implicitly submits the form on Enter through the default submitter', () => {
+  it('leaves Enter to the native button and does not submit the form itself (brace-ui)', async () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <form
@@ -424,35 +424,16 @@ describe('switch', () => {
     ))
 
     const switchInput = screen.getByRole('switch', { name: 'Enabled' })
-    const submitter = screen.getByRole('button', { name: 'Send' })
-    const onSubmitterClick = vi.fn<(...args: Array<any>) => void>()
-    submitter.addEventListener('click', onSubmitterClick)
+    const enterDown = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'Enter',
+    })
+    switchInput.dispatchEvent(enterDown)
+    await Promise.resolve()
 
-    expectSwitchChecked(switchInput, false)
-    fireEvent.keyDown(switchInput, { key: 'Enter' })
-
-    expect(onSubmitterClick).toHaveBeenCalledTimes(1)
-    expect(onSubmit).toHaveBeenCalledTimes(1)
-    expectSwitchChecked(switchInput, false)
-  })
-
-  it('implicitly submits the form on Enter without a submit button', () => {
-    const onSubmit = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSubmit()
-        }}
-      >
-        <Switch name="enabled" label="Enabled" />
-      </form>
-    ))
-
-    const switchInput = screen.getByRole('switch', { name: 'Enabled' })
-    fireEvent.keyDown(switchInput, { key: 'Enter' })
-
-    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(enterDown.defaultPrevented).toBe(false)
+    expect(onSubmit).not.toHaveBeenCalled()
     expectSwitchChecked(switchInput, false)
   })
 

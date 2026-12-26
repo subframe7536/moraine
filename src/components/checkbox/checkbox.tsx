@@ -5,7 +5,6 @@ import { Show, createEffect, createMemo, createSignal, onFlush, untrack, omit } 
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
-import { createKeyDownHandler, createKeyUpHandler } from '../../shared/keyboard'
 import {
   FOCUS_EVENT_OMIT_KEYS,
   FORM_CONTROL_OMIT_KEYS,
@@ -18,7 +17,6 @@ import { useFormField, useFieldContext } from '../field/field-context'
 import { Icon } from '../icon'
 import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
 import { isInteractiveTarget } from '../shared/form/is-interactive-target'
-import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 
 import { CHECKBOX_ICON_CLASS, checkboxRecipe } from './checkbox.recipe'
@@ -331,29 +329,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
     handleCheckedChange(!resolvedChecked())
   }
 
-  let enterPressed = false
-
-  const onControlKeyDown = createKeyDownHandler<HTMLButtonElement>({
-    keys: {
-      Enter: (event) => {
-        enterPressed = true
-        submitFormDefault(event.currentTarget, inputEl)
-      },
-    },
-  })
-
-  const onControlKeyUp = createKeyUpHandler<HTMLButtonElement>({
-    keys: {
-      Enter: { handle: () => (enterPressed = false), preventDefault: false },
-    },
-  })
-
-  function onControlClick(event: MouseEvent): void {
-    if (enterPressed) {
-      event.preventDefault()
-    }
-  }
-
   function onControlFocus(event: FocusEvent): void {
     callHandler(event, props.onFocus)
     if (props.bound) {
@@ -362,7 +337,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
   }
 
   function onControlBlur(event: FocusEvent): void {
-    enterPressed = false
     callHandler(event, props.onBlur)
     if (props.bound) {
       field.emit('blur', event)
@@ -471,8 +445,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
               'onClick',
               'onFocus',
               'onBlur',
-              'onKeyDown',
-              'onKeyUp',
             )
             return (
               <button
@@ -487,9 +459,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
                 tabindex={props.tabindex}
                 disabled={field.disabled()}
                 onPointerDown={onPointerDown}
-                onClick={onControlClick}
-                onKeyDown={onControlKeyDown}
-                onKeyUp={onControlKeyUp}
                 onFocus={onControlFocus}
                 onBlur={onControlBlur}
               >

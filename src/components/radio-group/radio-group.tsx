@@ -30,7 +30,6 @@ import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
 import { useFormField, useFieldContext } from '../field/field-context'
 import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
-import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
 import { containsComposed, getActiveElement, isNode } from '../shared/overlay/dom'
@@ -270,11 +269,6 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
 
   function onItemKeyDown(event: KeyboardEvent, item: NormalizedRadioGroupItem): void {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
-      return
-    }
-    // A native radio submits its form on Enter; the brace-ui control only prevents the key.
-    if (event.key === 'Enter' && !event.shiftKey) {
-      submitFormDefault(event.currentTarget as HTMLElement, inputRefs.get(item.id))
       return
     }
     if (

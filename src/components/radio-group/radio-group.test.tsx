@@ -305,7 +305,7 @@ describe('radioGroup', () => {
     expect(inputA.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('submits the form on Enter without changing the selection', () => {
+  it('prevents Enter without submitting or changing the selection (brace-ui)', async () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>((event: SubmitEvent) =>
       event.preventDefault(),
     )
@@ -318,9 +318,12 @@ describe('radioGroup', () => {
     const radioA = screen.getByRole('radio', { name: 'A' })
 
     radioA.focus()
-    fireEvent.keyDown(radioA, { key: 'Enter' })
+    const enter = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
+    radioA.dispatchEvent(enter)
+    await Promise.resolve()
 
-    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(enter.defaultPrevented).toBe(true)
+    expect(onSubmit).not.toHaveBeenCalled()
     expect(isChecked(radioA)).toBe(true)
   })
 
