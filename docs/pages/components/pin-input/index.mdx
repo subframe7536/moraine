@@ -115,19 +115,20 @@ an array of consecutive group sizes. Use `separator` to replace the default `•
 
 ### Keyboard interaction
 
-| Key                                        | Description                                                                         |
-| ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| <kbd>ArrowLeft</kbd>                       | Moves focus to the previous input (in RTL, the next).                               |
-| <kbd>ArrowRight</kbd>                      | Moves focus to the next input (in RTL, the previous).                               |
-| <kbd>Ctrl/Cmd</kbd> + arrow                | Moves focus to the first input (previous) or the first empty input (next).          |
-| <kbd>Home</kbd> / <kbd>ArrowUp</kbd>       | Moves focus to the first input.                                                     |
-| <kbd>End</kbd> / <kbd>ArrowDown</kbd>      | Moves focus to the first empty input (the last when all are filled).                |
-| <kbd>Backspace</kbd>                       | Clears the focused slot; in an empty slot, clears the previous one and moves to it. |
-| <kbd>Ctrl/Cmd</kbd> + <kbd>Backspace</kbd> | Clears all inputs and moves to the first.                                           |
-| <kbd>Delete</kbd>                          | Clears the focused slot.                                                            |
+| Key                                        | Description                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| <kbd>ArrowLeft</kbd>                       | Moves focus to the previous input (in RTL, the next).                                                             |
+| <kbd>ArrowRight</kbd>                      | Moves focus to the next input (in RTL, the previous).                                                             |
+| <kbd>Ctrl/Cmd</kbd> + arrow                | Moves focus to the first input (previous) or the first empty input (next).                                        |
+| <kbd>Home</kbd> / <kbd>ArrowUp</kbd>       | Moves focus to the first input.                                                                                   |
+| <kbd>End</kbd> / <kbd>ArrowDown</kbd>      | Moves focus to the first empty input (the last when all are filled).                                              |
+| <kbd>Backspace</kbd>                       | Clears the focused slot and moves to the previous one; in an empty slot, clears the previous one and moves to it. |
+| <kbd>Ctrl/Cmd</kbd> + <kbd>Backspace</kbd> | Clears all inputs and moves to the first.                                                                         |
+| <kbd>Delete</kbd>                          | Clears the focused slot.                                                                                          |
 
 Backspace and Delete have no effect when the control is read-only. Pasted text fills the slots
-from the focused one.
+from the focused one. Characters the value rules refuse, such as a dash in a numeric code, are
+dropped and reported through `onValueInvalid`.
 
 ## Examples
 

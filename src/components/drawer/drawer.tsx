@@ -1,30 +1,51 @@
+import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { merge, omit } from 'solid-js'
+import { Drawer as UiDrawer } from 'brace-ui/drawer'
+import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
+import type { Accessor } from 'solid-js'
+import { createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { createControllableValue } from '../../shared/controllable-value'
-import { BaseDialog } from '../base-dialog/base-dialog'
-import { BASE_DIALOG_ROOT_KEYS } from '../base-dialog/base-dialog-context'
+import {
+  createOverlayOwner,
+  OverlayOwnerProvider,
+  resolveOverlayInitialFocus,
+} from '../shared/overlay/owner-mount'
+import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
 import { DrawerBody } from './drawer-body'
 import { DrawerClose } from './drawer-close'
 import { DrawerContent } from './drawer-content'
 import type { DrawerContextValue } from './drawer-context'
-import {
-  createDrawerNestedChannel,
-  DrawerProvider,
-  useOptionalDrawerContext,
-} from './drawer-context'
+import { DrawerProvider } from './drawer-context'
 import { DrawerDescription } from './drawer-description'
 import { DrawerFooter } from './drawer-footer'
 import { DrawerHeader } from './drawer-header'
 import { DrawerTitle } from './drawer-title'
 import { DrawerTrigger } from './drawer-trigger'
 import type { DrawerProps, DrawerT } from './drawer.types'
+
+function toSwipeDirection(
+  side: DrawerT.Variants['side'] | null | undefined,
+): 'down' | 'up' | 'left' | 'right' {
+  switch (side) {
+    case 'top':
+      return 'up'
+
+    case 'left':
+      return 'left'
+
+    case 'right':
+      return 'right'
+
+    default:
+      return 'down'
+  }
+}
+
 /**
  * Edge surface the user dismisses with a swipe along its edge, optionally resting at snap points.
- * Use `Sheet` for an edge panel without gestures, `Dialog` for a centered labeled task, and `BaseDialog`
- * to compose backdrop and content yourself. Open state is controlled with `open`/`onOpenChange` or
+ * Use `Sheet` for an edge panel without gestures and `Dialog` for a centered labeled task. Open state is controlled with `open`/`onOpenChange` or
  * uncontrolled with `defaultOpen`, and `side` defaults to `bottom`.
  *
  * @example
@@ -43,57 +64,138 @@ import type { DrawerProps, DrawerT } from './drawer.types'
  * ```
  */
 export function Drawer(props: DrawerProps): JSX.Element {
-  const drawerProps = omit(props, ...BASE_DIALOG_ROOT_KEYS)
-  // `null` is a valid default (fully open), so only `undefined` falls back to the first snap point.
-  const defaultSnapPoint = (): DrawerT.SnapPoint | null =>
-    drawerProps.defaultSnapPoint !== undefined
-      ? drawerProps.defaultSnapPoint
-      : (drawerProps.snapPoints?.[0] ?? null)
-  const [snapPoint, setSnapPoint] = createControllableValue<DrawerT.SnapPoint | null>({
-    value: () => drawerProps.snapPoint,
-    defaultValue: defaultSnapPoint,
-    onChange: (next) => drawerProps.onSnapPointChange?.(next),
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
+  const isOpen = () => (props.open !== undefined ? props.open : uncontrolledOpen())
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
+  let actions: DrawerRootActions | undefined
+
+  const isModal = () => props.modal !== false
+
+  const owner = createOverlayOwner<Node>({
+    open: isOpen,
+    takesInitialFocus: () => isModal() && props.initialFocus !== false,
+    explicitMount: () => props.mount,
+    triggerElement,
   })
-  const nested = createDrawerNestedChannel(useOptionalDrawerContext()?.nested)
-  const context: DrawerContextValue = merge(drawerProps, {
-    snapPoint,
-    setSnapPoint,
-    nested,
-    get closeOnEscape() {
-      return props.closeOnEscape
+
+  const [contentSide, setContentSide] = createSignal<
+    Accessor<DrawerT.Variants['side']> | undefined
+  >(undefined, { ownedWrite: true })
+  // The content resolves `side` through the theme; before it mounts, use the root prop.
+  const side = (): DrawerT.Variants['side'] => contentSide()?.() ?? props.side ?? 'bottom'
+  const isVertical = () => {
+    const current = side()
+    return current === 'bottom' || current === 'top'
+  }
+
+  const handleOpenChangeComplete = (nextOpen: boolean): void => {
+    if (!nextOpen) {
+      props.onExitComplete?.()
+    }
+  }
+
+  const handleOpenChange = (nextOpen: boolean, details: DrawerRootChangeEventDetails) => {
+    if (!nextOpen && details.reason === 'focus-out') {
+      details.cancel()
+      return
+    }
+    props.onOpenChange?.(nextOpen, details)
+    if (!details.isCanceled && props.open === undefined) {
+      setUncontrolledOpen(nextOpen)
+    }
+  }
+
+  const context: DrawerContextValue = {
+    open: isOpen,
+    setTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement(element)
+      }
     },
-    get onClosePrevented() {
-      return props.onClosePrevented
+    clearTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement((current) => (current === element ? undefined : current))
+      }
+    },
+    setContentSide: (accessor) => {
+      if (!isServer) {
+        setContentSide(() => accessor)
+      }
+    },
+    close: () => {
+      if (actions) {
+        actions.close()
+      } else {
+        if (props.open === undefined) {
+          setUncontrolledOpen(false)
+        }
+        props.onOpenChange?.(false, programmaticOpenChange('close-press'))
+      }
+    },
+    get side() {
+      return props.side
+    },
+    get overlay() {
+      return props.overlay
+    },
+    get closable() {
+      return props.closable
+    },
+    get closeIcon() {
+      return props.closeIcon
+    },
+    get handle() {
+      return props.handle
+    },
+    get translations() {
+      return props.translations
+    },
+    get transition() {
+      return props.transition
+    },
+    get mount() {
+      return owner.mount()
+    },
+    isSettled: owner.isSettled,
+    get initialFocus() {
+      if (!isModal()) {
+        return false
+      }
+      return resolveOverlayInitialFocus(props.initialFocus, owner.hasOpenDescendant)
+    },
+    get finalFocus() {
+      return isModal() ? props.finalFocus : false
     },
     get slotOverrides() {
       return pickSlotOverrides(props)
     },
-  })
+  }
+
   return (
-    <DrawerProvider value={context}>
-      <BaseDialog
-        id={props.id}
-        open={props.open}
-        defaultOpen={props.defaultOpen}
-        onOpenChange={props.onOpenChange}
-        transition={props.transition}
-        closeOnOutsideClick={props.closeOnOutsideClick}
-        closeOnEscape={props.closeOnEscape}
-        onClosePrevented={props.onClosePrevented}
-        preventScroll={props.preventScroll}
-        modal={props.modal}
-        mount={props.mount}
-        initialFocus={props.initialFocus}
-        finalFocus={props.finalFocus}
-        onExitComplete={() => {
-          // Restore the resting snap point once the drawer finished closing.
-          setSnapPoint(defaultSnapPoint())
-          props.onExitComplete?.()
-        }}
-      >
-        {props.children}
-      </BaseDialog>
-    </DrawerProvider>
+    <OverlayOwnerProvider value={owner.context}>
+      <DrawerProvider value={context}>
+        <UiDrawer.Root
+          open={props.open}
+          defaultOpen={props.defaultOpen}
+          modal={isModal()}
+          preventScroll={props.preventScroll}
+          disablePointerDismissal={props.closeOnOutsideClick === false}
+          swipeDirection={toSwipeDirection(side())}
+          snapPoints={isVertical() ? props.snapPoints : undefined}
+          snapPoint={isVertical() ? props.snapPoint : undefined}
+          defaultSnapPoint={props.defaultSnapPoint}
+          snapToSequentialPoints={props.snapToSequentialPoints}
+          onSnapPointChange={(next) => props.onSnapPointChange?.(next as DrawerT.SnapPoint | null)}
+          onOpenChange={handleOpenChange}
+          onOpenChangeComplete={handleOpenChangeComplete}
+          actionsRef={(nextActions) => {
+            actions = nextActions
+          }}
+        >
+          {props.children}
+        </UiDrawer.Root>
+      </DrawerProvider>
+    </OverlayOwnerProvider>
   )
 }
 

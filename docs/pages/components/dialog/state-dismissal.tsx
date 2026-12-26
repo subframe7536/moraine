@@ -23,10 +23,15 @@ export function StateDismissal() {
 
       <Dialog
         open={open()}
-        onOpenChange={setOpen}
         closeOnOutsideClick={allowDismiss()}
-        closeOnEscape={allowDismiss()}
-        onClosePrevented={() => setPreventedAttempts((c) => c + 1)}
+        onOpenChange={(next, details) => {
+          if (!next && !allowDismiss() && details.reason === 'escape-key') {
+            details.cancel()
+            setPreventedAttempts((c) => c + 1)
+            return
+          }
+          setOpen(next)
+        }}
       >
         <Dialog.Content
           title="Unsaved Configuration Changes"
@@ -41,7 +46,7 @@ export function StateDismissal() {
               </p>
               <Show when={preventedAttempts() > 0}>
                 <Badge variant="outline" class="text-danger border-danger">
-                  Blocked {preventedAttempts()} outside dismissal attempt(s)
+                  Blocked {preventedAttempts()} Escape attempt(s)
                 </Badge>
               </Show>
             </div>

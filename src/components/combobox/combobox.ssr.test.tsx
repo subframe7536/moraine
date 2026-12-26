@@ -53,12 +53,9 @@ it('hydrates a read-only Combobox without list autocomplete', () => {
   expect(input.readOnly).toBe(true)
   expect(input.getAttribute('aria-readonly')).toBe('true')
   expect(input.getAttribute('aria-autocomplete')).toBe('none')
-  expect(trigger.getAttribute('aria-controls')).toBe(input.getAttribute('aria-controls'))
+  expect(trigger.getAttribute('aria-readonly')).toBe('true')
   fireEvent.click(trigger)
-  expect(input.getAttribute('aria-expanded')).toBe('true')
-  expect(document.body.querySelector('[role="listbox"]')?.getAttribute('aria-readonly')).toBe(
-    'true',
-  )
+  expect(input.getAttribute('aria-expanded')).toBe('false')
 })
 
 it('hydrates string and grouped shorthand without replacing server elements', () => {

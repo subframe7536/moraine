@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, onSettled, untrack, omit } from 'solid-js'
+import { Textarea as UiTextarea } from 'brace-ui/textarea'
+import { onSettled, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import type { InputModifiers } from '../../shared/input-modifiers'
@@ -19,22 +20,6 @@ import { useTextControlValue } from '../shared/form/use-text-control-value'
 
 import { textareaRecipe } from './textarea.recipe'
 import type { TextareaProps, TextareaT } from './textarea.types'
-// --- Autosize helpers ---
-function getVerticalPadding(styles: CSSStyleDeclaration): number {
-  const paddingTop = Number.parseInt(styles.paddingTop, 10) || 0
-  const paddingBottom = Number.parseInt(styles.paddingBottom, 10) || 0
-  return paddingTop + paddingBottom
-}
-
-function getLineHeight(styles: CSSStyleDeclaration): number {
-  const lineHeight = Number.parseInt(styles.lineHeight, 10) || 0
-  return lineHeight > 0 ? lineHeight : 16
-}
-
-function calculateNeededRows(el: HTMLTextAreaElement, padding: number, lineHeight: number): number {
-  return Math.ceil((el.scrollHeight - padding) / lineHeight)
-}
-
 /**
  * Multi-line text input with autoresize support and form field integration. Use it for
  * multi-line native text entry, `Input` for a single line, and `InputGroup` to place controls
@@ -78,7 +63,6 @@ export function Textarea<
     'autoFocus',
     'autoFocusDelay',
     'autoResize',
-    'autoResizeDelay',
     'rows',
     'maxRows',
     'modifiers',
@@ -115,8 +99,6 @@ export function Textarea<
       rows: 3,
       maxRows: 0,
       autoFocusDelay: 0,
-      autoResizeDelay: 0,
-
       autoResize: false,
     },
 
@@ -148,66 +130,7 @@ export function Textarea<
   const isLazy = textControl.isLazy
   const restoreControlledValue = textControl.restoreControlledValue
 
-  let initialOverflow = ''
-
-  function autoResize(): void {
-    if (!textareaEl) {
-      return
-    }
-
-    const rows = merged.rows ?? 3
-    textareaEl.rows = rows
-
-    if (!merged.autoResize) {
-      textareaEl.style.overflow = initialOverflow
-      return
-    }
-
-    textareaEl.style.overflow = 'hidden'
-
-    const ownerWindow = textareaEl.ownerDocument.defaultView
-    const styles = ownerWindow
-      ? ownerWindow.getComputedStyle(textareaEl)
-      : typeof getComputedStyle === 'function'
-        ? getComputedStyle(textareaEl)
-        : undefined
-    if (!styles) {
-      return
-    }
-    const padding = getVerticalPadding(styles)
-    const lineHeight = getLineHeight(styles)
-
-    const nextRows = calculateNeededRows(textareaEl, padding, lineHeight)
-    const maxRows = merged.maxRows ?? 0
-    textareaEl.rows = Math.max(rows, maxRows > 0 ? Math.min(nextRows, maxRows) : nextRows)
-    textareaEl.style.overflow = maxRows > 0 && nextRows > maxRows ? 'auto' : 'hidden'
-  }
-
-  let cancelAutoResizeTimer: (() => void) | undefined
-
-  function scheduleAutoResize(delay = 0): void {
-    cancelAutoResizeTimer?.()
-
-    const ownerWindow = textareaEl?.ownerDocument.defaultView
-    if (ownerWindow) {
-      const timer = ownerWindow.setTimeout(() => {
-        cancelAutoResizeTimer = undefined
-        untrack(autoResize)
-      }, delay)
-      cancelAutoResizeTimer = () => ownerWindow.clearTimeout(timer)
-      return
-    }
-
-    const timer = setTimeout(() => {
-      cancelAutoResizeTimer = undefined
-      untrack(autoResize)
-    }, delay)
-    cancelAutoResizeTimer = () => clearTimeout(timer)
-  }
-
   const onInput: JSX.EventHandler<HTMLTextAreaElement, InputEvent> = (event) => {
-    autoResize()
-
     if (!isLazy()) {
       textControl.updateValue(event.currentTarget.value)
       field.emit('input')
@@ -254,31 +177,15 @@ export function Textarea<
     callHandler(event, merged.onCompositionEnd)
   }
 
-  createEffect(
-    () =>
-      [
-        merged.autoResize,
-        merged.rows,
-        merged.maxRows,
-        merged.autoResizeDelay,
-        merged.value,
-        field.value(),
-      ] as const,
-    () => scheduleAutoResize(),
-    { defer: true },
-  )
-
   useFormReset(
     () => textareaEl?.form,
     () => {
       restoreControlledValue()
-      scheduleAutoResize()
     },
   )
 
   onSettled(() => {
     if (textareaEl) {
-      initialOverflow = textareaEl.style.overflow
       if (textControl.initialDefaultValue !== undefined) {
         textareaEl.defaultValue = String(textControl.initialDefaultValue ?? '')
       }
@@ -294,25 +201,23 @@ export function Textarea<
       }, merged.autoFocusDelay)
     }
 
-    scheduleAutoResize(merged.autoResizeDelay)
-
     return () => {
       if (autoFocusTimer !== undefined) {
         clearTimeout(autoFocusTimer)
       }
-      cancelAutoResizeTimer?.()
-      cancelAutoResizeTimer = undefined
     }
   })
 
   return (
-    <textarea
+    <UiTextarea
       data-slot="textarea"
       {...rootSlot}
       {...rest}
       id={field.id()}
       name={field.name()}
       rows={merged.rows ?? 3}
+      autoResize={merged.autoResize}
+      maxRows={merged.maxRows && merged.maxRows > 0 ? merged.maxRows : undefined}
       required={field.required()}
       disabled={field.disabled()}
       readonly={field.readOnly()}

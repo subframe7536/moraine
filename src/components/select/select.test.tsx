@@ -1,5 +1,5 @@
 import { getInput } from '@formisch/solid/v2'
-import { fireEvent, render, within } from '@solidjs/testing-library'
+import { fireEvent, render, waitFor, within } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import * as v from 'valibot'
 import { describe, expect, vi, it } from 'vitest'
@@ -90,8 +90,9 @@ describe('select', () => {
       vi.spyOn(selected, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 120, 32))
 
       await Promise.resolve()
-      expect(page.scrollTop).toBe(320)
       expect(listbox.scrollTop).toBe(52)
+      expect(page.scrollTop).toBe(320)
+      expect(selected.hasAttribute('data-selected')).toBe(true)
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScrollIntoView
       page.scrollTop = pageScroll
@@ -176,30 +177,38 @@ describe('select', () => {
         .getAttribute('aria-disabled'),
     ).toBe('true')
     const trigger = screen.getByRole('combobox')
-    fireEvent.keyDown(trigger, { key: 'Home' })
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-    fireEvent.keyDown(trigger, { key: 'Enter' })
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    fireEvent.keyDown(listbox, { key: 'Home' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    fireEvent.keyDown(listbox, { key: 'Enter' })
     expect(trigger.textContent).toContain('Carrot')
   })
 
-  it('moves the highlight by a page on PageUp and PageDown', () => {
+  it('moves the highlight with Home, End, ArrowDown, and ArrowUp, and leaves PageDown and PageUp to brace-ui', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
-    const screen = render(() => <Select defaultOpen items={items} />)
-    const trigger = screen.getByRole('combobox')
+    render(() => <Select defaultOpen items={items} />)
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
     const activeOption = () =>
-      document.getElementById(trigger.getAttribute('aria-activedescendant') ?? '')
+      document.body.querySelector('[data-slot="select-item"][data-highlighted]')
 
+    fireEvent.keyDown(listbox, { key: 'Home' })
     expect(activeOption()?.textContent).toContain('Item 1')
 
-    fireEvent.keyDown(trigger, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 11')
+    fireEvent.keyDown(listbox, { key: 'PageDown' })
+    expect(activeOption()?.textContent).toContain('Item 1')
 
-    fireEvent.keyDown(trigger, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 21')
+    fireEvent.keyDown(listbox, { key: 'PageUp' })
+    expect(activeOption()?.textContent).toContain('Item 1')
 
-    fireEvent.keyDown(trigger, { key: 'PageUp' })
-    expect(activeOption()?.textContent).toContain('Item 11')
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(activeOption()?.textContent).toContain('Item 2')
+
+    fireEvent.keyDown(listbox, { key: 'End' })
+    expect(activeOption()?.textContent).toContain('Item 25')
+
+    fireEvent.keyDown(listbox, { key: 'ArrowUp' })
+    expect(activeOption()?.textContent).toContain('Item 24')
   })
 
   it('omits the empty state for an empty collection', () => {
@@ -638,4 +647,409 @@ it('supports typeahead with string shorthand', () => {
   const screen = render(() => <Select items={['Apple', 'Banana']} onValueChange={onChange} />)
   fireEvent.keyDown(screen.getByRole('combobox'), { key: 'b' })
   expect(onChange).toHaveBeenLastCalledWith('Banana')
+})
+
+it('forwards flip fallback placements with alignment and preserves flip=[] on Select', async () => {
+  const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+  const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+  const origClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, 'clientHeight')
+  const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+  const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get() {
+      return this.getAttribute('data-slot') === 'select-positioner' ? 100 : 0
+    },
+  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() {
+      return this.getAttribute('data-slot') === 'select-positioner' ? 90 : 0
+    },
+  })
+  const rectSpy = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-slot') === 'select-control') {
+        return new DOMRect(120, 170, 100, 28)
+      }
+      if (this.getAttribute('data-slot') === 'select-positioner') {
+        return new DOMRect(0, 0, 100, 90)
+      }
+      return new DOMRect(0, 0, 0, 0)
+    })
+
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: 320,
+  })
+  Object.defineProperty(document.documentElement, 'clientHeight', {
+    configurable: true,
+    value: 220,
+  })
+
+  try {
+    const [flipProp, setFlipProp] = createSignal<boolean | Array<'top-end'>>(['top-end'])
+    const view = render(() => <Select items={ITEMS} open placement="bottom" flip={flipProp()} />)
+
+    await waitFor(() => {
+      const content = document.body.querySelector('[data-slot="select-content"]')
+      expect(content?.getAttribute('data-side')).toBe('top')
+      expect(content?.getAttribute('data-align')).toBe('end')
+    })
+
+    flush(() => setFlipProp([]))
+    await waitFor(() => {
+      const content = document.body.querySelector('[data-slot="select-content"]')
+      expect(content?.getAttribute('data-side')).toBe('bottom')
+    })
+    view.unmount()
+  } finally {
+    rectSpy.mockRestore()
+    if (origOffsetWidth) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+    }
+    if (origOffsetHeight) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+    }
+    if (origWidth) {
+      Object.defineProperty(window, 'innerWidth', origWidth)
+    }
+    if (origHeight) {
+      Object.defineProperty(window, 'innerHeight', origHeight)
+    }
+    if (origClientWidth) {
+      Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+    }
+    if (origClientHeight) {
+      Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+    }
+  }
+})
+
+describe('select form and keyboard regressions', () => {
+  it('keeps the hidden form input out of the tab order and accessibility tree', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} defaultValue="apple" />
+      </form>
+    ))
+    const inputs = Array.from(screen.container.querySelectorAll<HTMLInputElement>('input'))
+    const named = inputs.filter((input) => input.name === 'choice')
+    expect(named).toHaveLength(1)
+    expect(named[0]!.type).toBe('text')
+    expect(named[0]!.tabIndex).toBe(-1)
+    expect(named[0]!.getAttribute('aria-hidden')).toBe('true')
+    expect(named[0]!.style.position).toBe('absolute')
+    expect(inputs.every((input) => input.tabIndex === -1)).toBe(true)
+  })
+
+  it('matches a hidden form input change to the corresponding item and ignores typed text', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Select items={ITEMS} name="choice" onValueChange={onChange} />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(input, { target: { value: 'banana' } })
+    expect(onChange).toHaveBeenLastCalledWith('banana')
+    expect(input.value).toBe('banana')
+    fireEvent.change(input, { target: { value: 'Apple' } })
+    expect(onChange).toHaveBeenLastCalledWith('apple')
+    expect(input.value).toBe('apple')
+    fireEvent.input(input, { target: { value: 'typed' } })
+    fireEvent.change(input, { target: { value: 'unknown' } })
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(input.value).toBe('apple')
+    expect(new FormData(form).getAll('choice')).toEqual(['apple'])
+    fireEvent.change(input, { target: { value: 'cherry' } })
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(input.value).toBe('apple')
+  })
+
+  it('omits a selected disabled item and the empty selection from submission', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} defaultValue="cherry" />
+        <Select name="empty" items={ITEMS} />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    const data = new FormData(form)
+    expect(data.has('choice')).toBe(false)
+    expect(data.has('empty')).toBe(false)
+    expect(form.checkValidity()).toBe(true)
+  })
+
+  it('emits field blur only when focus leaves the trigger and popup', async () => {
+    const { screen, value: form } = renderWithOwner(
+      () =>
+        createForm({
+          schema: v.object({
+            choice: v.pipe(v.nullable(v.string()), v.nonNullable(v.string(), 'Choose a fruit')),
+          }),
+          initialInput: { choice: null },
+          validate: 'blur',
+        }),
+      (form) => (
+        <form.Form>
+          <form.Field name="choice" label="Choice">
+            <Select items={ITEMS} />
+          </form.Field>
+          <button type="button">Outside</button>
+        </form.Form>
+      ),
+    )
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
+    expect(form.isTouched).toBe(true)
+    const option = within(document.body).getAllByRole('option', { hidden: true })[0]!
+    option.focus()
+    trigger.focus()
+    await Promise.resolve()
+    expect(screen.queryByText('Choose a fruit')).toBeNull()
+    screen.getByRole('button', { name: 'Outside' }).focus()
+    await waitFor(() => expect(screen.getByText('Choose a fruit')).toBeTruthy())
+  })
+
+  it('buffers closed-trigger typeahead characters', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Select items={['Apple', 'Banana', 'Avocado']} onValueChange={onChange} />
+    ))
+    const trigger = screen.getByRole('combobox')
+    fireEvent.keyDown(trigger, { key: 'b' })
+    fireEvent.keyDown(trigger, { key: 'a' })
+    expect(onChange).toHaveBeenLastCalledWith('Banana')
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips disabled items on arrow, Home, End, and initial highlight', async () => {
+    render(() => (
+      <Select
+        defaultOpen
+        items={[
+          { label: 'Locked first', value: 'first', disabled: true },
+          { label: 'Apple', value: 'apple' },
+          { label: 'Cherry', value: 'cherry', disabled: true },
+          { label: 'Banana', value: 'banana' },
+          { label: 'Locked last', value: 'last', disabled: true },
+        ]}
+      />
+    ))
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    const active = () =>
+      document.body.querySelector('[data-slot="select-item"][data-highlighted]')?.textContent
+    await waitFor(() => expect(active()).toBe('Apple'))
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(active()).toBe('Banana')
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    expect(active()).toBe('Apple')
+    fireEvent.keyDown(listbox, { key: 'ArrowUp' })
+    expect(active()).toBe('Banana')
+    fireEvent.keyDown(listbox, { key: 'Home' })
+    expect(active()).toBe('Apple')
+    fireEvent.keyDown(listbox, { key: 'End' })
+    expect(active()).toBe('Banana')
+    fireEvent.keyDown(listbox, { key: 'PageUp' })
+    expect(active()).toBe('Banana')
+  })
+
+  it('locks body scroll by default without a click-swallowing backdrop', async () => {
+    const onOutside = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <>
+        <Select items={ITEMS} defaultOpen />
+        <button type="button" onClick={onOutside}>
+          Outside
+        </button>
+      </>
+    ))
+    await waitFor(() => expect(document.body.style.getPropertyValue('overflow')).toBe('hidden'))
+    expect(document.body.querySelector('[data-base-ui-inert]')).toBeNull()
+    const outside = screen.getByRole('button', { name: 'Outside' })
+    fireEvent.pointerDown(outside)
+    fireEvent.click(outside)
+    expect(onOutside).toHaveBeenCalledTimes(1)
+    screen.unmount()
+    expect(document.body.style.getPropertyValue('overflow')).toBe('')
+  })
+
+  it('keeps the page scrollable with preventScroll={false}', async () => {
+    render(() => <Select items={ITEMS} defaultOpen preventScroll={false} />)
+    await waitFor(() =>
+      expect(within(document.body).getByRole('listbox', { hidden: true })).toBeTruthy(),
+    )
+    expect(document.body.style.getPropertyValue('overflow')).toBe('')
+  })
+
+  it('closes on Tab', async () => {
+    const screen = render(() => <Select items={ITEMS} defaultOpen />)
+    const trigger = screen.getByRole('combobox')
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    fireEvent.keyDown(listbox, { key: 'Tab' })
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+  })
+
+  it('associates grouped options with their group through aria-owns', () => {
+    render(() => (
+      <Select
+        defaultOpen
+        items={[
+          { type: 'group', label: 'Fruit', children: ITEMS },
+          { type: 'group', label: 'Vegetables', children: [{ label: 'Carrot', value: 'carrot' }] },
+        ]}
+      />
+    ))
+    const [fruit, vegetables] = within(document.body).getAllByRole('group', { hidden: true })
+    const owned = (group: HTMLElement) =>
+      (group.getAttribute('aria-owns') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+    expect(owned(fruit!)).toEqual(['Apple', 'Banana', 'Cherry'])
+    expect(owned(vegetables!)).toEqual(['Carrot'])
+    expect(fruit!.getAttribute('aria-labelledby')).toBe(
+      within(fruit!).getByText('Fruit').getAttribute('id'),
+    )
+  })
+
+  it('composes array-form itemProps refs', () => {
+    const first = vi.fn<(element: HTMLDivElement) => void>()
+    const second = vi.fn<(element: HTMLDivElement) => void>()
+    render(() => <Select defaultOpen items={ITEMS} itemProps={() => ({ ref: [first, second] })} />)
+    expect(first).toHaveBeenCalledTimes(3)
+    expect(second).toHaveBeenCalledTimes(3)
+    expect(first.mock.calls[0]![0].getAttribute('role')).toBe('option')
+  })
+})
+
+describe('select behavior ported from BaseSelect', () => {
+  it('validates required and focuses the trigger', () => {
+    const screen = render(() => (
+      <form>
+        <Select items={ITEMS} required name="choice" />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    expect(form.checkValidity()).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('combobox'))
+  })
+
+  it('marks the trigger invalid after native validation fails and clears it on reset', async () => {
+    const screen = render(() => (
+      <form>
+        <Select items={ITEMS} required name="choice" />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    const trigger = screen.getByRole('combobox')
+    expect(trigger.hasAttribute('aria-invalid')).toBe(false)
+    form.checkValidity()
+    await waitFor(() => expect(trigger.getAttribute('aria-invalid')).toBe('true'))
+    form.reset()
+    await waitFor(() => expect(trigger.hasAttribute('aria-invalid')).toBe(false))
+  })
+
+  it('submits a single selection as one named value that validates as required', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} defaultValue="apple" required />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    expect(form.checkValidity()).toBe(true)
+    expect(new FormData(form).getAll('choice')).toEqual(['apple'])
+  })
+
+  it('resets uncontrolled values and omits disabled controls from submission', async () => {
+    const [disabled, setDisabled] = createSignal(false)
+    const screen = render(() => (
+      <form>
+        <Select
+          items={ITEMS}
+          name="choice"
+          defaultValue="apple"
+          defaultOpen
+          disabled={disabled()}
+          closeOnSelect={false}
+        />
+      </form>
+    ))
+    const form = screen.container.querySelector('form')!
+    fireEvent.click(within(document.body).getAllByRole('option', { hidden: true })[1]!)
+    expect(new FormData(form).get('choice')).toBe('banana')
+    form.reset()
+    await waitFor(() => expect(new FormData(form).get('choice')).toBe('apple'))
+    flush(() => setDisabled(true))
+    expect(new FormData(form).has('choice')).toBe(false)
+  })
+
+  it.each(['disabled', 'readOnly'] as const)('blocks root %s mutations', (key) => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Select items={ITEMS} {...{ [key]: true }} defaultOpen onValueChange={onChange} />
+    ))
+    const option = within(document.body).queryAllByRole('option', { hidden: true })[0]
+    if (option) {
+      fireEvent.click(option)
+    }
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'a' })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('disabled items cannot be selected', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    render(() => <Select items={ITEMS} defaultOpen onValueChange={onChange} />)
+    fireEvent.click(within(document.body).getByRole('option', { hidden: true, name: 'Cherry' }))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('typeahead uses the raw label resolver', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Select
+        items={[
+          { value: 1, label: 'Alpha', extra: 'first' },
+          { value: 2, label: 'Beta', extra: 'second' },
+        ]}
+        getItemLabel={(item) => item.extra}
+        onValueChange={onChange}
+      />
+    ))
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 's' })
+    expect(onChange).toHaveBeenCalledWith(2)
+  })
+
+  it('connects group headings and keeps separators decorative', () => {
+    render(() => (
+      <Select
+        defaultOpen
+        items={[
+          { type: 'group', label: 'Letters', children: ITEMS.slice(0, 2) },
+          { type: 'separator' },
+          { type: 'group', label: 'More', children: [{ label: 'Carrot', value: 'carrot' }] },
+        ]}
+      />
+    ))
+    const [group] = within(document.body).getAllByRole('group', { hidden: true })
+    expect(group!.getAttribute('aria-labelledby')).toBe(
+      within(document.body).getByText('Letters').id,
+    )
+    const separator = document.body.querySelector('[data-slot="select-separator"]')!
+    expect(separator.getAttribute('role')).toBe('presentation')
+    expect(separator.getAttribute('aria-hidden')).toBe('true')
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    fireEvent.keyDown(listbox, { key: 'End' })
+    expect(
+      document.body.querySelector('[data-slot="select-item"][data-highlighted]')?.textContent,
+    ).toBe('Carrot')
+  })
 })

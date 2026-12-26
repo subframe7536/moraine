@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, onSettled, untrack, omit } from 'solid-js'
+import { Avatar as UiAvatar } from 'brace-ui/avatar'
+import { Show, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -88,82 +89,106 @@ export function Avatar(props: AvatarProps): JSX.Element {
   )
   const rootAriaLabel = () => (rest as JSX.AriaAttributes)['aria-label']
   const [status, setStatus] = createSignal<AvatarT.Status>(() => (source() ? 'loading' : 'error'))
-  let imageElement: HTMLImageElement | undefined
-  let disposed = false
-  onSettled(() => () => {
-    disposed = true
-  })
-
-  createEffect(status, (nextStatus) => {
-    untrack(() => props.onStatusChange)?.(nextStatus)
-  })
-
-  createEffect(source, (currentSource) => {
-    if (!currentSource) {
-      return
-    }
-    if (imageElement?.complete) {
-      setStatus(imageElement.naturalWidth > 0 ? 'loaded' : 'error')
-    }
-  })
 
   return (
-    <span
-      data-slot="avatar"
-      role={rootAriaLabel() !== undefined ? 'img' : undefined}
-      {...rootSlot}
-      {...rest}
-    >
-      <img
-        data-slot="avatar-image"
-        {...imageSlot}
-        ref={(element) => {
-          imageElement = element
-        }}
-        src={source()}
-        onLoad={() => {
-          if (!disposed) {
-            setStatus('loaded')
-          }
-        }}
-        onError={() => {
-          if (!disposed) {
-            setStatus('error')
-          }
-        }}
-        alt={props.alt ?? ''}
-        aria-hidden={rootAriaLabel() !== undefined || status() !== 'loaded' ? 'true' : undefined}
-      />
+    <UiAvatar.Root
+      render={(uiRootProps) => {
+        const uiRootRest = omit(uiRootProps, 'children', 'class', 'style')
+        return (
+          <span
+            data-slot="avatar"
+            role={rootAriaLabel() !== undefined ? 'img' : undefined}
+            {...rootSlot}
+            {...uiRootRest}
+            {...rest}
+          >
+            <UiAvatar.Image
+              keepMounted
+              src={source()}
+              alt={props.alt ?? ''}
+              onLoadingStatusChange={(uiStatus) => {
+                // A blank `src` renders an `<img>` without a source, which brace-ui (keepMounted)
+                // reads as `loading` until the element completes; moraine reports `error` at once.
+                const nextStatus = untrack(source) ? uiStatus : 'error'
+                if (nextStatus !== 'idle') {
+                  setStatus(nextStatus)
+                  untrack(() => props.onStatusChange)?.(nextStatus)
+                }
+              }}
+              render={(uiImageProps) => {
+                const uiImageRest = omit(
+                  uiImageProps,
+                  'children',
+                  'class',
+                  'style',
+                  'data-loading',
+                  'data-error',
+                  'data-starting-style',
+                  'data-ending-style',
+                  'aria-hidden',
+                )
+                return (
+                  <img
+                    data-slot="avatar-image"
+                    {...imageSlot}
+                    {...uiImageRest}
+                    aria-hidden={
+                      rootAriaLabel() !== undefined || status() !== 'loaded' ? 'true' : undefined
+                    }
+                  />
+                )
+              }}
+            />
 
-      <span
-        data-slot="avatar-fallback"
-        {...fallbackSlot}
-        role={
-          status() !== 'loaded' && rootAriaLabel() === undefined && fallbackAccessibleLabel()
-            ? 'img'
-            : undefined
-        }
-        aria-label={
-          status() !== 'loaded' && rootAriaLabel() === undefined
-            ? fallbackAccessibleLabel()
-            : undefined
-        }
-        aria-hidden={rootAriaLabel() !== undefined || status() === 'loaded' ? 'true' : undefined}
-      >
-        <Show when={props.icon} fallback={fallbackText()}>
-          {(fallbackIcon) => (
-            <Icon name={fallbackIcon()} data-slot="avatar-fallback-icon" {...fallbackIconSlot} />
-          )}
-        </Show>
-      </span>
+            <UiAvatar.Fallback
+              keepMounted
+              render={(uiFallbackProps) => {
+                const uiFallbackRest = omit(uiFallbackProps, 'children', 'class', 'style', 'hidden')
+                return (
+                  <span
+                    data-slot="avatar-fallback"
+                    {...fallbackSlot}
+                    {...uiFallbackRest}
+                    role={
+                      status() !== 'loaded' &&
+                      rootAriaLabel() === undefined &&
+                      fallbackAccessibleLabel()
+                        ? 'img'
+                        : undefined
+                    }
+                    aria-label={
+                      status() !== 'loaded' && rootAriaLabel() === undefined
+                        ? fallbackAccessibleLabel()
+                        : undefined
+                    }
+                    aria-hidden={
+                      rootAriaLabel() !== undefined || status() === 'loaded' ? 'true' : undefined
+                    }
+                  >
+                    <Show when={props.icon} fallback={fallbackText()}>
+                      {(fallbackIcon) => (
+                        <Icon
+                          name={fallbackIcon()}
+                          data-slot="avatar-fallback-icon"
+                          {...fallbackIconSlot}
+                        />
+                      )}
+                    </Show>
+                  </span>
+                )
+              }}
+            />
 
-      <Show when={props.badge}>
-        {(badge) => (
-          <span data-slot="avatar-badge" {...badgeSlot}>
-            <Icon name={badge()} class={AVATAR_BADGE_ICON_CLASS} />
+            <Show when={props.badge}>
+              {(badge) => (
+                <span data-slot="avatar-badge" {...badgeSlot}>
+                  <Icon name={badge()} class={AVATAR_BADGE_ICON_CLASS} />
+                </span>
+              )}
+            </Show>
           </span>
-        )}
-      </Show>
-    </span>
+        )
+      }}
+    />
   )
 }

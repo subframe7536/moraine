@@ -27,7 +27,11 @@ export namespace ButtonT {
    */
   export type Base<T extends ValidComponent = 'button'> = {
     /**
-     * Element or component to render as.
+     * Element or component to render as. Only the string tag `button` is treated as a native
+     * button. Every other root, including a custom component that renders a `<button>`, gets
+     * `role="button"`, `tabindex`, `aria-disabled`, and Enter/Space activation from brace-ui, and
+     * no default `type`. Pass `type="button"` explicitly when a component renders a native button
+     * inside a form.
      * @default 'button'
      */
     as?: T

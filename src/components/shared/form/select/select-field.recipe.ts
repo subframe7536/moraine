@@ -12,9 +12,15 @@ import {
   SELECT_TRIGGER_FOCUS_CLASS,
 } from '../../../../theme/recipe-common.recipe'
 import type { DefineDataAttributes } from '../../../../theme/style-contract'
+import { POPPER_SIDE_Y_CLASS } from '../../overlay/popper.recipe'
 
-import type { SelectItemStyleSlot } from './style-types'
-export const FIELD_CONTROL_CLASS = `text-foreground outline-none rounded-md flex gap-1.5 w-full transition-[color,background-color,border-color,box-shadow] items-center relative ${EDITABLE_FOCUS_WITHIN_CLASS}  ${EDITABLE_FOCUS_WITHIN_INVALID_CLASS}  ${DATA_INVALID_CLASS}  ${DATA_DISABLED_CLASS}  ${DARK_EDITABLE_FOCUS_WITHIN_INVALID_CLASS}  ${DARK_DATA_INVALID_CLASS}`
+import type { SelectBaseStyleSlot, SelectItemStyleSlot } from './style-types'
+
+export const SELECT_POSITIONER_CLASS = 'z-floating'
+
+const SELECT_CONTENT_CLASS = `text-popover-foreground p-0 outline-none border border-border rounded-md bg-popover flex flex-col max-w-(--available-width) min-w-(--anchor-width) w-(--anchor-width) shadow-overlay origin-(--transform-origin) z-floating ${POPPER_SIDE_Y_CLASS} data-closed:(animate-mo-exit exit-opacity-0 exit-scale-95) data-expanded:(animate-mo-enter enter-opacity-0 enter-scale-95) motion-reduce:animate-none`
+
+const FIELD_CONTROL_CLASS = `text-foreground outline-none rounded-md flex gap-1.5 w-full transition-[color,background-color,border-color,box-shadow] items-center relative ${EDITABLE_FOCUS_WITHIN_CLASS}  ${EDITABLE_FOCUS_WITHIN_INVALID_CLASS}  ${DATA_INVALID_CLASS}  ${DATA_DISABLED_CLASS}  ${DARK_EDITABLE_FOCUS_WITHIN_INVALID_CLASS}  ${DARK_DATA_INVALID_CLASS}`
 
 export const FIELD_INPUT_CLASS = `outline-none bg-transparent flex-1 w-full ${DISABLED_CLASS} read-only:cursor-pointer`
 
@@ -32,11 +38,21 @@ const SELECT_FIELD_ACTION_CLASS =
 
 export const SECONDARY_TRIGGER_CLASS = `${SELECT_FIELD_ACTION_CLASS} static data-loading:cursor-wait`
 
-export const SELECT_LEADING_ICON_CLASS = 'text-muted-foreground shrink-0'
-export const SELECT_CLEAR_ACTION_CLASS = `${SELECT_FIELD_ACTION_CLASS} select-none`
+const SELECT_LEADING_ICON_CLASS = 'text-muted-foreground shrink-0'
+const SELECT_CLEAR_ACTION_CLASS = `${SELECT_FIELD_ACTION_CLASS} select-none`
 
 export const TAG_FIELD_CONTROL_CLASS = `${FIELD_CONTROL_CLASS} data-tags:ps-1`
 export const TAG_FIELD_INPUT_CLASS = `${FIELD_INPUT_CLASS} py-0.5 min-w-12 data-duplicate:text-danger-ink`
+
+export type SelectBaseDataAttributes = DefineDataAttributes<
+  keyof SelectBaseStyleSlot,
+  {
+    control: 'closed' | 'disabled' | 'expanded' | 'invalid' | 'readonly' | 'required'
+    trigger: 'closed' | 'disabled' | 'expanded' | 'invalid'
+    content: 'closed' | 'expanded' | 'side'
+    item: 'disabled' | 'highlighted' | 'selected'
+  }
+>
 
 export type SelectItemDataAttributes = DefineDataAttributes<
   keyof SelectItemStyleSlot,
@@ -47,12 +63,13 @@ export type SelectItemDataAttributes = DefineDataAttributes<
 
 export const SELECT_FAMILY_SLOTS = {
   control: FIELD_CONTROL_CLASS,
-  content: '',
-  listbox: '',
-  item: '',
-  group: '',
-  groupLabel: '',
-  separator: '',
+  content: SELECT_CONTENT_CLASS,
+  listbox: 'm-0 p-1 outline-none max-h-(--available-height) overflow-y-auto empty:p-0',
+  item: `px-2 py-1.5 outline-none rounded-sm flex gap-2 cursor-pointer items-center relative data-highlighted:text-accent-foreground data-highlighted:bg-accent-hover ${DATA_DISABLED_CLASS}`,
+  group: 'mt-1.5 first:mt-0',
+  groupLabel: 'text-xs text-muted-foreground font-medium px-2 py-1.5 block',
+  separator: 'my-1 bg-border h-px',
+  empty: 'text-sm text-muted-foreground p-2 text-center',
   leading: SELECT_LEADING_ICON_CLASS,
   clear: SELECT_CLEAR_ACTION_CLASS,
   itemLeading: 'shrink-0',
@@ -89,16 +106,19 @@ export const FIELD_SIZES = {
     control: `${TEXT_SIZE_VARIANT.sm} pe-1.5 ps-2`,
     input: TEXT_SIZE_VARIANT.sm,
     value: TEXT_SIZE_VARIANT.sm,
+    item: `${TEXT_SIZE_VARIANT.sm} min-h-7`,
   },
   md: {
     control: `${TEXT_SIZE_VARIANT.md} pe-2 ps-2.5`,
     input: TEXT_SIZE_VARIANT.md,
     value: TEXT_SIZE_VARIANT.md,
+    item: `${TEXT_SIZE_VARIANT.md} min-h-8`,
   },
   lg: {
     control: `${TEXT_SIZE_VARIANT.lg} pe-2.5 ps-3`,
     input: TEXT_SIZE_VARIANT.lg,
     value: TEXT_SIZE_VARIANT.lg,
+    item: `${TEXT_SIZE_VARIANT.lg} min-h-9`,
   },
 } as const
 

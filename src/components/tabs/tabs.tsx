@@ -1,15 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import {
-  DEV,
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  createStore,
-  omit,
-  untrack,
-} from 'solid-js'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Tabs as UiTabs } from 'brace-ui/tabs'
+import { DEV, For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
@@ -20,10 +12,8 @@ import {
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
-import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { createId, mergeDefinedProps, toIdSegment } from '../../shared/utils'
 import { Icon } from '../icon'
-import { resolveDirection } from '../shared/overlay/direction'
 
 import { tabsRecipe } from './tabs.recipe'
 import type { TabsProps, TabsT } from './tabs.types'
@@ -93,7 +83,6 @@ export function Tabs(props: TabsProps): JSX.Element {
       },
       content: { selected: true },
     },
-    enforced: { indicator: () => ({ style: indicatorStyle() }) },
   })
   const direction = useLocale().dir
   const merged = mergeDefinedProps(
@@ -177,55 +166,6 @@ export function Tabs(props: TabsProps): JSX.Element {
   })
   const selectedValue = createMemo(() => selectedItem()?.value)
   const selectedKey = createMemo(() => selectedItem()?.instanceKey)
-  // Registered trigger elements by item key. Reads in memos and effect computes track a key's
-  // registration, so no manual invalidation is needed when a trigger mounts or unmounts.
-  const [triggers, setTriggers] = createStore<Record<string, HTMLButtonElement | undefined>>({})
-  const [highlightedKey, setHighlightedKey] = createSignal<string | undefined>()
-  // DOM removal resets activeElement before owner cleanup runs, so the focused
-  // trigger is captured on focus instead.
-  let lastFocusedTrigger: HTMLButtonElement | undefined
-  // The latest focus recovery request; it waits until its trigger mounts.
-  const [focusRecovery, setFocusRecovery] = createSignal<{ key: string | undefined }>()
-  // The request already served, so later trigger changes do not replay it.
-  let servedRecovery: { key: string | undefined } | undefined
-  const effectiveHighlighted = createMemo<string | undefined>(() => {
-    const focused = highlightedKey()
-
-    if (
-      focused !== undefined &&
-      normalizedItems().some((item) => item.instanceKey === focused && !item.disabled)
-    ) {
-      return focused
-    }
-
-    return selectedKey()
-  })
-  const [indicatorStyle, setIndicatorStyle] = createSignal<JSX.CSSProperties>({
-    transform: undefined,
-    width: undefined,
-    height: undefined,
-  })
-  const [listRef, setListRef] = createSignal<HTMLDivElement>()
-  const { onNavigationKeyDown } = createSelectableCollectionNavigation<NormalizedTabItem, string>({
-    items: normalizedItems,
-    getValue: (item) => item.instanceKey,
-    isDisabled: (item) => Boolean(merged.disabled || item.disabled),
-    loop: () => merged.loop ?? true,
-    activationMode: () => merged.activationMode ?? 'automatic',
-    getDirection: () => resolveDirection(untrack(listRef), direction()),
-    focusValue: (key) => {
-      setHighlightedKey(key)
-      triggers[key]?.focus()
-    },
-    onSelect: (key) => {
-      const item = normalizedItems().find((candidate) => candidate.instanceKey === key)
-
-      if (item) {
-        selectValue(item.value)
-      }
-    },
-  })
-
   function getTriggerId(key: string): string {
     return `${rootId()}-${key}-trigger`
   }
@@ -244,269 +184,94 @@ export function Tabs(props: TabsProps): JSX.Element {
     merged.onValueChange?.(nextValue)
   }
 
-  const selectedTrigger = createMemo(() => {
-    const key = selectedKey()
-    return key === undefined ? undefined : triggers[key]
-  })
-
-  function computeIndicatorStyle(
-    currentKey: ReturnType<typeof selectedKey>,
-    currentTrigger: HTMLButtonElement | undefined,
-    orientation: typeof merged.orientation,
-    listElement: HTMLDivElement | undefined,
-  ): void {
-    if (currentKey === undefined) {
-      setIndicatorStyle({
-        transform: undefined,
-        width: undefined,
-        height: undefined,
-      })
-      return
-    }
-
-    if (!currentTrigger) {
-      return
-    }
-
-    const nextStyle: JSX.CSSProperties = {
-      transform: undefined,
-      width: undefined,
-      height: undefined,
-    }
-
-    if (orientation === 'vertical') {
-      nextStyle.transform = `translateY(${currentTrigger.offsetTop}px)`
-      nextStyle.height = `${currentTrigger.offsetHeight}px`
-    } else {
-      const direction = listElement ? getComputedStyle(listElement).direction : 'ltr'
-      const offset =
-        direction === 'rtl'
-          ? -1 *
-            (((currentTrigger.offsetParent as HTMLElement | null)?.offsetWidth ?? 0) -
-              currentTrigger.offsetWidth -
-              currentTrigger.offsetLeft)
-          : currentTrigger.offsetLeft
-
-      nextStyle.transform = `translateX(${offset}px)`
-      nextStyle.width = `${currentTrigger.offsetWidth}px`
-    }
-
-    setIndicatorStyle(nextStyle)
-  }
-
-  createEffect(
-    () =>
-      [normalizedItems(), selectedKey(), selectedTrigger(), merged.orientation, listRef()] as const,
-    ([, key, trigger, orientation, listElement]) => {
-      computeIndicatorStyle(key, trigger, orientation, listElement)
-    },
-  )
-
-  function recoverFocus(recoveryKey: string | undefined): void {
-    setFocusRecovery({ key: recoveryKey })
-  }
-
-  createEffect(
-    () => {
-      const request = focusRecovery()
-      if (!request || request === servedRecovery) {
-        return undefined
-      }
-      return [request, request.key === undefined ? undefined : triggers[request.key]] as const
-    },
-    (entry) => {
-      if (!entry) {
-        return
-      }
-      const [request, recoveryTrigger] = entry
-      const trigger = lastFocusedTrigger?.isConnected ? lastFocusedTrigger : recoveryTrigger
-      if (request.key !== undefined && trigger === undefined) {
-        return
-      }
-      servedRecovery = request
-      const ownerDocument = trigger?.ownerDocument ?? listRef()?.ownerDocument
-      if (ownerDocument !== undefined && ownerDocument.activeElement === ownerDocument.body) {
-        trigger?.focus()
-      }
-    },
-  )
-
-  createEffect(
-    () => normalizedItems(),
-    () => {
-      if (lastFocusedTrigger !== undefined) {
-        recoverFocus(untrack(effectiveHighlighted))
-      }
-    },
-  )
-
-  const observedResizeTargets = createMemo(
-    () => {
-      const currentKey = selectedKey()
-      const trigger = selectedTrigger()
-      if (!trigger || !normalizedItems().some((item) => item.instanceKey === currentKey)) {
-        return undefined
-      }
-      return { selectedTrigger: trigger, listElement: listRef() }
-    },
-    {
-      equals: (prev, next) =>
-        prev?.selectedTrigger === next?.selectedTrigger && prev?.listElement === next?.listElement,
-    },
-  )
-
-  createEffect(observedResizeTargets, (targets) => {
-    if (typeof ResizeObserver === 'undefined' || !targets) {
-      return
-    }
-    const { selectedTrigger, listElement } = targets
-
-    const resizeObserver = new ResizeObserver(() => {
-      // Observer callbacks run unowned; settle the measured style write.
-      computeIndicatorStyle(
-        untrack(selectedKey),
-        selectedTrigger,
-        untrack(() => merged.orientation),
-        untrack(listRef),
-      )
-    })
-
-    // Overlays may insert these nodes after the effect runs, so observe detached triggers too.
-    resizeObserver.observe(selectedTrigger)
-
-    if (listElement) {
-      resizeObserver.observe(listElement)
-    }
-
-    return () => {
-      resizeObserver.disconnect()
-    }
-  })
-
   return (
-    <div data-slot="tabs" {...rootSlot} {...rest} id={rootId()}>
-      <div
-        ref={(e) => setListRef(e)}
-        role="tablist"
-        aria-label={props['aria-label']}
-        aria-labelledby={props['aria-labelledby']}
-        aria-orientation={merged.orientation ?? undefined}
-        data-slot="tabs-list"
-        {...listSlot}
+    <DirectionProvider direction={direction()}>
+      <UiTabs.Root
+        value={selectedKey() ?? null}
+        orientation={merged.orientation ?? undefined}
+        onValueChange={(nextKey) => {
+          const item = normalizedItems().find((candidate) => candidate.instanceKey === nextKey)
+          if (item) {
+            selectValue(item.value)
+          }
+        }}
+        data-slot="tabs"
+        {...rootSlot}
+        {...rest}
+        id={rootId()}
       >
-        <div aria-hidden="true" data-slot="tabs-indicator" {...indicatorSlot} />
+        <UiTabs.List
+          activateOnFocus={
+            merged.activationMode === 'automatic' || merged.activationMode === undefined
+          }
+          loopFocus={merged.loop ?? true}
+          skipDisabled
+          aria-label={props['aria-label']}
+          aria-labelledby={props['aria-labelledby']}
+          aria-orientation={merged.orientation ?? undefined}
+          data-slot="tabs-list"
+          {...listSlot}
+        >
+          <UiTabs.Indicator data-slot="tabs-indicator" {...indicatorSlot} />
+
+          <For each={normalizedItems()}>
+            {(item) => {
+              const selected = createMemo(() => selectedKey() === item.instanceKey)
+              const isDisabled = createMemo(() => Boolean(merged.disabled || item.disabled))
+              const triggerSlot = slotWith('trigger', {
+                data: {
+                  selected,
+                  disabled: isDisabled,
+                },
+              })
+              return (
+                <UiTabs.Tab
+                  value={item.instanceKey}
+                  id={getTriggerId(item.instanceKey)}
+                  aria-controls={selected() ? getContentId(item.instanceKey) : undefined}
+                  aria-label={item.ariaLabel}
+                  disabled={isDisabled()}
+                  render={(renderProps) => (
+                    <button {...renderProps} disabled={isDisabled()} aria-disabled={undefined} />
+                  )}
+                  data-slot="tabs-trigger"
+                  {...triggerSlot}
+                >
+                  <Show when={item.icon}>
+                    <span data-slot="tabs-leading" {...leadingSlot}>
+                      <Icon name={item.icon} />
+                    </span>
+                  </Show>
+
+                  <Show when={typeof item.label === 'string'} fallback={item.label}>
+                    <span data-slot="tabs-label" {...labelSlot}>
+                      {item.label}
+                    </span>
+                  </Show>
+                </UiTabs.Tab>
+              )
+            }}
+          </For>
+        </UiTabs.List>
 
         <For each={normalizedItems()}>
-          {(item) => {
-            const selected = createMemo(() => selectedKey() === item.instanceKey)
-            const highlighted = createMemo(() => effectiveHighlighted() === item.instanceKey)
-            const triggerSlot = slotWith('trigger', {
-              data: {
-                selected,
-                highlighted,
-                disabled: () => Boolean(merged.disabled || item.disabled),
-              },
-            })
-            const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
-
-            createEffect(
-              () => [trigger(), item.instanceKey] as const,
-              ([element, key]) => {
-                if (!element) {
-                  return
-                }
-                setTriggers((draft) => {
-                  draft[key] = element
-                })
-
-                return () => {
-                  const wasFocused =
-                    element.ownerDocument.activeElement === element ||
-                    lastFocusedTrigger === element
-                  setTriggers((draft) => {
-                    if (draft[key] === element) {
-                      delete draft[key]
-                    }
-                  })
-
-                  if (wasFocused) {
-                    recoverFocus(untrack(effectiveHighlighted))
-                  }
-                }
-              },
-            )
-
-            return (
-              <button
-                id={getTriggerId(item.instanceKey)}
-                ref={setTrigger}
-                type="button"
-                role="tab"
-                tabindex={highlighted() ? 0 : -1}
-                aria-controls={selected() ? getContentId(item.instanceKey) : undefined}
-                aria-selected={selected() ? 'true' : 'false'}
-                aria-label={item.ariaLabel}
-                disabled={Boolean(merged.disabled || item.disabled)}
-                data-slot="tabs-trigger"
-                {...triggerSlot}
-                onClick={() => {
-                  setHighlightedKey(item.instanceKey)
-                  selectValue(item.value)
-                }}
-                onFocus={(event) => {
-                  lastFocusedTrigger = event.currentTarget
-                  setHighlightedKey(item.instanceKey)
-                }}
-                onBlur={(event) => {
-                  if (lastFocusedTrigger === event.currentTarget) {
-                    lastFocusedTrigger = undefined
-                  }
-                }}
-                onKeyDown={(event) => {
-                  onNavigationKeyDown(event, item.instanceKey, merged.orientation ?? 'horizontal')
-                }}
-              >
-                <Show when={item.icon}>
-                  <span data-slot="tabs-leading" {...leadingSlot}>
-                    <Icon name={item.icon} />
-                  </span>
-                </Show>
-
-                <Show when={typeof item.label === 'string'} fallback={item.label}>
-                  <span data-slot="tabs-label" {...labelSlot}>
-                    {item.label}
-                  </span>
-                </Show>
-              </button>
-            )
-          }}
+          {(item) => (
+            <UiTabs.Panel
+              value={item.instanceKey}
+              id={getContentId(item.instanceKey)}
+              aria-labelledby={getTriggerId(item.instanceKey)}
+              data-slot="tabs-content"
+              {...contentSlot}
+            >
+              {renderWithProps(item.content, {
+                get value() {
+                  return item.value
+                },
+              })}
+            </UiTabs.Panel>
+          )}
         </For>
-      </div>
-
-      <For each={normalizedItems()}>
-        {(item) => {
-          const selected = createMemo(() => selectedKey() === item.instanceKey)
-
-          return (
-            <Show when={selected()}>
-              <div
-                id={getContentId(item.instanceKey)}
-                role="tabpanel"
-                tabindex={0}
-                aria-labelledby={getTriggerId(item.instanceKey)}
-                data-slot="tabs-content"
-                {...contentSlot}
-              >
-                {renderWithProps(item.content, {
-                  get value() {
-                    return item.value
-                  },
-                })}
-              </div>
-            </Show>
-          )
-        }}
-      </For>
-    </div>
+      </UiTabs.Root>
+    </DirectionProvider>
   )
 }

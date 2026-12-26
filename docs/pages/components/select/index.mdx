@@ -67,7 +67,7 @@ import Playground from './playground'
   }}
 />
 
-Select renders the portaled popup internally; the popup names are style slots, not attached parts. Use [BaseSelect](/components/base-select) to compose the listbox yourself.
+Select renders the portaled popup internally; the popup names are style slots, not attached parts.
 
 ## Usage
 
@@ -76,7 +76,6 @@ Use Select for one choice from a non-editable collection.
 - Use [Combobox](/components/combobox) when users need to type a query or the collection is large
   enough to need virtualization.
 - Use [MultiSelect](/components/multi-select) for several collection values.
-- Use [BaseSelect](/components/base-select) to compose the listbox yourself.
 
 ```tsx
 import { Field, Select } from 'moraine'
@@ -149,9 +148,9 @@ disable the select.
 The popup opens below the control and aligns to its start edge. `placement`, `align`, `gutter`,
 `shift`, `flip`, `slide`, and `overflowPadding` adjust that position.
 
-`closeOnEscape` and `closeOnOutsideClick` default to `true`; set either to `false` to block that
-dismissal and listen for it with `onClosePrevented`. `open`, `defaultOpen`, and `onOpenChange`
-control the popup state. Combobox and MultiSelect accept the same props.
+To block a dismissal, call `details.cancel()` inside `onOpenChange`; the popup stays open. `open`,
+`defaultOpen`, and `onOpenChange` (called with `(open, { reason, event, cancel })`, for example
+`escape-key`, `outside-press`, or `item-press`) control the popup state. Combobox and MultiSelect accept the same props.
 
 ```tsx
 <Select items={items} placement="top" align="end" flip={false} />
@@ -175,7 +174,6 @@ let trigger!: HTMLButtonElement
 | Enter / Space       | Open the popup, or commit the highlighted option while open             |
 | ArrowDown / ArrowUp | Open the popup and move the highlight through enabled options           |
 | Home / End          | Highlight the first or last enabled option while open                   |
-| PageUp / PageDown   | Move the highlight by one page of options while open                    |
 | Printable key       | Typeahead: highlight the matching label while open, select it if closed |
 | Backspace / Delete  | Clear the value when `clearable` and a value is selected                |
 | Escape              | Close the popup without changing the value                              |

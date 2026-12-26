@@ -29,28 +29,10 @@ export default function PopoverPlayground() {
           ],
         },
         { kind: 'switch', prop: 'disabled', label: 'Disabled', defaultValue: false },
-        {
-          kind: 'switch',
-          prop: 'closeOnEscape',
-          label: 'Close on Escape',
-          defaultValue: true,
-        },
-        {
-          kind: 'switch',
-          prop: 'closeOnOutsideClick',
-          label: 'Close on outside click',
-          defaultValue: true,
-        },
       ]}
     >
       {(props) => (
-        <Popover
-          placement={props.placement}
-          align={props.align}
-          disabled={props.disabled}
-          closeOnEscape={props.closeOnEscape}
-          closeOnOutsideClick={props.closeOnOutsideClick}
-        >
+        <Popover placement={props.placement} align={props.align} disabled={props.disabled}>
           <Popover.Trigger as={Button} variant="outline" size="sm">
             Adjust dimensions
           </Popover.Trigger>

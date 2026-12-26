@@ -222,18 +222,6 @@ describe('generateApiDoc', () => {
     expect(separator.props.find((prop) => prop.name === 'orientation')?.default).toBeUndefined()
     expect(separator.props.map((prop) => prop.name)).not.toContain('size')
     expect(separator.props.map((prop) => prop.name)).not.toContain('variant')
-    expect(
-      result.componentDocs.get('base-select')!.parts[0]!.props.map((prop) => prop.name),
-    ).toContain('size')
-
-    const baseSelectItem = result.componentDocs
-      .get('base-select')!
-      .parts.find((part) => part.name === 'BaseSelect.Item')!
-    expect(baseSelectItem.props.map((prop) => prop.name)).toEqual(
-      expect.arrayContaining(['item', 'children', 'class', 'style']),
-    )
-    expect(baseSelectItem.defaultElement).toBe('div')
-
     // FlowComponent parts accept children through BaseProps' `AcceptsChildren` flag.
     const table = result.componentDocs.get('table')!
     for (const name of ['Table.Header', 'Table.Body', 'Table.Footer', 'Table.Caption']) {

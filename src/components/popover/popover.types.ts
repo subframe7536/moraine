@@ -9,10 +9,14 @@ import type {
   OverlayTriggerBase,
   OverlayTriggerComponentProps,
 } from '../shared/overlay/trigger'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { PopoverStyleSlot, PopoverStyleVariants } from './popover.style-types'
 export namespace PopoverT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = PopoverStyleSlot<T>
 
@@ -28,7 +32,6 @@ export namespace PopoverT {
     | 'id'
     | 'open'
     | 'defaultOpen'
-    | 'onOpenChange'
     | 'onExitComplete'
     | 'mount'
     | 'disabled'
@@ -40,9 +43,6 @@ export namespace PopoverT {
     | 'overflowPadding'
     | 'forceMount'
     | 'preventScroll'
-    | 'closeOnEscape'
-    | 'closeOnOutsideClick'
-    | 'onClosePrevented'
     | 'finalFocus'
   > {
     /**
@@ -52,26 +52,44 @@ export namespace PopoverT {
     gutter?: number
 
     /**
-     * Opens the popover when a mouse pointer enters the trigger or the trigger receives keyboard
-     * focus, and closes it `closeDelay` ms after the pointer or focus leaves the trigger and content.
-     * Clicking the trigger then only opens it instead of toggling. Touch hover is ignored. Outside
-     * focus no longer dismisses the content, and focus is not restored to the trigger on close
-     * unless `finalFocus` is set.
+     * Called with the next open state when an interaction (trigger press, hover, Escape, outside press) requests a change, and with `{ reason, event }` naming the cause. It
+     * is not called when `open` is changed from outside, and it does not apply the change itself
+     * when `open` is controlled: update `open` in the handler.
+     * @example
+     * ```tsx
+     * import { Button, Popover } from 'moraine'
+     * import { createSignal } from 'solid-js'
+     *
+     * const [open, setOpen] = createSignal(false)
+     *
+     * <Popover open={open()} onOpenChange={(next, { reason }) => reason !== 'outside-press' && setOpen(next)}>
+     *   <Popover.Trigger as={Button}>Details</Popover.Trigger>
+     *   <Popover.Content>More information</Popover.Content>
+     * </Popover>
+     * ```
+     */
+    onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
+
+    /**
+     * Opens the popover when the pointer hovers the trigger, in addition to opening on click. The
+     * popover stays open while the pointer moves from the trigger into the content, and clicking
+     * the trigger while it is open from hover keeps it open. Hover and delays are handled by
+     * brace-ui; keyboard focus does not open the popover.
      * @default false
      */
     openOnHover?: boolean
 
     /**
-     * Delay in milliseconds between pointer enter or trigger focus and opening. Only used with
-     * `openOnHover`.
-     * @default 100
+     * Delay in milliseconds between the pointer entering the trigger and opening. Only used with
+     * `openOnHover`. Uses brace-ui's default when omitted.
+     * @default 300
      */
     openDelay?: number
 
     /**
-     * Delay in milliseconds between the pointer or focus leaving the trigger and content and
-     * closing; re-entering within the delay keeps it open. Only used with `openOnHover`.
-     * @default 100
+     * Delay in milliseconds between the pointer leaving the trigger and content and closing. Only
+     * used with `openOnHover`. Uses brace-ui's default when omitted.
+     * @default 0
      */
     closeDelay?: number
 

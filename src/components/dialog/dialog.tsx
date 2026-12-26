@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { merge, omit } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { BaseDialog } from '../base-dialog/base-dialog'
-import { BASE_DIALOG_ROOT_KEYS } from '../base-dialog/base-dialog-context'
+import { DialogShellRoot } from '../shared/overlay/dialog-shell'
+import { DIALOG_SHELL_ROOT_KEYS } from '../shared/overlay/dialog-types'
 
 import { DialogBody } from './dialog-body'
 import { DialogClose } from './dialog-close'
@@ -16,29 +16,15 @@ import { DialogHeader } from './dialog-header'
 import { DialogTitle } from './dialog-title'
 import { DialogTrigger } from './dialog-trigger'
 import type { DialogProps } from './dialog.types'
+
 /**
  * Labeled modal task with an optional title, description, body, and footer. Pass `title` and
  * `description` to `Dialog.Content` for the default header, or compose `Dialog.Header`, `Dialog.Title`,
  * and `Dialog.Description` yourself. Use `AlertDialog` for confirmations, `Sheet` or `Drawer` for edge
- * panels, and `BaseDialog` for a bare modal without dialog presentation.
- *
- * @example
- * ```tsx
- * import { Button, Dialog } from 'moraine'
- *
- * <Dialog>
- *   <Dialog.Trigger as={Button}>Open</Dialog.Trigger>
- *   <Dialog.Content title="Settings" description="Update your account.">
- *     <Dialog.Body>Preferences</Dialog.Body>
- *     <Dialog.Footer>
- *       <Dialog.Close as={Button}>Done</Dialog.Close>
- *     </Dialog.Footer>
- *   </Dialog.Content>
- * </Dialog>
- * ```
+ * panels.
  */
 export function Dialog(props: DialogProps): JSX.Element {
-  const dialogProps = omit(props, ...BASE_DIALOG_ROOT_KEYS)
+  const dialogProps = omit(props, ...DIALOG_SHELL_ROOT_KEYS)
   const context: DialogContextValue = merge(dialogProps, {
     get slotOverrides() {
       return pickSlotOverrides(props)
@@ -46,16 +32,13 @@ export function Dialog(props: DialogProps): JSX.Element {
   })
   return (
     <DialogProvider value={context}>
-      <BaseDialog
-        id={props.id}
+      <DialogShellRoot
         open={props.open}
         defaultOpen={props.defaultOpen}
         onOpenChange={props.onOpenChange}
         onExitComplete={props.onExitComplete}
         transition={props.transition}
         closeOnOutsideClick={props.closeOnOutsideClick}
-        closeOnEscape={props.closeOnEscape}
-        onClosePrevented={props.onClosePrevented}
         preventScroll={props.preventScroll}
         modal={props.modal}
         mount={props.mount}
@@ -63,7 +46,7 @@ export function Dialog(props: DialogProps): JSX.Element {
         finalFocus={props.finalFocus}
       >
         {props.children}
-      </BaseDialog>
+      </DialogShellRoot>
     </DialogProvider>
   )
 }

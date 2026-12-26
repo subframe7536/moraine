@@ -73,26 +73,6 @@
           }
         },
         {
-          "name": "closeOnEscape",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether `Escape` closes the popup. When `false` the popup stays open and `onClosePrevented`\nis called instead.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
-          "name": "closeOnOutsideClick",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether an outside interaction, pointer press or focus moving elsewhere, closes the popup.\nWhen `false` the popup stays open and `onClosePrevented` is called instead. Tabbing out of\nthe control still closes it.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
           "name": "createItem",
           "optional": true,
           "type": "(input: string) => NormalizedItem<TItem>",
@@ -154,16 +134,13 @@
           "default": {
             "kind": "literal",
             "value": "contains"
-          },
-          "examples": [
-            "import { Combobox } from 'moraine'\n\n<Combobox\n  items={[\n    { label: 'Apple', value: 'apple', description: 'Red fruit' },\n    { label: 'Lime', value: 'lime', description: 'Green fruit' },\n  ]}\n  filterMethod={(query, item) =>\n    `${item.value} ${item.description}`.toLowerCase().includes(query.toLowerCase())\n  }\n/>"
-          ]
+          }
         },
         {
           "name": "flip",
           "optional": true,
           "type": "boolean | Array<Placement>",
-          "description": "Whether to flip placement when the preferred side lacks space. `false` disables flipping. An\narray is an ordered list of fallback `Placement` values tried in order, each `top`,\n`bottom`, `left`, or `right` optionally followed by `-start` or `-end` (for example\n`['top', 'bottom-end']`).",
+          "description": "Whether the content flips to another side when it would overflow the viewport. Pass an array\nof fallback placements to constrain which sides it tries.",
           "default": {
             "kind": "literal",
             "value": true
@@ -179,10 +156,7 @@
           "name": "getItemLabel",
           "optional": true,
           "type": "(item: NormalizedItem<TItem>) => string",
-          "description": "Plain-text label of an item, used for typeahead, filtering, form values, and plain-text\ndisplays such as an input value or tag title; does not change rendered labels.\nDefaults to the string `label`, otherwise `String(value)`. In `Select` and `Combobox`,\nstring items arrive as `{ value, label }`.",
-          "examples": [
-            "import { Combobox } from 'moraine'\n\n<Combobox\n  items={[\n    { label: <strong>Apple</strong>, value: 'apple' },\n    { label: <strong>Pear</strong>, value: 'pear' },\n  ]}\n  getItemLabel={(item) => String(item.value)}\n/>"
-          ]
+          "description": "Plain-text label of an item, used for typeahead, filtering, form values, and plain-text\ndisplays such as an input value or tag title; does not change rendered labels.\nDefaults to the string `label`, otherwise `String(value)`. In `Select` and `Combobox`,\nstring items arrive as `{ value, label }`."
         },
         {
           "name": "gutter",
@@ -210,34 +184,25 @@
           "name": "isItemDisabled",
           "optional": true,
           "type": "(item: NormalizedItem<TItem>, values: ReadonlyArray<NormalizedItem<TItem>['value']>) => boolean",
-          "description": "Extra disabled rule, evaluated for every item together with the current selected values;\nreturn `true` to disable the item in addition to `item.disabled`. Disabled items cannot be\nselected, highlighted, or reached by typeahead. In `MultiSelect`, a selected disabled item\nkeeps its tag (it cannot be removed) and survives clearing. In `Select` and `Combobox`,\nstring items arrive as `{ value, label }`.",
-          "examples": [
-            "import { MultiSelect } from 'moraine'\n\n<MultiSelect\n  items={[\n    { label: 'Admin', value: 'admin' },\n    { label: 'Guest', value: 'guest' },\n  ]}\n  isItemDisabled={(item, values) => item.value === 'guest' && values.includes('admin')}\n/>"
-          ]
+          "description": "Extra disabled rule, evaluated for every item together with the current selected values;\nreturn `true` to disable the item in addition to `item.disabled`. Disabled items cannot be\nselected, highlighted, or reached by typeahead. In `MultiSelect`, a selected disabled item\nkeeps its tag (it cannot be removed) and survives clearing. In `Select` and `Combobox`,\nstring items arrive as `{ value, label }`."
         },
         {
           "name": "itemProps",
           "optional": true,
-          "type": "(state: BaseSelectT.ItemRenderProps<NormalizedItem<TItem>>) => ElementProps<HTMLDivElement> | undefined",
-          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned.",
-          "examples": [
-            "import { Select } from 'moraine'\n\n<Select\n  items={['Apple', 'Pear']}\n  itemProps={(state) => ({ 'data-testid': `option-${state.item.value}` })}\n/>"
-          ]
+          "type": "(state: SelectItemRenderProps<NormalizedItem<TItem>>) => ElementProps<HTMLDivElement> | undefined",
+          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned."
         },
         {
           "name": "itemRender",
           "optional": true,
-          "type": "Component<BaseSelectT.ItemRenderProps<NormalizedItem<TItem>>>",
-          "description": "Replaces the default content of every item row (icon, label, description, and selected\ncheck). The row element itself (`role=\"option\"`, click and hover handling) stays owned by the\ncomponent. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`\nstring items arrive as `{ value, label }`. Declare the parameter even when unused: a\nzero-argument function is called as an accessor, not mounted as a component.",
-          "examples": [
-            "import { Select } from 'moraine'\n\n<Select\n  items={[\n    { label: 'Free', value: 'free' },\n    { label: 'Pro', value: 'pro' },\n  ]}\n  itemRender={(state) => (\n    <span>\n      {state.item.label}\n      {state.selected ? ' ✓' : ''}\n    </span>\n  )}\n/>"
-          ]
+          "type": "Component<SelectItemRenderProps<NormalizedItem<TItem>>>",
+          "description": "Replaces the default content of every item row (icon, label, description, and selected\ncheck). The row element itself (`role=\"option\"`, click and hover handling) stays owned by the\ncomponent. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`\nstring items arrive as `{ value, label }`."
         },
         {
           "name": "items",
           "optional": true,
           "type": "Array<Entry<TItem>>",
-          "typeDetails": "(string | {\n  /** Unique selection and form value. Values compare by identity, so `1` and `'1'` differ. */\n  value: string | number;\n  /** Visual label. May be any JSX; when it is not a string, plain-text uses (typeahead,\nfiltering) fall back to `String(value)` unless `getItemLabel` is set. */\n  label: JSX.Element;\n  /** Whether this item cannot be selected. A disabled item is also left out of form submission. */\n  disabled?: boolean;\n  /** Icon rendered before the label in the default item content. Ignored when `itemRender` is set. */\n  icon?: IconT.Name;\n  /** Secondary text rendered under the label in the default item content. Ignored when `itemRender` is set. */\n  description?: JSX.Element;\n} | {\n  /** Structural group discriminator. */\n  type: 'group';\n  /** Heading rendered above the group's items. Not selectable. */\n  label: JSX.Element;\n  /** Items in the group. Item values must be unique across the whole collection, not just the\ngroup: a repeated value is ignored (the first occurrence wins). A group with no remaining\nitems, or none matching the current search, renders nothing. */\n  children: Array<string | {\n    /** Unique selection and form value. Values compare by identity, so `1` and `'1'` differ. */\n    value: string | number;\n    /** Visual label. May be any JSX; when it is not a string, plain-text uses (typeahead,\n  filtering) fall back to `String(value)` unless `getItemLabel` is set. */\n    label: JSX.Element;\n    /** Whether this item cannot be selected. A disabled item is also left out of form submission. */\n    disabled?: boolean;\n    /** Icon rendered before the label in the default item content. Ignored when `itemRender` is set. */\n    icon?: IconT.Name;\n    /** Secondary text rendered under the label in the default item content. Ignored when `itemRender` is set. */\n    description?: JSX.Element;\n  }>;\n} | {\n  /** Structural separator discriminator. */\n  type: 'separator';\n})[]",
+          "typeDetails": "(string | {\n  /** Unique selection key for this item. */\n  value: string | number;\n  /** Visual label rendered for the item. */\n  label: JSX.Element;\n  /** Prevents selecting or highlighting this item. */\n  disabled?: boolean;\n  /** Icon rendered before the label in the default item content. Ignored when `itemRender` is set. */\n  icon?: IconT.Name;\n  /** Secondary text rendered under the label in the default item content. Ignored when `itemRender` is set. */\n  description?: JSX.Element;\n} | {\n  /** Structural group discriminator. */\n  type: 'group';\n  /** Heading rendered above the group's items. Not selectable. */\n  label: JSX.Element;\n  /** Items in the group. Item values must be unique across the whole collection, not just the\ngroup: a repeated value is ignored (the first occurrence wins). A group with no remaining\nitems, or none matching the current search, renders nothing. */\n  children: Array<string | {\n    /** Unique selection key for this item. */\n    value: string | number;\n    /** Visual label rendered for the item. */\n    label: JSX.Element;\n    /** Prevents selecting or highlighting this item. */\n    disabled?: boolean;\n    /** Icon rendered before the label in the default item content. Ignored when `itemRender` is set. */\n    icon?: IconT.Name;\n    /** Secondary text rendered under the label in the default item content. Ignored when `itemRender` is set. */\n    description?: JSX.Element;\n  }>;\n} | {\n  /** Structural separator discriminator. */\n  type: 'separator';\n})[]",
           "description": "Options of the popup list: plain strings (shorthand for `{ value, label }`), item objects,\n`{ type: 'group', label, children }` groups, and `{ type: 'separator' }` dividers. Item values must\nbe unique across the whole collection; a repeated value is ignored and logs an error in\ndevelopment. Items created through `createItem` are added on top of this list.",
           "examples": [
             "import { MultiSelect } from 'moraine'\n\n<MultiSelect\n  items={[\n    { label: 'Design', value: 'design' },\n    { type: 'separator' },\n    {\n      type: 'group',\n      label: 'Engineering',\n      children: [\n        { label: 'Frontend', value: 'frontend' },\n        { label: 'Backend', value: 'backend', disabled: true },\n      ],\n    },\n  ]}\n/>"
@@ -302,12 +267,6 @@
           "description": "Called once after a clear action (see `clearable`), following `onValueChange`."
         },
         {
-          "name": "onClosePrevented",
-          "optional": true,
-          "type": "() => void",
-          "description": "Called, without arguments, when `Escape` or an outside interaction was blocked by\n`closeOnEscape={false}` or `closeOnOutsideClick={false}`. The popup remains open."
-        },
-        {
           "name": "onExitComplete",
           "optional": true,
           "type": "() => void",
@@ -316,8 +275,8 @@
         {
           "name": "onOpenChange",
           "optional": true,
-          "type": "(open: boolean) => void",
-          "description": "Called with the next state whenever the popup should open or close (typing, arrow keys,\nselecting an item, `Escape`, `Tab`, or an outside press). Not called when the state would not\nchange. A disabled select never opens."
+          "type": "(open: boolean, details: OverlayOpenChangeDetails) => void",
+          "description": "Called with the next state whenever the popup should open or close (typing, arrow keys,\nselecting an item, `Escape`, `Tab`, or an outside press). Not called when the state would not\nchange. A disabled select never opens. The second argument names the cause, such as\n`escape-key`, `outside-press`, `item-press`, or `focus-out`."
         },
         {
           "name": "onReset",
@@ -560,10 +519,7 @@
           "name": "virtualizer",
           "optional": true,
           "type": "SelectVirtualizer<NormalizedItem<TItem>>",
-          "description": "Renders only the visible rows, such as `createListVirtualizer()` from `moraine/virtualizer`\ntyped over `ComboboxT.Row`. Rows include group labels and separators. The listbox is the\nscroll container, items get `aria-posinset` and `aria-setsize`, and keyboard highlight scrolls\nthrough the virtualizer. Not available on `Select`.",
-          "examples": [
-            "import { Combobox } from 'moraine'\nimport type { ComboboxT } from 'moraine'\nimport { createListVirtualizer } from 'moraine/virtualizer'\n\nconst items = Array.from({ length: 5000 }, (_, index) => `Item ${index}`)\nconst virtualizer = createListVirtualizer<ComboboxT.Row<string>>({ estimateSize: () => 32 })\n\n<Combobox items={items} virtualizer={virtualizer} />"
-          ]
+          "description": "Renders only the visible rows, such as `createListVirtualizer()` from `moraine/virtualizer`\ntyped over `ComboboxT.Row`. Rows include group labels and separators. The listbox is the\nscroll container, items get `aria-posinset` and `aria-setsize`, and keyboard highlight scrolls\nthrough the virtualizer. Not available on `Select`."
         }
       ]
     }
@@ -587,7 +543,7 @@
         "name": "disabled",
         "optional": true,
         "type": "boolean",
-        "description": "Whether this item cannot be selected. A disabled item is also left out of form submission."
+        "description": "Prevents selecting or highlighting this item."
       },
       {
         "name": "icon",
@@ -599,13 +555,13 @@
         "name": "label",
         "optional": false,
         "type": "JSX.Element",
-        "description": "Visual label. May be any JSX; when it is not a string, plain-text uses (typeahead,\nfiltering) fall back to `String(value)` unless `getItemLabel` is set."
+        "description": "Visual label rendered for the item."
       },
       {
         "name": "value",
         "optional": false,
         "type": "Val",
-        "description": "Unique selection and form value. Values compare by identity, so `1` and `'1'` differ."
+        "description": "Unique selection key for this item."
       }
     ]
   },
@@ -617,6 +573,7 @@
     "group",
     "groupLabel",
     "separator",
+    "empty",
     "leading",
     "clear",
     "itemLeading",
@@ -624,7 +581,6 @@
     "itemLabel",
     "itemDescription",
     "itemIndicator",
-    "empty",
     "input",
     "trigger",
     "tagsContainer",

@@ -75,7 +75,7 @@ describe('isolated built-dist UnoCSS consumer', () => {
         'active:bg-accent-active',
         'hover:text-primary-hover',
         'active:text-primary-active',
-        'w-(--mo-popper-anchor-width)',
+        'w-(--anchor-width)',
         'origin-(--mo-popper-content-transform-origin)',
         'px-(--bs-pad)',
         'size-(--s-thumb-size)',
@@ -83,7 +83,10 @@ describe('isolated built-dist UnoCSS consumer', () => {
         'peer-hover:opacity-90',
         'peer-data-[focus-visible]:ring-3',
         '-translate-x-1/2',
-        'data-transition:h-(--mo-collapsible-content-height)',
+        'data-transition:data-expanded:animate-accordion-down',
+        'data-transition:data-closed:animate-accordion-up',
+        'data-ending-style:h-0',
+        'data-starting-style:h-0',
         'data-[side=bottom]:-enter-translate-y-1',
         'data-[side=right]:-enter-translate-x-1',
       ]
@@ -120,9 +123,15 @@ describe('isolated built-dist UnoCSS consumer', () => {
       expect(css).toContain('var(--accent-active')
       expect(css).toContain('@supports (color: color-mix(in oklch, red, white))')
       expect(css).not.toContain('@supports not (color: color-mix(in oklch, red, white))')
-      expect(css).toContain('width:var(--mo-popper-anchor-width)')
+      expect(css).toContain('width:var(--anchor-width)')
       expect(css).toContain('transform-origin:var(--mo-popper-content-transform-origin)')
-      expect(css).toContain('height:var(--mo-collapsible-content-height)')
+      expect(css).toContain('@keyframes accordion-down')
+      expect(css).toContain('@keyframes accordion-up')
+      expect(css).toContain('[data-starting-style]')
+      expect(css).toContain('[data-ending-style]')
+      expect(css).toMatch(
+        /\[data-expanded\]\[data-transition\]|\[data-transition\]\[data-expanded\]/,
+      )
       expect(css).toContain('var(--bs-pad)')
       assertWindCss(css)
       expect(css).not.toContain('--st-')

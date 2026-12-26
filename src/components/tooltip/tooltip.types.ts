@@ -23,7 +23,6 @@ export namespace TooltipT {
    */
   export interface Base extends Pick<
     PopperProps & PopperContentOptions,
-    | 'id'
     | 'open'
     | 'defaultOpen'
     | 'onOpenChange'
@@ -51,28 +50,19 @@ export namespace TooltipT {
     gutter?: number
 
     /**
-     * Delay in milliseconds between pointer hover or keyboard focus on the trigger and opening;
-     * `0` opens immediately. The delay is skipped while another tooltip is open or within
-     * `skipDelay` of one closing.
+     * Delay in milliseconds between pointer hover on the trigger and opening; `0` opens
+     * immediately. Passed to brace-ui's trigger, which skips it while another tooltip of the same
+     * `MoraineProvider` is open or just closed (about 400 ms).
      * @default 600
      */
     openDelay?: number
 
     /**
-     * Delay in milliseconds between the pointer leaving the trigger and content, or the trigger
-     * losing focus, and closing; moving onto the content keeps the tooltip open. `0` closes
-     * immediately.
-     * @default 200
+     * Delay in milliseconds between the pointer leaving the trigger and closing. Moving onto the
+     * content keeps the tooltip open. Passed to brace-ui's trigger.
+     * @default 0
      */
     closeDelay?: number
-
-    /**
-     * Duration in milliseconds after a tooltip closes during which any tooltip in the same document
-     * opens without `openDelay`, so moving across a toolbar does not wait on every button. `0`
-     * disables the grace period.
-     * @default 300
-     */
-    skipDelay?: number
 
     /**
      * Visual variant of the shortcut keycaps that `Tooltip.Content` shows from `kbds` (`'default'`,

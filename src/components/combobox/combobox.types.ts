@@ -4,28 +4,32 @@ import type { Component, Ref } from 'solid-js'
 import type { ComponentMessages } from '../../provider/locale/messages.types'
 import type { BaseProps } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
-import type {
-  BaseSelectDisclosureProps,
-  BaseSelectItemBehaviorProps,
-  BaseSelectResetProps,
-  BaseSelectT,
-} from '../base-select/base-select.types'
 import type { FieldT } from '../field'
 import type { IconT } from '../icon/index'
 import type {
-  NormalizedSelectItem,
   ContentProps,
+  NormalizedSelectItem,
   SearchProps,
+  SelectBaseItem,
+  SelectDisclosureProps,
   SelectEntry,
   SelectGroup,
+  SelectItemBehaviorProps,
+  SelectItemRenderProps,
+  SelectResetProps,
   SelectRow,
   SelectVirtualizer,
 } from '../shared/form/select/types'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultComboboxMessages } from './combobox.messages'
 import type { ComboboxStyleSlot, ComboboxStyleVariants } from './combobox.style-types'
+
 export namespace ComboboxT {
   export type Kind = 'single'
+
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
   export type Slot<T = unknown> = ComboboxStyleSlot<T>
   export type Variants = ComboboxStyleVariants
   export type Classes = Slot<SlotClassValue>
@@ -33,9 +37,7 @@ export namespace ComboboxT {
   export type Messages = ComponentMessages<typeof defaultComboboxMessages>
   export type Translations = Partial<Messages>
 
-  export interface Item<
-    Val extends string | number = string | number,
-  > extends BaseSelectT.Item<Val> {
+  export interface Item<Val extends string | number = string | number> extends SelectBaseItem<Val> {
     /** Icon rendered before the label in the default item content. Ignored when `itemRender` is set. */
     icon?: IconT.Name
     /** Secondary text rendered under the label in the default item content. Ignored when `itemRender` is set. */
@@ -49,8 +51,9 @@ export namespace ComboboxT {
   export type Virtualizer<TItem extends string | Item = string | Item> = SelectVirtualizer<
     NormalizedItem<TItem>
   >
-  export type ItemRenderProps<TItem extends string | Item = string | Item> =
-    BaseSelectT.ItemRenderProps<NormalizedItem<TItem>>
+  export type ItemRenderProps<TItem extends string | Item = string | Item> = SelectItemRenderProps<
+    NormalizedItem<TItem>
+  >
   export interface EmptyRenderProps<TItem extends string | Item = string | Item> {
     /** Current search text. */
     searchValue: string
@@ -62,9 +65,9 @@ export namespace ComboboxT {
   export interface Base<TItem extends string | Item = string | Item>
     extends
       FieldT.ControlBase,
-      BaseSelectDisclosureProps,
-      BaseSelectItemBehaviorProps<NormalizedItem<TItem>>,
-      BaseSelectResetProps,
+      SelectDisclosureProps,
+      SelectItemBehaviorProps<NormalizedItem<TItem>>,
+      SelectResetProps,
       SearchProps<NormalizedItem<TItem>>,
       ContentProps<NormalizedItem<TItem>> {
     /**

@@ -206,8 +206,7 @@ Configure placement, visual chrome, and slot overrides on the root:
 
 `Sidebar` declares `--mo-sidebar-width` on its root:
 
-- Pass a numeric `width` (controlled), `defaultWidth` (uncontrolled), `minWidth` (default `224`), or
-  `maxWidth` (default `480`) in pixels. `onWidthChange` reports every width change.
+- Pass a numeric `width` (or `defaultWidth`) in pixels to set `--mo-sidebar-width` directly.
 - When none of the width props is set, the recipe fallback
   `var(--sidebar-width, clamp(14rem, 25%, 20rem))` applies, so you can set `--sidebar-width` in CSS
   or with `presetMoraine`.
@@ -219,33 +218,17 @@ The root uses `h-full` so it can sit inside a bounded container. For a viewport 
 
 Call `Sidebar.useContext()` from a descendant for `side`, `variant`, `mobile`, `open` (the active
 layout's state), `setOpen`, `toggle`, and `panelId`. Pass `translations` (`label` for the mobile
-drawer, `resize` for the rail) to localize the accessible names of one sidebar.
+drawer, `toggle` for the rail) to localize the accessible names of one sidebar.
 
-### Resizable rail
+### Toggle rail
 
-Place `Sidebar.Rail` directly between `Sidebar.Panel` and `Sidebar.Inset` to make the desktop
-sidebar resizable; it renders nothing on mobile. Set `disabled` on the rail to turn off resizing and
-toggling.
+Place `Sidebar.Rail` directly between `Sidebar.Panel` and `Sidebar.Inset` to render an edge toggle
+button for the desktop sidebar; it renders nothing on mobile. Set `disabled` on the rail to disable
+toggling and remove it from the tab order.
 
-- Dragging: updates the pixel width live between `minWidth` and `maxWidth`. Releasing a drag that
-  changed the width calls `onWidthCommit` once, as does each keyboard resize.
-- Collapsing: clicking without movement toggles the sidebar. Dragging below half of `minWidth`
-  closes it; drag back to reopen.
-- Cross-axis dragging: because the root is a splitter scope, a nested `Resizable` inside
-  `Sidebar.Inset` whose handle has `intersection` and touches the rail cross-drags both.
-
-| Key                                                          | Action                                                 |
-| ------------------------------------------------------------ | ------------------------------------------------------ |
-| Growth arrow (`ArrowRight` or `ArrowLeft`, follows geometry) | Grows the panel by 16px.                               |
-| Growth arrow + `Shift`                                       | Grows the panel by 1px.                                |
-| Opposite arrow                                               | Shrinks the panel; clamps at `minWidth`, never closes. |
-| `Home` / `End`                                               | Sets the width to `minWidth` / `maxWidth`.             |
-| `Enter`                                                      | Toggles open; the only key that acts while closed.     |
-
-To persist desktop layout across reloads, control `open` and `width` from the app and store them in
-a cookie inside `onOpenChange` and `onWidthCommit`. Leave the drawer uncontrolled unless the app
-needs to open it programmatically. Do not use `localStorage`, which mismatches SSR
-hydration.
+To persist desktop open state across reloads, control `open` from the app and store it in a cookie
+inside `onOpenChange`. Leave the drawer uncontrolled unless the app needs to open it
+programmatically. Do not use `localStorage`, which mismatches SSR hydration.
 
 ### Navigation menu
 
@@ -322,10 +305,10 @@ Mount a global top bar outside `Sidebar` so the sidebar frame fills the remainin
 
 <Preview path="./custom-frame" />
 
-### Resizable rail
+### Toggle rail
 
-`Sidebar.Rail` between `Panel` and `Inset` resizes the sidebar in pixels. On mobile, the same content
-moves into the Drawer and the rail disappears.
+`Sidebar.Rail` between `Panel` and `Inset` toggles the desktop sidebar on click or keyboard
+activation. On mobile, the same content moves into the Drawer and the rail disappears.
 
 <Preview path="./resizable-rail" />
 

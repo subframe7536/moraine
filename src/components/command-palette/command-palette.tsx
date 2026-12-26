@@ -17,18 +17,24 @@ import { useRecipe } from '../../provider'
 import { collatorMatches, createSearchCollator } from '../../provider/locale/collator'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
+import { resolveTextDirection } from '../../shared/direction'
 import { createKeyDownHandler } from '../../shared/keyboard'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
-import { callHandler, createId, isAndroidUserAgent, mergeDefinedProps } from '../../shared/utils'
+import {
+  callHandler,
+  createId,
+  invokeRef,
+  isAndroidUserAgent,
+  mergeDefinedProps,
+} from '../../shared/utils'
 import { Icon } from '../icon'
 import { KbdGroup } from '../kbd-group'
 import { List } from '../list'
 import type { ListT } from '../list'
 import { useSearchQuery } from '../shared/form/select/search-query'
 import { createCompositionState } from '../shared/overlay/composition'
-import { resolveDirection } from '../shared/overlay/direction'
 
 import { defaultCommandPaletteMessages } from './command-palette.messages'
 import { commandPaletteRecipe } from './command-palette.recipe'
@@ -145,7 +151,7 @@ function createNormalizedGroups<TItem extends CommandPaletteT.Item>(
 /**
  * Searchable list of commands or navigation targets, optionally grouped, shown on an inline
  * surface with keyboard navigation. The application decides when to open it and registers any
- * global shortcut; wrap it in `Dialog` or `BaseDialog` for a focused overlay, which also owns Escape
+ * global shortcut; wrap it in `Dialog` for a focused overlay, which also owns Escape
  * dismissal. Use `NavigationMenu` for persistent site destinations. It filters the supplied
  * `items` and calls `onSelect` or the item's own `onSelect`.
  *
@@ -476,7 +482,7 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
     isDisabled: (item) => item.disabled,
     loop: () => true,
     activationMode: () => 'manual',
-    getDirection: () => resolveDirection(listboxElement(), direction()),
+    getDirection: () => resolveTextDirection(undefined, direction(), listboxElement()),
     focusValue: (value) => {
       setActiveKey(value)
     },
@@ -818,10 +824,10 @@ export function CommandPalette<TItem extends CommandPaletteT.Item = CommandPalet
   // `List` takes a single ref callback rather than an array, so compose with the caller's ref here.
   function handleListboxRef(element: HTMLDivElement): void {
     setListboxElement(element)
-    const ref = untrack(() => merged.listboxProps?.ref)
-    if (typeof ref === 'function') {
-      ref(element)
-    }
+    invokeRef(
+      untrack(() => merged.listboxProps?.ref),
+      element,
+    )
   }
 
   const footerRender = createLazyMemo(() => merged.footerRender)

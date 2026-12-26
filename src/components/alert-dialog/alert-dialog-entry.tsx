@@ -204,18 +204,22 @@ export function AlertDialogEntry(props: {
 
   return (
     <Dialog
-      id={String(props.record.id)}
       open={props.record.open()}
       modal
       translations={options().translations}
       transition={options().transition}
       closable={(options().closable ?? false) && idle()}
       closeOnOutsideClick={options().closeOnOutsideClick === true && idle()}
-      closeOnEscape={options().closeOnEscape !== false && idle()}
-      onOpenChange={(next) => {
-        if (!next && idle()) {
-          props.record.presentation.close('dismiss')
+      onOpenChange={(next, details) => {
+        if (next) {
+          return
         }
+        // Escape is the command API's own option; brace-ui has no prop for it.
+        if (!idle() || (details.reason === 'escape-key' && options().closeOnEscape === false)) {
+          details.cancel()
+          return
+        }
+        props.record.presentation.close('dismiss')
       }}
       onExitComplete={() => props.record.remove()}
     >

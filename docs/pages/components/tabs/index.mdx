@@ -88,7 +88,8 @@ not expect.
 `manual` mode, arrows move focus and Enter or Space selects.
 
 `loop` (default `true`) wraps navigation at the first and last enabled tabs, and the arrow keys that
-move focus follow the list `orientation`. `aria-label` and `aria-labelledby` on `Tabs` name the
+move focus follow the list `orientation` and the `dir` of `MoraineProvider` (a `dir` attribute on an
+ancestor element is not read). `aria-label` and `aria-labelledby` on `Tabs` name the
 `tablist`, not the root element.
 
 ```tsx

@@ -1,9 +1,23 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, For, Repeat, merge, onSettled, Show, omit, untrack } from 'solid-js'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Slider as UiSlider } from 'brace-ui/slider'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Repeat,
+  Show,
+  omit,
+  untrack,
+} from 'solid-js'
 
-import { useRecipe } from '../../provider'
-import { useMessages } from '../../provider/locale/locale-context'
-import { HiddenInput } from '../../shared/hidden-input'
+import { useCn, useRecipe } from '../../provider'
+import { useLocale, useMessages } from '../../provider/locale/locale-context'
+import { resolveTextDirection } from '../../shared/direction'
+import type { TextDirection } from '../../shared/direction'
+import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -11,35 +25,43 @@ import {
   ROOT_CONTENT_OMIT_KEYS,
 } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
-import { callHandler, createId, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
+import {
+  callHandler,
+  clamp,
+  createId,
+  invokeRef,
+  mergeDefinedProps,
+  resolvePropsChildren,
+} from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
-import { useFormField, useFieldContext } from '../field/field-context'
+import { useFieldContext, useFormField } from '../field/field-context'
 import { useFormReset } from '../shared/form/use-form-reset'
 
-import { createSlider } from './hook'
 import { defaultSliderMessages } from './slider.messages'
 import { sliderRecipe } from './slider.recipe'
 import type { SliderProps, SliderT } from './slider.types'
+import { normalizeSliderValues, resolveSliderEdges } from './utils'
+
+function toArrayValue(value: number | ReadonlyArray<number>): Array<number> {
+  return typeof value === 'number' ? [value] : [...value]
+}
+
+function sameSliderValue(a: SliderT.Value | undefined, b: SliderT.Value | undefined): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false
+    }
+    return a.every((item, index) => Object.is(item, b[index]))
+  }
+  return Object.is(a, b)
+}
+
 /**
  * Range slider for choosing a number or range by moving one or more thumbs; a number `value` gives
  * one thumb and an array gives a range. Use `NumberInput` when the value is typed and stepped
  * rather than dragged, and `BoldSlider` for a compact single value with the label inside the track.
  * Controlled with `value` and `onValueChange`, or uncontrolled with `defaultValue`; wrap it in
  * `Field` for a label and messages, or set `aria-label`.
- *
- * @example
- * ```tsx
- * import { createSignal } from 'solid-js'
-
- * import { Field, Slider } from 'moraine'
-
- *
- * const [volume, setVolume] = createSignal(50)
- *
- * <Field label="Volume">
- *   <Slider value={volume()} onValueChange={setVolume} min={0} max={100} step={5} markers />
- * </Field>
- * ```
  */
 export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   props: SliderProps<TValue>,
@@ -69,8 +91,11 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     'translations',
     'formatOptions',
   )
+  const cn = useCn()
   const themeField = useFieldContext()
+  const { locale, dir } = useLocale()
   const messages = useMessages('slider', defaultSliderMessages, () => props.translations)
+
   const {
     slots: { root: rootSlot, track: trackSlot, range: rangeSlot },
     variants,
@@ -78,33 +103,31 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   } = useRecipe(sliderRecipe, props, {
     data: {
       root: {
-        dragging: () => slider.dragging(),
-        disabled: () => field.disabled(),
         invalid: () => field.invalid(),
-        readonly: () => field.readOnly(),
         required: () => field.required(),
-        reversed: () => merged.reversed,
+        readonly: () => field.readOnly(),
         multiple: () => isMultiple(),
         // The slider owns drags on its own axis, so a swipe-to-dismiss drawer
         // arbitrates touches that start on it like a native scroller.
         swipeIgnore: () => (merged.orientation === 'vertical' ? 'y' : 'x'),
       },
       range: {
+        // Dragging state belongs to the root and the dragged thumb only.
+        dragging: () => false,
         empty: () => {
-          const values = slider.currentValues()
+          const values = currentValues()
           if (values.length !== 1) {
             return false
           }
           const val = values[0]
-          return val !== undefined && slider.getValuePercent(val) === 0
+          return val !== undefined && getValuePercent(val) === 0
         },
         multiple: () => isMultiple(),
-        reversed: () => merged.reversed,
       },
     },
     context: () => ({ variants: { size: themeField?.size } }),
-    enforced: { range: () => ({ style: slider.rangeStyle() }) },
   })
+
   const merged = mergeDefinedProps(
     {
       min: 0,
@@ -127,232 +150,402 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
       return generatedId()
     },
   })
-  const inputEls: Array<HTMLInputElement> = []
 
-  const sliderProps = merge(merged, {
-    get readOnly() {
-      return field.readOnly()
-    },
-  })
-  const slider = createSlider<TValue>(sliderProps, {
-    disabled: field.disabled,
-    onValueInput(value) {
-      field.setFormValue(value)
-      merged.onValueChange?.(value)
-      field.emit('input')
-    },
-    onValueCommit(value) {
-      field.setFormValue(value)
-      merged.onValueCommit?.(value)
-      field.emit('change')
-    },
-    onFocus(event) {
-      callHandler(event, props.onFocus)
-      field.emit('focus', event)
-    },
-    onBlur(event) {
-      callHandler(event, props.onBlur)
-      field.emit('blur', event)
-    },
+  const isArrayMode = createMemo(() => {
+    const val = merged.value
+    if (val !== undefined) {
+      return Array.isArray(val)
+    }
+    return Array.isArray(merged.defaultValue)
   })
 
-  useFormReset(
-    () => inputEls[0]?.form,
-    () => {
-      const nextValues = slider.resetValues()
-      for (let i = 0; i < nextValues.length; i++) {
-        const input = inputEls[i]
-        if (input) {
-          input.value = String(nextValues[i] ?? merged.min)
-        }
-      }
-      field.setFormValue(slider.getPublicValue(nextValues))
-    },
+  const normalizedControlled = createMemo(() =>
+    normalizeSliderValues(merged.value, merged.min, merged.min, merged.max),
   )
 
-  onSettled(() => {
-    if (field.value() === undefined) {
-      field.setFormValue(slider.getPublicValue(slider.currentValues()))
-    }
+  const initialValues = untrack(
+    () =>
+      normalizeSliderValues(
+        merged.value ?? merged.defaultValue ?? merged.min,
+        merged.min,
+        merged.min,
+        merged.max,
+      ) ?? [merged.min],
+  )
+
+  const [uncontrolledValues, setUncontrolledValues] = createSignal<Array<number>>(initialValues)
+
+  const currentValues = createMemo<Array<number>>(
+    () => normalizedControlled() ?? uncontrolledValues(),
+  )
+
+  const toPublicValue = (values: ReadonlyArray<number>): TValue =>
+    (isArrayMode() ? [...values] : (values[0] ?? merged.min)) as TValue
+
+  const controlledPublicValue = createMemo(() => {
+    const controlled = normalizedControlled()
+    return controlled ? toPublicValue(controlled) : undefined
   })
 
-  const thumbCount = createMemo(() => slider.currentValues().length)
-  const isMultiple = createMemo(() => thumbCount() > 1)
-  const child = resolvePropsChildren(props as { children?: JSX.Element })
-  const resolvedChildren = createMemo(() => {
-    const value = child() as SliderT.Base<TValue>['children']
-    if (typeof value !== 'function') {
-      return value
+  const initialDefaultValue = untrack(() => toPublicValue(initialValues))
+
+  const definedStep = createMemo(() => {
+    if (merged.step === undefined) {
+      return 1
     }
-    return renderWithProps<SliderT.ChildrenRenderProps<TValue>>(value, {
-      get value() {
-        return slider.getPublicValue(slider.currentValues())
-      },
-      get values() {
-        return slider.currentValues()
-      },
-      get percentages() {
-        return slider.currentValues().map(slider.getValuePercent)
-      },
-      get dragging() {
-        return slider.dragging()
-      },
-      get startEdge() {
-        return slider.startEdge()
-      },
+    return Number.isFinite(merged.step) && merged.step > 0 ? merged.step : undefined
+  })
+
+  const largeStep = createMemo(() => {
+    const range = merged.max - merged.min
+    const step = definedStep()
+    const tenth = range / 10
+    if (!step) {
+      return tenth
+    }
+    return Math.max(step, Math.round(tenth / step) * step)
+  })
+
+  const thumbCollisionBehavior = createMemo<'swap' | 'none'>(() =>
+    merged.minStepsBetweenThumbs > 0 || !merged.allowThumbCrossing ? 'none' : 'swap',
+  )
+
+  const getValuePercent = (value: number): number =>
+    clamp((value - merged.min) / (merged.max - merged.min), 0, 1)
+
+  const [rootElement, setRootElement] = createSignal<HTMLDivElement>()
+  const [firstInput, setFirstInput] = createSignal<HTMLInputElement>()
+  // The first range input carries the control id, so a Field label's `for` targets it. brace only
+  // assigns its own generated id, so the control id is applied once the input exists.
+  createEffect(
+    () => ({ input: firstInput(), id: field.id() }),
+    ({ input, id }) => {
+      if (input) {
+        input.id = id
+      }
+    },
+  )
+  // Without an explicit or provider direction, follow a `dir` ancestor, `<html dir>`, or the
+  // computed style of the mounted root.
+  const effectiveDir = createMemo<TextDirection>(() =>
+    resolveTextDirection((props as { dir?: string }).dir, dir(), rootElement()),
+  )
+
+  const startEdge = createMemo(
+    () =>
+      resolveSliderEdges(merged.orientation, merged.reversed, effectiveDir() === 'rtl').startEdge,
+  )
+
+  const markerStep = createMemo(() => {
+    if (typeof merged.markers === 'number') {
+      return Number.isFinite(merged.markers) && merged.markers > 0 ? merged.markers : undefined
+    }
+    if (merged.markers === true) {
+      return definedStep()
+    }
+    return undefined
+  })
+
+  const markerValues = createMemo<Array<number>>(() => {
+    const step = markerStep()
+    if (!step || merged.max <= merged.min) {
+      return []
+    }
+    // Markers sit strictly between min and max; the epsilon absorbs float error such as 0.3 / 0.1,
+    // and the last marker before max is kept when the range is not a multiple of the interval.
+    const count = Math.ceil((merged.max - merged.min) / step - 1e-9) - 1
+    return Array.from({ length: Math.max(count, 0) }, (_, index) => merged.min + step * (index + 1))
+  })
+
+  const isMarkerInRange = (value: number): boolean => {
+    const values = currentValues()
+    const start = values.length > 1 ? Math.min(...values) : merged.min
+    const end = values.length > 0 ? Math.max(...values) : merged.min
+    // Step multiples accumulate float error, e.g. 0.1 * 6 = 0.6000000000000001.
+    const tolerance = Math.abs(merged.max - merged.min) * 1e-9
+    return value >= start - tolerance && value <= end + tolerance
+  }
+
+  const getMarkerStyle = (value: number): JSX.CSSProperties => {
+    const percent = getValuePercent(value) * 100
+    return { [startEdge()]: `${percent}%` }
+  }
+
+  const thumbCount = createMemo(() => currentValues().length)
+  // brace marks every thumb while any of them drags. The dragged thumb is the focused one, or the
+  // pressed one until brace moves focus to it on the next frame.
+  const [pressedThumb, setPressedThumb] = createSignal(-1)
+  const isDraggedThumb = (
+    state: { dragging: boolean; activeThumbIndex: number },
+    index: number,
+  ): boolean => {
+    if (!state.dragging) {
+      return false
+    }
+    if (state.activeThumbIndex >= 0) {
+      return state.activeThumbIndex === index
+    }
+    return thumbCount() === 1 || pressedThumb() === index
+  }
+  const isMultiple = createMemo(() => thumbCount() > 1)
+
+  let rootEl: HTMLDivElement | undefined
+
+  // A drag whose value the parent replaced with a different controlled value is not committed.
+  let lastEmittedValue: TValue | undefined
+  let hasEmittedValue = false
+  let staleInteraction = false
+  createEffect(
+    () => merged.value,
+    (controlled) => {
+      if (controlled !== undefined && hasEmittedValue) {
+        staleInteraction = !sameSliderValue(controlled, lastEmittedValue)
+      }
+    },
+    { defer: true },
+  )
+
+  const getForm = (): HTMLFormElement | null => {
+    const explicitFormId = untrack(() => merged.form)
+    if (explicitFormId && rootEl) {
+      const candidate = rootEl.ownerDocument.getElementById(explicitFormId)
+      if (candidate instanceof HTMLFormElement) {
+        return candidate
+      }
+    }
+    return rootEl?.closest('form') ?? null
+  }
+
+  useFormReset(getForm, () => {
+    if (merged.value === undefined) {
+      setUncontrolledValues(initialValues)
+      field.setFormValue(initialDefaultValue)
+    }
+    const targetValues = merged.value === undefined ? initialValues : untrack(currentValues)
+    const inputs = rootEl?.querySelectorAll<HTMLInputElement>('input[type="range"]')
+    inputs?.forEach((input, index) => {
+      const val = targetValues[index]
+      if (val !== undefined) {
+        const str = String(val)
+        input.defaultValue = str
+        input.value = str
+      }
     })
   })
 
-  return (
-    <div
-      role="group"
-      data-slot="slider"
-      {...rootSlot}
-      {...rest}
-      ref={(element) => {
-        const ref = untrack(() => props.ref)
-        if (typeof ref === 'function') {
-          ref(element)
-        }
-      }}
-      id={`${field.id()}-root`}
-      aria-label={props['aria-label']}
-      {...field.ariaAttrs()}
-    >
-      <div
-        ref={(element) => {
-          slider.setTrackRef(element)
-        }}
-        data-slot="slider-track"
-        {...trackSlot}
-        onPointerDown={slider.onTrackPointerDown}
-        onPointerMove={slider.onTrackPointerMove}
-        onPointerUp={slider.onTrackPointerUp}
-        onPointerCancel={slider.onPointerCancel}
-        onLostPointerCapture={slider.onPointerCancel}
-      >
-        <div data-slot="slider-range" {...rangeSlot} />
+  onSettled(() => {
+    // Refs run before the root is attached, so read its inherited direction once it is mounted.
+    setRootElement(rootEl)
+    if (field.value() === undefined) {
+      field.setFormValue(toPublicValue(currentValues()))
+    }
+  })
 
-        <Show when={merged.markers}>
-          <For each={slider.markerIndexes()}>
-            {(markerIndex) => {
-              const markerSlot = slotWith('marker', {
-                enforced: () => ({ style: slider.getMarkerStyle(markerIndex) }),
-                data: {
-                  active: () => slider.isMarkerInRange(markerIndex),
+  const child = resolvePropsChildren(props as { children?: JSX.Element })
+
+  const handleThumbFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget as Node | null
+    if (related && rootEl?.contains(related)) {
+      return
+    }
+    callHandler(
+      event as FocusEvent & { currentTarget: HTMLDivElement; target: Element },
+      props.onFocus,
+    )
+    field.emit('focus', event)
+  }
+
+  const handleThumbBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget as Node | null
+    if (related && rootEl?.contains(related)) {
+      return
+    }
+    callHandler(
+      event as FocusEvent & { currentTarget: HTMLDivElement; target: Element },
+      props.onBlur,
+    )
+    field.emit('blur', event)
+  }
+
+  return (
+    <DirectionProvider direction={effectiveDir()}>
+      <UiSlider.Root
+        id={`${field.id()}-root`}
+        value={controlledPublicValue() ?? toPublicValue(currentValues())}
+        defaultValue={initialDefaultValue}
+        min={merged.min}
+        max={merged.max}
+        step={definedStep() ?? 'any'}
+        largeStep={largeStep()}
+        minStepsBetweenValues={merged.minStepsBetweenThumbs}
+        orientation={merged.orientation}
+        disabled={field.disabled()}
+        readOnly={field.readOnly()}
+        reversed={merged.reversed}
+        name={field.name()}
+        form={merged.form}
+        format={merged.formatOptions}
+        locale={locale()}
+        thumbAlignment={merged.thumbAlignment === 'contain' ? 'edge' : 'center'}
+        thumbCollisionBehavior={thumbCollisionBehavior()}
+        onValueChange={(nextValue) => {
+          const nextArray = toArrayValue(nextValue)
+          if (merged.value === undefined) {
+            setUncontrolledValues(nextArray)
+          }
+          const pub = toPublicValue(nextArray)
+          lastEmittedValue = pub
+          hasEmittedValue = true
+          staleInteraction = false
+          field.setFormValue(pub)
+          merged.onValueChange?.(pub)
+          field.emit('input')
+        }}
+        onValueCommitted={(nextValue) => {
+          const nextArray = toArrayValue(nextValue)
+          const pub = toPublicValue(nextArray)
+          const stale = staleInteraction
+          staleInteraction = false
+          hasEmittedValue = false
+          lastEmittedValue = undefined
+          if (stale) {
+            return
+          }
+          field.setFormValue(pub)
+          merged.onValueCommit?.(pub)
+          field.emit('change')
+        }}
+        render={(uiRootProps) => (
+          <div
+            {...uiRootProps}
+            data-slot="slider"
+            {...rootSlot}
+            {...rest}
+            {...mergeUiSlotProps(uiRootProps, rootSlot, cn)}
+            aria-label={props['aria-label']}
+            {...field.ariaAttrs()}
+            ref={(element: HTMLDivElement) => {
+              invokeRef(uiRootProps.ref, element)
+              rootEl = element
+              invokeRef(
+                untrack(() => props.ref),
+                element,
+              )
+            }}
+          >
+            {uiRootProps.children}
+          </div>
+        )}
+      >
+        <UiSlider.Control
+          class={
+            merged.orientation === 'vertical'
+              ? 'flex flex-col items-center relative h-full w-full rounded-[inherit]'
+              : 'flex items-center relative w-full h-full rounded-[inherit]'
+          }
+          render={(controlProps, uiState) => {
+            const resolvedChildren = createMemo(() => {
+              const value = child() as SliderT.Base<TValue>['children']
+              if (typeof value !== 'function') {
+                return value
+              }
+              return renderWithProps<SliderT.ChildrenRenderProps<TValue>>(value, {
+                get value() {
+                  return toPublicValue(uiState.values)
+                },
+                get values() {
+                  return [...uiState.values]
+                },
+                get percentages() {
+                  return uiState.values.map(getValuePercent)
+                },
+                get dragging() {
+                  return uiState.dragging
+                },
+                get startEdge() {
+                  return startEdge()
                 },
               })
+            })
 
-              return <div data-slot="slider-marker" {...markerSlot} />
-            }}
-          </For>
-        </Show>
-      </div>
+            return (
+              <div {...controlProps}>
+                <UiSlider.Track data-slot="slider-track" {...trackSlot}>
+                  <UiSlider.Indicator data-slot="slider-range" {...rangeSlot} />
 
-      <Repeat count={thumbCount()}>
-        {(thumbIndex) => {
-          const thumbSlot = slotWith('thumb', {
-            enforced: () => ({
-              style: {
-                left: slider.thumbStyles()[thumbIndex]?.left,
-                right: slider.thumbStyles()[thumbIndex]?.right,
-                top: slider.thumbStyles()[thumbIndex]?.top,
-                bottom: slider.thumbStyles()[thumbIndex]?.bottom,
-              },
-            }),
-            data: {
-              reversed: () => merged.reversed,
-              dragging: () => slider.dragging() && slider.activeThumbIndexState() === thumbIndex,
-              focusVisible: () => slider.focusVisibleThumbIndex() === thumbIndex,
-              disabled: field.disabled,
-              invalid: field.invalid,
-              readonly: field.readOnly,
-              required: field.required,
-            },
-          })
+                  <Show when={merged.markers}>
+                    <For each={markerValues()}>
+                      {(markerValue) => {
+                        const markerSlot = slotWith('marker', {
+                          enforced: () => ({ style: getMarkerStyle(markerValue) }),
+                          data: {
+                            active: () => isMarkerInRange(markerValue),
+                          },
+                        })
 
-          return (
-            <div
-              ref={[
-                (element) => {
-                  slider.setThumbRefs((previous) => {
-                    const next = [...previous]
-                    next[thumbIndex] = element
-                    return next
-                  })
-                },
-                thumbIndex === 0 ? field.setControlRef : undefined,
-              ]}
-              data-slot="slider-thumb"
-              {...thumbSlot}
-              role="slider"
-              tabindex={field.disabled() ? undefined : 0}
-              aria-valuemin={slider.getThumbMinValue(thumbIndex)}
-              aria-valuenow={slider.currentValues()[thumbIndex] ?? merged.min}
-              aria-valuemax={slider.getThumbMaxValue(thumbIndex)}
-              aria-valuetext={slider.getThumbValueText(thumbIndex)}
-              aria-orientation={merged.orientation ?? undefined}
-              aria-label={messages().thumb({
-                index: thumbIndex,
-                total: slider.currentValues().length,
-              })}
-              {...field.ariaAttrs()}
-              onPointerDown={(event) => {
-                slider.onThumbPointerDown(thumbIndex, event)
-              }}
-              onPointerMove={(event) => {
-                slider.onThumbPointerMove(event)
-              }}
-              onPointerUp={(event) => {
-                slider.onThumbPointerUp(event)
-              }}
-              onPointerCancel={slider.onPointerCancel}
-              onLostPointerCapture={slider.onPointerCancel}
-              onKeyDown={(event) => {
-                slider.onThumbKeyDown(thumbIndex, event)
-              }}
-              onKeyUp={slider.onThumbKeyUp}
-              onFocus={(event) => {
-                slider.onThumbFocus(thumbIndex, event)
-              }}
-              onBlur={slider.onThumbBlur}
-            >
-              <HiddenInput
-                ref={[
-                  (element) => {
-                    inputEls[thumbIndex] = element
-                  },
-                  thumbIndex === 0
-                    ? (element) => {
-                        const ref = untrack(() => Reflect.get(props, 'inputRef'))
-                        if (typeof ref === 'function') {
-                          ref(element)
+                        return <div data-slot="slider-marker" {...markerSlot} />
+                      }}
+                    </For>
+                  </Show>
+                </UiSlider.Track>
+
+                <Repeat count={thumbCount()}>
+                  {(thumbIndex) => {
+                    const thumbSlot = slotWith('thumb', {
+                      data: {
+                        // brace marks every thumb while any drags; only the dragged one scales.
+                        dragging: () => isDraggedThumb(uiState, thumbIndex),
+                        invalid: field.invalid,
+                        required: field.required,
+                      },
+                    })
+
+                    return (
+                      <UiSlider.Thumb
+                        index={thumbIndex}
+                        data-slot="slider-thumb"
+                        {...thumbSlot}
+                        onPointerDown={() => setPressedThumb(thumbIndex)}
+                        inputRef={
+                          thumbIndex === 0
+                            ? (element) => {
+                                field.setControlRef(element)
+                                setFirstInput(element)
+                                invokeRef(
+                                  untrack(() => Reflect.get(props, 'inputRef')),
+                                  element,
+                                )
+                              }
+                            : undefined
                         }
-                      }
-                    : undefined,
-                ]}
-                type="range"
-                id={field.id() + (thumbIndex === 0 ? '' : `-${thumbIndex + 1}`)}
-                name={field.name()}
-                form={merged.form}
-                min={slider.getThumbMinValue(thumbIndex)}
-                max={slider.getThumbMaxValue(thumbIndex)}
-                step={slider.definedStep() ?? 'any'}
-                value={slider.currentValues()[thumbIndex] ?? merged.min}
-                required={field.required()}
-                disabled={field.disabled()}
-                readonly={field.readOnly()}
-                tabindex={field.disabled() ? undefined : -1}
-                aria-valuetext={slider.getThumbValueText(thumbIndex)}
-                aria-orientation={merged.orientation ?? undefined}
-                {...field.ariaAttrs()}
-              />
-            </div>
-          )
-        }}
-      </Repeat>
+                        aria-labelledby={field.ariaAttrs()['aria-labelledby']}
+                        getAriaLabel={(index) =>
+                          messages().thumb({
+                            index,
+                            total: uiState.values.length,
+                          })
+                        }
+                        getAriaValueText={(formattedValue, value, index) =>
+                          messages().valueText({
+                            value,
+                            text: formattedValue,
+                            index,
+                            total: uiState.values.length,
+                          })
+                        }
+                        onFocus={handleThumbFocus}
+                        onBlur={handleThumbBlur}
+                      />
+                    )
+                  }}
+                </Repeat>
 
-      {resolvedChildren()}
-    </div>
+                {resolvedChildren()}
+              </div>
+            )
+          }}
+        />
+      </UiSlider.Root>
+    </DirectionProvider>
   )
 }

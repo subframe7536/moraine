@@ -2,11 +2,11 @@ import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { BaseSelect } from '../../base-select'
 import { Combobox } from '../../combobox'
 import { ContextMenu } from '../../context-menu'
 import { DropdownMenu } from '../../dropdown-menu'
 import { Popover } from '../../popover'
+import { Select } from '../../select'
 async function finishExit(selector: string, root: ParentNode = document.body): Promise<void> {
   await Promise.resolve()
   const element = root.querySelector<HTMLElement>(selector)
@@ -51,7 +51,7 @@ describe('unified overlay contract', () => {
     }
   })
 
-  it('contextMenu supports preventScroll={false}, custom mount, and onExitComplete', async () => {
+  it('contextMenu supports custom mount and onExitComplete', async () => {
     const portalHost = document.createElement('div')
     document.body.append(portalHost)
     const onExitComplete = vi.fn<(...args: Array<any>) => void>()
@@ -72,7 +72,6 @@ describe('unified overlay contract', () => {
       await waitFor(() => {
         expect(portalHost.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
       })
-      expect(document.body.style.overflow).toBe('')
       expect(onExitComplete).not.toHaveBeenCalled()
 
       flush(() => setOpen(false))
@@ -125,20 +124,9 @@ describe('unified overlay contract', () => {
     const onExitComplete = vi.fn<(...args: Array<any>) => void>()
     const [open, setOpen] = createSignal(true)
     const items = [{ label: 'Apple', value: 'apple' }]
-    const baseScreen = render(() => (
-      <BaseSelect items={items} defaultOpen preventScroll={false}>
-        <BaseSelect.Control>
-          <BaseSelect.Trigger>Pick</BaseSelect.Trigger>
-        </BaseSelect.Control>
-        <BaseSelect.Content>
-          <BaseSelect.Listbox>
-            <BaseSelect.Item item={items[0]!} />
-          </BaseSelect.Listbox>
-        </BaseSelect.Content>
-      </BaseSelect>
-    ))
+    const baseScreen = render(() => <Select items={items} defaultOpen preventScroll={false} />)
     try {
-      expect(document.body.querySelector('[data-slot="base-select-content"]')).not.toBeNull()
+      expect(document.body.querySelector('[data-slot="select-content"]')).not.toBeNull()
       expect(document.body.style.overflow).toBe('')
     } finally {
       baseScreen.unmount()

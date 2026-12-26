@@ -191,6 +191,9 @@ describe('switch', () => {
 
     expect(switchInput.getAttribute('id')).toBe('newsletter-switch')
     expect(input?.getAttribute('id')).toBe('newsletter-switch-input')
+    expect(input?.classList.contains('peer')).toBe(true)
+    expect(input?.getAttribute('tabindex')).toBe('-1')
+    expect(input?.getAttribute('aria-hidden')).toBe('true')
     expect(input?.getAttribute('name')).toBe('newsletter')
     expect(input?.getAttribute('value')).toBe('yes')
     expect(input?.getAttribute('required')).not.toBeNull()
@@ -406,7 +409,7 @@ describe('switch', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
-  it('implicitly submits the form on Enter through the default submitter', () => {
+  it('leaves Enter to the native button and does not submit the form itself (brace-ui)', async () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <form
@@ -421,35 +424,16 @@ describe('switch', () => {
     ))
 
     const switchInput = screen.getByRole('switch', { name: 'Enabled' })
-    const submitter = screen.getByRole('button', { name: 'Send' })
-    const onSubmitterClick = vi.fn<(...args: Array<any>) => void>()
-    submitter.addEventListener('click', onSubmitterClick)
+    const enterDown = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'Enter',
+    })
+    switchInput.dispatchEvent(enterDown)
+    await Promise.resolve()
 
-    expectSwitchChecked(switchInput, false)
-    fireEvent.keyDown(switchInput, { key: 'Enter' })
-
-    expect(onSubmitterClick).toHaveBeenCalledTimes(1)
-    expect(onSubmit).toHaveBeenCalledTimes(1)
-    expectSwitchChecked(switchInput, false)
-  })
-
-  it('implicitly submits the form on Enter without a submit button', () => {
-    const onSubmit = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSubmit()
-        }}
-      >
-        <Switch name="enabled" label="Enabled" />
-      </form>
-    ))
-
-    const switchInput = screen.getByRole('switch', { name: 'Enabled' })
-    fireEvent.keyDown(switchInput, { key: 'Enter' })
-
-    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(enterDown.defaultPrevented).toBe(false)
+    expect(onSubmit).not.toHaveBeenCalled()
     expectSwitchChecked(switchInput, false)
   })
 
@@ -484,9 +468,9 @@ describe('switch', () => {
     expect(track?.classList.contains('user-track')).toBe(true)
   })
 
-  it('runs the caller click handler before toggling and respects cancellation', async () => {
+  it('runs the caller click handler before toggling and respects preventBaseUIHandler', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
-    const onClick = vi.fn<(event: MouseEvent) => any>((event) => event.preventDefault())
+    const onClick = vi.fn<(event: any) => any>((event) => event.preventBaseUIHandler())
     const screen = render(() => (
       <Switch label="Canceled" onCheckedChange={onChange} onClick={onClick} />
     ))

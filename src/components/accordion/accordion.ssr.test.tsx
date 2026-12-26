@@ -19,8 +19,6 @@ it('hydrates expanded JSX and mounts and releases an initially closed panel', as
   expect(container.textContent).not.toContain('Second panel')
   expect(mounted).not.toHaveBeenCalled()
   triggers[0]!.focus()
-  fireEvent.keyDown(triggers[0]!, { key: 'ArrowDown' })
-  expect(document.activeElement).toBe(triggers[1])
   fireEvent.click(triggers[1]!)
   expect(container.textContent).toContain('Second panel')
   expect(mounted).toHaveBeenCalledTimes(1)

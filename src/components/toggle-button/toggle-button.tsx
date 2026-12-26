@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
+import { Toggle as UiToggle } from 'brace-ui/toggle'
 import { createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { createControllableValue } from '../../shared/controllable-value'
 import {
   POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
   VARIANT_SIZE_TONE_OMIT_KEYS,
@@ -86,51 +86,69 @@ export function ToggleButton<T extends ValidComponent = 'button'>(
           }
         : undefined,
   })
-  const [pressed, setPressed] = createControllableValue<boolean>({
-    value: () => local.pressed,
-    defaultValue: () => local.defaultPressed ?? false,
-    onChange: (next) => local.onPressedChange?.(next),
-  })
   const child = resolvePropsChildren(local as { children?: JSX.Element })
-  const buttonChildren = createMemo(() => {
-    const value = child() as ToggleButtonT.Base['children']
-    if (typeof value !== 'function') {
-      return value
-    }
-    return (state: { loading: boolean }) =>
-      renderWithProps(value, {
-        get pressed() {
-          return pressed()
-        },
-        get loading() {
-          return state.loading
-        },
-      })
-  })
-
-  function handleClick(event: MouseEvent & { currentTarget: HTMLElement }): unknown {
-    const { defaultPrevented, result } = callHandler(event, local.onClick)
-    if (!defaultPrevented) {
-      setPressed(!pressed())
-    }
-    return result
-  }
+  let lastClickResult: unknown
 
   return (
-    <Button
-      data-slot="toggle-button"
-      // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- Button renders the host; presentation is forwarded through overrides, so there is no slot binding to carry data.
-      {...toDataAttributes<ToggleButtonDataAttributes['root']>({ pressed })}
-      {...(rest as Record<string, unknown>)}
-      as={local.as as ValidComponent}
-      aria-pressed={pressed() ? 'true' : 'false'}
-      variant={pressed() ? variants.activeVariant : variants.variant}
-      tone={pressed() ? variants.activeTone : variants.tone}
-      size={variants.size}
-      pressEffect="none"
-      {...overrides({ root: 'root', leading: 'leading', label: 'label', trailing: 'trailing' })}
-      onClick={handleClick}
-      children={buttonChildren()}
+    <UiToggle
+      pressed={local.pressed}
+      defaultPressed={local.defaultPressed}
+      disabled={Boolean(local.disabled || local.loading)}
+      onPressedChange={(nextPressed) => local.onPressedChange?.(nextPressed)}
+      nativeButton={(local.as ?? 'button') === 'button'}
+      onClick={(event) => {
+        const { result } = callHandler(event, local.onClick)
+        lastClickResult = result
+      }}
+      render={(toggleProps, state) => {
+        const buttonChildren = createMemo(() => {
+          const value = child() as ToggleButtonT.Base['children']
+          if (typeof value !== 'function') {
+            return value
+          }
+          return (buttonState: { loading: boolean }) =>
+            renderWithProps(value, {
+              get pressed() {
+                return state.pressed
+              },
+              get loading() {
+                return buttonState.loading
+              },
+            })
+        })
+
+        return (
+          <Button
+            data-slot="toggle-button"
+            // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- Button renders the host; presentation is forwarded through overrides, so there is no slot binding to carry data.
+            {...toDataAttributes<ToggleButtonDataAttributes['root']>({
+              pressed: () => state.pressed,
+            })}
+            {...(rest as Record<string, unknown>)}
+            as={local.as as ValidComponent}
+            aria-pressed={toggleProps['aria-pressed']}
+            variant={state.pressed ? variants.activeVariant : variants.variant}
+            tone={state.pressed ? variants.activeTone : variants.tone}
+            size={variants.size}
+            pressEffect="none"
+            {...overrides({
+              root: 'root',
+              leading: 'leading',
+              label: 'label',
+              trailing: 'trailing',
+            })}
+            onClick={(event: MouseEvent & { currentTarget: HTMLElement }) => {
+              lastClickResult = undefined
+              callHandler(
+                event,
+                toggleProps.onClick as JSX.EventHandlerUnion<HTMLElement, MouseEvent>,
+              )
+              return lastClickResult
+            }}
+            children={buttonChildren()}
+          />
+        )
+      }}
     />
   )
 }

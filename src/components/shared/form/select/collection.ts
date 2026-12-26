@@ -1,7 +1,5 @@
 import { DEV } from 'solid-js'
 
-import type { BaseSelectT, BaseSelectValue } from '../../../base-select/base-select.types'
-
 import type {
   SelectEntry,
   SelectGroup,
@@ -9,9 +7,11 @@ import type {
   SelectView,
   SelectRow,
   NormalizedSelectItem,
+  SelectBaseItem,
+  SelectValue,
 } from './types'
 
-export function isGroup<T extends string | BaseSelectT.Item>(
+export function isGroup<T extends string | SelectBaseItem>(
   entry: SelectEntry<T>,
 ): entry is SelectGroup<T> {
   return (
@@ -24,7 +24,7 @@ export function isGroup<T extends string | BaseSelectT.Item>(
   )
 }
 
-function isSeparator<T extends string | BaseSelectT.Item>(
+function isSeparator<T extends string | SelectBaseItem>(
   entry: SelectEntry<T>,
 ): entry is SelectSeparator {
   return (
@@ -36,7 +36,7 @@ function isSeparator<T extends string | BaseSelectT.Item>(
 }
 
 /** Expand string shorthand without copying object items or resolving their JSX labels. */
-export function normalizeSelectEntries<T extends string | BaseSelectT.Item>(
+export function normalizeSelectEntries<T extends string | SelectBaseItem>(
   entries: ReadonlyArray<SelectEntry<T>>,
 ): Array<SelectEntry<NormalizedSelectItem<T>>> {
   const normalize = (item: T): NormalizedSelectItem<T> =>
@@ -55,12 +55,9 @@ export function normalizeSelectEntries<T extends string | BaseSelectT.Item>(
   })
 }
 
-const warnedDuplicateValues = new Map<string, Set<BaseSelectValue>>()
+const warnedDuplicateValues = new Map<string, Set<SelectValue>>()
 
-export function diagnoseDuplicateValue(
-  owner: 'BaseSelect' | 'Select',
-  value: BaseSelectValue,
-): void {
+export function diagnoseDuplicateValue(owner: 'BaseSelect' | 'Select', value: SelectValue): void {
   if (!DEV) {
     return
   }
@@ -80,11 +77,11 @@ export function diagnoseDuplicateValue(
   )
 }
 
-export function diagnoseDuplicateItems(items: ReadonlyArray<BaseSelectT.Item>): void {
+export function diagnoseDuplicateItems(items: ReadonlyArray<SelectBaseItem>): void {
   if (!DEV) {
     return
   }
-  const values = new Set<BaseSelectValue>()
+  const values = new Set<SelectValue>()
   for (const item of items) {
     if (values.has(item.value)) {
       diagnoseDuplicateValue('BaseSelect', item.value)
@@ -94,12 +91,12 @@ export function diagnoseDuplicateItems(items: ReadonlyArray<BaseSelectT.Item>): 
   }
 }
 
-export function itemRowKey(value: BaseSelectValue): string {
+export function itemRowKey(value: SelectValue): string {
   return `item:${typeof value}:${encodeURIComponent(String(value))}`
 }
 
 /** Normalize source data once; the same rows serve normal and virtual rendering. */
-export function createSource<T extends BaseSelectT.Item>(
+export function createSource<T extends SelectBaseItem>(
   entries: ReadonlyArray<SelectEntry<T>>,
   created: ReadonlyArray<T> = [],
   previous?: SelectView<T>,
@@ -181,7 +178,7 @@ export function createSource<T extends BaseSelectT.Item>(
   return { ...view, byValue }
 }
 
-export function filterView<T extends BaseSelectT.Item>(
+export function filterView<T extends SelectBaseItem>(
   source: SelectView<T>,
   matches: (item: T) => boolean,
 ): SelectView<T> {
@@ -212,7 +209,7 @@ export function filterView<T extends BaseSelectT.Item>(
   return { items, byValue: source.byValue, rows }
 }
 
-export function labelString<T extends BaseSelectT.Item>(
+export function labelString<T extends SelectBaseItem>(
   item: T,
   resolve?: (item: T) => string,
 ): string {
@@ -224,7 +221,7 @@ export function labelString<T extends BaseSelectT.Item>(
 }
 
 /** Converts a public scalar selection into BaseSelect's internal selection array. */
-export function singleValueToSelection<T extends BaseSelectValue>(
+export function singleValueToSelection<T extends SelectValue>(
   value: T | null | undefined,
 ): Array<T> | undefined {
   if (value === undefined) {
@@ -237,7 +234,7 @@ export function singleValueToSelection<T extends BaseSelectValue>(
 }
 
 /** Serializes against the canonical source rather than a filtered navigation view. */
-export function serializeSourceValue<T extends BaseSelectT.Item>(
+export function serializeSourceValue<T extends SelectBaseItem>(
   source: { byValue: ReadonlyMap<T['value'], T> },
   value: T['value'],
 ): string | undefined {
@@ -245,11 +242,11 @@ export function serializeSourceValue<T extends BaseSelectT.Item>(
 }
 
 /** JavaScript Map/Set equality for raw selection values. */
-export function sameValue(a: BaseSelectValue | undefined, b: BaseSelectValue | undefined): boolean {
+export function sameValue(a: SelectValue | undefined, b: SelectValue | undefined): boolean {
   return a === b || Object.is(a, b)
 }
 
-export function normalizeSelection<T extends BaseSelectValue>(
+export function normalizeSelection<T extends SelectValue>(
   values: ReadonlyArray<T>,
   multiple: boolean,
 ): Array<T> {
@@ -265,7 +262,7 @@ export function normalizeSelection<T extends BaseSelectValue>(
   return normalized
 }
 
-export function selectionEqual<T extends BaseSelectValue>(
+export function selectionEqual<T extends SelectValue>(
   left: ReadonlyArray<T>,
   right: ReadonlyArray<T>,
 ): boolean {

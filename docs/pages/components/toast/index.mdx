@@ -24,34 +24,31 @@ import Playground from './playground'
     },
     children: [
       {
-        slot: 'list',
+        slot: 'item',
         children: [
+          { slot: 'icon' },
           {
-            slot: 'item',
-            children: [
-              { slot: 'icon' },
-              {
-                slot: 'wrapper',
-                children: [{ slot: 'title' }, { slot: 'description' }],
-              },
-              {
-                slot: 'actions',
-                children: [{ slot: 'cancel' }, { slot: 'action' }],
-              },
-              { slot: 'close' },
-              { slot: 'progress' },
-            ],
+            slot: 'wrapper',
+            children: [{ slot: 'title' }, { slot: 'description' }],
           },
+          {
+            slot: 'actions',
+            children: [{ slot: 'cancel' }, { slot: 'action' }],
+          },
+          { slot: 'close' },
+          { slot: 'progress' },
         ],
       },
     ],
   }}
 />
 
-`<Toast />` renders a portaled `root` with `role="region"` and `aria-live="polite"`, holding one
-`list` stack per placement and alignment. Each notification is an `item`. The `icon` reflects the
+`<Toast />` renders a portaled `root` with `role="region"` and `aria-live="polite"`. Each
+notification is an `item` placed directly in it, and brace-ui gives every item `role="dialog"`. The
+`root` always stays mounted, so the live region exists before the first toast. The `icon` reflects the
 `type`. The `actions` row (holding `cancel` and `action`), `close`, and `progress` appear when the
-matching option is set.
+matching option is set. Every toast type is announced politely, including `error`. Use
+[Alert Dialog](/components/alert-dialog) when a message must interrupt the user.
 
 ## Usage
 
@@ -107,7 +104,7 @@ interface Handle {
 `action.onClick` and `cancel.onClick` run before the instance closes:
 
 - Async handlers: returning a promise shows loading on that button, disables the other one, and
-  pauses the toast timer (a dialog also blocks Escape, the overlay, and the corner close button).
+  stops the toast timer until the promise settles (a dialog also blocks Escape, the overlay, and the corner close button).
 - Preventing close: calling `event.preventDefault()`, rejecting, or throwing leaves the instance
   open. A throw or rejection is reported with `console.error`.
 - Resolving: otherwise, the instance closes with `'action'` or `'cancel'`.
@@ -115,15 +112,16 @@ interface Handle {
 Each close path resolves `result()` with a specific `CloseReason`:
 
 - `'api'`: closed programmatically via `handle.close()` or `Toast.close(id)`.
-- `'dismiss'`: closed via Escape, the overlay, the corner close button, or a swipe (does not run the
-  cancel handler).
+- `'dismiss'`: closed via Escape, the corner close button, or a swipe (does not run the cancel
+  handler).
 - `'timeout'`: closed when the timer expires.
 
 `result()` resolves once with that reason, and calling it again returns the same promise. The handle
 itself is not a promise.
 
-`update` merges the next options into an open instance and restarts its timer (an update after close
-does not reopen it). Reusing an open `id` in a new call updates that instance in place and returns
+`update` merges the next options into an open instance and restarts its timer by passing `timeout`
+to brace-ui (an update after close does not reopen it). Ids are compared as text, so `1` and `'1'`
+name the same toast. Reusing an open `id` in a new call updates that instance in place and returns
 its existing handle. `update` replaces `action` and `cancel` as a whole, so include `onClick` again
 when the label changes.
 
@@ -209,10 +207,8 @@ Toast.success({
   own stack.
 - `type`, `size`, `variant`, `duration`, `closable`, `progress`, and `preventDuplicate`: set
   per-toast defaults.
-- `maxVisible` (default `3`): limits the visible toasts in each stack; later toasts stay queued
-  until earlier ones close.
-- `expanded`: keeps the stack expanded. By default, a collapsed stack expands while the pointer is
-  over it.
+- `maxVisible` (default `3`): limits the visible toasts; later toasts stay queued, hidden and inert,
+  until earlier ones close. A collapsed stack expands while the pointer or focus is inside it.
 - `gap` (default `14` px): sets the spacing between toasts in a stack.
 - `translations`: overrides the region `label` and the `close` and `cancel` labels; a call's own
   `translations` override them per key.
@@ -255,8 +251,8 @@ Toast.close()
 
 ### Duplicates
 
-`preventDuplicate` compares the new toast with the front toast in the same host and corner. A match
-bumps that toast, restarting its timer, and returns its handle. The option is a boolean on the host
+`preventDuplicate` compares the new toast with the front toast of the same host. A match plays the
+bump animation on that toast, restarts its timer, and returns its handle. The option is a boolean on the host
 or on the call. It does not apply to a call that sets `id`.
 
 ```tsx
@@ -268,9 +264,16 @@ Toast.info({
 
 ### Duration and progress
 
-`duration` defaults to 4000 milliseconds, and `Infinity` keeps the toast open until dismissed.
-`progress` shows the remaining-time bar. The timer pauses while the pointer is over the stack, the
-window is blurred or the tab is hidden, a swipe is in progress, or an action promise is pending.
+`duration` defaults to 4000 milliseconds. `Infinity` or a value of `0` or less keeps the toast open
+until dismissed. The host `duration` and the call options are read when a toast is added or updated.
+
+The timers belong to brace-ui. They pause while the pointer is over the stack, focus is inside it,
+the window is blurred or the tab is hidden, or a swipe is in progress. An `action` or `cancel`
+promise that is still pending also stops the timer.
+
+`progress` shows the remaining-time bar. It restarts together with the timer and pauses while the
+stack is expanded. brace-ui does not expose its timer state, so the bar keeps running while the
+window is blurred or the tab is hidden, even though the timer is paused.
 
 ### Custom content
 
@@ -301,8 +304,7 @@ Attach an `action` button to run a callback directly from the toast.
 
 ### Types
 
-The `type` methods set the icon and the live-region role. An error toast uses `alert`. The others
-use `status`.
+The `type` methods set the icon and its color.
 
 <Preview path="./status-outcomes" />
 

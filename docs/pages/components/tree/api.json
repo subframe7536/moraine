@@ -55,7 +55,7 @@
           "name": "forceMount",
           "optional": true,
           "type": "boolean",
-          "description": "Whether collapsed branches keep their children mounted. When `false`, children mount on\nfirst expansion and unmount once the branch collapses; when `true`, children mount even\nbefore the first expansion.",
+          "description": "Whether collapsed branches keep their children mounted. When `false`, a branch's group\nmounts on expansion and unmounts once it has collapsed (after the height transition); when\n`true`, it mounts even before the first expansion and stays `hidden` while collapsed.",
           "default": {
             "kind": "literal",
             "value": false
@@ -416,13 +416,7 @@
     {
       "target": "item",
       "attributes": [
-        "data-checked",
-        "data-disabled",
-        "data-expanded",
-        "data-indeterminate",
-        "data-leaf",
-        "data-loading",
-        "data-selected"
+        "data-expanded"
       ]
     },
     {
@@ -463,8 +457,7 @@
       "attributes": [
         "data-closed",
         "data-expanded",
-        "data-transition",
-        "data-transitioning"
+        "data-transition"
       ]
     }
   ]

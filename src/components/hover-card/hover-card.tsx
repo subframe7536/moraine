@@ -1,11 +1,9 @@
-import type { Coords } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal } from 'solid-js'
+import { PreviewCard } from 'brace-ui/preview-card'
+import { createMemo, createSignal, untrack } from 'solid-js'
 
-import { attachEventListener } from '../../shared/event-listener'
+import { createControllableValue } from '../../shared/controllable-value'
 import { createId } from '../../shared/utils'
-import { createHoverDelay } from '../shared/overlay/hover-delay'
-import { createPopper } from '../shared/overlay/popper'
 
 import { HoverCardContent } from './hover-card-content'
 import type { HoverCardContextValue } from './hover-card-context'
@@ -31,122 +29,91 @@ import type { HoverCardProps } from './hover-card.types'
  * ```
  */
 export function HoverCard(props: HoverCardProps): JSX.Element {
-  const parent = useHoverCardContext()
+  const parentContext = useHoverCardContext()
   const hoverCardId = createId(() => props.id, 'hover-card')
-  const popper = createPopper(
-    {
-      get id() {
-        return hoverCardId()
-      },
-      get open() {
-        return props.open
-      },
-      get defaultOpen() {
-        return props.defaultOpen
-      },
-      onOpenChange: (nextOpen) => props.onOpenChange?.(nextOpen),
-      get disabled() {
-        return props.disabled
-      },
-    },
-    'hover-card',
-  )
-  const ownerDocument = () => popper.triggerElement()?.ownerDocument
-  const hoverDelay = createHoverDelay({
-    openDelay: () => props.openDelay ?? 600,
-    closeDelay: () => props.closeDelay ?? 300,
-    enabled: () => !props.disabled,
-    setOpen: (open) => {
-      setOpenedByTrigger(open)
-      popper.setOpen(open)
-    },
+  const disabled = () => Boolean(props.disabled)
+  const [requestedOpen, setOpen] = createControllableValue<boolean>({
+    value: () => props.open,
+    defaultValue: () => props.defaultOpen ?? false,
   })
+  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
+  const open = createMemo(() => requestedOpen() && !disabled())
   const [instantMotion, setInstantMotion] = createSignal(false)
-  // Both reset whenever the card closes. Delayed hover requests mark whether the next open came
-  // from the trigger, so a request a controlled parent refused does not outlive its close request.
-  const [openedByTrigger, setOpenedByTrigger] = createSignal<boolean>(
-    (previous) => popper.isOpen() && (previous ?? false),
+
+  const handleOpenChange: PreviewCard.Root.Props<string>['onOpenChange'] = (
+    nextOpen,
+    eventDetails,
+  ) => {
+    if (nextOpen && disabled()) {
+      eventDetails.cancel()
+      return
+    }
+    if (nextOpen) {
+      setInstantMotion(eventDetails.reason === 'trigger-focus')
+    } else {
+      setInstantMotion(
+        eventDetails.reason === 'escape-key' || eventDetails.reason === 'outside-press',
+      )
+    }
+    const wasOpen = untrack(open)
+    if (nextOpen !== wasOpen) {
+      props.onOpenChange?.(nextOpen, eventDetails)
+      if (eventDetails.isCanceled) {
+        return
+      }
+      setOpen(nextOpen)
+      if (props.open !== undefined && untrack(requestedOpen) !== nextOpen) {
+        eventDetails.cancel()
+        return
+      }
+      if (!nextOpen && eventDetails.reason === 'trigger-hover') {
+        parentContext?.closeFromChild?.()
+      }
+    }
+  }
+
+  return (
+    <PreviewCard.Root<string>
+      open={open()}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) {
+          props.onExitComplete?.()
+        }
+      }}
+    >
+      {(rootProps) => {
+        const behavior: HoverCardContextValue = {
+          options: props,
+          id: hoverCardId,
+          open,
+          disabled,
+          instantMotion,
+          activeValue: () => rootProps.payload,
+          closeFromChild: () => {
+            if (untrack(open)) {
+              let canceled = false
+              props.onOpenChange?.(false, {
+                reason: 'trigger-hover',
+                cancel: () => {
+                  canceled = true
+                },
+              })
+              if (canceled) {
+                return
+              }
+              setOpen(false)
+              parentContext?.closeFromChild?.()
+            }
+          },
+          get slotOverrides() {
+            return { classes: props.classes, styles: props.styles }
+          },
+        }
+        return <HoverCardProvider value={behavior}>{props.children}</HoverCardProvider>
+      }}
+    </PreviewCard.Root>
   )
-  const [inlinePoint, setInlinePoint] = createSignal<Coords | undefined>((previous) =>
-    popper.isOpen() ? previous : undefined,
-  )
-  const [activeValue, setActiveValue] = createSignal<string>()
-  let ignoreNextFocusAfterWindowBlur = false
-
-  function scheduleOpen(fromFocus = false): void {
-    if (fromFocus && ignoreNextFocusAfterWindowBlur) {
-      ignoreNextFocusAfterWindowBlur = false
-      return
-    }
-
-    if (!fromFocus) {
-      ignoreNextFocusAfterWindowBlur = false
-    }
-
-    if (props.disabled) {
-      return
-    }
-
-    parent?.cancelClose()
-    hoverDelay.cancelClose()
-    if (popper.isOpen()) {
-      return
-    }
-
-    setInstantMotion(fromFocus)
-    hoverDelay.scheduleOpen()
-  }
-
-  function scheduleClose(): void {
-    setInstantMotion(false)
-    parent?.scheduleClose()
-    hoverDelay.scheduleClose()
-  }
-
-  function cancelClose(): void {
-    parent?.cancelClose()
-    hoverDelay.cancelClose()
-  }
-
-  createEffect(
-    () => Boolean(props.disabled),
-    () => {
-      hoverDelay.invalidate()
-    },
-  )
-
-  createEffect(ownerDocument, (currentDocument) => {
-    const ownerWindow = currentDocument?.defaultView
-    if (!ownerWindow) {
-      return
-    }
-    return attachEventListener(ownerWindow, 'blur', () => {
-      ignoreNextFocusAfterWindowBlur = true
-      hoverDelay.invalidate()
-    })
-  })
-
-  const behavior: HoverCardContextValue = {
-    options: props,
-    popper,
-    instantMotion,
-    openedByTrigger,
-    inlinePoint,
-    activeValue,
-    activateTrigger: (value, element) => {
-      popper.setTriggerElement(element)
-      setActiveValue(value)
-    },
-    scheduleOpen,
-    scheduleClose,
-    cancelClose,
-    recordPoint: (x, y) => setInlinePoint({ x, y }),
-    markInstantClose: () => setInstantMotion(true),
-    get slotOverrides() {
-      return { classes: props.classes, styles: props.styles }
-    },
-  }
-  return <HoverCardProvider value={behavior}>{props.children}</HoverCardProvider>
 }
 
 HoverCard.Trigger = HoverCardTrigger

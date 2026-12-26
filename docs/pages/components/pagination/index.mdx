@@ -71,7 +71,7 @@ export function Example() {
 
 ### Page window and controls
 
-- `siblingCount` (default `2`): sets how many page numbers appear on each side of the current page. The first and last pages always render, with ellipses for skipped ranges; every page shows without ellipses when `2 * siblingCount + 5` reaches the page count.
+- `siblingCount` (default `2`): sets how many page numbers appear on each side of the current page. The first and last pages always render, with ellipses for skipped ranges, and the number of slots stays constant so near the edges more pages show instead of an ellipsis standing for a single page (20 pages, `siblingCount` 1, page 4 renders `1 2 3 4 5 … 20`); every page shows without ellipses when `2 * siblingCount + 5` reaches the page count.
 - `controls`: set `controls={false}` to hide the Previous and Next buttons.
 - `prevText` and `nextText`: add visible text to the Previous and Next controls (hidden below the `sm` breakpoint) and replace `translations.prev` and `translations.next` as their accessible names.
 

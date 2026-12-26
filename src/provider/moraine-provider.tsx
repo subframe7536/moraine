@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo } from 'solid-js'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
+import { Show, createMemo } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'
 import { cn as defaultCn, createCn } from '../theme/cn'
@@ -63,8 +65,15 @@ export interface MoraineProviderProps {
    * ```
    */
   messages?: MoraineMessagesInput
-  /** Components that receive the theme, class merging, and locale rules. Rendered without adding any DOM element. */
+  /** Components that receive the theme, class merging, and locale rules. The outermost provider also wraps them in brace-ui's tooltip group, so tooltips open instantly while another one is open or just closed. Rendered without adding any DOM element. */
   children?: JSX.Element
+}
+
+function readDocumentDirection(): 'ltr' | 'rtl' {
+  if (typeof document === 'undefined') {
+    return 'ltr'
+  }
+  return (document.dir || document.documentElement.getAttribute('dir')) === 'rtl' ? 'rtl' : 'ltr'
 }
 
 /** Provides theme overrides and class merging rules to descendant components. */
@@ -96,6 +105,21 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
     })
   })
 
+  // brace-ui treats any `DirectionProvider` as an explicit direction that wins over `<html dir>`
+  // and `[dir]` ancestors, so provide one only when this provider or an ancestor sets `dir`.
+  // `dir={null}` under a directional ancestor still needs a provider to shadow it; it then
+  // reports the document direction.
+  const providesDirection = createMemo(
+    () => locale().dir !== undefined || parent?.dir !== undefined,
+  )
+  const direction = (): 'ltr' | 'rtl' => locale().dir ?? readDocumentDirection()
+
+  const content = () => (
+    <Show when={providesDirection()} fallback={props.children}>
+      <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
+    </Show>
+  )
+
   return (
     <MoraineContextProvider
       value={{
@@ -116,7 +140,9 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
         },
       }}
     >
-      {props.children}
+      <Show when={parent} fallback={<UITooltip.Provider>{content()}</UITooltip.Provider>}>
+        {content()}
+      </Show>
     </MoraineContextProvider>
   )
 }

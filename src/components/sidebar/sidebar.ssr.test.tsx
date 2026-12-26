@@ -112,7 +112,7 @@ it('renders the rail and pixel width custom property on the server', async () =>
     'renderSidebarRailFixture',
   )
   expect(markup).toContain('--mo-sidebar-width:256px')
-  expect(markup).toContain('aria-valuenow="256"')
+  expect(markup).toContain('aria-expanded="true"')
 
   window.matchMedia = vi.fn<(query: string) => MediaQueryList>().mockReturnValue({
     matches: false,
@@ -134,7 +134,7 @@ it('renders the rail and pixel width custom property on the server', async () =>
   const rail = container.querySelector<HTMLElement>('[data-slot="sidebar-rail"]')!
   expect(rail.tagName).toBe('BUTTON')
   expect(rail.getAttribute('type')).toBe('button')
-  expect(rail.getAttribute('aria-valuenow')).toBe('256')
+  expect(rail.getAttribute('aria-expanded')).toBe('true')
   expect(rail.getAttribute('aria-controls')).toBe(
     container.querySelector('[data-slot="sidebar-panel"]')?.id,
   )

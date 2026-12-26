@@ -88,19 +88,20 @@ The selected files appear in a list below the control, with an image thumbnail f
 `fileIcon` for other types. Set `fileList={false}` to omit the list and render the selection
 yourself from `onValueChange`.
 
-Use `itemRender` to replace each entry. It receives `file`, `index`, `previewUrl`, `remove`, and
-`disabled`, and must return an `<li>`.
+The list is a `<div role="list">` whose entries are `<div role="listitem">`. Use `itemRender` to
+replace each entry. It receives `file`, `index`, `remove`, and `disabled`, and should return an
+element with `role="listitem"`.
 
 ```tsx
 <FileUpload
   multiple
   itemRender={(item) => (
-    <li>
+    <div role="listitem">
       {item.file.name}
       <button type="button" disabled={item.disabled} onClick={item.remove}>
         Remove
       </button>
-    </li>
+    </div>
   )}
 />
 ```
@@ -112,7 +113,8 @@ added. `maxFiles` counts files already selected and applies only with `multiple`
 from the same batch are still added.
 
 Rejected files are reported to `onValueInvalid` as `rejections`, each with the `file` and its
-`reasons` array (named after `ValidityState` keys):
+`reasons` array (named after `ValidityState` keys). A file fails at the first check it does not
+pass, so `reasons` holds one entry:
 
 - `typeMismatch`: not matching `accept`
 - `rangeUnderflow`: smaller than `minSize`

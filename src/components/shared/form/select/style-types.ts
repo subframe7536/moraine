@@ -1,4 +1,35 @@
 import type { ComponentSize, TextControlVariant } from '../../../../theme/style-types'
+
+/** Shared structural slots for Select-family controls and popups. */
+export interface SelectBaseStyleSlot<T = unknown> {
+  /** Optional non-interactive layout container and floating anchor. */
+  control?: T
+
+  /** Primary select-like popup activator. */
+  trigger?: T
+
+  /** Floating popup panel. */
+  content?: T
+
+  /** Scrollable listbox. */
+  listbox?: T
+
+  /** Selectable row. */
+  item?: T
+
+  /** Group container. */
+  group?: T
+
+  /** Group heading. */
+  groupLabel?: T
+
+  /** Decorative divider. */
+  separator?: T
+
+  /** Empty collection message. */
+  empty?: T
+}
+
 /** Shared visual variants for Select-family field controls. */
 export interface SelectControlStyleVariants {
   /**

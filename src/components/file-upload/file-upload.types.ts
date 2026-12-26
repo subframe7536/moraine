@@ -59,8 +59,6 @@ export namespace FileUploadT {
     file: File
     /** Zero-based position of the file in the selection. */
     index: number
-    /** Object URL of an image thumbnail; `undefined` for non-image files. */
-    previewUrl?: string
     /** Removes this file from the selection; does nothing while `disabled`. */
     remove: () => void
     /** Whether the control is disabled or read-only, so the entry should not offer removal. */
@@ -136,33 +134,33 @@ export namespace FileUploadT {
 
     /**
      * Called when the control button is clicked, before it opens the file dialog. Calling
-     * `preventDefault` on the event keeps the dialog closed.
+     * `preventBaseUIHandler()` on the event keeps the dialog closed.
      */
     onClick?: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent>
 
     /**
      * Called on `keydown` on the control button, before `Enter` / `Space` open the file dialog.
-     * Calling `preventDefault` on the event skips that handling.
+     * Calling `preventBaseUIHandler()` on the event skips that handling.
      */
     onKeyDown?: JSX.EventHandlerUnion<HTMLButtonElement, KeyboardEvent>
 
     /**
      * Called on `dragover` on the control button, before it accepts a file drag and sets
-     * `data-dragging`. Calling `preventDefault` on the event skips that handling. Only called
+     * `data-dragging`. Calling `preventBaseUIHandler()` on the event skips that handling. Only called
      * while `dropzone` is `true`.
      */
     onDragOver?: JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>
 
     /**
      * Called on `dragleave` on the control button, before it clears `data-dragging`. Calling
-     * `preventDefault` on the event keeps the dragging state. Only called while `dropzone` is
+     * `preventBaseUIHandler()` on the event keeps the dragging state. Only called while `dropzone` is
      * `true`.
      */
     onDragLeave?: JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>
 
     /**
      * Called on `drop` on the control button, before the dropped files are validated and added.
-     * Calling `preventDefault` on the event keeps the files out of the selection; the dragging
+     * Calling `preventBaseUIHandler()` on the event keeps the files out of the selection; the dragging
      * state is cleared either way. Only called while `dropzone` is `true`.
      */
     onDrop?: JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>
@@ -175,8 +173,8 @@ export namespace FileUploadT {
     dropzone?: boolean
 
     /**
-     * Whether to render the list of selected files below the control, with an object-URL
-     * thumbnail for image files. When `false`, no list or previews are rendered and `itemRender`
+     * Whether to render the list of selected files below the control, with a thumbnail
+     * for image files. When `false`, no list or previews are rendered and `itemRender`
      * is not used; the selection is still available from `onValueChange`.
      * @default true
      */
@@ -238,8 +236,8 @@ export namespace FileUploadT {
 
     /**
      * Replaces the default entry for each selected file in the file list. Receives the `file`,
-     * its `index`, an image `previewUrl` when available, a `remove()` function, and `disabled`
-     * (`true` while disabled or read-only). Render a list item (`<li>`), since entries sit in a `<ul>`.
+     * its `index`, a `remove()` function, and `disabled` (`true` while disabled or read-only).
+     * Entries sit in a `<div role="list">`, so render an element with `role="listitem"`.
      * @example
      * ```tsx
      * import { FileUpload } from 'moraine'
@@ -247,12 +245,12 @@ export namespace FileUploadT {
      * <FileUpload
      *   multiple
      *   itemRender={(item) => (
-     *     <li>
+     *     <div role="listitem">
      *       {item.file.name}
      *       <button type="button" disabled={item.disabled} onClick={item.remove}>
      *         Remove
      *       </button>
-     *     </li>
+     *     </div>
      *   )}
      * />
      * ```

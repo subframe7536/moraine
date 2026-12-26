@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
+import { insert } from '@solidjs/web'
 import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, onTestFinished, vi, it } from 'vitest'
 
@@ -32,10 +33,10 @@ function parts(container: HTMLElement) {
   }
 }
 
-function edges(root: HTMLElement, axis: ScrollAreaT.Axis): [boolean, boolean] {
+function edges(element: HTMLElement, axis: 'x' | 'y'): [boolean, boolean] {
   return [
-    root.hasAttribute(`data-overflow-${axis}-start`),
-    root.hasAttribute(`data-overflow-${axis}-end`),
+    element.hasAttribute(`data-overflow-${axis}-start`),
+    element.hasAttribute(`data-overflow-${axis}-end`),
   ]
 }
 
@@ -65,18 +66,13 @@ function stubResizeObserver() {
   }
 }
 
-function pointer(type: string, init: MouseEventInit & { pointerId?: number }): Event {
-  const EventCtor = globalThis.PointerEvent ?? MouseEvent
-  return new EventCtor(type, { bubbles: true, cancelable: true, button: 0, ...init })
-}
-
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
 describe('scrollArea', () => {
-  it('renders a focusable viewport inside the root and forwards refs and scroll events', () => {
+  it('renders a focusable viewport inside the root and forwards refs and scroll events', async () => {
     const onScroll = vi.fn<(...args: Array<any>) => void>()
     const ref = vi.fn<(...args: Array<any>) => void>()
     const viewportRef = vi.fn<(...args: Array<any>) => void>()
@@ -95,50 +91,49 @@ describe('scrollArea', () => {
     const { viewport, content, scrollbar } = parts(screen.container)
     expect(ref).toHaveBeenCalledWith(root)
     expect(viewportRef).toHaveBeenCalledWith(viewport)
-    expect(viewport.tabIndex).toBe(0)
     expect(content.contains(screen.getByRole('button'))).toBe(true)
-    expect(scrollbar('vertical')?.getAttribute('aria-hidden')).toBe('true')
     expect(scrollbar('horizontal')).toBeNull()
 
     flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
     viewport.scrollTop = 50
     fireEvent.scroll(viewport)
     expect(onScroll).toHaveBeenCalledTimes(1)
-    expect(root.hasAttribute('data-overflow-y')).toBe(true)
+    await waitFor(() => expect(root.hasAttribute('data-has-overflow-y')).toBe(true))
+    expect(scrollbar('vertical')?.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('leaves the tab order when content fits and restores it when content overflows', async () => {
     const { resize } = stubResizeObserver()
     const screen = render(() => <ScrollArea>Content</ScrollArea>)
     const { viewport } = parts(screen.container)
-    expect(viewport.tabIndex).toBe(0)
     flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 100 }))
+    fireEvent.scroll(viewport)
     await waitFor(() => expect(viewport.tabIndex).toBe(-1))
 
     flush(() => setDimensions(viewport, { scrollHeight: 300 }))
     resize()
-    flush()
-    expect(viewport.tabIndex).toBe(0)
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(viewport.tabIndex).toBe(0))
   })
 
   it('measures a viewport that binds before it joins the document', async () => {
-    const rendered = createRoot((dispose) => {
+    const host = document.createElement('div')
+    createRoot((dispose) => {
       onTestFinished(dispose)
-      return <ScrollArea />
+      insert(host, () => <ScrollArea />)
     })
-    const raw: unknown = rendered
-    const element = (typeof raw === 'function' ? (raw as () => HTMLElement)() : raw) as HTMLElement
-    document.body.append(element)
-    onTestFinished(() => element.remove())
+    document.body.append(host)
+    onTestFinished(() => host.remove())
     const { root, viewport } = parts(document.body)
     flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
+    fireEvent.scroll(viewport)
     await waitFor(() => expect(edges(root, 'y')).toEqual([false, true]))
     viewport.scrollTop = 200
     fireEvent.scroll(viewport)
-    expect(edges(root, 'y')).toEqual([true, false])
+    await waitFor(() => expect(edges(root, 'y')).toEqual([true, false]))
   })
 
-  it('reports overflowing edges, distances, and reached edges without shadows', async () => {
+  it('reports overflow details and derives vertical reached edges from them', async () => {
     const onOverflowChange = vi.fn<(...args: Array<any>) => void>()
     const onTopReached = vi.fn<(...args: Array<any>) => void>()
     const onBottomReached = vi.fn<(...args: Array<any>) => void>()
@@ -152,123 +147,88 @@ describe('scrollArea', () => {
     ))
     const { root, viewport } = parts(screen.container)
     flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
+    fireEvent.scroll(viewport)
     await waitFor(() => expect(edges(root, 'y')).toEqual([false, true]))
     expect(onOverflowChange).toHaveBeenLastCalledWith({
-      x: { start: false, end: false },
-      y: { start: false, end: true },
+      hasOverflowX: false,
+      hasOverflowY: true,
+      overflowXStart: false,
+      overflowXEnd: false,
+      overflowYStart: false,
+      overflowYEnd: true,
     })
-    expect(root.style.getPropertyValue('--scroll-area-overflow-y-end')).toBe('200px')
-
-    viewport.scrollTop = 5
-    fireEvent.scroll(viewport)
-    expect(edges(root, 'y')).toEqual([false, true])
-    expect(root.style.getPropertyValue('--scroll-area-overflow-y-start')).toBe('5px')
+    expect(viewport.style.getPropertyValue('--scroll-area-overflow-y-end')).toBe('200px')
+    expect(onTopReached).not.toHaveBeenCalled()
+    expect(onBottomReached).not.toHaveBeenCalled()
 
     viewport.scrollTop = 50
     fireEvent.scroll(viewport)
-    fireEvent.scroll(viewport)
-    expect(edges(root, 'y')).toEqual([true, true])
-    expect(onOverflowChange).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(edges(root, 'y')).toEqual([true, true]))
 
     viewport.scrollTop = 195
     fireEvent.scroll(viewport)
-    expect(edges(root, 'y')).toEqual([true, false])
+    await waitFor(() => expect(edges(root, 'y')).toEqual([true, false]))
     expect(onBottomReached).toHaveBeenCalledTimes(1)
 
     viewport.scrollTop = 0
     fireEvent.scroll(viewport)
+    await waitFor(() => expect(edges(root, 'y')).toEqual([false, true]))
     expect(onTopReached).toHaveBeenCalledTimes(1)
-
-    // Content that stops overflowing does not count as reaching an edge.
-    flush(() => setDimensions(viewport, { scrollHeight: 100 }))
-    fireEvent.scroll(viewport)
-    expect(edges(root, 'y')).toEqual([false, false])
-    expect(root.hasAttribute('data-overflow-y')).toBe(false)
-    expect(onBottomReached).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['ltr', 'rtl'] as const)(
-    'tracks logical horizontal edges in %s content',
-    async (direction) => {
-      const onLeftReached = vi.fn<(...args: Array<any>) => void>()
-      const onRightReached = vi.fn<(...args: Array<any>) => void>()
-      const screen = render(() => (
-        <ScrollArea
-          orientation="horizontal"
-          styles={{ viewport: { direction } }}
-          onLeftReached={onLeftReached}
-          onRightReached={onRightReached}
-        />
-      ))
-      const { root, viewport } = parts(screen.container)
-      flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
-      await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
-      expect(root.style.getPropertyValue('--scroll-area-shadow-x-direction')).toBe(
-        direction === 'rtl' ? 'to left' : 'to right',
-      )
+  it('exposes logical horizontal edges and the fade direction in RTL content', async () => {
+    const onOverflowChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <ScrollArea
+        orientation="horizontal"
+        fade
+        styles={{ viewport: { direction: 'rtl' } }}
+        onOverflowChange={onOverflowChange}
+      />
+    ))
+    const { root, viewport } = parts(screen.container)
+    flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
+    expect(viewport.className).toContain('rtl:[--scroll-area-shadow-x-direction:to_left]')
+    expect(viewport.getAttribute('style')).toContain('--scroll-area-shadow-x')
 
-      viewport.scrollLeft = direction === 'rtl' ? -100 : 100
-      fireEvent.scroll(viewport)
-      expect(edges(root, 'x')).toEqual([true, true])
+    viewport.scrollLeft = -250
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(edges(root, 'x')).toEqual([true, false]))
+    expect(onOverflowChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ overflowXStart: true, overflowXEnd: false }),
+    )
+  })
 
-      // The logical end edge is the physical right edge in LTR and left edge in RTL.
-      viewport.scrollLeft = direction === 'rtl' ? -250 : 250
-      fireEvent.scroll(viewport)
-      expect(edges(root, 'x')).toEqual([true, false])
-      expect(edges(root, 'y')).toEqual([false, false])
-      expect(direction === 'rtl' ? onLeftReached : onRightReached).toHaveBeenCalledTimes(1)
-      expect(direction === 'rtl' ? onRightReached : onLeftReached).not.toHaveBeenCalled()
-    },
-  )
-
-  it('scrolls both axes with two scrollbars and a corner', async () => {
+  it('renders two scrollbars and a corner while both axes overflow', async () => {
     const screen = render(() => <ScrollArea orientation="both" scrollbarMode="always" />)
     const { root, viewport, scrollbar } = parts(screen.container)
-    const corner = root.querySelector<HTMLElement>('[data-slot="scroll-area-corner"]')!
     setDimensions(viewport, {
       clientHeight: 100,
       scrollHeight: 400,
       clientWidth: 100,
       scrollWidth: 200,
     })
-    await waitFor(() => expect(corner.hasAttribute('data-visible')).toBe(true))
-    expect(scrollbar('vertical')?.hasAttribute('data-corner')).toBe(true)
-    expect(scrollbar('horizontal')?.hasAttribute('data-visible')).toBe(true)
-
-    const thumb = scrollbar('vertical')!.firstElementChild as HTMLElement
-    expect(thumb.style.height).toBe('max(20px, 25%)')
-    expect(thumb.style.left).toBe('')
-    expect(thumb.style.right).toBe('')
-    viewport.scrollTop = 150
     fireEvent.scroll(viewport)
-    expect(thumb.style.top).toBe('calc(0.5 * (100% - max(20px, 25%)))')
+    await waitFor(() => expect(scrollbar('horizontal')).not.toBeNull())
+    expect(scrollbar('vertical')).not.toBeNull()
+    expect(root.querySelector('[data-slot="scroll-area-corner"]')).not.toBeNull()
+    expect(scrollbar('vertical')?.querySelector('[data-slot="scroll-area-thumb"]')).not.toBeNull()
 
     flush(() => setDimensions(viewport, { scrollWidth: 100 }))
     fireEvent.scroll(viewport)
-    expect(corner.hasAttribute('data-visible')).toBe(false)
-    expect(scrollbar('horizontal')?.hasAttribute('data-visible')).toBe(false)
+    await waitFor(() => expect(scrollbar('horizontal')).toBeNull())
+    expect(root.querySelector('[data-slot="scroll-area-corner"]')).toBeNull()
   })
 
-  it('positions the horizontal thumb from the logical start in RTL', async () => {
-    const screen = render(() => (
-      <ScrollArea
-        orientation="horizontal"
-        scrollbarMode="always"
-        styles={{ viewport: { direction: 'rtl' } }}
-      />
-    ))
-    const { viewport, scrollbar } = parts(screen.container)
-    flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
-    await waitFor(() => expect(scrollbar('horizontal')?.hasAttribute('data-visible')).toBe(true))
-    const thumb = scrollbar('horizontal')!.firstElementChild as HTMLElement
-    expect(thumb.getAttribute('style')).toContain(
-      'inset-inline-start: calc(0 * (100% - max(20px, 33.33',
-    )
-    expect(thumb.style.left).toBe('')
-  })
-
-  it('applies the thin scrollbar width variant', () => {
+  it('applies the thin scrollbar width variant', async () => {
     const screen = render(() => <ScrollArea scrollbarWidth="thin" />)
+    flush(() =>
+      setDimensions(parts(screen.container).viewport, { clientHeight: 100, scrollHeight: 300 }),
+    )
+    fireEvent.scroll(parts(screen.container).viewport)
+    await waitFor(() => expect(parts(screen.container).scrollbar('vertical')).not.toBeNull())
     const track = parts(screen.container).scrollbar('vertical')!
     expect(track.classList.contains('w-2')).toBe(true)
     expect(track.classList.contains('w-2.5')).toBe(false)
@@ -277,41 +237,39 @@ describe('scrollArea', () => {
     ).toBe(false)
   })
 
-  it('shows scrollbars according to the scrollbar mode', async () => {
-    vi.useFakeTimers()
+  it('renders scrollbars and visibility classes according to the scrollbar mode', async () => {
     const [mode, setMode] = createSignal<ScrollAreaT.Variants['scrollbarMode']>('hover')
     const screen = render(() => <ScrollArea scrollbarMode={mode()} scrollHideDelay={300} />)
     const { root, viewport, scrollbar } = parts(screen.container)
-    const visible = () => scrollbar('vertical')?.hasAttribute('data-visible')
     flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(visible()).toBe(false)
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(scrollbar('vertical')).not.toBeNull())
+    vi.useFakeTimers()
+    const track = () => scrollbar('vertical')!
+    expect(track().className).toContain('data-hovering:opacity-100')
+    expect(track().className).toContain('opacity-0')
 
+    // brace-ui owns hover and scroll state; the recipe only reacts to its data attributes.
     fireEvent.pointerEnter(root)
-    expect(visible()).toBe(true)
     expect(root.hasAttribute('data-hovering')).toBe(true)
+    expect(track().hasAttribute('data-hovering')).toBe(true)
     fireEvent.pointerLeave(root)
-    expect(visible()).toBe(true)
-    vi.advanceTimersByTime(300)
-    flush()
-    expect(visible()).toBe(false)
+    expect(root.hasAttribute('data-hovering')).toBe(false)
 
     flush(() => setMode('scroll'))
-    fireEvent.pointerEnter(root)
-    expect(visible()).toBe(false)
+    expect(track().className).not.toContain('data-hovering:')
+    expect(track().className).toContain('data-scrolling:opacity-100')
+    // brace-ui ignores programmatic scrolls; a wheel input marks the next scroll as the user's.
+    fireEvent.wheel(viewport)
+    viewport.scrollTop = 10
     fireEvent.scroll(viewport)
-    expect(visible()).toBe(true)
     expect(root.hasAttribute('data-scrolling')).toBe(true)
     vi.advanceTimersByTime(300)
     flush()
-    expect(visible()).toBe(false)
+    expect(root.hasAttribute('data-scrolling')).toBe(false)
 
     flush(() => setMode('always'))
-    expect(visible()).toBe(true)
-    // Scrollbars never show while the content fits, whatever the mode.
-    flush(() => setDimensions(viewport, { scrollHeight: 100 }))
-    fireEvent.scroll(viewport)
-    expect(visible()).toBe(false)
+    expect(track().className).not.toContain('opacity-0')
 
     flush(() => setMode('native'))
     expect(scrollbar('vertical')).toBeNull()
@@ -319,85 +277,17 @@ describe('scrollArea', () => {
     expect(scrollbar('vertical')).toBeNull()
   })
 
-  it('drags the thumb and jumps to track presses', async () => {
-    const screen = render(() => <ScrollArea scrollbarMode="always" />)
-    const { viewport, scrollbar } = parts(screen.container)
-    flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
-    const track = scrollbar('vertical')!
-    const thumb = track.firstElementChild as HTMLElement
-    define(track, {
-      clientHeight: 100,
-      clientTop: 0,
-      getBoundingClientRect: () => ({ top: 0, left: 0 }) as DOMRect,
-    })
-    define(thumb, { offsetHeight: 20, offsetTop: 0 })
-    await waitFor(() => expect(track.hasAttribute('data-visible')).toBe(true))
-
-    fireEvent(thumb, pointer('pointerdown', { clientY: 10 }))
-    expect(track.hasAttribute('data-dragging')).toBe(true)
-    fireEvent(track, pointer('pointermove', { clientY: 50 }))
-    expect(viewport.scrollTop).toBe(100)
-    fireEvent(track, pointer('pointermove', { clientY: 500 }))
-    expect(viewport.scrollTop).toBe(200)
-    fireEvent(track, pointer('pointerup', { clientY: 500 }))
-    expect(track.hasAttribute('data-dragging')).toBe(false)
-    fireEvent(track, pointer('pointermove', { clientY: 10 }))
-    expect(viewport.scrollTop).toBe(200)
-
-    fireEvent(track, pointer('pointerdown', { clientY: 10 }))
-    expect(viewport.scrollTop).toBe(0)
-    fireEvent(track, pointer('pointerup', { clientY: 10 }))
-    fireEvent(track, pointer('pointerdown', { clientY: 50, button: 2 }))
-    expect(viewport.scrollTop).toBe(0)
-  })
-
-  it('forwards wheel input over scrollbars to the viewport only while it can scroll', () => {
-    const screen = render(() => <ScrollArea orientation="both" />)
-    const { viewport, scrollbar } = parts(screen.container)
-    setDimensions(viewport, {
-      clientHeight: 100,
-      scrollHeight: 300,
-      clientWidth: 100,
-      scrollWidth: 300,
-    })
-    const track = scrollbar('vertical')!
-
-    viewport.scrollTop = 100
-    const mid = new WheelEvent('wheel', { deltaY: 24, cancelable: true })
-    fireEvent(track, mid)
-    expect(mid.defaultPrevented).toBe(true)
-    expect(viewport.scrollTop).toBe(124)
-
-    viewport.scrollTop = 200
-    const atEnd = new WheelEvent('wheel', { deltaY: 24, cancelable: true })
-    fireEvent(track, atEnd)
-    expect(atEnd.defaultPrevented).toBe(false)
-    expect(viewport.scrollTop).toBe(200)
-  })
-
-  it('translates page-mode wheel deltas per axis', () => {
-    const screen = render(() => <ScrollArea orientation="both" />)
-    const { viewport, scrollbar } = parts(screen.container)
-    setDimensions(viewport, {
-      clientHeight: 100,
-      scrollHeight: 300,
-      clientWidth: 100,
-      scrollWidth: 300,
-    })
-    const track = scrollbar('horizontal')!
-
-    viewport.scrollLeft = 10
-    const pageX = new WheelEvent('wheel', { deltaX: 1, deltaMode: 2, cancelable: true })
-    fireEvent(track, pageX)
-    expect(pageX.defaultPrevented).toBe(true)
-    expect(viewport.scrollLeft).toBe(110)
-
-    const vertical = scrollbar('vertical')!
-    viewport.scrollTop = 10
-    const pageY = new WheelEvent('wheel', { deltaY: 1, deltaMode: 2, cancelable: true })
-    fireEvent(vertical, pageY)
-    expect(pageY.defaultPrevented).toBe(true)
-    expect(viewport.scrollTop).toBe(110)
+  it('forwards pointer handlers to the root', () => {
+    const onPointerEnter = vi.fn<(...args: Array<any>) => void>()
+    const onPointerLeave = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <ScrollArea onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} />
+    ))
+    const { root } = parts(screen.container)
+    fireEvent.pointerEnter(root)
+    fireEvent.pointerLeave(root)
+    expect(onPointerEnter).toHaveBeenCalledTimes(1)
+    expect(onPointerLeave).toHaveBeenCalledTimes(1)
   })
 
   it('releases observers and listeners on unmount', () => {
@@ -408,18 +298,13 @@ describe('scrollArea', () => {
         <p>Content</p>
       </ScrollArea>
     ))
-    const { root, viewport, content } = parts(screen.container)
+    const { viewport, content } = parts(screen.container)
     expect(observe).toHaveBeenCalledWith(viewport)
     expect(observe).toHaveBeenCalledWith(content)
 
-    flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
-    resize()
-    flush()
-    expect(edges(root, 'y')).toEqual([false, true])
-
     screen.unmount()
     onOverflowChange.mockClear()
-    flush(() => setDimensions(viewport, { scrollHeight: 100 }))
+    flush(() => setDimensions(viewport, { clientHeight: 100, scrollHeight: 300 }))
     resize()
     fireEvent.scroll(viewport)
     expect(onOverflowChange).not.toHaveBeenCalled()

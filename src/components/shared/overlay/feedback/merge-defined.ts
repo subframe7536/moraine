@@ -20,6 +20,19 @@ export function assignDefined<T extends object>(target: T, override: Partial<T>)
   }
 }
 
+export function mergeDefinedOptional<T extends object>(
+  fallback: T | undefined,
+  override: T | undefined,
+): T | undefined {
+  if (fallback === undefined) {
+    return override
+  }
+  if (override === undefined) {
+    return fallback
+  }
+  return mergeDefined(fallback, override)
+}
+
 export function pickDefined<T>(override: T | undefined, fallback: T | undefined): T | undefined {
   return override !== undefined ? override : fallback
 }

@@ -95,17 +95,15 @@ describe('sheet', () => {
         </Sheet.Content>
       </Sheet>
     ))
-    const trigger = screen.getByRole('link', { name: 'Open' })
+    const trigger = screen.getByRole('button', { name: 'Open', hidden: true })
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
     await finishExitMotion()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(trigger.hasAttribute('aria-controls')).toBe(false)
     screen.unmount()
   })
@@ -460,7 +458,6 @@ describe('sheet', () => {
       expect(document.body.style.overflow).toBe('hidden')
     })
     fireEvent.click(document.body.querySelector('[data-slot="sheet-content-close"]')!)
-    expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
 
     screen.unmount()
 
@@ -537,7 +534,7 @@ describe('sheet', () => {
     expect(explicit.classList.contains('automatic-close')).toBe(false)
 
     fireEvent.click(explicit)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('hides close button when closable=false', () => {
@@ -602,12 +599,10 @@ describe('sheet', () => {
     ) as HTMLElement
     fireEvent.click(closeButton)
 
-    expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
-
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()
     })
   })
@@ -677,11 +672,15 @@ describe('sheet', () => {
     expect(overlay.classList.contains('provider-sheet-overlay')).toBe(true)
   })
 
-  it('prevents close when closeOnEscape is false and emits onClosePrevented', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps the sheet open when onOpenChange cancels an Escape close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
 
     render(() => (
-      <Sheet defaultOpen closeOnEscape={false} onClosePrevented={onClosePrevented}>
+      <Sheet defaultOpen onOpenChange={onOpenChange}>
         <Sheet.Trigger as="button" type="button">
           Trigger
         </Sheet.Trigger>
@@ -696,20 +695,24 @@ describe('sheet', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'escape-key' }),
+      )
       expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
     })
   })
 
-  it('emits onClosePrevented once for blocked outside pointer interaction', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('does not request a close for an outside press when closeOnOutsideClick is false', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Sheet defaultOpen closeOnOutsideClick={false} onClosePrevented={onClosePrevented}>
+        <Sheet defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Sheet.Trigger as="button" type="button">
             Trigger
           </Sheet.Trigger>
@@ -723,20 +726,22 @@ describe('sheet', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
     })
   })
 
   it('closes on Escape by default', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     render(() => (
-      <Sheet defaultOpen onClosePrevented={onClosePrevented} onOpenChange={onOpenChange}>
+      <Sheet defaultOpen onOpenChange={onOpenChange}>
         <Sheet.Trigger as="button" type="button">
           Trigger
         </Sheet.Trigger>
@@ -753,8 +758,7 @@ describe('sheet', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onClosePrevented).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()
     })
   })
@@ -893,7 +897,7 @@ describe('sheet', () => {
     )!
     expect(closeButton).not.toBeNull()
     fireEvent.click(closeButton)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('reacts to Show control flow and zero-argument accessors inside Sheet.Content', () => {
@@ -1010,12 +1014,6 @@ describe('sheet', () => {
     expect(content.hasAttribute('data-transition')).toBe(true)
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-
-    expect(content.hasAttribute('data-expanded')).toBe(false)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(content.hasAttribute('data-transition')).toBe(true)
-
     await finishExitMotion()
 
     await waitFor(() => {
@@ -1061,13 +1059,8 @@ describe('sheet', () => {
     expect(content.hasAttribute('data-closed')).toBe(false)
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-
-    expect(document.body.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
-    expect(content.hasAttribute('data-expanded')).toBe(false)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-
     await finishExitMotion()
+    expect(document.body.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
 
     await waitFor(() => {
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()

@@ -91,7 +91,7 @@ describe('typeExtractor', () => {
 
     const asProp = part.props.find((p) => p.name === 'as')
     expect(asProp?.type).toBe('T')
-    expect(asProp?.description).toBe('Element or component to render as.')
+    expect(asProp?.description).toContain('Element or component to render as.')
     expect(asProp?.default).toEqual({ kind: 'literal', value: 'button' })
   })
 
@@ -124,12 +124,6 @@ describe('typeExtractor', () => {
     const cases = [
       ['src/components/dialog/dialog.types.ts', 'DialogT', 'TriggerProps', 'Dialog.Trigger'],
       ['src/components/list/list.types.ts', 'ListT', 'Props', 'List'],
-      [
-        'src/components/base-select/base-select.types.ts',
-        'BaseSelectT',
-        'TriggerProps',
-        'BaseSelect.Trigger',
-      ],
     ] as const
 
     for (const [file, namespace, propsType, name] of cases) {
@@ -142,10 +136,6 @@ describe('typeExtractor', () => {
         value: name === 'List' ? 'ul' : 'button',
       })
     }
-
-    const module = await extractor.loadModule('src/components/base-select/base-select.types.ts')
-    const item = await extractor.extractPart(module!, 'BaseSelectT', 'ItemProps', false)
-    expect(item.props.map((prop) => prop.name)).not.toContain('as')
   })
 
   it('extracts Dialog composite parts and inherited BaseDialog props', async () => {

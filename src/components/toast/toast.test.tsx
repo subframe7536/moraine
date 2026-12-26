@@ -6,6 +6,30 @@ import { finishExitMotion } from '../../test-util/overlay-test'
 
 import { Toast } from './index'
 import type { ToastT } from './index'
+/**
+ * jsdom has no Web Animations, so brace-ui removes closing toasts immediately. This stub gives
+ * toasts one finite animation that stays pending until the returned `finish` is called.
+ */
+function stubExitAnimation(): { finish: () => void; restore: () => void } {
+  let resolveFinished: () => void = () => undefined
+  const finished = new Promise<void>((resolve) => {
+    resolveFinished = resolve
+  })
+  const proto = HTMLElement.prototype as unknown as { getAnimations?: () => Array<unknown> }
+  const original = proto.getAnimations
+  proto.getAnimations = () => [{ finished, effect: null }]
+  return {
+    finish: resolveFinished,
+    restore: () => {
+      if (original) {
+        proto.getAnimations = original
+      } else {
+        delete proto.getAnimations
+      }
+    },
+  }
+}
+
 describe('toast', () => {
   beforeEach(() => {
     Toast.close()
@@ -135,46 +159,61 @@ describe('toast', () => {
     })
   })
 
-  it('keeps the same toast node mounted through close exit animation', async () => {
-    render(() => <Toast closable />)
+  it('keeps the same toast node mounted with data-ending-style until the exit animation ends', async () => {
+    const exit = stubExitAnimation()
+    try {
+      render(() => <Toast closable />)
 
-    Toast.show({ title: 'Exit close anim' })
-    const label = await screen.findByText('Exit close anim')
-    const item = label.closest('[data-slot="toast-item"]') as HTMLElement
-    expect(item).not.toBeNull()
+      Toast.show({ title: 'Exit close anim' })
+      const label = await screen.findByText('Exit close anim')
+      const item = label.closest('[data-slot="toast-item"]') as HTMLElement
+      expect(item).not.toBeNull()
+      expect(item.hasAttribute('data-ending-style')).toBe(false)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close notification' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close notification' }))
+      await waitFor(() => {
+        expect(item.hasAttribute('data-ending-style')).toBe(true)
+      })
 
-    // Same DOM node must remain so CSS transform/opacity transitions can play.
-    expect(document.querySelector('[data-slot="toast-item"]')).toBe(item)
-    expect(item.style.opacity).toBe('0')
+      // Same DOM node must remain so CSS transitions can play.
+      expect(document.querySelector('[data-slot="toast-item"]')).toBe(item)
 
-    await finishExitMotion()
-    await waitFor(() => {
-      expect(screen.queryByText('Exit close anim')).toBeNull()
-    })
+      exit.finish()
+      await waitFor(() => {
+        expect(screen.queryByText('Exit close anim')).toBeNull()
+      })
+    } finally {
+      exit.restore()
+    }
   })
 
   it('keeps the same toast node mounted through programmatic close exit animation', async () => {
-    render(() => <Toast />)
+    const exit = stubExitAnimation()
+    try {
+      render(() => <Toast />)
 
-    const handle = Toast.show({ title: 'Exit dismiss anim' })
-    const label = await screen.findByText('Exit dismiss anim')
-    const item = label.closest('[data-slot="toast-item"]') as HTMLElement
+      const handle = Toast.show({ title: 'Exit dismiss anim' })
+      const label = await screen.findByText('Exit dismiss anim')
+      const item = label.closest('[data-slot="toast-item"]') as HTMLElement
 
-    Toast.close(handle.id)
+      Toast.close(handle.id)
+      await waitFor(() => {
+        expect(item.hasAttribute('data-ending-style')).toBe(true)
+      })
+      expect(document.querySelector('[data-slot="toast-item"]')).toBe(item)
 
-    expect(document.querySelector('[data-slot="toast-item"]')).toBe(item)
-    expect(item.style.opacity).toBe('0')
-
-    await finishExitMotion()
-    await waitFor(() => {
-      expect(screen.queryByText('Exit dismiss anim')).toBeNull()
-    })
+      exit.finish()
+      await waitFor(() => {
+        expect(screen.queryByText('Exit dismiss anim')).toBeNull()
+      })
+    } finally {
+      exit.restore()
+    }
   })
 
   it('keeps the same toast node mounted through auto-close exit animation', async () => {
     vi.useFakeTimers()
+    const exit = stubExitAnimation()
     try {
       render(() => <Toast duration={500} />)
       await Promise.resolve()
@@ -187,11 +226,13 @@ describe('toast', () => {
       await vi.advanceTimersByTimeAsync(600)
 
       expect(document.querySelector('[data-slot="toast-item"]')).toBe(item)
-      expect(item.style.opacity).toBe('0')
+      expect(item.hasAttribute('data-ending-style')).toBe(true)
 
-      await finishExitMotion()
+      exit.finish()
+      await vi.advanceTimersByTimeAsync(10)
       expect(screen.queryByText('Exit auto anim')).toBeNull()
     } finally {
+      exit.restore()
       vi.useRealTimers()
     }
   })
@@ -217,7 +258,7 @@ describe('toast', () => {
     expect(await screen.findByRole('button', { name: 'Close notification' })).not.toBeNull()
   })
 
-  it('defaults role to alert for error and status otherwise', async () => {
+  it('uses brace-ui dialog roles for every toast type', async () => {
     render(() => <Toast />)
 
     Toast.show({ title: 'Status toast' })
@@ -227,8 +268,8 @@ describe('toast', () => {
       '[data-slot="toast-item"]',
     )
     const errorToast = (await screen.findByText('Error toast')).closest('[data-slot="toast-item"]')
-    expect(statusToast?.getAttribute('role')).toBe('status')
-    expect(errorToast?.getAttribute('role')).toBe('alert')
+    expect(statusToast?.getAttribute('role')).toBe('dialog')
+    expect(errorToast?.getAttribute('role')).toBe('dialog')
   })
 
   it('forwards action class and style to the action button', async () => {
@@ -267,25 +308,6 @@ describe('toast', () => {
     }
   })
 
-  it('auto-closes when expanded is set', async () => {
-    vi.useFakeTimers()
-    try {
-      render(() => <Toast duration={2000} expanded />)
-      await Promise.resolve()
-
-      Toast.show({ title: 'Expanded auto dismiss' })
-      flush()
-      expect(screen.getByText('Expanded auto dismiss')).not.toBeNull()
-
-      await vi.advanceTimersByTimeAsync(2100)
-      await finishExitMotion()
-
-      expect(screen.queryByText('Expanded auto dismiss')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
   it('pauses timer on mouse enter and resumes remaining duration on mouse leave', async () => {
     vi.useFakeTimers()
     try {
@@ -302,17 +324,17 @@ describe('toast', () => {
       await vi.advanceTimersByTimeAsync(2000)
       expect(screen.queryByText('Hover pause toast')).not.toBeNull()
 
-      // Mouse enters list and toast; timer pauses without resetting
-      const list = screen.getByRole('list')
-      fireEvent.mouseEnter(list)
-      fireEvent.mouseEnter(toastEl)
+      // Mouse enters the viewport; brace-ui pauses the timer without resetting it
+      const viewport = screen.getByRole('region')
+      fireEvent.mouseEnter(viewport)
+      expect(toastEl.hasAttribute('data-expanded')).toBe(true)
 
       // While paused / hovering, advance 4000ms - toast stays visible
       await vi.advanceTimersByTimeAsync(4000)
       expect(screen.queryByText('Hover pause toast')).not.toBeNull()
 
       // Mouse leaves: timer resumes with remaining 1000ms
-      fireEvent.mouseLeave(list)
+      fireEvent.mouseLeave(viewport)
 
       // After 500ms from mouse leave, toast should STILL be alive (1000ms remaining)
       await vi.advanceTimersByTimeAsync(500)
@@ -343,47 +365,19 @@ describe('toast', () => {
       expect(screen.queryByText('Blur pause toast')).not.toBeNull()
 
       fireEvent.focus(window)
-      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      await vi.advanceTimersByTimeAsync(10)
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
       fireEvent(document, new Event('visibilitychange'))
       await vi.advanceTimersByTimeAsync(3000)
       expect(screen.queryByText('Blur pause toast')).not.toBeNull()
 
-      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
       fireEvent(document, new Event('visibilitychange'))
       await vi.advanceTimersByTimeAsync(1300)
       await finishExitMotion()
       expect(screen.queryByText('Blur pause toast')).toBeNull()
     } finally {
-      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
-      vi.useRealTimers()
-    }
-  })
-
-  it('only tracks window focus/visibility while host has toasts', async () => {
-    vi.useFakeTimers()
-    const hasFocus = vi.mocked(document.hasFocus)
-    try {
-      render(() => <Toast duration={1000} />)
-      await Promise.resolve()
-
-      // No toasts: blur is ignored, so it can't leave the host stuck paused.
-      fireEvent.blur(window)
-      Toast.show({ title: 'First toast' })
-      await vi.advanceTimersByTimeAsync(1200)
-      await finishExitMotion()
-      expect(screen.queryByText('First toast')).toBeNull()
-
-      // Re-attach re-syncs from document.hasFocus(): an unfocused window starts paused.
-      hasFocus.mockReturnValue(false)
-      Toast.show({ title: 'Second toast' })
-      await vi.advanceTimersByTimeAsync(3000)
-      expect(screen.queryByText('Second toast')).not.toBeNull()
-
-      fireEvent.focus(window)
-      await vi.advanceTimersByTimeAsync(1200)
-      await finishExitMotion()
-      expect(screen.queryByText('Second toast')).toBeNull()
-    } finally {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
       vi.useRealTimers()
     }
   })
@@ -408,7 +402,7 @@ describe('toast', () => {
     }
   })
 
-  it('updates title and description in place via Toast.update and triggers bump', async () => {
+  it('updates title and description in place via Toast.update', async () => {
     render(() => <Toast />)
     const handle = Toast.show({ title: 'Initial Title', description: 'Initial Desc' })
     expect(await screen.findByText('Initial Title')).not.toBeNull()
@@ -418,29 +412,31 @@ describe('toast', () => {
     expect(await screen.findByText('Updated Title')).not.toBeNull()
     expect(screen.getByText('Updated Desc')).not.toBeNull()
     expect(screen.queryByText('Initial Title')).toBeNull()
+  })
 
-    const toastEl = document.querySelector('[data-slot="toast-item"]')
+  it('applies an update made in the same tick as the add', async () => {
+    render(() => <Toast />)
+    const handle = Toast.show({ title: 'Same tick' })
+    Toast.update(handle.id, { title: 'Same tick updated' })
+
+    expect(await screen.findByText('Same tick updated')).not.toBeNull()
+    expect(screen.queryByText('Same tick')).toBeNull()
+  })
+
+  it('removes a toast that is updated and closed in the same tick as it was added', async () => {
+    const onClose = vi.fn<(...args: Array<any>) => void>()
+    render(() => <Toast />)
+    const handle = Toast.show({ title: 'Bump then gone', onClose })
+    Toast.update(handle.id, { title: 'Bumped' })
+    Toast.close(handle.id)
+
+    expect(onClose).toHaveBeenCalledWith('api')
     await waitFor(() => {
-      expect(toastEl?.hasAttribute('data-bump')).toBe(true)
+      expect(screen.queryByText('Bumped')).toBeNull()
     })
   })
 
-  it('does not throw when a bump timer fires after the toast is removed', async () => {
-    vi.useFakeTimers()
-    try {
-      render(() => <Toast />)
-      await Promise.resolve()
-      const handle = Toast.show({ title: 'Bump then gone' })
-      Toast.update(handle.id, { title: 'Bumped' })
-      Toast.close(handle.id)
-      await vi.advanceTimersByTimeAsync(300)
-      expect(screen.queryByText('Bumped')).not.toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('keeps bump completion on the original toast after a newer toast is prepended', async () => {
+  it('keeps data-bump off toasts that were only updated', async () => {
     vi.useFakeTimers()
     try {
       render(() => <Toast />)
@@ -788,20 +784,15 @@ describe('toast', () => {
     expect(screen.getByRole('button', { name: 'Skip' })).not.toBeNull()
   })
 
-  it('marks the stack list with data-slot="toast-list"', async () => {
+  it('renders toast items directly in the viewport region', async () => {
     render(() => <Toast />)
     Toast.show({ title: 'Slot check' })
     await screen.findByText('Slot check')
-    const list = screen.getByRole('list')
-    expect(list.getAttribute('data-slot')).toBe('toast-list')
-  })
-
-  it('updates list data attributes reactively', async () => {
-    render(() => <Toast expanded />)
-    Toast.show({ title: 'Data attrs' })
-    await screen.findByText('Data attrs')
-    const list = screen.getByRole('list')
-    expect(list.getAttribute('data-expanded')).toBe('')
+    const viewport = screen.getByRole('region')
+    expect(viewport.getAttribute('data-slot')).toBe('toast')
+    const item = document.querySelector('[data-slot="toast-item"]')
+    expect(item?.parentElement).toBe(viewport)
+    expect(document.querySelector('[data-slot="toast-list"]')).toBeNull()
   })
 
   it('renders a progress bar that runs for the toast duration when progress is enabled', async () => {
@@ -817,24 +808,23 @@ describe('toast', () => {
     expect(progressTrack).not.toBeNull()
     expect(progressIndicator).not.toBeNull()
     expect(progressIndicator?.style.animationDuration).toBe('4000ms')
-    expect(progressIndicator?.style.animationPlayState).toBe('running')
   })
 
-  it('pauses progress indicator animation on mouse enter without resetting', async () => {
+  it('restarts the progress bar when the toast is updated, matching the restarted timer', async () => {
     render(() => <Toast progress duration={4000} />)
-    Toast.show({ title: 'Hover progress test' })
-    await screen.findByText('Hover progress test')
+    const handle = Toast.show({ title: 'Progress restart' })
+    await screen.findByText('Progress restart')
 
-    const list = screen.getByRole('list')
     const indicator = document.querySelector<HTMLElement>('[data-slot="toast-progress-indicator"]')!
     expect(indicator).not.toBeNull()
-    expect(indicator.style.animationPlayState).toBe('running')
 
-    fireEvent.mouseEnter(list)
-    expect(indicator.style.animationPlayState).toBe('paused')
-
-    fireEvent.mouseLeave(list)
-    expect(indicator.style.animationPlayState).toBe('running')
+    Toast.update(handle.id, { title: 'Progress restarted' })
+    await screen.findByText('Progress restarted')
+    await waitFor(() => {
+      const next = document.querySelector('[data-slot="toast-progress-indicator"]')
+      expect(next).not.toBeNull()
+      expect(next).not.toBe(indicator)
+    })
   })
 
   it('closes specific toast via Toast.close(id) and closes all toasts via Toast.close()', async () => {
@@ -876,8 +866,16 @@ describe('toast', () => {
     expect(toasts[1]?.hasAttribute('data-behind')).toBe(true)
   })
 
-  it('applies a custom gap between stacked toasts', async () => {
+  it('sets the gap and stack direction as CSS variables on the viewport', async () => {
     render(() => <Toast gap={20} />)
+
+    const viewport = screen.getByRole('region')
+    expect(viewport.style.getPropertyValue('--toast-gap')).toBe('20px')
+    expect(viewport.style.getPropertyValue('--toast-lift')).toBe('-1')
+  })
+
+  it('stacks toasts with brace-ui index variables', async () => {
+    render(() => <Toast />)
 
     Toast.show({ title: 'Gap back' })
     Toast.show({ title: 'Gap front' })
@@ -885,8 +883,12 @@ describe('toast', () => {
     const back = (await screen.findByText('Gap back')).closest(
       '[data-slot="toast-item"]',
     ) as HTMLElement
+    const front = (await screen.findByText('Gap front')).closest(
+      '[data-slot="toast-item"]',
+    ) as HTMLElement
     await waitFor(() => {
-      expect(back.style.transform).toBe('translate3d(0px, -20px, 0px) scale(0.95)')
+      expect(back.style.getPropertyValue('--toast-index')).toBe('1')
+      expect(front.style.getPropertyValue('--toast-index')).toBe('0')
     })
   })
 
@@ -899,128 +901,101 @@ describe('toast', () => {
     await screen.findByText('Expand 1')
     await screen.findByText('Expand 2')
 
-    const list = screen.getByRole('list')
-    expect(list.tagName).toBe('UL')
+    const viewport = screen.getByRole('region')
     const toasts = document.querySelectorAll<HTMLElement>('[data-slot="toast-item"]')
 
-    expect(list.hasAttribute('data-expanded')).toBe(false)
+    expect(viewport.hasAttribute('data-expanded')).toBe(false)
     expect(toasts[0]?.hasAttribute('data-expanded')).toBe(false)
 
-    fireEvent.mouseEnter(list)
-    expect(list.hasAttribute('data-expanded')).toBe(true)
+    fireEvent.mouseEnter(viewport)
+    expect(viewport.hasAttribute('data-expanded')).toBe(true)
     expect(toasts[0]?.hasAttribute('data-expanded')).toBe(true)
     expect(toasts[1]?.hasAttribute('data-expanded')).toBe(true)
 
-    fireEvent.mouseLeave(list)
-    expect(list.hasAttribute('data-expanded')).toBe(false)
+    fireEvent.mouseLeave(viewport)
+    expect(viewport.hasAttribute('data-expanded')).toBe(false)
     expect(toasts[0]?.hasAttribute('data-expanded')).toBe(false)
     expect(toasts[1]?.hasAttribute('data-expanded')).toBe(false)
   })
 
-  it('does not cause an extra drop for upper toasts when closing a toast in expanded mode', async () => {
-    render(() => <Toast expanded />)
+  it('exposes the live expanded state to itemRender', async () => {
+    render(() => (
+      <Toast itemRender={(ctx) => <span data-testid="expanded">{String(ctx.expanded)}</span>} />
+    ))
 
-    Toast.show({ title: 'Toast 1' })
-    const id2 = Toast.show({ title: 'Toast 2' })
+    Toast.show({ title: 'Render expanded' })
+    const probe = await screen.findByTestId('expanded')
+    expect(probe.textContent).toBe('false')
 
-    const toast1El = await screen.findByText('Toast 1')
-    const item1 = toast1El.closest('[data-slot="toast-item"]') as HTMLElement
-    const toast2El = await screen.findByText('Toast 2')
-    const item2 = toast2El.closest('[data-slot="toast-item"]') as HTMLElement
-
+    fireEvent.mouseEnter(screen.getByRole('region'))
     await waitFor(() => {
-      expect(item1.style.opacity).toBe('1')
-      expect(item2.style.opacity).toBe('1')
+      expect(screen.getByTestId('expanded').textContent).toBe('true')
     })
-
-    // id2 is at front (index 0), id1 is behind (index 1)
-    Toast.close(id2.id)
-    await Promise.resolve()
-
-    // id1 should now immediately target the front position with offset 0
-    await waitFor(() => {
-      expect(item1.style.transform).toBe('translate3d(0px, 0px, 0px) scale(1)')
-    })
-
-    // After exit animation completes and id2 unmounts:
-    await finishExitMotion()
-    expect(screen.queryByText('Toast 2')).toBeNull()
-
-    // id1 should STILL remain at offset 0 (no extra drop after exit completes)
-    expect(item1.style.transform).toBe('translate3d(0px, 0px, 0px) scale(1)')
   })
 
-  it('does not cause an extra drop for upper toasts when closing a toast in collapsed mode', async () => {
+  it('moves the remaining toast to the front index when the front toast closes', async () => {
     render(() => <Toast />)
 
     Toast.show({ title: 'Toast 1' })
     const id2 = Toast.show({ title: 'Toast 2' })
 
-    const toast1El = await screen.findByText('Toast 1')
-    const item1 = toast1El.closest('[data-slot="toast-item"]') as HTMLElement
-    const toast2El = await screen.findByText('Toast 2')
-    const item2 = toast2El.closest('[data-slot="toast-item"]') as HTMLElement
-
+    const item1 = (await screen.findByText('Toast 1')).closest(
+      '[data-slot="toast-item"]',
+    ) as HTMLElement
+    await screen.findByText('Toast 2')
     await waitFor(() => {
-      expect(item1.style.opacity).toBe('1')
-      expect(item2.style.opacity).toBe('1')
+      expect(item1.style.getPropertyValue('--toast-index')).toBe('1')
     })
 
-    // Initially id2 is front (index 0, 0px), id1 is behind (index 1, -14px)
-    expect(item1.style.transform).toBe('translate3d(0px, -14px, 0px) scale(0.95)')
-
-    // Close front toast (id2)
     Toast.close(id2.id)
-    await Promise.resolve()
 
-    // id1 immediately becomes active front and targets 0px (scale 1)
     await waitFor(() => {
-      expect(item1.style.transform).toBe('translate3d(0px, 0px, 0px) scale(1)')
+      expect(item1.style.getPropertyValue('--toast-index')).toBe('0')
     })
+    expect(item1.hasAttribute('data-front')).toBe(true)
 
-    // After exit completes:
     await finishExitMotion()
-    expect(screen.queryByText('Toast 2')).toBeNull()
-
-    // id1 remains at 0px
-    expect(item1.style.transform).toBe('translate3d(0px, 0px, 0px) scale(1)')
+    await waitFor(() => {
+      expect(screen.queryByText('Toast 2')).toBeNull()
+    })
+    expect(item1.style.getPropertyValue('--toast-index')).toBe('0')
   })
 
-  it('fades a buried toast out in place when several toasts are open', async () => {
-    render(() => <Toast />)
+  it('keeps a buried toast in place while it fades out', async () => {
+    const exit = stubExitAnimation()
+    try {
+      render(() => <Toast />)
 
-    const back = Toast.show({ title: 'Back' })
-    Toast.show({ title: 'Middle' })
-    Toast.show({ title: 'Front' })
+      const back = Toast.show({ title: 'Back' })
+      Toast.show({ title: 'Middle' })
+      Toast.show({ title: 'Front' })
 
-    const backEl = (await screen.findByText('Back')).closest(
-      '[data-slot="toast-item"]',
-    ) as HTMLElement
-    const frontEl = (await screen.findByText('Front')).closest(
-      '[data-slot="toast-item"]',
-    ) as HTMLElement
+      const backEl = (await screen.findByText('Back')).closest(
+        '[data-slot="toast-item"]',
+      ) as HTMLElement
+      const frontEl = (await screen.findByText('Front')).closest(
+        '[data-slot="toast-item"]',
+      ) as HTMLElement
 
-    await waitFor(() => {
-      expect(backEl.style.transform).toBe('translate3d(0px, -28px, 0px) scale(0.9)')
-      expect(frontEl.style.transform).toBe('translate3d(0px, 0px, 0px) scale(1)')
-    })
+      await waitFor(() => {
+        expect(backEl.style.getPropertyValue('--toast-index')).toBe('2')
+        expect(frontEl.style.getPropertyValue('--toast-index')).toBe('0')
+      })
 
-    Toast.close(back.id)
-    await waitFor(() => {
-      expect(backEl.style.opacity).toBe('0')
-    })
+      Toast.close(back.id)
+      await waitFor(() => {
+        expect(backEl.hasAttribute('data-ending-style')).toBe(true)
+      })
+      expect(frontEl.style.getPropertyValue('--toast-index')).toBe('0')
+      expect(backEl.isConnected).toBe(true)
 
-    expect(backEl.style.transform).toBe('translate3d(0px, -28px, 0px) scale(0.9)')
-    expect(Number(backEl.style.zIndex)).toBeLessThan(Number(frontEl.style.zIndex))
-    expect(frontEl.style.transform).toBe('translate3d(0px, 0px, 0px) scale(1)')
-
-    backEl.dispatchEvent(new TransitionEvent('transitionend', { bubbles: true, elapsedTime: 0.4 }))
-    expect(backEl.isConnected).toBe(true)
-
-    backEl.dispatchEvent(new TransitionEvent('transitionend', { bubbles: true, elapsedTime: 0 }))
-    await waitFor(() => {
-      expect(screen.queryByText('Back')).toBeNull()
-    })
+      exit.finish()
+      await waitFor(() => {
+        expect(screen.queryByText('Back')).toBeNull()
+      })
+    } finally {
+      exit.restore()
+    }
   })
 
   it('closes toast on swipe gesture past threshold', async () => {
@@ -1032,6 +1007,7 @@ describe('toast', () => {
     expect(itemEl).not.toBeNull()
 
     fireEvent.pointerDown(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
     fireEvent.pointerMove(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
     fireEvent.pointerUp(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
 
@@ -1050,6 +1026,7 @@ describe('toast', () => {
     expect(itemEl).not.toBeNull()
 
     fireEvent.pointerDown(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
     fireEvent.pointerMove(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
     expect(itemEl.hasAttribute('data-swiping')).toBe(true)
     fireEvent.pointerUp(itemEl, { clientX: 280, clientY: 200, pointerId: 1 })
@@ -1187,26 +1164,21 @@ describe('toast', () => {
     expect(() => Toast.show({ title: 'Nowhere' })).toThrow('Mount <Toast> before calling Toast.')
   })
 
-  it('keeps the host mounted and renders the list only while it has toasts', async () => {
+  it('keeps the live region mounted with no toasts and removes toasts after the exit', async () => {
     render(() => <Toast />)
     const host = () => document.querySelector('[data-slot="toast"]')
-    const list = () => document.querySelector('[data-slot="toast-list"]')
-    // Persistent live region; no empty list.
+    const item = () => document.querySelector('[data-slot="toast-item"]')
+    // Persistent live region from brace-ui.
     expect(host()?.getAttribute('aria-live')).toBe('polite')
-    expect(list()).toBeNull()
+    expect(item()).toBeNull()
 
     const id = Toast.show({ title: 'Lifecycle toast' })
     await screen.findByText('Lifecycle toast')
-    expect(list()).not.toBeNull()
+    expect(item()).not.toBeNull()
 
     Toast.close(id.id)
-    // Still mounted while the exit animation plays.
-    await Promise.resolve()
-    expect(list()).not.toBeNull()
-    expect(screen.queryByText('Lifecycle toast')).not.toBeNull()
-
     await finishExitMotion()
-    await waitFor(() => expect(list()).toBeNull())
+    await waitFor(() => expect(item()).toBeNull())
     expect(host()).not.toBeNull()
   })
 
@@ -1227,12 +1199,11 @@ describe('toast', () => {
     expect(title.className).toContain('host-title-class')
   })
 
-  it('lets user styles.list.width override the default list width', async () => {
-    render(() => <Toast styles={{ list: { width: '200px' } }} />)
+  it('lets user styles.root.width override the default stack width', async () => {
+    render(() => <Toast styles={{ root: { width: '200px' } }} />)
     Toast.show({ title: 'Width override' })
     await screen.findByText('Width override')
-    const list = screen.getByRole('list')
-    expect(list.style.width).toBe('200px')
+    expect(screen.getByRole('region').style.width).toBe('200px')
   })
 
   it('applies class and style to root section and classes/styles to item', async () => {
@@ -1307,44 +1278,90 @@ describe('toast', () => {
     })
   })
 
-  it('renders toasts for each placement in its own list', async () => {
-    render(() => <Toast expanded />)
+  it('shows toasts in separate stacks by mounting one host per placement', async () => {
+    render(() => (
+      <>
+        <Toast placement="bottom" align="end" />
+        <Toast id="top" placement="top" align="start" />
+      </>
+    ))
 
-    Toast.show({ title: 'Bottom Toast', placement: 'bottom', align: 'end' })
-    Toast.show({ title: 'Top Toast', placement: 'top', align: 'start' })
+    Toast.show({ title: 'Bottom Toast' })
+    Toast.show({ title: 'Top Toast', hostId: 'top' })
 
-    await screen.findByText('Bottom Toast')
-    await screen.findByText('Top Toast')
-
-    const bottomItem = screen.getByText('Bottom Toast').closest('li')!
-    const topItem = screen.getByText('Top Toast').closest('li')!
-    expect(document.querySelectorAll('[data-slot="toast-list"]')).toHaveLength(2)
+    const bottomItem = (await screen.findByText('Bottom Toast')).closest(
+      '[data-slot="toast-item"]',
+    )!
+    const topItem = (await screen.findByText('Top Toast')).closest('[data-slot="toast-item"]')!
     expect(bottomItem.parentElement).not.toBe(topItem.parentElement)
+    expect(topItem.parentElement?.style.getPropertyValue('--toast-lift')).toBe('1')
+    expect(bottomItem.parentElement?.style.getPropertyValue('--toast-lift')).toBe('-1')
   })
 
-  it('resumes the timer after a pointer interaction is cancelled', async () => {
+  it('resumes the timer after focus leaves the stack', async () => {
     vi.useFakeTimers()
-    render(() => <Toast />)
+    render(() => <Toast closable />)
 
-    Toast.show({ title: 'Interacting Toast', duration: 1000 })
+    Toast.show({ title: 'Focused Toast', duration: 1000 })
     await vi.advanceTimersByTimeAsync(10)
 
-    const list = document.querySelector('[data-slot="toast-list"]')!
-    const item = screen.getByText('Interacting Toast')
-    expect(list).not.toBeNull()
-
-    // Start interaction
-    fireEvent.pointerDown(item)
-    // Advance time past normal duration while interacting
+    const viewport = screen.getByRole('region')
+    fireEvent.mouseEnter(viewport)
     await vi.advanceTimersByTimeAsync(2000)
-    expect(screen.queryByText('Interacting Toast')).not.toBeNull()
+    expect(screen.queryByText('Focused Toast')).not.toBeNull()
 
-    // Interrupt gesture via pointercancel
-    fireEvent.pointerCancel(item)
-    // Now timer should proceed and close the toast
+    fireEvent.mouseLeave(viewport)
     await vi.advanceTimersByTimeAsync(1200)
     await finishExitMotion()
-    expect(screen.queryByText('Interacting Toast')).toBeNull()
+    expect(screen.queryByText('Focused Toast')).toBeNull()
+  })
+
+  it('reports dismiss when a toast is closed by a swipe or the Escape key', async () => {
+    const onSwipeClose = vi.fn<(...args: Array<any>) => void>()
+    const onEscapeClose = vi.fn<(...args: Array<any>) => void>()
+    render(() => <Toast />)
+
+    Toast.show({ title: 'Swiped', onClose: onSwipeClose })
+    const swiped = (await screen.findByText('Swiped')).closest(
+      '[data-slot="toast-item"]',
+    ) as HTMLElement
+    fireEvent.pointerDown(swiped, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(swiped, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(swiped, { clientX: 280, clientY: 200, pointerId: 1 })
+    fireEvent.pointerUp(swiped, { clientX: 280, clientY: 200, pointerId: 1 })
+    expect(onSwipeClose).toHaveBeenCalledWith('dismiss')
+
+    Toast.show({ title: 'Escaped', onClose: onEscapeClose })
+    const escaped = (await screen.findByText('Escaped')).closest(
+      '[data-slot="toast-item"]',
+    ) as HTMLElement
+    escaped.focus()
+    fireEvent.keyDown(escaped, { key: 'Escape' })
+    expect(onEscapeClose).toHaveBeenCalledWith('dismiss')
+  })
+
+  it('stops the auto-close timer while an action promise is pending', async () => {
+    vi.useFakeTimers()
+    let finishAction: () => void = () => undefined
+    const onClick = vi.fn<() => Promise<void>>(
+      () =>
+        new Promise<void>((resolve) => {
+          finishAction = resolve
+        }),
+    )
+    render(() => <Toast />)
+
+    Toast.show({ title: 'Pending action', duration: 1000, action: { label: 'Go', onClick } })
+    await vi.advanceTimersByTimeAsync(10)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(screen.queryByText('Pending action')).not.toBeNull()
+
+    finishAction()
+    await vi.advanceTimersByTimeAsync(10)
+    await finishExitMotion()
+    expect(screen.queryByText('Pending action')).toBeNull()
   })
 
   it('cleans up session onClose callback on removal', async () => {

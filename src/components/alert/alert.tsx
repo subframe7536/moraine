@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, Show, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -25,7 +25,7 @@ const ALERT_TONE_ICONS: Record<string, IconT.Name> = {
 
 /**
  * Non-floating contextual feedback and status banner that stays in the page flow. Use `Toast` for
- * transient notifications and `BaseDialog` for feedback that must block the page. It renders a `div`
+ * transient notifications and `Dialog` for feedback that must block the page. It renders a `div`
  * (change it with `as`) with `role="alert"` for the `warning` and `danger` tones and
  * `role="status"` for the rest.
  *
@@ -149,15 +149,7 @@ export function Alert<T extends ValidComponent = 'div'>(props: AlertT.Props<T>):
             aria-live={defaultAriaLive()}
             {...rootSlot}
             {...(rest as Record<string, unknown>)}
-            ref={[
-              setElement,
-              (element: HTMLElement) => {
-                const ref = untrack(() => local.ref)
-                if (typeof ref === 'function') {
-                  ref(element)
-                }
-              },
-            ]}
+            ref={[setElement, local.ref]}
           >
             <Show when={hasIcon()}>
               <div data-slot="alert-icon" {...iconSlot}>

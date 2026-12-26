@@ -67,27 +67,7 @@
           "name": "defaultWidth",
           "optional": true,
           "type": "number",
-          "description": "Initial desktop panel width in pixels for uncontrolled usage. Ignored while `width` is\ncontrolled. When omitted, the recipe default width applies until the rail is resized."
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number",
-          "description": "Maximum desktop panel width in pixels for `Sidebar.Rail` resizing.",
-          "default": {
-            "kind": "literal",
-            "value": 480
-          }
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number",
-          "description": "Minimum desktop panel width in pixels for `Sidebar.Rail` resizing.",
-          "default": {
-            "kind": "literal",
-            "value": 224
-          }
+          "description": "Fallback desktop panel width in pixels when `width` is not set."
         },
         {
           "name": "mobile",
@@ -111,19 +91,7 @@
           "name": "onOpenChange",
           "optional": true,
           "type": "(open: boolean) => void",
-          "description": "Called with the next desktop open state when the user toggles the panel with\n`Sidebar.Trigger` or `Sidebar.Rail` (click, `Enter`, or a drag that closes or reopens it).\nNot called on mobile or when the layout switches."
-        },
-        {
-          "name": "onWidthChange",
-          "optional": true,
-          "type": "(width: number) => void",
-          "description": "Called with the new pixel width on every width change, including each step of a\n`Sidebar.Rail` drag; use `onWidthCommit` to persist only the final value."
-        },
-        {
-          "name": "onWidthCommit",
-          "optional": true,
-          "type": "(width: number) => void",
-          "description": "Called once per completed interaction with the final pixel width:\nat the end of a `Sidebar.Rail` drag that changed the width, and on\neach keyboard width change."
+          "description": "Called with the next desktop open state when the user toggles the panel with\n`Sidebar.Trigger` or `Sidebar.Rail` (click or keyboard activation).\nNot called on mobile or when the layout switches."
         },
         {
           "name": "open",
@@ -157,9 +125,9 @@
           "name": "translations",
           "optional": true,
           "type": "Translations",
-          "description": "Localized labels for this sidebar (`label` for the mobile drawer and `resize` for the rail\nseparator). Merged per key over the provider messages and English defaults.",
+          "description": "Localized labels for this sidebar (`label` for the mobile drawer and `toggle` for the rail\nbutton). Merged per key over the provider messages and English defaults.",
           "examples": [
-            "import { Sidebar } from 'moraine'\n\n<Sidebar translations={{ label: 'Navegación', resize: 'Cambiar tamaño' }}>\n  <Sidebar.Panel />\n  <Sidebar.Rail />\n</Sidebar>"
+            "import { Sidebar } from 'moraine'\n\n<Sidebar translations={{ label: 'Navegación', toggle: 'Alternar barra lateral' }}>\n  <Sidebar.Panel />\n  <Sidebar.Rail />\n</Sidebar>"
           ]
         },
         {
@@ -176,7 +144,7 @@
           "name": "width",
           "optional": true,
           "type": "number",
-          "description": "Controlled desktop panel width in pixels. When `undefined` the\n`--mo-sidebar-width` custom property is left unset and the recipe\ndefault (`var(--sidebar-width, clamp(14rem, 25%, 20rem))`) applies."
+          "description": "Desktop panel width in pixels. When `undefined` the\n`--mo-sidebar-width` custom property is left unset and the recipe\ndefault (`var(--sidebar-width, clamp(14rem, 25%, 20rem))`) applies."
         }
       ]
     },
@@ -276,7 +244,7 @@
           "name": "disabled",
           "optional": true,
           "type": "boolean",
-          "description": "Disables dragging, keyboard resizing, and toggling the sidebar with a click or `Enter`, and\nremoves the rail from the tab order.",
+          "description": "Disables toggling the sidebar with a click or keyboard activation, and removes the rail from\nthe tab order.",
           "default": {
             "kind": "literal",
             "value": false
@@ -1103,7 +1071,6 @@
       "attributes": [
         "data-mobile",
         "data-side",
-        "data-splitter-root",
         "data-variant"
       ]
     },
@@ -1113,7 +1080,6 @@
         "data-closed",
         "data-expanded",
         "data-mobile",
-        "data-resizing",
         "data-side",
         "data-variant"
       ]
@@ -1121,8 +1087,7 @@
     {
       "target": "rail",
       "attributes": [
-        "data-closed",
-        "data-dragging"
+        "data-closed"
       ]
     },
     {

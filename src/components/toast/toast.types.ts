@@ -34,7 +34,7 @@ export namespace ToastT {
   export type Action = FeedbackAction
 
   /** Options passed to toast creation methods. */
-  export interface Options extends Variants {
+  export interface Options extends Omit<Variants, 'placement' | 'align'> {
     /**
      * Localized labels for this toast's `close` and `cancel` buttons. Merged per key over the host
      * `translations`; keys missing from both fall back to the provider or English defaults.
@@ -43,7 +43,8 @@ export namespace ToastT {
     /**
      * Stable id used by `update` and `close`. A numeric id is generated when omitted. Reusing the
      * id of an open toast merges the new options into it, restarts its timer, and returns the
-     * existing handle instead of adding a second toast.
+     * existing handle instead of adding a second toast. Ids are compared as text, so `1` and `'1'`
+     * are the same toast.
      */
     id?: Id
     /**
@@ -110,24 +111,26 @@ export namespace ToastT {
     /** Per-slot styles, merged per slot over the host's `styles`. */
     styles?: Styles
     /**
-     * Auto-close duration in milliseconds. `Infinity` stays open. Loading toasts never auto-close.
-     * The timer pauses while the pointer is over the stack, the window is blurred or the tab is
-     * hidden, the toast is being swiped, or an action promise is pending. Falls back to the host
-     * `duration`, then `4000`.
+     * Auto-close duration in milliseconds. `Infinity` or a value of `0` or less stays open.
+     * Loading toasts never auto-close. The timer is brace-ui's: it pauses while the pointer is over
+     * the stack, focus is inside it, the window is blurred or the tab is hidden, or the toast is
+     * being swiped, and it also stops while an action promise is pending. Falls back to the host
+     * `duration`, then `4000`, when the toast is added or updated.
      */
     duration?: number
     /**
      * Whether to show a progress bar that depletes over `duration`. Overrides the host
-     * `progress`. Never shown on `loading` toasts.
+     * `progress`. Never shown on `loading` toasts. The bar restarts when the timer restarts and
+     * pauses while the stack is expanded (pointer or focus), but it keeps running while the window
+     * is blurred or the tab is hidden, because brace-ui does not expose its timer state.
      */
     progress?: boolean
     /**
-     * When true, the toast is not added if it matches the front toast of the same host,
-     * `placement`, and `align`. A match needs the same `title` and `description` (strings and
+     * When true, the toast is not added if it matches the front toast of the same host. A match needs the same `title` and `description` (strings and
      * numbers compare as text, other content by identity), the same `type`, and matching `action`
      * and `cancel` buttons: both unset, both `true`, or both objects with the same `label`,
-     * `variant`, and `leading` (`onClick` is not compared). The existing toast is bumped (its
-     * timer restarts) and its handle is returned. Not applied when `id` is set. Overrides the
+     * `variant`, and `leading` (`onClick` is not compared). The existing toast plays a bump
+     * animation, its timer restarts, and its handle is returned. Not applied when `id` is set. Overrides the
      * host `preventDuplicate`.
      */
     preventDuplicate?: boolean
@@ -194,7 +197,7 @@ export namespace ToastT {
     update: (options: UpdateOptions) => void
     /** Position index of the toast in its stack; `0` is the front toast. */
     index: number
-    /** Whether the toast stack is expanded. */
+    /** Whether the toast stack is expanded (pointer or focus is inside it). */
     expanded: boolean
   }
 
@@ -228,8 +231,8 @@ export namespace ToastT {
     itemRender?: Component<ItemRenderProps>
 
     /**
-     * Max number of toasts shown per stack (one stack per `placement` and `align`). Toasts beyond
-     * the limit stay queued but are hidden until earlier ones close.
+     * Max number of toasts shown in the stack. Toasts beyond the limit stay queued but are hidden
+     * and inert until earlier ones close.
      * @default 3
      */
     maxVisible?: number
@@ -256,14 +259,6 @@ export namespace ToastT {
     progress?: boolean
 
     /**
-     * Whether stacks always show every visible toast at full height. When `false`, stacks collapse
-     * behind the front toast and expand while the pointer is over them. The live state reaches
-     * `itemRender` as `expanded`.
-     * @default false
-     */
-    expanded?: boolean
-
-    /**
      * Whether toasts on this host skip content that matches the front toast by default; a toast's
      * own `preventDuplicate` takes precedence.
      * @default false
@@ -272,7 +267,8 @@ export namespace ToastT {
 
     /**
      * Identifier of this host. A toast opened with `hostId: id` is shown here; toasts without
-     * `hostId` go to the host that has no `id`. Use unique ids when mounting several hosts.
+     * `hostId` go to the host that has no `id`. Use unique ids when mounting several hosts, for
+     * example one per `placement`.
      */
     id?: string
 

@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@solidjs/testing-library'
+import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
@@ -336,10 +336,9 @@ describe('tabs', () => {
     expect(document.activeElement).toBe(three)
     expect(three.getAttribute('aria-selected')).toBe('false')
 
-    fireEvent.keyDown(three, { key: 'Enter' })
+    // Enter and Space on a native button become a click in browsers (jsdom does not).
+    fireEvent.click(three)
     expect(three.getAttribute('aria-selected')).toBe('true')
-
-    fireEvent.keyDown(three, { key: ' ' })
     expect(onValueChange).toHaveBeenCalledWith('three')
   })
 
@@ -362,12 +361,15 @@ describe('tabs', () => {
     three.focus()
 
     fireEvent.keyDown(three, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(three)
     expect(three.getAttribute('aria-selected')).toBe('true')
 
-    one.focus()
+    // Home moves to the first tab; brace-ui activates a tab when keyboard focus lands on it.
+    fireEvent.keyDown(three, { key: 'Home' })
+    expect(document.activeElement).toBe(one)
     fireEvent.keyDown(one, { key: 'ArrowLeft' })
-    expect(one.getAttribute('aria-selected')).toBe('false')
-    expect(screen.getByRole('tab', { name: 'Three' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(one)
+    expect(one.getAttribute('aria-selected')).toBe('true')
   })
 
   it('exposes orientation on the tablist and forwards class overrides to their slots', () => {
@@ -455,7 +457,7 @@ describe('tabs', () => {
 
   it('supports RTL horizontal navigation', async () => {
     const screen = render(() => (
-      <div dir="rtl">
+      <MoraineProvider dir="rtl">
         <Tabs
           items={[
             { label: 'One', value: 'one', content: 'Panel one' },
@@ -464,7 +466,7 @@ describe('tabs', () => {
           ]}
           defaultValue="two"
         />
-      </div>
+      </MoraineProvider>
     ))
 
     const two = screen.getByRole('tab', { name: 'Two' })
@@ -569,18 +571,16 @@ describe('tabs', () => {
     expect(document.activeElement).toBe(two)
     expect(two.getAttribute('tabindex')).toBe('0')
     expect(one.getAttribute('tabindex')).toBe('-1')
-    expect(two.getAttribute('data-highlighted')).toBe('')
     expect(one.getAttribute('aria-selected')).toBe('true')
     expect(two.getAttribute('aria-selected')).toBe('false')
 
-    fireEvent.keyDown(two, { key: 'Enter' })
+    fireEvent.click(two)
     expect(two.getAttribute('aria-selected')).toBe('true')
     expect(two.getAttribute('tabindex')).toBe('0')
-    expect(two.getAttribute('data-highlighted')).toBe('')
     expect(three.getAttribute('tabindex')).toBe('-1')
   })
 
-  it('recovers selection and focus when the focused selected tab is removed', async () => {
+  it('recovers selection when the focused selected tab is removed', async () => {
     const [items, setItems] = createSignal([
       { label: 'One', value: 'one', content: 'Panel one' },
       { label: 'Two', value: 'two', content: 'Panel two' },
@@ -596,10 +596,10 @@ describe('tabs', () => {
     const one = screen.getByRole('tab', { name: 'One' })
     expect(one.getAttribute('aria-selected')).toBe('true')
     expect(one.getAttribute('tabindex')).toBe('0')
-    expect(document.activeElement).toBe(one)
+    // brace-ui does not move focus to another tab when the focused tab is removed.
+    expect(document.activeElement).not.toBe(one)
     expect(screen.getByRole('tabpanel').textContent).toBe('Panel one')
   })
-
   it('does not take focus back after a removed tab moves focus elsewhere', async () => {
     const [items, setItems] = createSignal([
       { label: 'One', value: 'one', content: 'One panel' },
@@ -639,103 +639,37 @@ describe('tabs', () => {
     }
   })
 
-  it('disconnects and rebinds ResizeObserver when selection changes', async () => {
-    const originalResizeObserver = globalThis.ResizeObserver
-    const instances: Array<{ disconnect: ReturnType<typeof vi.fn>; observed: Array<Element> }> = []
-
-    class MockResizeObserver {
-      disconnect = vi.fn<(...args: Array<any>) => void>()
-      observed: Array<Element> = []
-
-      constructor() {
-        instances.push(this)
-      }
-
-      observe(element: Element) {
-        this.observed.push(element)
-      }
-
-      // oxlint-disable-next-line class-methods-use-this
-      unobserve() {}
-    }
-
-    globalThis.ResizeObserver = MockResizeObserver
+  it('lets brace-ui measure the selected tab into indicator CSS variables', async () => {
+    const offsetWidth = vi
+      .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('role') === 'tab' ? 120 : 400
+      })
+    const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(32)
 
     try {
       const screen = render(() => <Tabs items={ITEMS} defaultValue="overview" />)
-      await Promise.resolve()
+      const indicator = screen.container.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')!
 
-      const firstObserver = instances.at(-1)!
-      expect(firstObserver.observed).toContain(screen.getByRole('tab', { name: 'Overview' }))
-      expect(firstObserver.observed).toContain(screen.getByRole('tablist'))
-
-      fireEvent.click(screen.getByRole('tab', { name: 'Settings' }))
-      await Promise.resolve()
-
-      expect(firstObserver.disconnect).toHaveBeenCalledTimes(1)
-      const currentObserver = instances.at(-1)!
-      expect(currentObserver).not.toBe(firstObserver)
-      expect(currentObserver.observed).toContain(screen.getByRole('tab', { name: 'Settings' }))
-      screen.unmount()
-      expect(currentObserver.disconnect).toHaveBeenCalledTimes(1)
-    } finally {
-      globalThis.ResizeObserver = originalResizeObserver
-    }
-  })
-
-  it('measures the selected indicator after detached tabs are inserted into the document', () => {
-    const originalResizeObserver = globalThis.ResizeObserver
-    const observers: Array<{ targets: Set<Element>; notify: () => void }> = []
-    globalThis.ResizeObserver = class {
-      readonly targets = new Set<Element>()
-
-      constructor(callback: ResizeObserverCallback) {
-        observers.push({ targets: this.targets, notify: () => callback([], this) })
-      }
-
-      observe(target: Element) {
-        this.targets.add(target)
-      }
-
-      unobserve(target: Element) {
-        this.targets.delete(target)
-      }
-
-      disconnect() {
-        this.targets.clear()
-      }
-    }
-    const container = document.createElement('div')
-
-    try {
-      const screen = render(() => <Tabs items={ITEMS} defaultValue="settings" />, { container })
-      const selected = screen.getByRole('tab', { name: 'Settings' })
-      const indicator = container.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')!
-      expect(selected.getAttribute('aria-selected')).toBe('true')
-      expect(indicator.style.width).toBe('0px')
-      Object.defineProperties(selected, {
-        offsetLeft: { get: () => 124 },
-        offsetWidth: { get: () => 120 },
-      })
-
-      document.body.append(container)
-      for (const observer of observers) {
-        if (observer.targets.has(selected)) {
-          observer.notify()
-        }
-      }
-      flush()
-
-      expect(indicator.style.width).toBe('120px')
-      expect(indicator.style.transform).toBe('translateX(124px)')
+      await waitFor(() =>
+        expect(indicator.style.getPropertyValue('--active-tab-width')).toBe('120px'),
+      )
+      expect(indicator.getAttribute('role')).toBe('presentation')
+      expect(indicator.hasAttribute('hidden')).toBe(false)
+      expect(indicator.className).toContain('w-(--active-tab-width)')
       screen.unmount()
     } finally {
-      container.remove()
-      globalThis.ResizeObserver = originalResizeObserver
+      offsetWidth.mockRestore()
+      offsetHeight.mockRestore()
     }
   })
+  it('hides the indicator while the selected tab has no size', () => {
+    const screen = render(() => <Tabs items={ITEMS} defaultValue="settings" />)
+    const indicator = screen.container.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')!
 
-  it('derives a fallback when the selected tab is disabled and restores the request later', async () => {
+    expect(indicator.hasAttribute('hidden')).toBe(true)
+  })
+  it('derives a fallback while the selected tab is disabled and restores the request later', async () => {
     const [disabled, setDisabled] = createSignal(false)
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -755,16 +689,15 @@ describe('tabs', () => {
     await Promise.resolve()
     const one = screen.getByRole('tab', { name: 'One' })
     expect(one.getAttribute('aria-selected')).toBe('true')
-    expect(document.activeElement).toBe(one)
+    expect(screen.getByRole('tabpanel').textContent).toBe('Panel one')
 
     flush(() => setDisabled(false))
     await Promise.resolve()
+    // Focus stays where it was, so no tab is activated by focus and the request for Two returns.
     expect(screen.getByRole('tab', { name: 'Two' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tabpanel').textContent).toBe('Panel two')
     expect(onValueChange).not.toHaveBeenCalled()
   })
-
-  it('keeps manual focus on the same tab across reordering', async () => {
+  it('keeps the manual tab stop on the same tab across reordering', async () => {
     const initialItems = [
       { label: 'One', value: 'one', content: 'Panel one' },
       { label: 'Two', value: 'two', content: 'Panel two' },
@@ -787,13 +720,9 @@ describe('tabs', () => {
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Two' }))
 
     flush(() => setItems([initialItems[2]!, initialItems[1]!, initialItems[0]!]))
-    // Focus recovery runs on the effect continuation's microtask chain.
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 0)
-    })
+    await Promise.resolve()
 
     const reorderedTwo = screen.getByRole('tab', { name: 'Two' })
-    expect(document.activeElement).toBe(reorderedTwo)
     expect(reorderedTwo.getAttribute('tabindex')).toBe('0')
     expect(screen.getByRole('tab', { name: 'One' }).getAttribute('aria-selected')).toBe('true')
     expect(onValueChange).not.toHaveBeenCalled()

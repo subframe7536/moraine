@@ -107,7 +107,7 @@ describe('fileUpload', () => {
     expect(onBlur.mock.calls[0]?.[0].target).toBe(control)
   })
 
-  it('opens the picker from click, Enter, and Space while respecting cancellation', async () => {
+  it('opens the picker from clicks and leaves Enter and Space to native button activation', async () => {
     const onKeyDown = vi.fn<(event: KeyboardEvent) => any>((event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -120,17 +120,32 @@ describe('fileUpload', () => {
 
     fireEvent.click(control)
     fireEvent.click(screen.getByText('Upload files'))
+    expect(inputClick).toHaveBeenCalledTimes(2)
+
+    // The control is a native button: browsers turn Enter and Space into a `click`, which jsdom
+    // does not synthesize. The keydown itself must not open the picker, or the native activation
+    // click would open it a second time.
+    expect(control.tagName).toBe('BUTTON')
+    expect(control.getAttribute('type')).toBe('button')
     fireEvent.keyDown(control, { key: 'Enter' })
     fireEvent.keyDown(control, { key: ' ' })
     fireEvent.keyDown(control, { key: 'Escape' })
-
-    expect(inputClick).toHaveBeenCalledTimes(4)
+    expect(inputClick).toHaveBeenCalledTimes(2)
     expect(onKeyDown).toHaveBeenCalledTimes(3)
+
+    // The activation click the browser dispatches after Enter or Space opens the picker.
+    fireEvent.click(control)
+    expect(inputClick).toHaveBeenCalledTimes(3)
 
     inputClick.mockRestore()
 
     const canceled = render(() => (
-      <FileUpload onClick={(event) => event.preventDefault()} dropzone={false} />
+      <FileUpload
+        onClick={(event) =>
+          (event as MouseEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+        }
+        dropzone={false}
+      />
     ))
     const canceledInput = getFileInput(canceled.container)
     const canceledClick = vi.spyOn(canceledInput, 'click').mockImplementation(() => undefined)
@@ -326,6 +341,40 @@ describe('fileUpload', () => {
     expect(onValueChange).toHaveBeenNthCalledWith(2, null)
   })
 
+  it('renders brace-ui list parts with their roles, formatted size and preview image', async () => {
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation(() => 'blob:parts-image')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+
+    try {
+      const screen = render(() => <FileUpload multiple />)
+      const image = createFile('image.png', 'image/png', 'x'.repeat(1536))
+      const text = createFile('note.txt', 'text/plain', 'abc')
+
+      await setInputFiles(getFileInput(screen.container), [image, text])
+
+      const list = screen.container.querySelector('[data-slot="file-upload-files"]')!
+      expect(list.getAttribute('role')).toBe('list')
+      const items = list.querySelectorAll('[data-slot="file-upload-file"]')
+      expect(items).toHaveLength(2)
+      expect(items[0]!.getAttribute('role')).toBe('listitem')
+      const previews = list.querySelectorAll('[data-slot="file-upload-file-preview"]')
+      expect(previews[0]!.hasAttribute('data-image')).toBe(true)
+      expect(previews[0]!.querySelector('img')?.getAttribute('src')).toBe('blob:parts-image')
+      expect(previews[1]!.hasAttribute('data-fallback')).toBe(true)
+      const sizes = list.querySelectorAll('[data-slot="file-upload-file-size"]')
+      expect(sizes[0]!.textContent).toBe('1.5 KB')
+      expect(sizes[1]!.textContent).toBe('3 B')
+      expect(list.querySelector('[data-slot="file-upload-file-name"]')!.textContent).toBe(
+        'image.png',
+      )
+    } finally {
+      createObjectURL.mockRestore()
+      revokeObjectURL.mockRestore()
+    }
+  })
+
   it('preview creates and revokes object URL for image files', async () => {
     const createObjectURL = vi
       .spyOn(URL, 'createObjectURL')
@@ -463,6 +512,7 @@ describe('fileUpload', () => {
     expect(control.getAttribute('data-dragging')).toBeNull()
     expect(nonFileTransfer.dropEffect).toBe('none')
 
+    fireEvent.dragEnter(control, { dataTransfer: fileTransfer })
     fireEvent.dragOver(control, { dataTransfer: fileTransfer })
     expect(control.getAttribute('data-dragging')).toBe('')
     expect(fileTransfer.dropEffect).toBe('copy')
@@ -474,14 +524,19 @@ describe('fileUpload', () => {
     fireEvent(control, nestedLeave)
     expect(control.getAttribute('data-dragging')).toBe('')
 
-    fireEvent.dragLeave(control, { relatedTarget: document.body })
+    fireEvent.dragLeave(control, { dataTransfer: fileTransfer, relatedTarget: document.body })
     expect(control.getAttribute('data-dragging')).toBeNull()
   })
 
   it('respects canceled drag handlers and does not process non-file drops', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <FileUpload onValueChange={onValueChange} onDragOver={(event) => event.preventDefault()} />
+      <FileUpload
+        onValueChange={onValueChange}
+        onDragOver={(event) =>
+          (event as DragEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+        }
+      />
     ))
     const control = screen.getByRole('button', { name: 'File upload' })
     const fileTransfer = {
@@ -677,7 +732,7 @@ describe('fileUpload', () => {
     })
   })
 
-  it('reports type and size reasons together and keeps one file in single mode', async () => {
+  it('reports the first failed check per file and keeps one file in single mode', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const onValueInvalid = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -697,7 +752,8 @@ describe('fileUpload', () => {
     expect(onValueChange).toHaveBeenCalledWith(first)
     expect(onValueInvalid).toHaveBeenCalledWith({
       rejections: [
-        { file: invalid, reasons: ['typeMismatch', 'rangeOverflow'] },
+        // brace-ui stops at the first failed check, so the size overflow is not reported.
+        { file: invalid, reasons: ['typeMismatch'] },
         { file: second, reasons: ['tooLong'] },
       ],
     })
@@ -859,7 +915,9 @@ describe('fileUpload', () => {
         await dropFiles(control, [createFile('dropped.txt')])
       }
       await setInputFiles(input, [createFile('picked.txt')])
-      expect(inputClick).toHaveBeenCalledTimes(locked ? 0 : dropzone ? 3 : 1)
+      // Enter and Space reach the picker through native button activation (a `click`), which
+      // jsdom does not synthesize, so only the explicit click counts here.
+      expect(inputClick).toHaveBeenCalledTimes(locked ? 0 : 1)
       if (locked) {
         fireEvent.click(removal)
       }

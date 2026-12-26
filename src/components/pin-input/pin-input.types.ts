@@ -146,8 +146,9 @@ export namespace PinInputT {
      * characters dropped by `validationType` or `normalizeValue` (`reason: 'patternMismatch'`),
      * or a paste with more valid characters than `length` (`reason: 'tooLong'`). Accepted
      * characters from the same input are still applied and reported through `onValueChange`; a
-     * paste that breaks both rules calls it once per reason. Does not fire for whitespace and
-     * dashes, which are stripped silently. It cannot cancel the input and is unrelated to the
+     * paste that breaks both rules calls it once per reason. Does not fire for whitespace, which
+     * is stripped silently. Dashes are refused like any other character the value rules drop
+     * (`validationType: 'text'` accepts them). It cannot cancel the input and is unrelated to the
      * native `invalid` event.
      * @example
      * ```tsx

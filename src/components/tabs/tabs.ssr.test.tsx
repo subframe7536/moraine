@@ -75,8 +75,8 @@ describe('tabs SSR Hydration', () => {
 
     expect(root).not.toBeNull()
     expect(list).not.toBeNull()
-    expect(indicator?.style.transform).toBe('translateX(0px)')
-    expect(indicator?.style.width).toBe('0px')
+    // brace-ui hides the indicator until it measures a selected tab with a size (none in jsdom).
+    expect(indicator?.hasAttribute('hidden')).toBe(true)
     expect(firstTrigger).not.toBeNull()
     expect(panel).not.toBeNull()
 

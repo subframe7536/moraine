@@ -8,7 +8,6 @@
     "preview": "pnpm run build && vite preview --outDir dist/client"
   },
   "dependencies": {
-    "@floating-ui/dom": "catalog:",
     "@iconify-json/lucide": "catalog:",
     "@shikijs/transformers": "^4.4.3",
     "@solidjs/router": "^2.0.1",

@@ -8,9 +8,33 @@ import { finishExitMotion } from '../../test-util/overlay-test'
 import { defineTheme } from '../../theme'
 import { Button } from '../button'
 import { CommandPalette } from '../command-palette'
+import { Drawer } from '../drawer/drawer'
 import { Sheet } from '../sheet/sheet'
 
 import { Dialog } from './dialog'
+/** Gives closing elements a pending exit animation that finishes only when `finish` is called. */
+function stubPendingExitAnimation(): { finish: () => void; restore: () => void } {
+  let finish = (): void => undefined
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const prototype = Element.prototype as { getAnimations?: () => Array<Animation> }
+  const original = prototype.getAnimations
+  prototype.getAnimations = function (this: Element) {
+    return this.hasAttribute('data-closed') ? [{ finished } as unknown as Animation] : []
+  }
+  return {
+    finish: () => finish(),
+    restore: () => {
+      if (original) {
+        prototype.getAnimations = original
+      } else {
+        delete prototype.getAnimations
+      }
+    },
+  }
+}
+
 function expectAriaReferencesToResolve(content: Element): void {
   for (const attribute of ['aria-labelledby', 'aria-describedby']) {
     const value = content.getAttribute(attribute)
@@ -137,9 +161,6 @@ describe('dialog', () => {
     expect(content.hasAttribute('data-transition')).toBe(true)
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBe(content)
-
     await finishExitMotion()
     await waitFor(() => {
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
@@ -248,17 +269,15 @@ describe('dialog', () => {
         </Dialog.Content>
       </Dialog>
     ))
-    const trigger = screen.getByRole('link', { name: 'Open' })
+    const trigger = screen.getByRole('button', { name: 'Open', hidden: true })
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
 
     flush(() => setOpen(false))
-    await Promise.resolve()
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
     await finishExitMotion()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(trigger.hasAttribute('aria-controls')).toBe(false)
     screen.unmount()
   })
@@ -539,12 +558,10 @@ describe('dialog', () => {
     ) as HTMLElement
     fireEvent.click(closeButton)
 
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
-
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
@@ -559,7 +576,7 @@ describe('dialog', () => {
         open={open()}
         onOpenChange={setOpen}
         onExitComplete={() => {
-          flush(() => setSearchValue(''))
+          setSearchValue('')
           onExitComplete()
         }}
         closable={false}
@@ -592,12 +609,6 @@ describe('dialog', () => {
     expect(input.value).toBe('Settings')
 
     fireEvent.keyDown(input, { key: 'Escape' })
-
-    await waitFor(() => {
-      expect(input.value).toBe('Settings')
-      expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
-    })
-    expect(onExitComplete).not.toHaveBeenCalled()
 
     await finishExitMotion()
 
@@ -701,10 +712,13 @@ describe('dialog', () => {
     expect(document.body.style.overflow).toBe('hidden')
   })
 
-  it('moves long dialog scrolling to the overlay when scrollable is true', () => {
-    // Model the recipe's overflow utility in jsdom so scroll locking detects the overlay.
-    render(() => (
-      <Dialog open scrollable styles={{ overlay: { 'overflow-y': 'auto' } }}>
+  it('moves long dialog scrolling to the brace-ui viewport when scrollable is true', () => {
+    // Model the recipe's overflow utility in jsdom so scroll locking detects the viewport.
+    const style = document.createElement('style')
+    style.textContent = '.overflow-y-auto { overflow-y: auto; }'
+    document.head.append(style)
+    const screen = render(() => (
+      <Dialog open scrollable>
         <Dialog.Content title="Overlay scroll">
           <Dialog.Body>Long body</Dialog.Body>
           <Dialog.Footer>Actions</Dialog.Footer>
@@ -713,14 +727,20 @@ describe('dialog', () => {
     ))
 
     const overlay = document.body.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')
-    const content = document.body.querySelector('[data-slot="dialog-content"]')
+    const content = document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+    const viewport = content?.parentElement
     const body = content?.querySelector('[data-slot="dialog-body"]')
 
     expect(overlay?.contains(content ?? null)).toBe(true)
     expect(overlay?.getAttribute('aria-hidden')).toBeNull()
-    expect(overlay?.style.overflowY).toBe('auto')
+    expect(viewport?.parentElement).toBe(overlay)
+    expect(viewport?.classList.contains('overflow-y-auto')).toBe(true)
+    // brace-ui exempts its Viewport from the lock, so the scroller keeps its overflow.
+    expect(viewport?.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('hidden')
     expect(body?.hasAttribute('data-scroll')).toBe(false)
+    screen.unmount()
+    style.remove()
   })
 
   it('reacts to root fullscreen and scrollable changes', () => {
@@ -778,19 +798,20 @@ describe('dialog', () => {
     screen.unmount()
   })
 
-  it('keeps body scroll locked when scrolling moves to the overlay', () => {
+  it('keeps body scroll locked when scrolling moves to the viewport', () => {
     const [scrollable, setScrollable] = createSignal(false)
     const screen = render(() => (
-      <Dialog open scrollable={scrollable()} styles={{ overlay: { 'overflow-y': 'auto' } }}>
+      <Dialog open scrollable={scrollable()}>
         <Dialog.Content title="Scroll reference">Body</Dialog.Content>
       </Dialog>
     ))
+    const viewport = () =>
+      document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')?.parentElement
     expect(document.body.style.overflow).toBe('hidden')
+    expect(viewport()?.classList.contains('overflow-y-auto')).toBe(false)
     flush(() => setScrollable(true))
     expect(document.body.style.overflow).toBe('hidden')
-    expect(
-      document.body.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')?.style.overflowY,
-    ).toBe('auto')
+    expect(viewport()?.classList.contains('overflow-y-auto')).toBe(true)
     screen.unmount()
     expect(document.body.style.overflow).toBe('')
   })
@@ -859,7 +880,7 @@ describe('dialog', () => {
     expect(explicit.classList.contains('automatic-close')).toBe(false)
 
     fireEvent.click(explicit)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('hides close button when closable=false', () => {
@@ -877,11 +898,17 @@ describe('dialog', () => {
     expect(document.body.querySelector('[data-slot="dialog-content-close"]')).toBeNull()
   })
 
-  it('prevents close when closeOnEscape is false and emits onClosePrevented', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps the dialog open when onOpenChange cancels an Escape close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (open, details) => {
+        if (!open) {
+          details.cancel()
+        }
+      },
+    )
 
     render(() => (
-      <Dialog defaultOpen closeOnEscape={false} onClosePrevented={onClosePrevented}>
+      <Dialog defaultOpen onOpenChange={onOpenChange}>
         <Dialog.Trigger as="button" type="button">
           Trigger
         </Dialog.Trigger>
@@ -896,20 +923,24 @@ describe('dialog', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'escape-key' }),
+      )
       expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
   })
 
-  it('emits onClosePrevented once for blocked outside pointer interaction', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('does not request a close for an outside press when closeOnOutsideClick is false', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Dialog defaultOpen closeOnOutsideClick={false} onClosePrevented={onClosePrevented}>
+        <Dialog defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Trigger
           </Dialog.Trigger>
@@ -923,10 +954,13 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
   })
@@ -958,19 +992,21 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
       expect(window.getSelection()?.toString()).toBe('')
     })
   })
 
   it('blocks outside pointer dismissal without blocking Escape', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     const screen = render(() => (
@@ -978,12 +1014,7 @@ describe('dialog', () => {
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Dialog
-          defaultOpen
-          closeOnOutsideClick={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Dialog defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Trigger
           </Dialog.Trigger>
@@ -997,10 +1028,12 @@ describe('dialog', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
@@ -1011,26 +1044,27 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
 
   it('blocks Escape without blocking outside pointer dismissal', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    let blockEscape = true
+    const onOpenChange = vi.fn<
+      (open: boolean, details: { reason: string; cancel: () => void }) => void
+    >((open, details) => {
+      if (!open && blockEscape && details.reason === 'escape-key') {
+        details.cancel()
+      }
+    })
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Dialog
-          defaultOpen
-          closeOnEscape={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Dialog defaultOpen onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Trigger
           </Dialog.Trigger>
@@ -1046,28 +1080,31 @@ describe('dialog', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
-      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
+    blockEscape = false
 
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const outside = screen.getByTestId('outside')
+    fireEvent.pointerDown(outside)
+    fireEvent.pointerUp(outside)
+    fireEvent.click(outside)
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
 
   it('closes on Escape by default', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     render(() => (
-      <Dialog defaultOpen onClosePrevented={onClosePrevented} onOpenChange={onOpenChange}>
+      <Dialog defaultOpen onOpenChange={onOpenChange}>
         <Dialog.Trigger as="button" type="button">
           Trigger
         </Dialog.Trigger>
@@ -1084,8 +1121,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onClosePrevented).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
   })
@@ -1217,7 +1253,7 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onInnerChange).toHaveBeenCalledWith(false)
+      expect(onInnerChange).toHaveBeenCalledWith(false, expect.anything())
       expect(onOuterChange).not.toHaveBeenCalled()
       expect(document.body.querySelectorAll('[data-slot="dialog-content"]').length).toBe(1)
     })
@@ -1323,7 +1359,7 @@ describe('dialog', () => {
     )!
     expect(closeButton).not.toBeNull()
     fireEvent.click(closeButton)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('reacts to Show control flow and zero-argument accessors inside Dialog.Content', () => {
@@ -1392,5 +1428,101 @@ describe('dialog', () => {
     expect(dialog).not.toBeNull()
     expect(dialog?.tagName).toBe('FORM')
     expect(dialog?.getAttribute('role')).toBe('dialog')
+  })
+
+  it('scrolls inside the brace-ui viewport when a theme makes the dialog scrollable', () => {
+    const theme = defineTheme({ dialog: { defaultVariants: { scrollable: true } } })
+    const screen = render(() => (
+      <MoraineProvider theme={theme}>
+        <Dialog open>
+          <Dialog.Content title="Theme scrollable">Body</Dialog.Content>
+        </Dialog>
+      </MoraineProvider>
+    ))
+    const viewport = document.body.querySelector<HTMLElement>(
+      '[data-slot="dialog-content"]',
+    )?.parentElement
+    expect(viewport?.classList.contains('overflow-y-auto')).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    screen.unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it.each(['dialog', 'sheet', 'drawer'] as const)(
+    'holds the %s scroll lock through exit motion and releases it once content unmounts',
+    async (kind) => {
+      const exit = stubPendingExitAnimation()
+      const [open, setOpen] = createSignal(true)
+      const screen = render(() =>
+        kind === 'dialog' ? (
+          <Dialog open={open()}>
+            <Dialog.Content title="Exit">Body</Dialog.Content>
+          </Dialog>
+        ) : kind === 'sheet' ? (
+          <Sheet open={open()}>
+            <Sheet.Content title="Exit">Body</Sheet.Content>
+          </Sheet>
+        ) : (
+          <Drawer open={open()}>
+            <Drawer.Content title="Exit">Body</Drawer.Content>
+          </Drawer>
+        ),
+      )
+      try {
+        await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+        flush(() => setOpen(false))
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 40)
+        })
+        const content = document.body.querySelector(`[data-slot="${kind}-content"]`)
+        expect(content?.hasAttribute('data-closed')).toBe(true)
+        expect(document.body.style.overflow).toBe('hidden')
+
+        exit.finish()
+        await waitFor(() => {
+          expect(document.body.querySelector(`[data-slot="${kind}-content"]`)).toBeNull()
+        })
+        expect(document.body.style.overflow).toBe('')
+      } finally {
+        screen.unmount()
+        exit.restore()
+      }
+      expect(document.body.style.overflow).toBe('')
+    },
+  )
+
+  it('keeps nested scroll lock counts balanced when the inner modal exits first', async () => {
+    const exit = stubPendingExitAnimation()
+    const [innerOpen, setInnerOpen] = createSignal(true)
+    const [outerOpen, setOuterOpen] = createSignal(true)
+    const screen = render(() => (
+      <Dialog open={outerOpen()}>
+        <Dialog.Content title="Outer">
+          <Dialog open={innerOpen()}>
+            <Dialog.Content title="Inner">Inner body</Dialog.Content>
+          </Dialog>
+        </Dialog.Content>
+      </Dialog>
+    ))
+    try {
+      await waitFor(() => {
+        expect(document.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(2)
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+      flush(() => setInnerOpen(false))
+      exit.finish()
+      await waitFor(() => {
+        expect(document.body.querySelectorAll('[data-slot="dialog-content"]')).toHaveLength(1)
+      })
+      expect(document.body.style.overflow).toBe('hidden')
+      flush(() => setOuterOpen(false))
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
+      })
+      expect(document.body.style.overflow).toBe('')
+    } finally {
+      screen.unmount()
+      exit.restore()
+    }
   })
 })

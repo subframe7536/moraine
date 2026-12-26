@@ -64,8 +64,8 @@ application state owns the value. Controlled activation reports the requested ne
 for the caller to update `pressed`. `onPressedChange` does not fire for programmatic changes to
 `pressed`.
 
-Your `onClick` runs before the toggle. Calling `event.preventDefault()` cancels both the state
-change and `onPressedChange`.
+Your `onClick` runs before the toggle. Calling `event.preventBaseUIHandler()` cancels both the
+state change and `onPressedChange`; `event.preventDefault()` no longer does.
 
 ```tsx
 <ToggleButton pressed={pinned()} onPressedChange={setPinned} leading="i-lucide:pin">

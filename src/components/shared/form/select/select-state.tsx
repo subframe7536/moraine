@@ -1,0 +1,438 @@
+import type { JSX } from '@solidjs/web'
+import type { Accessor } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, onSettled, untrack } from 'solid-js'
+
+import { createControllableValue } from '../../../../shared/controllable-value'
+import { HiddenInput } from '../../../../shared/hidden-input'
+import { createId } from '../../../../shared/utils'
+import { dataSlotName } from '../../../../theme/data-slot'
+import { useFormField } from '../../../field/field-context'
+import { resolveCollisionAvoidance } from '../../overlay/placement'
+import type { ResolvedCollisionAvoidance } from '../../overlay/placement'
+import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../../overlay/types'
+import { useFormReset } from '../use-form-reset'
+import { useHiddenInputValidation } from '../use-hidden-input-validation'
+
+import {
+  diagnoseDuplicateItems,
+  labelString,
+  normalizeSelection,
+  selectionEqual,
+} from './collection'
+import type {
+  SelectBaseItem,
+  SelectDisclosureProps,
+  SelectItemBehaviorProps,
+  SelectPopupProps,
+  SelectResetProps,
+  SelectValue,
+} from './types'
+
+function toFormValue<T extends SelectValue>(
+  values: ReadonlyArray<T>,
+  multiple: boolean,
+): Array<T> | T | null {
+  return multiple ? [...values] : (values[0] ?? null)
+}
+
+function fromFormValue<T extends SelectValue>(
+  formValue: unknown,
+  multiple: boolean,
+  emptyIsValue: boolean,
+): Array<T> {
+  if (multiple) {
+    return Array.isArray(formValue) ? formValue : []
+  }
+  if (typeof formValue === 'string' || typeof formValue === 'number') {
+    return formValue === '' && !emptyIsValue ? [] : [formValue as T]
+  }
+  return []
+}
+
+function formValueMatches(
+  values: ReadonlyArray<SelectValue>,
+  formValue: unknown,
+  multiple: boolean,
+) {
+  return multiple
+    ? Array.isArray(formValue) && selectionEqual(values, formValue)
+    : Object.is(values[0] ?? null, formValue)
+}
+
+interface CreateSelectStateOptions<T extends SelectBaseItem> {
+  slotOwner: string
+  multiple: boolean
+  items: Accessor<ReadonlyArray<T>>
+  /**
+   * Every selectable item, used to match browser autofill text. Defaults to `items`; pass the
+   * unfiltered collection when `items` is a search view.
+   */
+  autofillItems?: Accessor<ReadonlyArray<T>>
+  getItemByValue?: (value: T['value']) => T | undefined
+  serializeValue: (value: T['value']) => string | undefined
+  value: Accessor<ReadonlyArray<T['value']> | undefined>
+  defaultValue: () => ReadonlyArray<T['value']> | undefined
+  onValueChange?: (values: Array<T['value']>) => void
+  onReset?: () => void
+  closeOnSelect?: Accessor<boolean>
+  isItemDisabled?: (item: T, values: ReadonlyArray<T['value']>) => boolean
+  props: SelectDisclosureProps &
+    SelectPopupProps &
+    SelectItemBehaviorProps<T> &
+    SelectResetProps & {
+      id?: string
+      name?: string
+      required?: boolean
+      disabled?: boolean
+      readOnly?: boolean
+    }
+}
+
+export interface SelectState<T extends SelectBaseItem> {
+  slotName: (slot: string) => string
+  id: Accessor<string>
+  listboxId: Accessor<string>
+  disabled: Accessor<boolean>
+  readOnly: Accessor<boolean>
+  required: Accessor<boolean>
+  locked: Accessor<boolean>
+  invalid: Accessor<boolean>
+  ariaAttrs: Accessor<JSX.AriaAttributes>
+  value: Accessor<Array<T['value']>>
+  selectedValues: Accessor<Set<T['value']>>
+  isSelected: (value: T['value']) => boolean
+  itemDisabled: (item: T) => boolean
+  open: Accessor<boolean>
+  setOpen: (next: boolean, reason?: OverlayOpenChangeReason) => void
+  handleOpenChange: (next: boolean, eventDetails: SelectOpenChangeDetails) => void
+  highlightedValue: Accessor<T['value'] | undefined>
+  setHighlightedValue: (value: T['value'] | undefined) => void
+  anchor: Accessor<HTMLElement | undefined>
+  setAnchor: (el: HTMLElement | undefined) => void
+  focusOwner: Accessor<HTMLElement | undefined>
+  setFocusOwner: (el: HTMLElement | undefined) => void
+  setPopup: (el: HTMLElement | undefined) => void
+  itemId: (value: T['value']) => string
+  /** Emits field `focus` when focus enters the control or popup from outside both. */
+  onFocusIn: (event: FocusEvent) => void
+  /** Emits field `blur` when focus leaves both the control and the popup. */
+  onFocusOut: (event: FocusEvent) => void
+  change: (next: ReadonlyArray<T['value']>) => void
+  collisionAvoidance: Accessor<ResolvedCollisionAvoidance>
+  HiddenInputs: () => JSX.Element
+}
+
+/** brace-ui's open-change details as `handleOpenChange` receives them. */
+type SelectOpenChangeDetails = OverlayOpenChangeDetails & { readonly isCanceled?: boolean }
+
+export function createSelectState<T extends SelectBaseItem>(
+  options: CreateSelectStateOptions<T>,
+): SelectState<T> {
+  const { props, multiple } = options
+  const slotName = (slot: string) => dataSlotName(options.slotOwner, slot)
+  type Value = ReadonlyArray<T['value']>
+  const normalize = (values: Value): Array<T['value']> => normalizeSelection(values, multiple)
+  const id = createId(() => props.id, options.slotOwner)
+  const initial = untrack(() => normalize(options.defaultValue() ?? []))
+  const field = useFormField(props, {
+    get defaultId() {
+      return id()
+    },
+    get initialValue() {
+      return multiple ? toFormValue(initial, true) : initial[0]
+    },
+  })
+  const [mounted, setMounted] = createSignal(false)
+  onSettled(() => {
+    setMounted(true)
+  })
+  const itemByValue = createMemo(() => {
+    const byValue = new Map<T['value'], T>()
+    for (const item of options.items()) {
+      if (!byValue.has(item.value)) {
+        byValue.set(item.value, item)
+      }
+    }
+    return byValue
+  })
+  createEffect(options.items, diagnoseDuplicateItems)
+
+  function getCanonicalItem(value: T['value']): T | undefined {
+    if (options.getItemByValue) {
+      return options.getItemByValue(value)
+    }
+    return itemByValue().get(value)
+  }
+
+  const [selection, setSelection] = createControllableValue<Value>({
+    value: () => {
+      const controlled = options.value()
+      if (controlled !== undefined) {
+        return controlled
+      }
+      if (!field.bound()) {
+        return undefined
+      }
+      const formValue = field.value()
+      if (formValue === undefined) {
+        return mounted() ? [] : undefined
+      }
+      return fromFormValue<T['value']>(
+        formValue,
+        multiple,
+        formValue === '' && getCanonicalItem('') !== undefined,
+      )
+    },
+    defaultValue: () => initial,
+  })
+
+  const value = createMemo(() => normalize(selection()), { equals: selectionEqual })
+  const selectedValues = createMemo(() => new Set(value()))
+  const isSelected = (v: T['value']) => selectedValues().has(v)
+  const itemDisabled = (item: T) => {
+    const canonical = getCanonicalItem(item.value) ?? item
+    return Boolean(
+      canonical.disabled || (options.isItemDisabled ?? props.isItemDisabled)?.(canonical, value()),
+    )
+  }
+
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => props.defaultOpen ?? false),
+  )
+  const open = () => props.open ?? uncontrolledOpen()
+  function commitOpen(next: boolean): void {
+    if (props.open === undefined) {
+      setUncontrolledOpen(next)
+    }
+  }
+  // Changes moraine starts itself (control clicks, key handlers, the disabled close) have no
+  // brace-ui event details, so this builds them.
+  function requestOpen(next: boolean, reason: OverlayOpenChangeReason): void {
+    let canceled = false
+    props.onOpenChange?.(next, {
+      reason,
+      cancel: () => {
+        canceled = true
+      },
+    })
+    if (!canceled) {
+      commitOpen(next)
+    }
+  }
+  const [highlightedValue, setHighlightedValue] = createSignal<T['value'] | undefined>()
+  const [anchor, setAnchor] = createSignal<HTMLElement>()
+  const [focusOwner, setFocusOwner] = createSignal<HTMLElement>()
+  const [popup, setPopup] = createSignal<HTMLElement>()
+
+  createEffect(focusOwner, (element) => {
+    field.setControlRef(element)
+  })
+
+  createEffect(field.disabled, (isDisabled) => {
+    if (isDisabled && untrack(open)) {
+      requestOpen(false, 'imperative-action')
+    }
+  })
+
+  const listboxId = () => `${field.id()}-listbox`
+  const itemId = (v: T['value']) =>
+    `${listboxId()}-${encodeURIComponent(`${typeof v}:${String(v)}`)}`
+  const locked = () => field.disabled() || field.readOnly()
+  const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
+    focusTarget: focusOwner,
+  })
+  const invalid = () => field.invalid() || nativeInvalid()
+  const ariaAttrs = (): JSX.AriaAttributes =>
+    nativeInvalid() ? { ...field.ariaAttrs(), 'aria-invalid': 'true' } : field.ariaAttrs()
+
+  let formInput: HTMLInputElement | undefined
+
+  function setOpen(next: boolean, reason: OverlayOpenChangeReason = 'imperative-action') {
+    if (!next || !field.disabled()) {
+      requestOpen(next, reason)
+    }
+  }
+
+  function handleOpenChange(next: boolean, eventDetails: SelectOpenChangeDetails) {
+    if (next && field.disabled()) {
+      eventDetails.cancel()
+      return
+    }
+    if (!next && eventDetails.reason === 'item-press' && options.closeOnSelect?.() === false) {
+      eventDetails.cancel()
+      return
+    }
+    props.onOpenChange?.(next, eventDetails)
+    if (!eventDetails.isCanceled) {
+      commitOpen(next)
+    }
+  }
+
+  let focusWithin = false
+
+  function containsFocusTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) {
+      return false
+    }
+    return Boolean(untrack(anchor)?.contains(target) || untrack(popup)?.contains(target))
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    if (focusWithin || containsFocusTarget(event.relatedTarget)) {
+      return
+    }
+    focusWithin = true
+    field.emit('focus', event)
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    if (!focusWithin || containsFocusTarget(event.relatedTarget)) {
+      return
+    }
+    focusWithin = false
+    field.emit('blur', event)
+  }
+
+  function change(next: Value) {
+    if (locked()) {
+      return
+    }
+    const before = value()
+    const after = normalize(next)
+    if (selectionEqual(before, after)) {
+      return
+    }
+    resetNativeInvalid()
+    setSelection(after)
+    if (options.value() === undefined) {
+      field.setFormValue(toFormValue(after, multiple))
+    }
+    options.onValueChange?.(after)
+    field.emit('change')
+    field.emit('input')
+  }
+
+  // Sync controlled value changes into form field binding
+  createEffect(
+    () => [options.value(), value(), field.bound(), field.value()] as const,
+    ([controlled, current, bound, formVal]) => {
+      if (controlled !== undefined && bound && !formValueMatches(current, formVal, multiple)) {
+        field.setFormValue(toFormValue(current, multiple))
+      }
+    },
+  )
+
+  useFormReset(
+    () => formInput?.form,
+    () => {
+      resetNativeInvalid()
+      if (options.value() === undefined) {
+        setSelection(initial)
+        field.setFormValue(toFormValue(initial, multiple))
+      }
+      options.onReset?.()
+    },
+  )
+
+  const collisionAvoidance = createMemo(() => resolveCollisionAvoidance(props))
+
+  /** Form strings of the selection; disabled items serialize to `undefined` and are omitted. */
+  const serialized = createMemo(
+    () => value().flatMap((selected) => options.serializeValue(selected) ?? []),
+    { equals: selectionEqual },
+  )
+  const primarySerialized = () => serialized()[0] ?? ''
+  const secondarySerialized = createMemo(() => serialized().slice(1), { equals: selectionEqual })
+
+  /** Native autofill writes the form string or label of an enabled item into the input. */
+  function findAutofillItem(text: string): T | undefined {
+    const target = text.toLowerCase()
+    if (!target) {
+      return undefined
+    }
+    return (options.autofillItems ?? options.items)().find(
+      (item) =>
+        !itemDisabled(item) &&
+        (options.serializeValue(item.value)?.toLowerCase() === target ||
+          labelString(item, props.getItemLabel).toLowerCase() === target),
+    )
+  }
+
+  function handleFormInputEdit(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget
+    const match = multiple || locked() ? undefined : findAutofillItem(input.value)
+    if (match) {
+      change([match.value])
+    }
+    // Typed or unmatched text never becomes the submitted value.
+    input.value = match ? (options.serializeValue(match.value) ?? '') : primarySerialized()
+  }
+
+  function HiddenInputs(): JSX.Element {
+    return (
+      <>
+        <HiddenInput
+          ref={(el) => {
+            formInput = el
+          }}
+          type="text"
+          aria-hidden="true"
+          tabindex={-1}
+          name={serialized().length > 0 ? field.name() : undefined}
+          form={props.form}
+          value={primarySerialized()}
+          defaultValue={primarySerialized()}
+          disabled={field.disabled()}
+          required={field.required() && value().length === 0}
+          onInput={handleFormInputEdit}
+          onChange={handleFormInputEdit}
+          onInvalid={onInvalid}
+        />
+        <For each={secondarySerialized()} keyed={false}>
+          {(serializedValue) => (
+            <HiddenInput
+              type="hidden"
+              visuallyHidden={false}
+              name={field.name()}
+              form={props.form}
+              value={serializedValue()}
+              disabled={field.disabled()}
+            />
+          )}
+        </For>
+      </>
+    )
+  }
+
+  return {
+    slotName,
+    id: field.id,
+    listboxId,
+    disabled: field.disabled,
+    readOnly: field.readOnly,
+    required: field.required,
+    locked,
+    invalid,
+    ariaAttrs,
+    value,
+    selectedValues,
+    isSelected,
+    itemDisabled,
+    open,
+    setOpen,
+    handleOpenChange,
+    highlightedValue,
+    setHighlightedValue,
+    anchor,
+    setAnchor,
+    focusOwner,
+    setFocusOwner,
+    setPopup,
+    itemId,
+    onFocusIn,
+    onFocusOut,
+    change,
+    collisionAvoidance,
+    HiddenInputs,
+  }
+}

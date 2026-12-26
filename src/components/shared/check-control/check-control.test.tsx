@@ -79,14 +79,14 @@ describe('checkControl', () => {
     expect(onCheckedChange).not.toHaveBeenCalled()
   })
 
-  it('does not let Enter activate the control', () => {
+  it('leaves Enter to the native button and does not activate from keydown alone', () => {
     const onCheckedChange = vi.fn<(...args: Array<any>) => void>()
     const { getByRole } = render(() => (
       <CheckControl slotName="test-check" checked={false} onCheckedChange={onCheckedChange} />
     ))
     const control = getByRole('checkbox')
 
-    expect(fireEvent.keyDown(control, { key: 'Enter' })).toBe(false)
+    expect(fireEvent.keyDown(control, { key: 'Enter' })).toBe(true)
     expect(onCheckedChange).not.toHaveBeenCalled()
   })
 })

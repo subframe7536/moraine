@@ -7,9 +7,12 @@ export function DismissControl() {
     <div class="flex flex-wrap gap-3 items-center">
       <Popover
         defaultOpen
-        closeOnEscape={false}
-        closeOnOutsideClick={false}
-        onClosePrevented={() => setPreventedCloseCount((value) => value + 1)}
+        onOpenChange={(open, details) => {
+          if (!open) {
+            details.cancel()
+            setPreventedCloseCount((value) => value + 1)
+          }
+        }}
       >
         <Popover.Trigger as={Button} variant="soft" tone="neutral">
           Try close me

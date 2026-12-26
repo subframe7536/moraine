@@ -1,34 +1,72 @@
 import type { JSX } from '@solidjs/web'
+import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
+import { createEffect, createSignal, untrack } from 'solid-js'
+
+import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'
 import { ContextMenuTrigger } from './context-menu-trigger'
 import type { ContextMenuProps } from './context-menu.types'
+
 /**
  * Menu state and interaction context for actions tied to a specific surface or item at the
  * pointer location; it renders no DOM element of its own. Compose it from `ContextMenu.Trigger`
  * and `ContextMenu.Content`. Use `DropdownMenu` when the same actions open from a visible trigger,
  * `Popover` when the content is not a list of commands, and keep essential actions discoverable
  * through another visible path.
- *
- * @example
- * ```tsx
- * import { ContextMenu } from 'moraine'
- *
- * <ContextMenu>
- *   <ContextMenu.Trigger>Right-click here</ContextMenu.Trigger>
- *   <ContextMenu.Content
- *     items={[
- *       { label: 'Copy' },
- *       { label: 'Paste' },
- *     ]}
- *   />
- * </ContextMenu>
- * ```
  */
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
   const context = createContextMenu(props)
-  return <ContextMenuProvider value={context}>{props.children}</ContextMenuProvider>
+  const isControlled = () => props.open !== undefined
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
+  )
+
+  createEffect(
+    () => context.disabled(),
+    (isDisabled) => {
+      if (!isDisabled) {
+        return
+      }
+      if (isControlled()) {
+        if (props.open) {
+          props.onOpenChange?.(false, programmaticOpenChange('disabled'))
+        }
+        return
+      }
+      if (untrack(uncontrolledOpen)) {
+        context.close()
+      }
+    },
+  )
+
+  return (
+    <UiContextMenu.Root
+      open={props.open}
+      defaultOpen={context.disabled() ? false : props.defaultOpen}
+      disabled={context.disabled()}
+      preventScroll={props.preventScroll ?? true}
+      actionsRef={context.setActions}
+      onOpenChange={(nextOpen, eventDetails) => {
+        props.onOpenChange?.(nextOpen, eventDetails)
+        if (eventDetails.isCanceled) {
+          return
+        }
+        context.setCloseReason(nextOpen ? undefined : eventDetails.reason)
+        if (!isControlled()) {
+          setUncontrolledOpen(nextOpen)
+        }
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) {
+          props.onExitComplete?.()
+        }
+      }}
+    >
+      <ContextMenuProvider value={context}>{props.children}</ContextMenuProvider>
+    </UiContextMenu.Root>
+  )
 }
 
 ContextMenu.Trigger = ContextMenuTrigger

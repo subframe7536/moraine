@@ -42,14 +42,14 @@ export namespace NumberInputT {
 
   export interface RepeatOptions {
     /**
-     * Delay in milliseconds between pressing and holding a button and the first step. A quick
+     * Delay in milliseconds between the first step of a press and the first repeated step. A quick
      * click steps once through the normal click path.
-     * @default 500
+     * @default 400
      */
     delay?: number
     /**
-     * Interval in milliseconds between repeated steps while the button is held. Values below 16 are raised to 16.
-     * @default 80
+     * Interval in milliseconds between repeated steps while the button is held.
+     * @default 60
      */
     interval?: number
     /**
@@ -58,8 +58,9 @@ export namespace NumberInputT {
      */
     throttle?: number
     /**
-     * Pointer type allowed to start press-and-hold repeat: `'all'` or one of `'mouse'`, `'touch'`, `'pen'`. Other pointers still step once per click.
-     * @default 'all'
+     * Pointer type allowed to start press-and-hold repeat: `'all'` or one of `'mouse'`, `'touch'`, `'pen'`. Other pointers still step once per click. Touch and pen
+     * holds do not repeat unless you opt in with `'all'`, `'touch'`, or `'pen'`.
+     * @default 'mouse'
      */
     pointerTypes?: 'all' | PointerType
   }
