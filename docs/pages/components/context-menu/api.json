@@ -212,12 +212,6 @@
           "description": "Class applied to the component root or trigger element."
         },
         {
-          "name": "disabled",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether this trigger is disabled."
-        },
-        {
           "name": "style",
           "optional": true,
           "type": "SlotStyleValue",

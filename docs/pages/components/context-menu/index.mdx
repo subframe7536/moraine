@@ -92,7 +92,7 @@ Wrap the target with `ContextMenu.Trigger`. The menu opens at the pointer on rig
 or pen long press (500 ms), and at the center of the trigger when opened from the keyboard.
 
 The trigger renders a `div`; pass `as` to render another element. With `disabled` on the root, the
-native browser menu shows instead.
+native browser menu shows instead; the trigger has no `disabled` prop of its own. Handlers you pass to the trigger (such as `onContextMenu` or `onPointerDown`) run first, and calling `event.preventBaseUIHandler()` in one skips brace-ui's own handling; `preventDefault()` no longer does.
 
 ```tsx
 <ContextMenu>

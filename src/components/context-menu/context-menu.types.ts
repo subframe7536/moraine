@@ -83,7 +83,10 @@ export namespace ContextMenuT {
   }
   export type Props = BaseProps<never, Base, Variants, Classes, Styles, never>
 
-  export type TriggerBase<T extends ValidComponent = 'div'> = OverlayTriggerBase<T>
+  export type TriggerBase<T extends ValidComponent = 'div'> = Omit<
+    OverlayTriggerBase<T>,
+    'disabled'
+  >
   export type TriggerProps<T extends ValidComponent = 'div'> = BaseProps<
     T,
     TriggerBase<T>,

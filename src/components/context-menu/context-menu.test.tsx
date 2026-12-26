@@ -277,8 +277,10 @@ describe('contextMenu', () => {
     expect(overriddenDiv.tabIndex).toBe(2)
   })
 
-  it('calls the trigger contextmenu handler for native right-clicks', async () => {
-    const onContextMenu = vi.fn<(event: MouseEvent) => any>((event) => event.preventDefault())
+  it('skips opening when the trigger contextmenu handler calls preventBaseUIHandler', async () => {
+    const onContextMenu = vi.fn<(event: MouseEvent & { preventBaseUIHandler?: () => void }) => any>(
+      (event) => event.preventBaseUIHandler?.(),
+    )
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <ContextMenu onOpenChange={onOpenChange}>
@@ -638,13 +640,15 @@ describe('contextMenu', () => {
     }
   })
 
-  it('vetoes a long press when the user onPointerDown prevents default', async () => {
+  it('vetoes a long press when the user onPointerDown calls preventBaseUIHandler', async () => {
     vi.useFakeTimers()
 
     try {
       const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-      const onPointerDown = vi.fn<(event: PointerEvent) => void>((event) => {
-        event.preventDefault()
+      const onPointerDown = vi.fn<
+        (event: PointerEvent & { preventBaseUIHandler?: () => void }) => void
+      >((event) => {
+        event.preventBaseUIHandler?.()
       })
       const screen = render(() => (
         <ContextMenu onOpenChange={onOpenChange}>
@@ -1197,12 +1201,10 @@ describe('contextMenu', () => {
     expect(content?.style.getPropertyValue('--mo-exit-translate-y')).toBe('4rem')
   })
 
-  it('exposes disabled a11y state and data attributes on trigger when trigger-level disabled is set', () => {
+  it('exposes disabled a11y state and data attributes on trigger when the root is disabled', () => {
     const screen = render(() => (
-      <ContextMenu>
-        <ContextMenu.Trigger disabled data-testid="trigger-disabled">
-          Trigger disabled
-        </ContextMenu.Trigger>
+      <ContextMenu disabled>
+        <ContextMenu.Trigger data-testid="trigger-disabled">Trigger disabled</ContextMenu.Trigger>
         <ContextMenu.Content items={[{ label: 'Action' }]} />
       </ContextMenu>
     ))
