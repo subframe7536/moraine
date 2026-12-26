@@ -52,8 +52,9 @@ export namespace CollapsibleT {
     /**
      * Whether to animate the content height when opening and closing. brace-ui measures the
      * content and exposes it as the `--collapsible-panel-height` CSS variable on the content
-     * wrapper, and on close keeps it mounted until the height transition ends. The transition is
-     * skipped with `prefers-reduced-motion`.
+     * wrapper, and on close keeps it mounted until the height animation ends. The height is `auto`
+     * at rest, so content that grows while open is not clipped. The animation is skipped with
+     * `prefers-reduced-motion`.
      * @default true
      */
     transition?: boolean

@@ -647,7 +647,7 @@ describe('accordion', () => {
     expect(content.style.getPropertyValue('--accordion-panel-height')).toBe('auto')
   })
 
-  it('disables the height transition when transition is false', () => {
+  it('disables the height animation when transition is false', () => {
     const screen = render(() => (
       <Accordion
         transition={false}
@@ -656,7 +656,7 @@ describe('accordion', () => {
       />
     ))
 
-    expect(screen.getByRole('region', { name: 'One' }).style.transition).toBe('none')
+    expect(screen.getByRole('region', { name: 'One' }).style.animation).toBe('none')
   })
   it('controlled item opens from empty value and unmounts after closing', async () => {
     const ControlledAccordion = () => {

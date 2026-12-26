@@ -152,9 +152,9 @@ export namespace AccordionT {
     disabled?: boolean
 
     /**
-     * Whether to animate the content height when items expand or collapse, through a CSS height
-     * transition on brace-ui's `--accordion-panel-height` variable. Respects
-     * `prefers-reduced-motion`.
+     * Whether to animate the content height when items expand or collapse, through a CSS keyframe
+     * animation on brace-ui's `--accordion-panel-height` variable. The height is `auto` at rest,
+     * so content that grows while open is not clipped. Respects `prefers-reduced-motion`.
      * @default true
      */
     transition?: boolean

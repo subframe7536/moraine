@@ -33,7 +33,7 @@ export const accordionRecipe = /* @__PURE__ */ defineRecipe<
     trailing:
       'text-muted-foreground ml-auto shrink-0 size-4 pointer-events-none transition-transform data-expanded:rotate-180',
     content:
-      'text-sm h-(--accordion-panel-height) transition-[height] duration-200 ease-out overflow-hidden data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none',
+      'text-sm [--mo-collapsible-content-height:var(--accordion-panel-height)] overflow-hidden data-closed:h-0 data-closed:animate-accordion-up data-expanded:animate-accordion-down motion-reduce:animate-none',
     body: 'pb-4 pt-0',
   },
 })

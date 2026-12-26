@@ -38,7 +38,7 @@ function AccordionItemPanel(props: {
       },
       context: () => props.slotOverrides,
       enforced: {
-        content: () => (props.transition ? undefined : { style: { transition: 'none' } }),
+        content: () => (props.transition ? undefined : { style: { animation: 'none' } }),
       },
     },
   )

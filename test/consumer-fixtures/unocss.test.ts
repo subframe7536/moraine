@@ -83,7 +83,7 @@ describe('isolated built-dist UnoCSS consumer', () => {
         'peer-hover:opacity-90',
         'peer-data-[focus-visible]:ring-3',
         '-translate-x-1/2',
-        'data-transition:h-(--collapsible-panel-height)',
+        'data-transition:data-expanded:animate-accordion-down',
         'data-[side=bottom]:-enter-translate-y-1',
         'data-[side=right]:-enter-translate-x-1',
       ]
@@ -122,7 +122,7 @@ describe('isolated built-dist UnoCSS consumer', () => {
       expect(css).not.toContain('@supports not (color: color-mix(in oklch, red, white))')
       expect(css).toContain('width:var(--anchor-width)')
       expect(css).toContain('transform-origin:var(--mo-popper-content-transform-origin)')
-      expect(css).toContain('height:var(--collapsible-panel-height)')
+      expect(css).toContain('@keyframes accordion-down')
       expect(css).toContain('var(--bs-pad)')
       assertWindCss(css)
       expect(css).not.toContain('--st-')

@@ -92,7 +92,7 @@ const [open, setOpen] = createSignal<string[]>(['shipping'])
 
 ### Content lifetime
 
-By default, an item's panel mounts each time it opens and unmounts after its closing transition;
+By default, an item's panel mounts each time it opens and unmounts after its closing animation;
 the trigger has `aria-controls` only while the panel is mounted. Set `forceMount` to mount panels
 before the first open and keep them mounted so hidden fields preserve local state. Closed
 `forceMount` panels use `hidden="until-found"`, so browser find-in-page can open them.

@@ -67,10 +67,11 @@ The trigger and content parts can sit anywhere inside the root, so you can compo
 custom layout. `disabled` on `Collapsible` blocks every trigger and keeps the current open state;
 `disabled` on `Collapsible.Trigger` blocks only that trigger.
 
-`transition` (default `true`) animates the content height with a CSS height transition: brace-ui
+`transition` (default `true`) animates the content height with a CSS keyframe animation: brace-ui
 measures the content, exposes it as `--collapsible-panel-height` on the content wrapper, and keeps
-the content mounted until the closing transition finishes. Set `transition={false}` to toggle
-instantly. The transition is skipped for `prefers-reduced-motion`.
+the content mounted until the closing animation finishes. The wrapper height is `auto` at rest, so
+content that grows while open is not clipped. Set `transition={false}` to toggle instantly. The
+animation is skipped for `prefers-reduced-motion`.
 
 ```tsx
 <Collapsible open={open()} onOpenChange={setOpen}>
