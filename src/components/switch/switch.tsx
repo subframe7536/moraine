@@ -266,14 +266,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     return attrs
   }
 
-  function toggle(): void {
-    if (field.disabled() || field.readOnly()) {
-      return
-    }
-
-    handleCheckedChange(!checked())
-  }
-
   useFormReset(
     () => inputEl?.form,
     () => {
@@ -296,13 +288,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     },
   )
 
-  // Keeps focus on the hidden input when it is already focused, so the press does not blur it.
-  function onPointerDown(event: PointerEvent): void {
-    if (inputEl !== undefined && inputEl.ownerDocument.activeElement === inputEl) {
-      event.preventDefault()
-    }
-  }
-
   function onTrackFocus(event: FocusEvent): void {
     callHandler(event, local.onFocus)
     field.emit('focus', event)
@@ -321,20 +306,8 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     return checked() ? merged.checkedIcon : merged.uncheckedIcon
   })
 
-  const onRootClick: JSX.EventHandler<HTMLDivElement, MouseEvent> = (event) => {
-    const { defaultPrevented } = callHandler(event, local.onClick)
-    if (defaultPrevented || event.button !== 0) {
-      return
-    }
-
-    const target = event.target
-    if (target instanceof Element && target.closest('[data-slot="switch-track"]')) {
-      toggle()
-    }
-  }
-
   return (
-    <div data-slot="switch" {...rootSlot} {...rest} ref={local.ref} onClick={onRootClick}>
+    <div data-slot="switch" {...rootSlot} {...rest} ref={local.ref}>
       <UiSwitch.Root
         id={field.id()}
         name={field.name()}
@@ -345,6 +318,7 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
         disabled={field.disabled()}
         readOnly={field.readOnly()}
         nativeButton
+        onClick={local.onClick as never}
         inputRef={[
           (element: HTMLInputElement) => {
             inputEl = element
@@ -390,7 +364,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
             'data-dirty',
             'data-filled',
             'data-focused',
-            'onClick',
             'onFocus',
             'onBlur',
           )
@@ -406,7 +379,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
               id={field.id()}
               tabindex={local.tabindex}
               disabled={field.disabled()}
-              onPointerDown={onPointerDown}
               onFocus={onTrackFocus}
               onBlur={onTrackBlur}
             >

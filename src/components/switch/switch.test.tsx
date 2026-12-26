@@ -468,9 +468,9 @@ describe('switch', () => {
     expect(track?.classList.contains('user-track')).toBe(true)
   })
 
-  it('runs the caller click handler before toggling and respects cancellation', async () => {
+  it('runs the caller click handler before toggling and respects preventBaseUIHandler', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
-    const onClick = vi.fn<(event: MouseEvent) => any>((event) => event.preventDefault())
+    const onClick = vi.fn<(event: any) => any>((event) => event.preventBaseUIHandler())
     const screen = render(() => (
       <Switch label="Canceled" onCheckedChange={onChange} onClick={onClick} />
     ))
