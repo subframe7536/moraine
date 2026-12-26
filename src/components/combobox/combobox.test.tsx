@@ -81,16 +81,21 @@ describe('combobox', () => {
     expect(input.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('keeps a read-only field browsable without promising autocomplete', () => {
+  it('does not open a read-only field from the trigger and does not promise autocomplete', () => {
     const screen = render(() => <Combobox items={ITEMS} readOnly />)
     const input = screen.getByRole<HTMLInputElement>('combobox')
     const trigger = screen.getByRole('button', { name: 'Toggle options' })
     expect(input.readOnly).toBe(true)
     expect(input.getAttribute('aria-readonly')).toBe('true')
     expect(input.getAttribute('aria-autocomplete')).toBe('none')
-    expect(trigger.getAttribute('aria-controls')).toBe(input.getAttribute('aria-controls'))
+    expect(trigger.getAttribute('aria-readonly')).toBe('true')
     fireEvent.click(trigger)
-    expect(input.getAttribute('aria-expanded')).toBe('true')
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('keeps an open read-only listbox marked read-only', () => {
+    const screen = render(() => <Combobox items={ITEMS} readOnly defaultOpen />)
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     const listbox = within(document.body).getByRole('listbox', { hidden: true })
     expect(listbox.id).toBe(input.getAttribute('aria-controls'))
     expect(listbox.getAttribute('aria-readonly')).toBe('true')

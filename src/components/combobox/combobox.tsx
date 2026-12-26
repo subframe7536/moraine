@@ -19,13 +19,17 @@ import {
   serializeSourceValue,
   singleValueToSelection,
 } from '../shared/form/select/collection'
-import { ClearButton, ToggleTrigger, useControlPress } from '../shared/form/select/control-action'
+import { useControlPress } from '../shared/form/select/control-action'
 import { DefaultSelectContent } from '../shared/form/select/default-content'
 import {
   COMBOBOX_LOCAL_PROP_KEYS,
   SINGLE_SELECT_ROOT_FORWARD_PROP_KEYS,
 } from '../shared/form/select/props'
 import { useComboboxSearch } from '../shared/form/select/search'
+import {
+  SELECT_LOADING_ICON_CLASS,
+  selectLoadingData,
+} from '../shared/form/select/select-field.recipe'
 import { createSelectState } from '../shared/form/select/select-state'
 
 import { defaultComboboxMessages } from './combobox.messages'
@@ -149,6 +153,19 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
     focusInput()
   }
 
+  // A clear press can change the value and the input text in one press; report it once.
+  let clearPressNotified = false
+  function notifyClearPress(): void {
+    if (clearPressNotified) {
+      return
+    }
+    clearPressNotified = true
+    queueMicrotask(() => {
+      clearPressNotified = false
+    })
+    props.onClear?.()
+  }
+
   const dispatchInputKeyDown = createKeyDownHandler<HTMLInputElement>({
     keys: {
       Escape: {
@@ -193,11 +210,21 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
       id={state.id()}
       multiple={false}
       value={state.value()[0] ?? null}
-      onValueChange={(next) => {
+      onValueChange={(next, details) => {
         state.change(next === null ? [] : [next])
+        if (details.reason === 'clear-press') {
+          notifyClearPress()
+        }
       }}
       inputValue={displayValue()}
       onInputValueChange={(next, details) => {
+        if (details.reason === 'clear-press') {
+          setComposing(false)
+          setDraft('')
+          search.setValue('')
+          notifyClearPress()
+          return
+        }
         if (details.reason === 'input-change') {
           if (state.locked()) {
             return
@@ -329,30 +356,33 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
             />
           )}
         />
-        <Show when={!props.loading && props.clearable && canClear()}>
-          <ClearButton
-            dataSlot="combobox-clear"
-            ariaLabel={messages().clear}
-            slot={clearSlot}
+        <Show when={!props.loading && props.clearable}>
+          <UiCombobox.Clear
+            data-slot="combobox-clear"
+            aria-label={messages().clear}
             disabled={state.locked()}
-            clearIcon={props.clearIcon}
-            onFocusOwner={focusInput}
-            onClear={clear}
-          />
+            {...clearSlot}
+          >
+            <Icon name={props.clearIcon ?? 'icon-close'} />
+          </UiCombobox.Clear>
         </Show>
-        <ToggleTrigger
-          dataSlot="combobox-trigger"
-          ariaLabel={props.loading ? messages().loading : messages().toggle}
-          ariaControls={state.open() ? state.listboxId() : undefined}
-          expanded={state.open()}
-          loading={props.loading}
-          loadingIcon={props.loadingIcon}
-          slot={triggerSlot}
-          trailing={props.trailing}
+        <UiCombobox.Trigger
+          data-slot="combobox-trigger"
+          aria-label={props.loading ? messages().loading : messages().toggle}
+          aria-busy={props.loading ? 'true' : undefined}
           disabled={state.disabled()}
-          onFocusOwner={focusInput}
-          onClick={() => state.setOpen(!state.open(), 'trigger-press')}
-        />
+          {...triggerSlot}
+        >
+          <Icon
+            name={
+              props.loading
+                ? (props.loadingIcon ?? 'icon-loading')
+                : (props.trailing ?? 'icon-chevron-down')
+            }
+            {...selectLoadingData(props.loading)}
+            class={SELECT_LOADING_ICON_CLASS}
+          />
+        </UiCombobox.Trigger>
         <state.HiddenInputs />
       </div>
       <DefaultSelectContent
