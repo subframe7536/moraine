@@ -90,7 +90,7 @@
           "name": "fileList",
           "optional": true,
           "type": "boolean",
-          "description": "Whether to render the list of selected files below the control, with an object-URL\nthumbnail for image files. When `false`, no list or previews are rendered and `itemRender`\nis not used; the selection is still available from `onValueChange`.",
+          "description": "Whether to render the list of selected files below the control, with a thumbnail\nfor image files. When `false`, no list or previews are rendered and `itemRender`\nis not used; the selection is still available from `onValueChange`.",
           "default": {
             "kind": "literal",
             "value": true
@@ -128,9 +128,9 @@
           "name": "itemRender",
           "optional": true,
           "type": "Component<ItemRenderProps>",
-          "description": "Replaces the default entry for each selected file in the file list. Receives the `file`,\nits `index`, an image `previewUrl` when available, a `remove()` function, and `disabled`\n(`true` while disabled or read-only). Render a list item (`<li>`), since entries sit in a `<ul>`.",
+          "description": "Replaces the default entry for each selected file in the file list. Receives the `file`,\nits `index`, a `remove()` function, and `disabled` (`true` while disabled or read-only).\nEntries sit in a `<div role=\"list\">`, so render an element with `role=\"listitem\"`.",
           "examples": [
-            "import { FileUpload } from 'moraine'\n\n<FileUpload\n  multiple\n  itemRender={(item) => (\n    <li>\n      {item.file.name}\n      <button type=\"button\" disabled={item.disabled} onClick={item.remove}>\n        Remove\n      </button>\n    </li>\n  )}\n/>"
+            "import { FileUpload } from 'moraine'\n\n<FileUpload\n  multiple\n  itemRender={(item) => (\n    <div role=\"listitem\">\n      {item.file.name}\n      <button type=\"button\" disabled={item.disabled} onClick={item.remove}>\n        Remove\n      </button>\n    </div>\n  )}\n/>"
           ]
         },
         {

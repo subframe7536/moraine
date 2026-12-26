@@ -60,22 +60,10 @@
           "description": "Called once each time scrolling reaches the bottom edge (within `scrollThreshold`) of an overflowing vertical axis, such as to load more items."
         },
         {
-          "name": "onLeftReached",
-          "optional": true,
-          "type": "() => void",
-          "description": "Called once each time scrolling reaches the physical left edge (within `scrollThreshold`) of an overflowing horizontal axis, regardless of direction; in RTL content that is the logical end, unlike `Overflow.x.start`. Not called for the initial position."
-        },
-        {
           "name": "onOverflowChange",
           "optional": true,
-          "type": "(overflow: Overflow) => void",
-          "description": "Called with the new `Overflow` whenever content starts or stops extending beyond an edge, for example while scrolling or after a resize."
-        },
-        {
-          "name": "onRightReached",
-          "optional": true,
-          "type": "() => void",
-          "description": "Called once each time scrolling reaches the physical right edge (within `scrollThreshold`) of an overflowing horizontal axis, regardless of direction; in RTL content that is the logical start, unlike `Overflow.x.end`. Not called for the initial position."
+          "type": "(details: OverflowDetails) => void",
+          "description": "Called with the new overflow details whenever content starts or stops extending beyond an edge, for example while scrolling or after a resize."
         },
         {
           "name": "onTopReached",
@@ -117,17 +105,17 @@
           "name": "scrollHideDelay",
           "optional": true,
           "type": "number",
-          "description": "Milliseconds `hover` and `scroll` scrollbars stay visible after pointer or scroll activity ends. Other scrollbar modes ignore it.",
+          "description": "Milliseconds after scrolling stops before `data-scrolling` clears, which hides `scroll` and `hover` scrollbars.",
           "default": {
             "kind": "literal",
-            "value": 600
+            "value": 500
           }
         },
         {
           "name": "scrollThreshold",
           "optional": true,
           "type": "number",
-          "description": "Distance in pixels from an edge within which it counts as reached. It decides the `Overflow` passed to `onOverflowChange`, the `data-overflow-*` edge attributes, and when the `on*Reached` callbacks fire; the `fade` mask ignores it. Negative values count as `0`.",
+          "description": "Distance in pixels from an edge within which it counts as reached. It decides the details passed to `onOverflowChange`, the `data-overflow-*` edge attributes, and when the reached callbacks fire; the `fade` mask ignores it.",
           "default": {
             "kind": "literal",
             "value": 0
@@ -166,30 +154,7 @@
     {
       "target": "root",
       "attributes": [
-        "data-hovering",
-        "data-orientation",
-        "data-overflow-x",
-        "data-overflow-x-end",
-        "data-overflow-x-start",
-        "data-overflow-y",
-        "data-overflow-y-end",
-        "data-overflow-y-start",
-        "data-scrolling"
-      ]
-    },
-    {
-      "target": "scrollbar",
-      "attributes": [
-        "data-corner",
-        "data-dragging",
-        "data-orientation",
-        "data-visible"
-      ]
-    },
-    {
-      "target": "corner",
-      "attributes": [
-        "data-visible"
+        "data-orientation"
       ]
     }
   ]
