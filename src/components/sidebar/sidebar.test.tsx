@@ -1497,7 +1497,7 @@ describe('sidebar.Rail', () => {
     expect(rail.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('toggles on click and Enter', () => {
+  it('toggles on click and leaves Enter on a native rail to the browser', () => {
     const screen = render(() => <RailFrame defaultWidth={240} />)
     const rail = railOf(screen.container)
     const panel = panelOf(screen.container)
@@ -1506,7 +1506,11 @@ describe('sidebar.Rail', () => {
     expect(panel.hasAttribute('data-closed')).toBe(true)
     expect(rail.hasAttribute('data-closed')).toBe(true)
 
+    // brace-ui does not synthesize a click for Enter on a native button; the browser does.
     fireEvent.keyDown(rail, { key: 'Enter' })
+    expect(panel.hasAttribute('data-closed')).toBe(true)
+
+    fireEvent.click(rail)
     expect(panel.hasAttribute('data-closed')).toBe(false)
     expect(rail.hasAttribute('data-closed')).toBe(false)
   })
@@ -1538,8 +1542,8 @@ describe('sidebar.Rail', () => {
     const rail = railOf(screen.container)
     const panel = panelOf(screen.container)
 
-    expect(rail.getAttribute('aria-disabled')).toBe('true')
-    expect(rail.tabIndex).toBe(-1)
+    // brace-ui disables a native rail with the `disabled` attribute.
+    expect((rail as HTMLButtonElement).disabled).toBe(true)
 
     fireEvent.click(rail)
     fireEvent.keyDown(rail, { key: 'Enter' })

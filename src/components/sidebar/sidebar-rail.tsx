@@ -1,27 +1,18 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Button as UiButton } from 'brace-ui/button'
+import type { ComponentProps } from 'solid-js'
 import { Show, omit } from 'solid-js'
 
 import { useMessages } from '../../provider/locale/locale-context'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
+import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler } from '../../shared/utils'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
 import { defaultSidebarMessages } from './sidebar.messages'
 import type { SidebarT } from './sidebar.types'
-
-function callRailEvent<E extends Event>(
-  event: E,
-  handler: unknown,
-  internal: (event: E) => void,
-): void {
-  const result = callHandler(event, handler)
-  if (!result.defaultPrevented) {
-    internal(event)
-  }
-}
 
 /**
  * Interactive rail between `Sidebar.Panel` and `Sidebar.Inset` that toggles the desktop sidebar
@@ -47,40 +38,19 @@ export function SidebarRail<T extends ValidComponent = 'button'>(
   const local = props as SidebarT.RailProps<T> & {
     'aria-label'?: string
     onClick?: JSX.EventHandlerUnion<HTMLElement, MouseEvent>
-    onKeyDown?: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent>
   }
   const rest = omit(
-    props as SidebarT.RailProps<T> & {
-      'aria-label'?: string
-      onClick?: JSX.EventHandlerUnion<HTMLElement, MouseEvent>
-      onKeyDown?: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent>
-    },
+    local,
     ...POLYMORPHIC_OMIT_KEYS,
     'disabled',
     'aria-label',
     'ref',
     'onClick',
-    'onKeyDown',
-  )
+  ) as unknown as ComponentProps<typeof UiButton>
   const messages = useMessages('sidebar', defaultSidebarMessages, () => context.translations?.())
 
   const disabled = () => local.disabled === true
-  const isButton = () => (local.as ?? 'button') === 'button'
-
-  const dispatchKeyDown = createKeyDownHandler({
-    keys: {
-      Enter: () => {
-        if (!disabled()) {
-          context.toggle()
-        }
-      },
-      ' ': () => {
-        if (!disabled() && !isButton()) {
-          context.toggle()
-        }
-      },
-    },
-  })
+  const tag = () => local.as ?? 'button'
 
   const { slotWith } = useSidebarStyles('rail', local)
   const railSlot = slotWith('rail', {
@@ -89,38 +59,35 @@ export function SidebarRail<T extends ValidComponent = 'button'>(
     },
   })
 
-  function onClick(): void {
-    if (disabled()) {
-      return
-    }
-    context.toggle()
-  }
+  const Root = dynamic<ValidComponent>(tag)
 
-  const Root = dynamic<ValidComponent>(() => local.as ?? 'button')
-
+  // brace-ui's Button owns activation (click, Enter, Space), `role`, `tabindex` and the disabled
+  // state; the rail only toggles the sidebar.
   return (
     <Show when={!context.mobile()}>
-      <Root
-        type={isButton() ? 'button' : undefined}
-        role={isButton() ? undefined : 'button'}
+      <UiButton
         data-slot="sidebar-rail"
+        disabled={disabled()}
+        nativeButton={tag() === 'button'}
+        render={
+          tag() === 'button'
+            ? undefined
+            : (renderProps) => {
+                const rootProps = omitUndefinedType(renderProps)
+                return <Root {...rootProps} />
+              }
+        }
         {...railSlot}
         {...rest}
         aria-controls={context.panelId()}
         aria-expanded={context.open() ? 'true' : 'false'}
         aria-label={local['aria-label'] ?? messages().toggle}
-        disabled={isButton() ? disabled() : undefined}
-        aria-disabled={disabled() ? 'true' : undefined}
-        tabindex={disabled() ? -1 : 0}
-        ref={local.ref}
-        onClick={(event: MouseEvent) => callRailEvent(event, local.onClick, onClick)}
-        onKeyDown={(event: KeyboardEvent) =>
-          callRailEvent(event, local.onKeyDown, (e) => {
-            if (!disabled()) {
-              dispatchKeyDown(e)
-            }
-          })
-        }
+        ref={local.ref as never}
+        onClick={(event: MouseEvent) => {
+          if (!callHandler(event, local.onClick).defaultPrevented) {
+            context.toggle()
+          }
+        }}
       />
     </Show>
   )
