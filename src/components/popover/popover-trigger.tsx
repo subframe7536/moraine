@@ -108,11 +108,6 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
           },
         })
         const merged = merge(uiRest, triggerSlot, rest, {
-          get 'aria-controls'() {
-            return context.presence.present()
-              ? (context.contentElement()?.id ?? uiProps['aria-controls'])
-              : undefined
-          },
           onClick: (event: MouseEvent) => {
             callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onClick)
             if (event.defaultPrevented || disabled()) {

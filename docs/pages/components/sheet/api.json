@@ -71,12 +71,6 @@
           "description": "Element (or accessor resolving to one) that receives focus after the shell closes, or\n`false` to skip the close-time focus restore. Defaults to the trigger, then the element\nfocused when the shell opened. An accessor that returns `undefined` restores no focus. Only\napplies while `modal` is `true`."
         },
         {
-          "name": "id",
-          "optional": true,
-          "type": "string",
-          "description": "Unique identifier used to derive the content id, which becomes `<id>-content`. Generated\nwhen omitted."
-        },
-        {
           "name": "initialFocus",
           "optional": true,
           "type": "HTMLElement | (() => HTMLElement | undefined) | false",

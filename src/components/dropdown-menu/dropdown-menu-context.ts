@@ -5,11 +5,9 @@ import type { DropdownMenuProps } from './dropdown-menu.types'
 
 export function createDropdownMenu(props: DropdownMenuProps) {
   const resolvedId = createId(() => props.id, 'dropdownmenu')
-  const contentId = () => `${resolvedId()}-content`
 
   return {
     id: resolvedId,
-    contentId,
     get slotOverrides() {
       return { classes: props.classes, styles: props.styles }
     },

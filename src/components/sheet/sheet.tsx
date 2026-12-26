@@ -32,7 +32,6 @@ export function Sheet(props: SheetProps): JSX.Element {
   return (
     <SheetProvider value={context}>
       <DialogShellRoot
-        id={props.id}
         open={props.open}
         defaultOpen={props.defaultOpen}
         onOpenChange={props.onOpenChange}

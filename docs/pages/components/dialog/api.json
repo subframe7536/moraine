@@ -81,12 +81,6 @@
           }
         },
         {
-          "name": "id",
-          "optional": true,
-          "type": "string",
-          "description": "Unique identifier used to derive the content id, which becomes `<id>-content`. Generated\nwhen omitted."
-        },
-        {
           "name": "initialFocus",
           "optional": true,
           "type": "HTMLElement | (() => HTMLElement | undefined) | false",

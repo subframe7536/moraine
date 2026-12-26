@@ -204,7 +204,6 @@ export function AlertDialogEntry(props: {
 
   return (
     <Dialog
-      id={String(props.record.id)}
       open={props.record.open()}
       modal
       translations={options().translations}

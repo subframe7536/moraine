@@ -60,19 +60,16 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
           'class',
           'style',
           'id',
-          'aria-controls',
           'disabled',
           'onKeyDown',
           'onKeyUp',
         )
-        const triggerAriaControls = () => (state.open ? context.contentId() : undefined)
         return (
           <Dynamic
             component={local.as ?? 'button'}
             data-slot="dropdown-menu-trigger"
             {...uiRest}
             id={context.id()}
-            aria-controls={triggerAriaControls()}
             tabindex={triggerTabIndex()}
             {...rest}
             {...mergeUiSlotProps(uiProps, triggerSlot, cn, {

@@ -159,7 +159,7 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
       <UiDrawer.Popup
         data-slot="drawer-content"
         dir={local.dir ?? direction()}
-        id={local.id ?? (drawer.id ? `${drawer.id}-content` : undefined)}
+        id={local.id}
         initialFocus={resolveFocusTarget(drawer.initialFocus)}
         finalFocus={resolveFocusTarget(drawer.finalFocus)}
         aria-labelledby={ariaLabelledBy()}

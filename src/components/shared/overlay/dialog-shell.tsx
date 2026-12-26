@@ -9,7 +9,7 @@ import { createContextProvider } from '../../../shared/create-context-provider'
 import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../../shared/types'
 import { useButtonInteraction } from '../../../shared/use-button-interaction'
-import { createId, invokeRef } from '../../../shared/utils'
+import { invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
@@ -28,7 +28,6 @@ export interface DialogShellContext {
   open: Accessor<boolean>
   /** Closes the surface through brace-ui's imperative `close()` action. */
   close: () => void
-  contentId: Accessor<string>
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
   setOverlayElement: (element: HTMLElement | undefined) => void
@@ -54,8 +53,6 @@ export const [DialogShellProvider, useDialogShellContext] =
 export type DialogShellRootProps = DialogShellBase
 
 export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
-  const rootId = createId(() => props.id, 'dialog')
-  const contentId = () => `${rootId()}-content`
   // brace-ui owns the open state. This mirror only feeds moraine's data attributes and scroll lock.
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => props.defaultOpen ?? false),
@@ -111,7 +108,6 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const context: DialogShellContext = {
     open,
     close: () => actions?.close(),
-    contentId,
     contentElement,
     setContentElement: (element) => {
       if (!isServer) {

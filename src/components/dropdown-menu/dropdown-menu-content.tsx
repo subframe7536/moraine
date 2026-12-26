@@ -58,7 +58,6 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
         class="z-floating"
       >
         <UiMenu.Popup
-          id={context.contentId()}
           data-slot="dropdown-menu-content"
           render={(popupProps, state) => (
             <div

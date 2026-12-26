@@ -12,12 +12,6 @@ export interface DialogShellContentRenderProps {
 
 export interface DialogShellBase extends OverlayDisclosureProps, OverlayPortalProps {
   /**
-   * Unique identifier used to derive the content id, which becomes `<id>-content`. Generated
-   * when omitted.
-   */
-  id?: string
-
-  /**
    * Called with the next open state when the trigger, a close part, Escape or an outside press
    * requests a change. It is not called when `open` is changed from outside, and it does not
    * apply the change itself when `open` is controlled: update `open` in the handler. The second
@@ -96,7 +90,6 @@ export type DialogShellCloseProps<T extends ValidComponent = 'button'> =
   OverlayCloseComponentProps<T>
 
 export const DIALOG_SHELL_ROOT_KEYS = [
-  'id',
   'open',
   'defaultOpen',
   'onOpenChange',

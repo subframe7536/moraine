@@ -101,7 +101,7 @@ export function DialogContent<T extends ValidComponent = 'div'>(
 
     return (
       <UiDialog.Popup
-        id={(rest as { id?: string }).id ?? shell.contentId()}
+        id={(rest as { id?: string }).id}
         initialFocus={shell.isModal() ? shell.initialFocus() : false}
         finalFocus={shell.isModal() ? shell.finalFocus() : false}
         render={(uiProps) => {

@@ -58,7 +58,6 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
         class="z-floating"
       >
         <UiContextMenu.Popup
-          id={context.contentId()}
           data-slot="context-menu-content"
           // A 1-argument getter: `undefined` skips focus restoration.
           finalFocus={(_closeType: unknown) => context.finalFocus()}

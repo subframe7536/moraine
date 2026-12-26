@@ -7,14 +7,12 @@ import type { ContextMenuProps } from './context-menu.types'
 
 export function createContextMenu(props: ContextMenuProps) {
   const resolvedId = createId(() => props.id, 'contextmenu')
-  const contentId = () => `${resolvedId()}-content`
   let menuActions: UiContextMenu.Root.Actions | undefined
   let triggerElement: HTMLElement | undefined
   let lastCloseReason: string | undefined
 
   return {
     id: resolvedId,
-    contentId,
     get slotOverrides() {
       return { classes: props.classes, styles: props.styles }
     },

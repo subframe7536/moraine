@@ -176,9 +176,6 @@ export function Drawer(props: DrawerProps): JSX.Element {
         props.onOpenChange?.(false, programmaticOpenChange('close-press'))
       }
     },
-    get id() {
-      return props.id
-    },
     get side() {
       return props.side
     },

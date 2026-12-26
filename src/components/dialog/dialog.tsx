@@ -33,7 +33,6 @@ export function Dialog(props: DialogProps): JSX.Element {
   return (
     <DialogProvider value={context}>
       <DialogShellRoot
-        id={props.id}
         open={props.open}
         defaultOpen={props.defaultOpen}
         onOpenChange={props.onOpenChange}

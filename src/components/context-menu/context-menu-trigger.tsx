@@ -95,7 +95,6 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
             {...uiRest}
             id={context.id()}
             aria-expanded={state.open ? 'true' : 'false'}
-            aria-controls={state.open ? context.contentId() : undefined}
             aria-disabled={!isNativeButton() && disabled() ? 'true' : undefined}
             tabindex={!isNativeButton() ? (disabled() ? -1 : 0) : undefined}
             {...rest}
