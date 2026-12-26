@@ -3,7 +3,7 @@ export function isNode(value: unknown): value is Node {
   return Boolean(value) && typeof (value as Node).nodeType === 'number'
 }
 
-export function isElement(value: unknown): value is Element {
+function isElement(value: unknown): value is Element {
   return isNode(value) && value.nodeType === 1
 }
 
