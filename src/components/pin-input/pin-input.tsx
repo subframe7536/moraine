@@ -29,7 +29,7 @@ import { useFieldContext, useFormField } from '../field/field-context'
 import { useFormReset } from '../shared/form/use-form-reset'
 import { useHiddenInputValidation } from '../shared/form/use-hidden-input-validation'
 
-import { splitPinInputText, stripPastedSeparators } from './pin-input-value'
+import { splitPinInputText } from './pin-input-value'
 import { defaultPinInputMessages } from './pin-input.messages'
 import { pinInputRecipe } from './pin-input.recipe'
 import type { PinInputProps } from './pin-input.types'
@@ -185,24 +185,15 @@ export function PinInput(props: PinInputProps): JSX.Element {
     field.setControlRef(inputEls[index] ?? inputEls[0] ?? undefined)
   })
 
-  // brace renders the hidden input as the root's next sibling without forwarding handlers.
+  // brace renders the hidden input as the root's next sibling and has no prop for its `invalid`
+  // event, which drives the native invalid state; focus forwarding to slot 0 is brace's own.
   createEffect(hiddenInput, (input) => {
     if (!input) {
       return
     }
-    const removeInvalid = attachEventListener(input, 'invalid', (event) => {
+    return attachEventListener(input, 'invalid', (event) => {
       callHandler(event, onInvalid)
     })
-    // brace moves focus from the hidden input to the first slot; continue to the editable one.
-    const removeFocus = attachEventListener(input, 'focus', () => {
-      if (!field.disabled()) {
-        inputEls[untrack(targetIndex)]?.focus()
-      }
-    })
-    return () => {
-      removeInvalid()
-      removeFocus()
-    }
   })
 
   const {
@@ -424,49 +415,6 @@ export function PinInput(props: PinInputProps): JSX.Element {
                         if (event.button !== 0) {
                           event.preventDefault()
                         }
-                      }}
-                      onKeyDown={(event) => {
-                        // Backspace in a filled slot clears it and keeps focus there; in an empty
-                        // slot brace clears the previous slot and moves to it.
-                        if (
-                          event.key !== 'Backspace' ||
-                          event.ctrlKey ||
-                          event.metaKey ||
-                          event.altKey ||
-                          event.isComposing ||
-                          field.disabled() ||
-                          field.readOnly()
-                        ) {
-                          return
-                        }
-                        const current = controlledValue()
-                        if ((current[idx] ?? '') === '') {
-                          return
-                        }
-                        event.preventDefault()
-                        event.stopPropagation()
-                        applyValue(`${current.slice(0, idx)}${current.slice(idx + 1)}`)
-                      }}
-                      onPaste={(event) => {
-                        // brace fills the slots from pasted text but keeps separators, so the paste
-                        // is replayed without them.
-                        let text: string
-                        try {
-                          text = event.clipboardData?.getData('text/plain') ?? ''
-                        } catch {
-                          return
-                        }
-                        const stripped = stripPastedSeparators(text)
-                        if (stripped === text) {
-                          return
-                        }
-                        event.preventDefault()
-                        event.stopPropagation()
-                        const replay = new Event('paste', { bubbles: true, cancelable: true })
-                        Object.defineProperty(replay, 'clipboardData', {
-                          value: { getData: () => stripped },
-                        })
-                        event.currentTarget.dispatchEvent(replay)
                       }}
                     />
 

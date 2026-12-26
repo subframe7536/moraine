@@ -243,12 +243,13 @@ describe('pinInput', () => {
     )
 
     inputs[2]?.focus()
-    // Backspace on non-empty slot clears that slot, keeps focus
+    // brace-ui clears a filled slot and moves focus to the previous one
     fireEvent.keyDown(inputs[2]!, { key: 'Backspace' })
     expect(inputs[2]?.value).toBe('')
-    expect(document.activeElement).toBe(inputs[2])
+    expect(document.activeElement).toBe(inputs[1])
 
-    // Backspace on already-empty slot clears previous slot and moves focus there
+    // Backspace on an empty slot clears the previous slot and moves focus there
+    inputs[2]?.focus()
     fireEvent.keyDown(inputs[2]!, { key: 'Backspace' })
     expect(inputs[1]?.value).toBe('')
     expect(document.activeElement).toBe(inputs[1])
@@ -468,9 +469,9 @@ describe('pinInput', () => {
     expect(document.activeElement).toBe(inputs[2])
   })
 
-  it('paste distributes characters across inputs and strips dashes', () => {
+  it('paste distributes characters across inputs and keeps dashes for text validation', () => {
     const onComplete = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => <PinInput length={6} onComplete={onComplete} />)
+    const screen = render(() => <PinInput length={7} onComplete={onComplete} />)
     const inputs = screen.container.querySelectorAll<HTMLInputElement>(
       '[data-slot="pin-input-input"]',
     )
@@ -482,13 +483,35 @@ describe('pinInput', () => {
       },
     })
 
-    expect(inputs[0]?.value).toBe('1')
-    expect(inputs[1]?.value).toBe('2')
-    expect(inputs[2]?.value).toBe('3')
-    expect(inputs[3]?.value).toBe('4')
-    expect(inputs[4]?.value).toBe('5')
-    expect(inputs[5]?.value).toBe('6')
+    expect([...inputs].map((input) => input.value).join('')).toBe('123-456')
+    expect(onComplete).toHaveBeenCalledWith('123-456')
+  })
+
+  it('paste drops dashes and reports them through onValueInvalid for numeric validation', () => {
+    const onComplete = vi.fn<(...args: Array<any>) => void>()
+    const onValueInvalid = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <PinInput
+        length={6}
+        validationType="number"
+        onComplete={onComplete}
+        onValueInvalid={onValueInvalid}
+      />
+    ))
+    const inputs = screen.container.querySelectorAll<HTMLInputElement>(
+      '[data-slot="pin-input-input"]',
+    )
+
+    inputs[0]?.focus()
+    fireEvent.paste(inputs[0]!, {
+      clipboardData: {
+        getData: () => '123-456',
+      },
+    })
+
+    expect([...inputs].map((input) => input.value).join('')).toBe('123456')
     expect(onComplete).toHaveBeenCalledWith('123456')
+    expect(onValueInvalid).toHaveBeenCalledWith({ value: '-', reason: 'patternMismatch' })
   })
 
   it('renders one default separator for a 6-slot pin with a numeric step', () => {
@@ -947,7 +970,7 @@ describe('pinInput', () => {
     await waitFor(() => expect(document.activeElement).toBe(inputs[0]))
   })
 
-  it('redirects hidden input focus to the first editable slot', () => {
+  it('redirects hidden input focus to the first slot (brace-ui)', () => {
     const screen = render(() => <PinInput name="code" length={4} defaultValue="12" />)
     const inputs = screen.container.querySelectorAll<HTMLInputElement>(
       '[data-slot="pin-input-input"]',
@@ -955,7 +978,7 @@ describe('pinInput', () => {
     const hidden = screen.container.querySelector<HTMLInputElement>('input[name="code"]')!
 
     hidden.focus()
-    expect(document.activeElement).toBe(inputs[2])
+    expect(document.activeElement).toBe(inputs[0])
   })
 
   it('carries native validation attributes on the hidden input', () => {

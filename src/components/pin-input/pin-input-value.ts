@@ -47,8 +47,3 @@ export function splitPinInputText(
   }
   return [chars, droppedChars(nonWhitespace, chars)]
 }
-
-/** Pasted codes are often grouped with dashes (`123-456`); those are dropped without a report. */
-export function stripPastedSeparators(text: string): string {
-  return text.replaceAll(/[\s-]+/g, '')
-}
