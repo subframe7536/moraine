@@ -2,11 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import {
-  createDismissGuard,
-  emitOpenChange,
-  programmaticOpenChange,
-} from '../shared/overlay/dismiss-guard'
+import { programmaticOpenChange } from '../shared/overlay/dismiss-guard'
 
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'
@@ -23,11 +19,6 @@ import type { ContextMenuProps } from './context-menu.types'
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
   const context = createContextMenu(props)
   const isControlled = () => props.open !== undefined
-  const guardDismiss = createDismissGuard({
-    closeOnEscape: () => props.closeOnEscape,
-    closeOnOutsideClick: () => props.closeOnOutsideClick,
-    onClosePrevented: () => props.onClosePrevented?.(),
-  })
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
   )
@@ -64,10 +55,8 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       preventScroll={preventScroll()}
       actionsRef={context.setActions}
       onOpenChange={(nextOpen, eventDetails) => {
-        if (!nextOpen && guardDismiss(eventDetails)) {
-          return
-        }
-        if (!emitOpenChange(nextOpen, eventDetails, props.onOpenChange, props.onClosePrevented)) {
+        props.onOpenChange?.(nextOpen, eventDetails)
+        if (eventDetails.isCanceled) {
           return
         }
         context.setCloseReason(nextOpen ? undefined : eventDetails.reason)

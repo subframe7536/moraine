@@ -1400,16 +1400,14 @@ describe('dropdownMenu', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
-  it('blocks Escape and outside presses when dismissal is disabled', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps the menu open when onOpenChange cancels Escape and outside presses', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
     render(() => (
-      <DropdownMenu
-        defaultOpen
-        preventScroll={false}
-        closeOnEscape={false}
-        closeOnOutsideClick={false}
-        onClosePrevented={onClosePrevented}
-      >
+      <DropdownMenu defaultOpen preventScroll={false} onOpenChange={onOpenChange}>
         <DropdownMenu.Trigger as="button" type="button">
           Actions
         </DropdownMenu.Trigger>
@@ -1421,7 +1419,11 @@ describe('dropdownMenu', () => {
     ) as HTMLElement
 
     fireEvent.keyDown(content, { key: 'Escape' })
-    expect(onClosePrevented).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'escape-key' }),
+    )
     expect(document.body.querySelector('[role="menu"]')).not.toBeNull()
   })
 

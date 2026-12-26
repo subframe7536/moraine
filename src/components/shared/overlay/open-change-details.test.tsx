@@ -175,32 +175,6 @@ describe('onOpenChange details', () => {
       expect(onOpenChange.mock.calls[0]![0]).toBe(false)
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('outside-press')
     })
-
-    it('fires onClosePrevented and not onOpenChange for a blocked escape', () => {
-      const onOpenChange = spy()
-      const onClosePrevented = vi.fn<() => void>()
-      render(() => (
-        <DropdownMenu
-          defaultOpen
-          preventScroll={false}
-          closeOnEscape={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        >
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'Open' }]} />
-        </DropdownMenu>
-      ))
-      const content = document.body.querySelector(
-        '[data-slot="dropdown-menu-content"]',
-      ) as HTMLElement
-      fireEvent.keyDown(content, { key: 'Escape' })
-
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
-      expect(onOpenChange).not.toHaveBeenCalled()
-    })
   })
 
   describe('select', () => {
@@ -370,16 +344,10 @@ describe('onOpenChange details', () => {
       )
     })
 
-    it('dropdown-menu: cancelling escape keeps it open and fires onClosePrevented', async () => {
+    it('dropdown-menu: cancelling escape keeps it open', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
-        <DropdownMenu
-          defaultOpen
-          preventScroll={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        >
+        <DropdownMenu defaultOpen preventScroll={false} onOpenChange={onOpenChange}>
           <DropdownMenu.Trigger as="button" type="button">
             Actions
           </DropdownMenu.Trigger>
@@ -391,7 +359,7 @@ describe('onOpenChange details', () => {
       ) as HTMLElement
       fireEvent.keyDown(content, { key: 'Escape' })
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('escape-key')
       expect(screen.getByRole('button', { name: 'Actions' }).getAttribute('aria-expanded')).toBe(
         'true',
@@ -414,19 +382,14 @@ describe('onOpenChange details', () => {
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('outside-press')
     })
 
-    it('context-menu: cancelling escape keeps it open and fires onClosePrevented', async () => {
+    it('context-menu: cancelling escape keeps it open', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((open, details) => {
         if (!open) {
           details.cancel()
         }
       })
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
-        <ContextMenu
-          preventScroll={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        >
+        <ContextMenu preventScroll={false} onOpenChange={onOpenChange}>
           <ContextMenu.Trigger as="div">Row</ContextMenu.Trigger>
           <ContextMenu.Content items={[{ label: 'Open' }]} />
         </ContextMenu>
@@ -439,8 +402,7 @@ describe('onOpenChange details', () => {
       })
       fireEvent.keyDown(content, { key: 'Escape' })
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange.mock.calls.at(-1)![1].reason).toBe('escape-key')
+      await waitFor(() => expect(onOpenChange.mock.calls.at(-1)?.[1].reason).toBe('escape-key'))
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
     })
 

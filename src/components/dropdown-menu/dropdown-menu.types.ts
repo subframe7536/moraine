@@ -12,7 +12,6 @@ import type {
 import type { OverlayTriggerBase, OverlayTriggerComponentProps } from '../shared/overlay/trigger'
 import type {
   OverlayDisclosureProps,
-  OverlayDismissProps,
   OverlayPortalProps,
   OverlayPositionProps,
   OverlayOpenChangeDetails,
@@ -40,8 +39,7 @@ export namespace DropdownMenuT {
   /**
    * Base props for the DropdownMenu root component.
    */
-  export interface Base
-    extends OverlayDisclosureProps, OverlayDismissProps, OverlayPortalProps, OverlayPositionProps {
+  export interface Base extends OverlayDisclosureProps, OverlayPortalProps, OverlayPositionProps {
     /**
      * Base for the generated trigger and content ids; the content id is `<id>-content`. Generated
      * when omitted.
