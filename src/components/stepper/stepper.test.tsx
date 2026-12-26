@@ -452,7 +452,8 @@ describe('stepper', () => {
     expect(document.activeElement).toBe(shipping)
     expect(shipping.getAttribute('aria-selected')).toBe('false')
 
-    fireEvent.keyDown(shipping, { key: 'Enter' })
+    // Native buttons turn Enter into a click; jsdom does not, so click like the browser would.
+    fireEvent.click(shipping)
 
     expect(shipping.getAttribute('aria-selected')).toBe('true')
     expect(onValueChange).toHaveBeenCalledWith('shipping')
