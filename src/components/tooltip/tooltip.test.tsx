@@ -455,11 +455,7 @@ describe('tooltip', () => {
     expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
 
     flush(() => setDisabled(true))
-    const closingTooltip = document.body.querySelector('[role="tooltip"]')
-    expect(closingTooltip?.hasAttribute('data-closed')).toBe(true)
     await Promise.resolve()
-    fireEvent.animationEnd(closingTooltip!)
-    fireEvent.transitionEnd(closingTooltip!)
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
   })
 
@@ -802,9 +798,7 @@ describe('tooltip', () => {
 
     await vi.advanceTimersByTimeAsync(1)
 
-    const closingTooltip = document.body.querySelector('[role=tooltip]')
-
-    expect(closingTooltip?.hasAttribute('data-closed')).toBe(true)
+    expect(document.body.querySelector('[role=tooltip]')).toBeNull()
   })
 
   it('does not skip delay when the previous trigger never opened', async () => {

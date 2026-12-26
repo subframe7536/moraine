@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { PreviewCard } from 'brace-ui/preview-card'
-import { createEffect, createSignal, omit } from 'solid-js'
+import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -38,14 +38,6 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
     throw new Error('HoverCard.Content must be used within HoverCard')
   }
 
-  const [popupElement, setPopupElement] = createSignal<HTMLDivElement>()
-  createEffect(popupElement, (node) => {
-    if (!node) {
-      return
-    }
-    return behavior.presence.registerElement(node)
-  })
-
   const { slotWith } = useRecipe(hoverCardRecipe, props, {
     slot: 'content',
     context: () => behavior.slotOverrides,
@@ -53,9 +45,9 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
 
   const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
 
-  const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
+  const keepMounted = () => Boolean(behavior.options.forceMount)
   const isHidden = () =>
-    Boolean(behavior.options.forceMount) && !behavior.presence.present() ? true : undefined
+    Boolean(behavior.options.forceMount) && !behavior.open() ? true : undefined
 
   return (
     <PreviewCard.Portal container={behavior.options.mount} keepMounted={keepMounted()}>
@@ -102,7 +94,7 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
                 {...uiRest}
                 {...contentSlot}
                 {...rest}
-                ref={[...uiRefs, setPopupElement, props.ref]}
+                ref={[...uiRefs, props.ref]}
               >
                 {renderWithProps(props.children, { value: behavior.activeValue })}
               </div>

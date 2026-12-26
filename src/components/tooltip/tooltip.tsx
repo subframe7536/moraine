@@ -2,8 +2,6 @@ import type { JSX } from '@solidjs/web'
 import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { createEffect, createMemo, createSignal, flush } from 'solid-js'
 
-import { createTransitionPresence } from '../../shared/transition-presence'
-
 import { TooltipContent } from './tooltip-content'
 import type { useTooltipContext } from './tooltip-context'
 import { TooltipProvider } from './tooltip-context'
@@ -35,10 +33,6 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
   // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
   const open = createMemo(() => (props.open ?? uncontrolledOpen()) && !disabled())
-  const presence = createTransitionPresence({
-    open,
-    onExitComplete: () => props.onExitComplete?.(),
-  })
 
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement>()
   const [contentElement, setContentElement] = createSignal<HTMLElement>()
@@ -64,7 +58,6 @@ export function Tooltip(props: TooltipProps): JSX.Element {
     options: props,
     open,
     disabled,
-    presence,
     ownerDocument,
     triggerElement,
     setTriggerElement,
@@ -76,7 +69,16 @@ export function Tooltip(props: TooltipProps): JSX.Element {
   }
 
   return (
-    <UITooltip.Root open={open()} disabled={disabled()} onOpenChange={handleUiOpenChange}>
+    <UITooltip.Root
+      open={open()}
+      disabled={disabled()}
+      onOpenChange={handleUiOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) {
+          props.onExitComplete?.()
+        }
+      }}
+    >
       {() => <TooltipProvider value={behavior}>{props.children}</TooltipProvider>}
     </UITooltip.Root>
   )

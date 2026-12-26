@@ -52,10 +52,6 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
 
   createEffect(popupElement, (node) => {
     behavior.setContentElement(node)
-    if (!node) {
-      return
-    }
-    return behavior.presence.registerElement(node)
   })
 
   createEffect(positionerElement, (node) => {
@@ -87,9 +83,9 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
 
   const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
 
-  const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
+  const keepMounted = () => Boolean(behavior.options.forceMount)
   const isHidden = () =>
-    Boolean(behavior.options.forceMount) && !behavior.presence.present() ? true : undefined
+    Boolean(behavior.options.forceMount) && !behavior.open() ? true : undefined
   const container = () =>
     behavior.options.mount ?? behavior.ownerDocument()?.body ?? globalThis.document?.body
 

@@ -3,8 +3,6 @@ import { Popover as UIPopover } from 'brace-ui/popover'
 import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
 import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
-import { createTransitionPresence } from '../../shared/transition-presence'
-
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
 import type { PopoverContextValue } from './popover-context'
@@ -49,11 +47,6 @@ export function Popover(props: PopoverProps): JSX.Element {
 
   createEffect(triggerElement, (el) => {
     setOwnerDocument(el?.ownerDocument)
-  })
-
-  const presence = createTransitionPresence({
-    open,
-    onExitComplete: () => props.onExitComplete?.(),
   })
 
   let lastCloseReason: string | undefined
@@ -103,7 +96,6 @@ export function Popover(props: PopoverProps): JSX.Element {
   const behavior: PopoverContextValue = {
     options: props,
     open,
-    presence,
     triggerElement,
     setTriggerElement,
     contentElement,
@@ -119,6 +111,11 @@ export function Popover(props: PopoverProps): JSX.Element {
     <UIPopover.Root
       open={open()}
       onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) {
+          props.onExitComplete?.()
+        }
+      }}
       modal={false}
       preventScroll={props.preventScroll}
     >

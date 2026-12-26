@@ -148,7 +148,7 @@ describe('popper behavior through Popover', () => {
     }
   })
 
-  it('reuses the same content element through a rapid close and reopen', async () => {
+  it('reopens the content after a rapid close and reopen', async () => {
     const [open, setOpen] = createSignal(true)
     render(() => (
       <Popover open={open()}>
@@ -157,18 +157,19 @@ describe('popper behavior through Popover', () => {
       </Popover>
     ))
 
-    const content = await waitFor(() => {
-      const element = document.body.querySelector('[data-slot="popover-content"]')
-      expect(element).not.toBeNull()
-      return element!
+    await waitFor(() => {
+      expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
     })
     flush(() => setOpen(false))
     await Promise.resolve()
     flush(() => setOpen(true))
 
+    // brace-ui owns presence: without exit animations (jsdom) it unmounts at once, so the reopen
+    // may mount a new element; only one open content is left.
     await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="popover-content"]')).toBe(content)
-      expect(content.hasAttribute('data-expanded')).toBe(true)
+      const contents = document.body.querySelectorAll('[data-slot="popover-content"]')
+      expect(contents).toHaveLength(1)
+      expect(contents[0]!.hasAttribute('data-expanded')).toBe(true)
     })
   })
 

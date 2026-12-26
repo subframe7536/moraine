@@ -808,8 +808,6 @@ describe('popover', () => {
     content.focus()
     fireEvent.keyDown(content, { key: 'Escape' })
 
-    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
-
     await finishExitMotion()
 
     await waitFor(() => {
@@ -843,7 +841,6 @@ describe('popover', () => {
     expect(pointerDown.defaultPrevented).toBe(false)
     expect(pointerUp.defaultPrevented).toBe(false)
     expect(click.defaultPrevented).toBe(false)
-    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
 
     await finishExitMotion()
 
@@ -1051,9 +1048,8 @@ describe('popover', () => {
     await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
     fireEvent.click(document.body.querySelector('[data-slot="popover-close"]')!)
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
-    expect(content.hasAttribute('data-closed')).toBe(true)
     // brace-ui holds the lock while its popup is mounted; jsdom runs no exit animation, so
-    // brace-ui unmounts at once and releases the lock before moraine's exit motion ends.
+    // brace-ui unmounts at once and releases the lock.
     await waitFor(() => expect(document.body.style.overflow).toBe(''))
 
     await finishExitMotion(content)
@@ -1110,7 +1106,6 @@ describe('popover', () => {
 
     content.focus()
     fireEvent.keyDown(content, { key: 'Escape' })
-    expect(content.hasAttribute('data-closed')).toBe(true)
 
     await finishExitMotion(content)
     await waitFor(() => {
@@ -1248,20 +1243,13 @@ describe('popover', () => {
     const contents = Array.from(
       document.body.querySelectorAll<HTMLElement>('[data-slot="popover-content"]'),
     )
-    const firstContent = contents.find((content) =>
-      content.textContent?.includes('First content'),
-    ) as HTMLElement
     const secondContent = contents.find((content) =>
       content.textContent?.includes('Second content'),
     ) as HTMLElement
 
     secondContent.focus()
     flush(() => setFirstOpen(false))
-    const closingContent = document.body.querySelector<HTMLElement>(
-      '[data-slot="popover-content"][data-closed]',
-    )
-    expect(closingContent?.textContent).toContain(firstContent.textContent)
-    await finishExitMotion(closingContent)
+    await finishExitMotion()
 
     await waitFor(() => {
       expect(onSecondOpenChange).not.toHaveBeenCalled()

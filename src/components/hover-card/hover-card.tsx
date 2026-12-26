@@ -3,7 +3,6 @@ import { PreviewCard } from 'brace-ui/preview-card'
 import { createMemo, createSignal, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'
-import { createTransitionPresence } from '../../shared/transition-presence'
 import { createId } from '../../shared/utils'
 
 import { HoverCardContent } from './hover-card-content'
@@ -39,10 +38,6 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
   })
   // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
   const open = createMemo(() => requestedOpen() && !disabled())
-  const presence = createTransitionPresence({
-    open,
-    onExitComplete: () => props.onExitComplete?.(),
-  })
   const [instantMotion, setInstantMotion] = createSignal(false)
 
   const handleOpenChange: PreviewCard.Root.Props<string>['onOpenChange'] = (
@@ -78,14 +73,21 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
   }
 
   return (
-    <PreviewCard.Root<string> open={open()} onOpenChange={handleOpenChange}>
+    <PreviewCard.Root<string>
+      open={open()}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) {
+          props.onExitComplete?.()
+        }
+      }}
+    >
       {(rootProps) => {
         const behavior: HoverCardContextValue = {
           options: props,
           id: hoverCardId,
           open,
           disabled,
-          presence,
           instantMotion,
           activeValue: () => rootProps.payload,
           closeFromChild: () => {

@@ -43,15 +43,13 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
     if (!node) {
       return
     }
-    const unregister = behavior.presence.registerElement(node)
     return () => {
-      unregister()
       behavior.setContentElement(undefined)
     }
   })
 
   createEffect(
-    () => ({ pos: positionerElement(), present: behavior.presence.present() }),
+    () => ({ pos: positionerElement(), present: behavior.open() }),
     ({ pos, present }) => {
       if (!pos || !present) {
         setPositioned(false)
@@ -102,9 +100,9 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
 
   const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
 
-  const keepMounted = () => Boolean(behavior.options.forceMount) || behavior.presence.present()
+  const keepMounted = () => Boolean(behavior.options.forceMount)
   const isHidden = () =>
-    Boolean(behavior.options.forceMount) && !behavior.presence.present() ? true : undefined
+    Boolean(behavior.options.forceMount) && !behavior.open() ? true : undefined
   const portalContainer = createMemo(
     () =>
       behavior.options.mount ??

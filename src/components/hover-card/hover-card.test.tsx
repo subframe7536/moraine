@@ -52,7 +52,6 @@ describe('hoverCard', () => {
     expect(content?.hasAttribute('data-expanded')).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
     expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
-    expect(content?.hasAttribute('data-closed')).toBe(true)
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
   })
@@ -371,8 +370,6 @@ describe('hoverCard', () => {
       false,
       expect.objectContaining({ reason: 'escape-key' }),
     )
-    expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(content.hasAttribute('data-instant-motion')).toBe(true)
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
@@ -408,7 +405,6 @@ describe('hoverCard', () => {
       false,
       expect.objectContaining({ reason: 'outside-press' }),
     )
-    expect(content.hasAttribute('data-instant-motion')).toBe(true)
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
