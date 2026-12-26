@@ -126,13 +126,6 @@ export namespace AccordionT {
     onValueChange?: (value: Array<string>) => void
 
     /**
-     * Whether `ArrowDown` and `ArrowUp` focus wraps from the last enabled trigger to the first and
-     * vice versa. `Home` and `End` always jump to the first and last enabled trigger.
-     * @default true
-     */
-    loop?: boolean
-
-    /**
      * Items to render, in order. Each item needs a unique `value`; `label`, `icon`, `content`,
      * `disabled`, `ariaLabel` and `class` are optional.
      * @example

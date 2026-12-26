@@ -104,16 +104,6 @@
           ]
         },
         {
-          "name": "loop",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether `ArrowDown` and `ArrowUp` focus wraps from the last enabled trigger to the first and\nvice versa. `Home` and `End` always jump to the first and last enabled trigger.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
           "name": "multiple",
           "optional": true,
           "type": "boolean",

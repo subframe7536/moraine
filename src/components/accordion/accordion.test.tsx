@@ -207,7 +207,7 @@ describe('accordion', () => {
     expect(screen.queryByText('Second content')).toBeNull()
   })
 
-  it('keeps arrow navigation scoped to the owning accordion', async () => {
+  it('does not move focus between nested accordion triggers with arrow keys', async () => {
     const items: Array<AccordionT.Item> = [
       {
         value: 'outer-one',
@@ -224,7 +224,7 @@ describe('accordion', () => {
     outerOne.focus()
     fireEvent.keyDown(outerOne, { key: 'ArrowDown' })
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Outer two' }))
+    expect(document.activeElement).toBe(outerOne)
   })
 
   it('keeps duplicate values from producing duplicate part ids', () => {
@@ -313,38 +313,32 @@ describe('accordion', () => {
     expect(panelScreen.getByRole('region', { name: 'Empty' })).not.toBeNull()
   })
 
-  it('navigates triggers with ArrowDown, ArrowUp, Home, and End', async () => {
+  it('leaves ArrowDown, ArrowUp, Home, and End to the browser (brace-ui)', async () => {
     const screen = render(() => <Accordion items={BASE_ITEMS} />)
 
     const triggerOne = screen.getByRole('button', { name: 'One' })
-    const triggerTwo = screen.getByRole('button', { name: 'Two' })
     const triggerThree = screen.getByRole('button', { name: 'Three' })
 
     triggerOne.focus()
 
-    fireEvent.keyDown(triggerOne, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(triggerTwo)
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key })
+      triggerOne.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(triggerOne)
+    }
 
-    fireEvent.keyDown(triggerTwo, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(triggerThree)
-
+    triggerThree.focus()
     fireEvent.keyDown(triggerThree, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(triggerOne)
-
-    fireEvent.keyDown(triggerOne, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(triggerThree)
-
-    fireEvent.keyDown(triggerThree, { key: 'Home' })
-    expect(document.activeElement).toBe(triggerOne)
-
-    fireEvent.keyDown(triggerOne, { key: 'End' })
     expect(document.activeElement).toBe(triggerThree)
   })
 
-  it('keeps arrow-key navigation reaching an item whose value changes', () => {
+  it('still toggles an item whose value changes', () => {
     const [valueB, setValueB] = createSignal('two')
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Accordion
+        onValueChange={onValueChange}
         items={[
           { value: 'one', label: 'One' },
           {
@@ -353,66 +347,19 @@ describe('accordion', () => {
             },
             label: 'Two',
           },
-          { value: 'three', label: 'Three' },
         ]}
       />
     ))
 
-    const triggerOne = screen.getByRole('button', { name: 'One' })
     const triggerTwo = screen.getByRole('button', { name: 'Two' })
 
     flush(() => setValueB('two-renamed'))
 
-    triggerOne.focus()
-    fireEvent.keyDown(triggerOne, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(triggerTwo)
-
-    fireEvent.keyDown(triggerTwo, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(triggerOne)
+    fireEvent.click(triggerTwo)
+    expect(onValueChange).toHaveBeenCalledWith(['two-renamed'])
   })
 
-  it('does not wrap trigger focus when loop=false', async () => {
-    const screen = render(() => <Accordion items={BASE_ITEMS} loop={false} />)
-
-    const triggerOne = screen.getByRole('button', { name: 'One' })
-    const triggerThree = screen.getByRole('button', { name: 'Three' })
-
-    triggerOne.focus()
-
-    fireEvent.keyDown(triggerOne, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(triggerOne)
-
-    triggerThree.focus()
-
-    fireEvent.keyDown(triggerThree, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(triggerThree)
-  })
-
-  it('keyboard navigation skips disabled triggers and tolerates all disabled items', async () => {
-    const screen = render(() => (
-      <Accordion
-        items={[
-          BASE_ITEMS[0],
-          {
-            ...BASE_ITEMS[1],
-            disabled: true,
-          },
-          BASE_ITEMS[2],
-        ]}
-      />
-    ))
-
-    const triggerOne = screen.getByRole('button', { name: 'One' })
-    const triggerThree = screen.getByRole('button', { name: 'Three' })
-
-    triggerOne.focus()
-
-    fireEvent.keyDown(triggerOne, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(triggerThree)
-
-    fireEvent.keyDown(triggerThree, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(triggerOne)
-
+  it('does not throw for arrow keys on disabled triggers', async () => {
     const disabledScreen = render(() => <Accordion items={BASE_ITEMS} disabled />)
     const disabledTriggerOne = disabledScreen.getByRole('button', { name: 'One' })
 

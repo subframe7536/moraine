@@ -8,7 +8,6 @@ import type { SlotOverrides } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
 import type { DisclosureState } from '../../shared/disclosure-state'
 import { createDisclosureState } from '../../shared/disclosure-state'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createId, mergeDefinedProps } from '../../shared/utils'
@@ -118,7 +117,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
     'id',
     'multiple',
     'collapsible',
-    'loop',
     'items',
     'disabled',
     'transition',
@@ -148,7 +146,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
     {
       multiple: false,
       collapsible: true,
-      loop: true,
       forceMount: false,
       expandIcon: 'icon-chevron-down',
       headingLevel: 3 as const,
@@ -221,34 +218,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
     }
 
     setValue([itemValue])
-  }
-
-  function focusTriggerByOffset(currentKey: string, offset: number): void {
-    const enabled = getEnabledItems()
-    const currentIndex = enabled.indexOf(currentKey)
-
-    if (currentIndex === -1) {
-      return
-    }
-
-    const nextIndex = currentIndex + offset
-
-    if (!merged.loop && (nextIndex < 0 || nextIndex >= enabled.length)) {
-      return
-    }
-
-    const target = enabled[(nextIndex + enabled.length) % enabled.length]
-    if (target !== undefined) {
-      triggerRefs.get(target)?.focus()
-    }
-  }
-
-  function focusTriggerBoundary(last = false): void {
-    const enabled = getEnabledItems()
-    const target = enabled[last ? enabled.length - 1 : 0]
-    if (target !== undefined) {
-      triggerRefs.get(target)?.focus()
-    }
   }
 
   const itemDisabledSnapshot = () => items().map((item) => item.disabled)
@@ -380,15 +349,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
             )
           }
 
-          const handleTriggerKeyDown = createKeyDownHandler<HTMLButtonElement>({
-            keys: {
-              ArrowDown: () => focusTriggerByOffset(itemValue(), 1),
-              ArrowUp: () => focusTriggerByOffset(itemValue(), -1),
-              Home: () => focusTriggerBoundary(),
-              End: () => focusTriggerBoundary(true),
-            },
-          })
-
           const [triggerEl, setTriggerEl] = createSignal<HTMLButtonElement>()
           createEffect(
             () => [triggerEl(), itemValue()] as const,
@@ -429,17 +389,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
                   disabled={disabled()}
                   data-slot="accordion-trigger"
                   {...triggerSlot}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'ArrowDown' ||
-                      event.key === 'ArrowUp' ||
-                      event.key === 'Home' ||
-                      event.key === 'End'
-                    ) {
-                      event.preventBaseUIHandler()
-                    }
-                    handleTriggerKeyDown(event)
-                  }}
                   onFocus={() => {
                     lastFocusedIndex = items().indexOf(item)
                     lastFocusedValue = itemValue()
