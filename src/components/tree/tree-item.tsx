@@ -1,9 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { Tree as UiTree } from 'brace-ui/tree'
-import { For, Repeat, Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { For, Repeat, Show, createMemo, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { createDisclosureState } from '../../shared/disclosure-state'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 
 import { TreeItemProvider, useTreeContext, useTreeItemContext } from './tree-context'
@@ -12,54 +11,12 @@ import { TreeItemCheckbox } from './tree-item-checkbox'
 import { TreeItemIcon } from './tree-item-icon'
 import { TreeItemLabel } from './tree-item-label'
 import { TreeItemTrigger } from './tree-item-trigger'
-import {
-  TREE_GUIDES_CLASS,
-  TREE_LIST_CLASS,
-  TREE_ROW_PADDING_STYLE,
-  treeRecipe,
-} from './tree.recipe'
+import { TREE_GUIDES_CLASS, TREE_ROW_PADDING_STYLE, treeRecipe } from './tree.recipe'
 import type { TreeT } from './tree.types'
 
 function TreeItemGroup(props: { item: TreeT.ItemInstance<unknown> }): JSX.Element {
   const context = useTreeContext()
   const transition = () => Boolean(context.variants.transition)
-  const disclosure = createDisclosureState({
-    open: () => props.item.expanded,
-    transition,
-    forceMount: () => context.props.forceMount,
-    measure: (element) => element.offsetHeight,
-  })
-  const lastHeight = createMemo<number>((previous = 0) => disclosure.contentHeight() || previous)
-  const allowHeightMotion = () => transition() && !disclosure.initialOpen()
-  const hasMeasuredHeight = () => disclosure.contentHeight() > 0 || lastHeight() > 0
-  const visualExpanded = createMemo(
-    () => disclosure.open() && (disclosure.initialOpen() || hasMeasuredHeight()),
-  )
-  const toggles = createMemo<number>((count?: number): number => {
-    visualExpanded()
-    return count === undefined ? 0 : untrack(transition) ? count + 1 : count
-  })
-  const [settledToggles, setSettledToggles] = createSignal(0)
-  const animating = () => allowHeightMotion() && toggles() !== settledToggles()
-  const finish = () => setSettledToggles(untrack(toggles))
-  let contentElement: HTMLElement | undefined
-  createEffect(
-    toggles,
-    () => {
-      const rafId = requestAnimationFrame(() => {
-        if (contentElement?.getAnimations?.().length === 0) {
-          finish()
-        }
-      })
-      return () => cancelAnimationFrame(rafId)
-    },
-    { defer: true },
-  )
-  const settle = (event: AnimationEvent) => {
-    if (event.target === event.currentTarget) {
-      finish()
-    }
-  }
   const {
     slots: { content: contentSlot },
   } = useRecipe(
@@ -68,76 +25,26 @@ function TreeItemGroup(props: { item: TreeT.ItemInstance<unknown> }): JSX.Elemen
     {
       data: {
         content: {
-          closed: () => !visualExpanded(),
-          expanded: visualExpanded,
-          transition: allowHeightMotion,
-          transitioning: animating,
+          closed: () => !props.item.expanded,
+          expanded: () => props.item.expanded,
+          transition,
         },
       },
       context: () => ({ variants: context.variants, ...context.slotOverrides }),
-      own: {
-        content: () => ({
-          style: {
-            '--mo-collapsible-content-height': `${disclosure.contentHeight() || lastHeight()}px`,
-          },
-        }),
-      },
-      enforced: {
-        content: () =>
-          allowHeightMotion()
-            ? undefined
-            : {
-                style: {
-                  animation: 'none',
-                  height: disclosure.open() ? 'auto' : undefined,
-                  overflow: 'visible',
-                },
-              },
-      },
     },
   )
 
-  const [shell, setShell] = createSignal<HTMLDivElement>()
-  createEffect(shell, (node) => {
-    if (!node) {
-      return
-    }
-    return disclosure.registerContentElement(node)
-  })
-
+  // brace-ui's group measures the list, writes `--tree-group-height` while it opens or closes
+  // (`auto` at rest), and keeps it mounted until the transition ends.
   return (
-    <div
-      ref={[
-        (element) => {
-          contentElement = element
-        },
-        setShell,
-      ]}
-      aria-hidden={disclosure.ariaHidden()}
-      hidden={disclosure.hidden() && !allowHeightMotion()}
-      inert={disclosure.inert()}
+    <UiTree.Group
+      keepMounted={Boolean(context.props.forceMount)}
       data-slot="tree-content"
       {...contentSlot}
-      onAnimationEnd={settle}
-      onAnimationCancel={settle}
+      render={(groupProps) => <ul {...groupProps} />}
     >
-      <Show when={disclosure.shouldMount()}>
-        {(_mounted) => {
-          const [list, setList] = createSignal<HTMLUListElement>()
-          createEffect(list, (node) => {
-            if (!node) {
-              return
-            }
-            return disclosure.registerMeasureElement(node)
-          })
-          return (
-            <ul ref={setList} role="group" class={TREE_LIST_CLASS}>
-              <TreeItemList items={props.item.children} />
-            </ul>
-          )
-        }}
-      </Show>
-    </div>
+      <TreeItemList items={props.item.children} />
+    </UiTree.Group>
   )
 }
 

@@ -425,27 +425,21 @@ describe('createTree', () => {
       expect(group.hasAttribute('data-transition')).toBe(false)
     })
 
-    it('omits height transition styles on default-expanded nested content', async () => {
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
+    it('lets brace-ui size default-expanded nested content at rest', async () => {
       const { container } = render(() => <Harness options={{ defaultExpandedKeys: ['docs'] }} />)
       await Promise.resolve()
       const group = item(container, 'docs').querySelector<HTMLElement>(
         '[data-slot="tree-content"]',
       )!
       expect(group.hasAttribute('data-expanded')).toBe(true)
-      expect(group.hasAttribute('data-transition')).toBe(false)
-      expect(group.style.height).toBe('auto')
-      expect(group.style.animation).toBe('none')
+      expect(group.hasAttribute('data-transition')).toBe(true)
+      expect(group.style.getPropertyValue('--tree-group-height')).toBe('auto')
     })
 
     it('keeps sibling items mounted when a nested branch expands', async () => {
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
       const { container } = render(() => <Harness options={{ defaultExpandedKeys: ['src'] }} />)
       await Promise.resolve()
       const index = item(container, 'index.ts')
-      const srcGroup = item(container, 'src').querySelector<HTMLElement>(
-        '[data-slot="tree-content"]',
-      )!
 
       expect(labels(container)).toEqual([
         'src',
@@ -455,8 +449,6 @@ describe('createTree', () => {
         'README.md',
         'LICENSE',
       ])
-      expect(srcGroup.hasAttribute('data-transition')).toBe(false)
-      expect(srcGroup.style.height).toBe('auto')
 
       fireEvent.click(item(container, 'components'))
       await Promise.resolve()
@@ -474,95 +466,31 @@ describe('createTree', () => {
         'README.md',
         'LICENSE',
       ])
-      expect(srcGroup.hasAttribute('data-transition')).toBe(false)
-      expect(srcGroup.style.height).toBe('auto')
       const nestedGroup = item(container, 'components').querySelector<HTMLElement>(
         '[data-slot="tree-content"]',
       )!
       expect(nestedGroup.hasAttribute('data-transition')).toBe(true)
       expect(nestedGroup.hasAttribute('data-expanded')).toBe(true)
-      expect(nestedGroup.style.height).not.toBe('auto')
     })
 
-    it('keeps a collapsed group ready for height motion', () => {
+    it('does not mount a collapsed group without forceMount', () => {
       const { container } = render(() => <Harness options={{ defaultExpandedKeys: ['src'] }} />)
-      const group = item(container, 'components').querySelector<HTMLElement>(
-        '[data-slot="tree-content"]',
-      )!
 
-      expect(group.hasAttribute('data-transition')).toBe(true)
-      expect(group.hasAttribute('data-expanded')).toBe(false)
-      expect(group.hasAttribute('data-closed')).toBe(true)
-      expect(group.hasAttribute('hidden')).toBe(false)
+      expect(item(container, 'components').querySelector('[data-slot="tree-content"]')).toBeNull()
     })
 
-    it('keeps the group visually closed until nested content has been measured', () => {
+    it('unmounts a group after it collapses once brace-ui finds no running animation', async () => {
       const { container } = render(() => <Harness />)
 
       clickTrigger(item(container, 'src'))
-      const group = item(container, 'src').querySelector<HTMLElement>('[data-slot="tree-content"]')!
-      expect(group.hasAttribute('data-transition')).toBe(true)
-      expect(group.hasAttribute('data-expanded')).toBe(false)
-      expect(group.hasAttribute('data-closed')).toBe(true)
-    })
-
-    it('enables height motion after a collapsed branch is measured', async () => {
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
-      const { container } = render(() => <Harness />)
-
-      clickTrigger(item(container, 'src'))
-      await Promise.resolve()
       const group = item(container, 'src').querySelector<HTMLElement>('[data-slot="tree-content"]')!
       expect(group.hasAttribute('data-expanded')).toBe(true)
       expect(group.hasAttribute('data-transition')).toBe(true)
-      expect(group.hasAttribute('data-closed')).toBe(false)
-      expect(group.style.height).not.toBe('auto')
-    })
-
-    it('clips the expanded group only while its height animation runs', async () => {
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
-      const { container } = render(() => <Harness />)
 
       clickTrigger(item(container, 'src'))
-      await Promise.resolve()
-      const group = item(container, 'src').querySelector<HTMLElement>('[data-slot="tree-content"]')!
-      expect(group.hasAttribute('data-transitioning')).toBe(true)
-
-      fireEvent.animationEnd(group.querySelector('[role="treeitem"]')!)
-      expect(group.hasAttribute('data-transitioning')).toBe(true)
-      fireEvent.animationEnd(group)
-      expect(group.hasAttribute('data-transitioning')).toBe(false)
-    })
-
-    it('keeps a settled group at rest when its content height changes', async () => {
-      const resizeCallbacks: Array<() => void> = []
-      vi.stubGlobal('ResizeObserver', function ResizeObserver(callback: () => void) {
-        resizeCallbacks.push(callback)
-        return { observe: () => {}, disconnect: () => {} }
-      })
-      let height = 64
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
-      try {
-        const { container } = render(() => <Harness />)
-        clickTrigger(item(container, 'src'))
-        await Promise.resolve()
-        const group = item(container, 'src').querySelector<HTMLElement>(
-          '[data-slot="tree-content"]',
-        )!
-        fireEvent.animationEnd(group)
-        expect(group.hasAttribute('data-transitioning')).toBe(false)
-
-        // A nested toggle resizes the list, which only updates the measured height.
-        height = 96
-        for (const callback of resizeCallbacks) {
-          callback()
-        }
-        flush()
-        expect(group.style.getPropertyValue('--mo-collapsible-content-height')).toBe('96px')
-        expect(group.hasAttribute('data-transitioning')).toBe(false)
-      } finally {
-        vi.unstubAllGlobals()
-      }
+      await waitFor(() =>
+        expect(item(container, 'src').querySelector('[data-slot="tree-content"]')).toBeNull(),
+      )
     })
 
     it('expandAll, *, and expandTo do not expand disabled branches and collapseAll preserves them', () => {
@@ -1501,7 +1429,7 @@ describe('createTree', () => {
       expect(item(container, 'src').tagName).toBe('LI')
       const group = item(container, 'src').querySelector('[role="group"]')!
       expect(group.tagName).toBe('UL')
-      expect(group.parentElement?.getAttribute('data-slot')).toBe('tree-content')
+      expect(group.getAttribute('data-slot')).toBe('tree-content')
       expect(item(container, 'components').parentElement).toBe(group)
     })
 
@@ -1538,9 +1466,9 @@ describe('createTree', () => {
       for (const name of ['indent', 'gap', 'gutter', 'pad']) {
         expect(element.style.getPropertyValue(`--mo-tree-${name}`)).toBe('')
         expect(
-          element
-            .querySelector<HTMLElement>('[data-slot="tree-content"]')
-            ?.style.getPropertyValue(`--mo-tree-${name}`),
+          item(container, 'src')
+            .querySelector<HTMLElement>('[data-slot="tree-content"]')!
+            .style.getPropertyValue(`--mo-tree-${name}`),
         ).toBe('')
       }
     })

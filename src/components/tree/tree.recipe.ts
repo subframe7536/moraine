@@ -13,7 +13,7 @@ export type TreeDataAttributes = DefineDataAttributes<
     trigger: 'expanded' | 'leaf' | 'loading'
     icon: 'expanded' | 'leaf'
     checkbox: CheckControlDataAttributes
-    content: 'closed' | 'expanded' | 'transition' | 'transitioning'
+    content: 'closed' | 'expanded' | 'transition'
   }
 >
 
@@ -58,7 +58,7 @@ export const treeRecipe = /* @__PURE__ */ defineRecipe<
     label: 'flex-1 min-w-0 truncate',
     action: 'flex shrink-0 gap-1 items-center',
     guide: 'border-s border-border shrink-0 h-full w-(--mo-tree-indent)',
-    content: '',
+    content: TREE_LIST_CLASS,
   },
   defaultVariants: {
     size: 'md',
@@ -84,15 +84,12 @@ export const treeRecipe = /* @__PURE__ */ defineRecipe<
         '--mo-tree-gap': '0.625rem',
       },
     },
-    // `data-transition` marks groups whose height may animate; default-expanded groups skip it.
-    // `data-transitioning` marks a toggle in progress, so the animation never replays on reinsertion.
-    // Only the animation keyframes read the measured height: an expanded group at rest keeps
-    // `height: auto`, so nested toggles and moved rows resize ancestors in the same frame instead of
-    // waiting for a stale measurement.
+    // brace-ui writes `--tree-group-height` only while a group opens or closes and resets it to
+    // `auto` at rest, so nested toggles resize ancestors at once; clipping applies only then.
     transition: {
       true: {
         content:
-          'data-transition:data-closed:h-0 data-transition:data-closed:overflow-hidden data-transition:data-transitioning:overflow-hidden data-transitioning:data-closed:animate-accordion-up data-transitioning:data-expanded:animate-accordion-down data-transition:motion-reduce:animate-none',
+          'data-ending-style:h-0 data-starting-style:h-0 data-transition:h-(--tree-group-height) data-transition:transition-[height] data-transition:duration-200 data-transition:ease-out data-ending-style:overflow-hidden data-starting-style:overflow-hidden data-transition:motion-reduce:transition-none',
       },
     },
     variant: {

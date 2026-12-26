@@ -453,9 +453,9 @@ export namespace TreeT {
     loadingIcon?: IconT.Name
 
     /**
-     * Whether collapsed branches keep their children mounted. When `false`, children mount on
-     * first expansion and unmount once the branch collapses; when `true`, children mount even
-     * before the first expansion.
+     * Whether collapsed branches keep their children mounted. When `false`, a branch's group
+     * mounts on expansion and unmounts once it has collapsed (after the height transition); when
+     * `true`, it mounts even before the first expansion and stays `hidden` while collapsed.
      * @default false
      */
     forceMount?: boolean

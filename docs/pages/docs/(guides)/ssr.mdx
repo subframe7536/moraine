@@ -131,12 +131,12 @@ export function Navigation() {
 
 ## Transition Presence & Exit Lifecycles
 
-Solid's `<Show>` unmounts elements as soon as its condition becomes false. Moraine components use `createTransitionPresence` internally to keep exiting overlays mounted while CSS exit animations run.
+Solid's `<Show>` unmounts elements as soon as its condition becomes false. brace-ui keeps exiting overlays and disclosure panels mounted while their exit animations or transitions run; Alert still uses `createTransitionPresence`.
 
 During server rendering:
 
 - Hidden or transitioning elements keep deterministic closed states.
-- Animation variables such as `--mo-collapsible-content-height` start at safe initial values (`0px`) without DOM measurement.
+- Animation variables such as `--mo-collapsible-content-height` (data table rows) start at safe initial values (`0px`) without DOM measurement, and brace-ui panel height variables start at `auto`.
 
 ## Locale and Direction
 
