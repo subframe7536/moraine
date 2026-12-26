@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
 import { Stepper as UiStepper } from 'brace-ui/stepper'
-import { DEV, For, Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
+import { DEV, For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider/index'
 import { useLocale } from '../../provider/locale/locale-context'
@@ -104,7 +104,6 @@ export function Stepper(props: StepperProps): JSX.Element {
     value: () => merged.value,
     defaultValue: () => merged.defaultValue,
   })
-  const triggerRefs = new Map<string, HTMLButtonElement>()
   const warnedDuplicateValues = new Set<StepperT.Value>()
 
   const normalizedItems = createMemo<Array<NormalizedStepperItem>>(() => {
@@ -258,22 +257,6 @@ export function Stepper(props: StepperProps): JSX.Element {
               const separatorSlot = slotWith('separator', {
                 data: { state, disabled },
               })
-              const [trigger, setTrigger] = createSignal<HTMLButtonElement>()
-              createEffect(
-                () => [trigger(), entry.instanceKey] as const,
-                ([element, key]) => {
-                  if (!element) {
-                    return
-                  }
-                  triggerRefs.set(key, element)
-                  return () => {
-                    if (triggerRefs.get(key) === element) {
-                      triggerRefs.delete(key)
-                    }
-                  }
-                },
-              )
-
               return (
                 <UiStepper.Item
                   value={entry.instanceKey}
@@ -285,10 +268,8 @@ export function Stepper(props: StepperProps): JSX.Element {
                 >
                   <UiStepper.Trigger
                     id={triggerId()}
-                    ref={setTrigger}
                     disabled={disabled()}
                     role="tab"
-                    tabindex={selected() ? 0 : -1}
                     aria-controls={panelMounted() ? contentId() : undefined}
                     aria-selected={selected() ? 'true' : 'false'}
                     aria-current={selected() ? 'step' : undefined}
