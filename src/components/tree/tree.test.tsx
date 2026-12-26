@@ -1031,7 +1031,7 @@ describe('createTree', () => {
 
     it('itemCheckbox composes its onClick handler and can cancel the toggle', () => {
       let tree!: TreeT.Instance<Node>
-      const onClick = vi.fn<(event: MouseEvent) => any>((event) => event.preventDefault())
+      const onClick = vi.fn<(event: any) => any>((event) => event.preventBaseUIHandler())
       const { container } = render(() => (
         <Harness
           onTree={(value) => (tree = value)}

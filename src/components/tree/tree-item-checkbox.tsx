@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web'
+import { Tree as UiTree } from 'brace-ui/tree'
 import { Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { CheckControl } from '../shared/check-control/check-control'
+import { CHECKBOX_ICON_CLASS } from '../checkbox/checkbox.recipe'
+import { Icon } from '../icon'
 
 import { requireTreeItemContext, useTreeContext } from './tree-context'
 import { treeRecipe } from './tree.recipe'
@@ -21,31 +22,21 @@ export function TreeItemCheckbox(props: TreeT.ItemCheckboxProps = {}): JSX.Eleme
     context: () => ({ variants: context.variants, ...context.slotOverrides }),
   })
 
+  // brace-ui renders the decorative `aria-hidden` button, its checked data attributes, and
+  // toggles the item's check state on click.
   return (
-    <Show when={context.options.checkable}>
-      <CheckControl
-        slotName="tree-checkbox"
-        {...uiDataAttrs({ 'tree-checkbox': () => '' })}
-        aria-hidden={'true'}
-        tabindex={-1}
-        {...checkboxSlot}
-        {...rest}
-        checked={
-          itemContext.item.checkedState === 'indeterminate'
-            ? 'indeterminate'
-            : itemContext.item.checkedState === 'checked'
-        }
-        disabled={itemContext.item.disabled}
-        checkedIcon={props.checkedIcon}
-        indeterminateIcon={props.indeterminateIcon}
-        onCheckedChange={(checked) => {
-          if (checked) {
-            context.actions()?.check(itemContext.item.key)
-          } else {
-            context.actions()?.uncheck(itemContext.item.key)
+    <UiTree.ItemCheckbox data-slot="tree-checkbox" {...checkboxSlot} {...rest}>
+      <Show when={itemContext.item.checkedState !== 'unchecked'}>
+        <Icon
+          name={
+            itemContext.item.checkedState === 'indeterminate'
+              ? (props.indeterminateIcon ?? 'icon-minus')
+              : (props.checkedIcon ?? 'icon-check')
           }
-        }}
-      />
-    </Show>
+          data-slot="tree-checkbox-icon"
+          class={CHECKBOX_ICON_CLASS}
+        />
+      </Show>
+    </UiTree.ItemCheckbox>
   )
 }

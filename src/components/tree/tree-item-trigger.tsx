@@ -1,13 +1,13 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Tree as UiTree } from 'brace-ui/tree'
 import { Show, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { hasContent } from '../../shared/jsx-content'
-import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
 import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { callHandler, resolvePropsChildren } from '../../shared/utils'
+import { resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { requireTreeItemContext, useTreeContext } from './tree-context'
@@ -51,19 +51,15 @@ export function TreeItemTrigger<T extends ValidComponent = 'span'>(
   const Root = dynamic<ValidComponent>(() => local.as ?? 'span')
 
   return (
-    <Root
+    <UiTree.ItemTrigger
       data-slot="tree-trigger"
-      {...uiDataAttrs({ 'tree-trigger': () => '' })}
-      aria-hidden={'true'}
       {...triggerSlot}
       {...rest}
       {...ownedHostAttributes()}
-      onClick={(event: MouseEvent) => {
-        const custom = callHandler(event, local.onClick)
-        event.preventDefault()
-        if (!custom.defaultPrevented) {
-          itemContext.item.toggle()
-        }
+      onClick={local.onClick}
+      render={(uiTriggerProps) => {
+        const uiTriggerRest = omit(uiTriggerProps, 'data-open', 'data-closed', 'data-disabled')
+        return <Root {...uiTriggerRest} />
       }}
     >
       <Show
@@ -82,6 +78,6 @@ export function TreeItemTrigger<T extends ValidComponent = 'span'>(
       >
         {resolvedChildren()}
       </Show>
-    </Root>
+    </UiTree.ItemTrigger>
   )
 }
