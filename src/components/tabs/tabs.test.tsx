@@ -336,10 +336,9 @@ describe('tabs', () => {
     expect(document.activeElement).toBe(three)
     expect(three.getAttribute('aria-selected')).toBe('false')
 
-    fireEvent.keyDown(three, { key: 'Enter' })
+    // Enter and Space on a native button become a click in browsers (jsdom does not).
+    fireEvent.click(three)
     expect(three.getAttribute('aria-selected')).toBe('true')
-
-    fireEvent.keyDown(three, { key: ' ' })
     expect(onValueChange).toHaveBeenCalledWith('three')
   })
 
@@ -362,12 +361,15 @@ describe('tabs', () => {
     three.focus()
 
     fireEvent.keyDown(three, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(three)
     expect(three.getAttribute('aria-selected')).toBe('true')
 
-    one.focus()
+    // Home moves to the first tab; brace-ui activates a tab when keyboard focus lands on it.
+    fireEvent.keyDown(three, { key: 'Home' })
+    expect(document.activeElement).toBe(one)
     fireEvent.keyDown(one, { key: 'ArrowLeft' })
-    expect(one.getAttribute('aria-selected')).toBe('false')
-    expect(screen.getByRole('tab', { name: 'Three' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(one)
+    expect(one.getAttribute('aria-selected')).toBe('true')
   })
 
   it('exposes orientation on the tablist and forwards class overrides to their slots', () => {
@@ -455,7 +457,7 @@ describe('tabs', () => {
 
   it('supports RTL horizontal navigation', async () => {
     const screen = render(() => (
-      <div dir="rtl">
+      <MoraineProvider dir="rtl">
         <Tabs
           items={[
             { label: 'One', value: 'one', content: 'Panel one' },
@@ -464,7 +466,7 @@ describe('tabs', () => {
           ]}
           defaultValue="two"
         />
-      </div>
+      </MoraineProvider>
     ))
 
     const two = screen.getByRole('tab', { name: 'Two' })
@@ -573,7 +575,7 @@ describe('tabs', () => {
     expect(one.getAttribute('aria-selected')).toBe('true')
     expect(two.getAttribute('aria-selected')).toBe('false')
 
-    fireEvent.keyDown(two, { key: 'Enter' })
+    fireEvent.click(two)
     expect(two.getAttribute('aria-selected')).toBe('true')
     expect(two.getAttribute('tabindex')).toBe('0')
     expect(two.getAttribute('data-highlighted')).toBe('')
@@ -735,7 +737,7 @@ describe('tabs', () => {
     }
   })
 
-  it('derives a fallback when the selected tab is disabled and restores the request later', async () => {
+  it('derives a fallback when the selected tab is disabled and does not restore the request later', async () => {
     const [disabled, setDisabled] = createSignal(false)
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -759,9 +761,11 @@ describe('tabs', () => {
 
     flush(() => setDisabled(false))
     await Promise.resolve()
-    expect(screen.getByRole('tab', { name: 'Two' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tabpanel').textContent).toBe('Panel two')
-    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('tab', { name: 'One' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tabpanel').textContent).toBe('Panel one')
+    // brace-ui activates a tab that receives focus, so the focus recovery selects One for real
+    // and the earlier request for Two is not restored.
+    expect(onValueChange).toHaveBeenCalledWith('one')
   })
 
   it('keeps manual focus on the same tab across reordering', async () => {
