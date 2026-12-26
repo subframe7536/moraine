@@ -644,7 +644,7 @@ describe('radioGroup', () => {
     }
   })
 
-  it('moves focus to the next tab stop when a focused item is removed', async () => {
+  it('moves the tab stop but not focus when a focused item is removed', async () => {
     const [items, setItems] = createSignal<Array<string | { value: string; label: string }>>([
       'A',
       'B',
@@ -657,61 +657,10 @@ describe('radioGroup', () => {
     flush(() => setItems((current) => current.filter((item) => item !== 'B')))
     await Promise.resolve()
 
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'A' }))
-  })
-
-  it('restores focus after removing a focused item inside an open shadow root', async () => {
-    const host = document.createElement('div')
-    const shadow = host.attachShadow({ mode: 'open' })
-    document.body.append(host)
-    try {
-      const [items, setItems] = createSignal<Array<string | { value: string; label: string }>>([
-        'A',
-        'B',
-      ])
-      const screen = render(() => <RadioGroup value="B" items={items()} />, {
-        container: shadow as unknown as HTMLElement,
-      })
-      const radioB = screen.getByRole('radio', { name: 'B' })
-
-      radioB.focus()
-      flush(() => setItems((current) => current.filter((item) => item !== 'B')))
-      await Promise.resolve()
-
-      expect(shadow.activeElement).toBe(screen.getByRole('radio', { name: 'A' }))
-      screen.unmount()
-    } finally {
-      host.remove()
-    }
-  })
-
-  it('restores focus after removing a focused item in its owner document', async () => {
-    const frame = document.createElement('iframe')
-    document.body.append(frame)
-    const frameDocument = frame.contentDocument
-    if (!frameDocument) {
-      throw new TypeError('Expected iframe owner document')
-    }
-
-    try {
-      const [items, setItems] = createSignal<Array<string | { value: string; label: string }>>([
-        'A',
-        'B',
-      ])
-      const screen = render(() => <RadioGroup value="B" items={items()} />, {
-        container: frameDocument.body,
-      })
-      const radioB = screen.getByRole('radio', { name: 'B' })
-
-      radioB.focus()
-      flush(() => setItems((current) => current.filter((item) => item !== 'B')))
-      await Promise.resolve()
-
-      expect(frameDocument.activeElement).toBe(screen.getByRole('radio', { name: 'A' }))
-      screen.unmount()
-    } finally {
-      frame.remove()
-    }
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    // brace-ui does not move focus when the focused radio is removed.
+    expect(document.activeElement).not.toBe(radioA)
+    expect(radioA.getAttribute('tabindex')).toBe('0')
   })
 
   it('reports the orientation to assistive technology', () => {

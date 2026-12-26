@@ -31,7 +31,7 @@ import { useFormField, useFieldContext } from '../field/field-context'
 import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
 import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
-import { containsComposed, getActiveElement, isNode } from '../shared/overlay/dom'
+import { containsComposed, isNode } from '../shared/overlay/dom'
 
 import { radioGroupRecipe } from './radio-group.recipe'
 import type { RadioGroupProps } from './radio-group.types'
@@ -250,11 +250,6 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
       groupEl,
     )
 
-  let disposed = false
-  onCleanup(() => {
-    disposed = true
-  })
-
   useFormReset(
     () => inputRefs.values().next().value?.form ?? groupEl?.closest('form'),
     () => {
@@ -385,21 +380,11 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
                     onCleanup(() => {
                       // Owners dispose asynchronously, so a recreated item may already have
                       // registered its new elements; only delete this item's own.
-                      const shouldRestoreFocus =
-                        control !== undefined && getActiveElement(control.ownerDocument) === control
                       if (controlRefs.get(itemId) === control) {
                         controlRefs.delete(itemId)
                       }
                       if (inputRefs.get(itemId) === inputElement()) {
                         inputRefs.delete(itemId)
-                      }
-
-                      if (shouldRestoreFocus) {
-                        queueMicrotask(() => {
-                          if (!disposed) {
-                            controlRefs.get(tabbableItemId() ?? '')?.focus()
-                          }
-                        })
                       }
                     })
 
