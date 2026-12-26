@@ -63,9 +63,10 @@ apply on `change` (blur).
 
 ### Size and composition
 
-`rows` sets the visible height (default `3`). Set `autoResize` to grow the textarea with its content:
-it never shrinks below `rows`, and `maxRows` caps the growth before it scrolls (`0`, the default, is
-unlimited). `autoResizeDelay` postpones the first resize after mount.
+`rows` sets the visible height (default `3`). Set `autoResize` to size the textarea to its content
+in pixels: browsers with CSS `field-sizing: content` size it natively, others measure `scrollHeight`.
+`maxRows` caps the height before the text scrolls (`0`, the default, is unlimited). Set a CSS
+`min-height` to keep a minimum height, because `field-sizing: content` does not keep `rows`.
 
 Use `InputGroup orientation="vertical"` with `Leading` and `Trailing` for header and footer regions.
 Your application owns counters, submit buttons, and keyboard shortcuts.
