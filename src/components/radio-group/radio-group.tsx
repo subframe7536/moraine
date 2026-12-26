@@ -25,7 +25,6 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { createSelectableCollectionNavigation } from '../../shared/selectable-collection-navigation'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
 import { useFormField, useFieldContext } from '../field/field-context'
@@ -251,35 +250,6 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
       groupEl,
     )
 
-  // brace-ui moves focus and selection for plain arrow keys. Shift+Arrow, Home, and End only move
-  // focus, so they are handled here and marked as default-prevented before brace-ui sees them.
-  const { onNavigationKeyDown: onFocusOnlyKeyDown } = createSelectableCollectionNavigation<
-    NormalizedRadioGroupItem,
-    string
-  >({
-    items: normalizedItems,
-    getValue: (item) => item.id,
-    isDisabled: (item) => item.disabled || field.disabled(),
-    loop: () => merged.loop,
-    focusValue: (id) => controlRefs.get(id)?.focus(),
-    activationMode: () => 'manual',
-    getDirection: direction,
-    onSelect: () => undefined,
-  })
-
-  function onItemKeyDown(event: KeyboardEvent, item: NormalizedRadioGroupItem): void {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
-      return
-    }
-    if (
-      (event.shiftKey && event.key.startsWith('Arrow')) ||
-      event.key === 'Home' ||
-      event.key === 'End'
-    ) {
-      onFocusOnlyKeyDown(event, item.id, merged.orientation)
-    }
-  }
-
   let disposed = false
   onCleanup(() => {
     disposed = true
@@ -447,7 +417,6 @@ export function RadioGroup(props: RadioGroupProps): JSX.Element {
                                 inputRefs.set(itemId, element)
                               },
                             ]}
-                            onKeyDown={(event: KeyboardEvent) => onItemKeyDown(event, item())}
                             render={(uiRadioProps) => {
                               const uiRadioRest = omit(
                                 uiRadioProps,

@@ -199,7 +199,7 @@ describe('radioGroup', () => {
     expect(onChange).toHaveBeenCalledWith('C')
   })
 
-  it('moves focus without selecting on Shift+Arrow and Home/End', async () => {
+  it('treats Shift+Arrow like Arrow and ignores Home/End (brace-ui)', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <RadioGroup items={['A', 'B', 'C']} defaultValue="A" onValueChange={onChange} />
@@ -207,27 +207,19 @@ describe('radioGroup', () => {
 
     const radioA = screen.getByRole('radio', { name: 'A' })
     const radioB = screen.getByRole('radio', { name: 'B' })
-    const radioC = screen.getByRole('radio', { name: 'C' })
 
     radioA.focus()
 
     fireEvent.keyDown(radioA, { key: 'ArrowDown', shiftKey: true })
     expect(document.activeElement).toBe(radioB)
-    expect(isChecked(radioA)).toBe(true)
-    expect(isChecked(radioB)).toBe(false)
-
-    fireEvent.keyDown(radioB, { key: 'End' })
-    expect(document.activeElement).toBe(radioC)
-    expect(isChecked(radioC)).toBe(false)
-
-    fireEvent.keyDown(radioC, { key: 'Home' })
-    expect(document.activeElement).toBe(radioA)
-    expect(isChecked(radioA)).toBe(true)
-    expect(onChange).not.toHaveBeenCalled()
-
-    fireEvent.keyDown(radioA, { key: 'ArrowDown' })
     expect(isChecked(radioB)).toBe(true)
     expect(onChange).toHaveBeenCalledWith('B')
+
+    fireEvent.keyDown(radioB, { key: 'End' })
+    fireEvent.keyDown(radioB, { key: 'Home' })
+    expect(document.activeElement).toBe(radioB)
+    expect(isChecked(radioB)).toBe(true)
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('does not wrap selection when loop is false', () => {
@@ -452,7 +444,7 @@ describe('radioGroup', () => {
     expect(screen.getByRole('radiogroup').getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('allows Shift+Arrow navigation and ignores Alt/Ctrl/Meta navigation', async () => {
+  it('moves with Shift+Arrow and ignores Alt/Ctrl/Meta navigation', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <RadioGroup items={['A', 'B', 'C']} defaultValue="A" onValueChange={onChange} />
@@ -463,7 +455,8 @@ describe('radioGroup', () => {
     radioA.focus()
     fireEvent.keyDown(radioA, { key: 'ArrowDown', shiftKey: true })
     expect(document.activeElement).toBe(radioB)
-    expect(isChecked(radioB)).toBe(false)
+    expect(isChecked(radioB)).toBe(true)
+    onChange.mockClear()
 
     for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) {
       const event = new KeyboardEvent('keydown', {
