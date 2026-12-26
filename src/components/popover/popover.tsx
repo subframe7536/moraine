@@ -4,8 +4,6 @@ import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
 import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
 import { createTransitionPresence } from '../../shared/transition-presence'
-import { createHoverDelay } from '../shared/overlay/hover-delay'
-import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../shared/overlay/types'
 
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
@@ -60,42 +58,6 @@ export function Popover(props: PopoverProps): JSX.Element {
 
   let lastCloseReason: string | undefined
 
-  // Changes moraine starts itself (hover timers, `openOnHover` trigger presses) have no brace-ui
-  // event details, so this builds them. Pending removal with the hover logic.
-  function setOpen(next: boolean, reason: OverlayOpenChangeReason = 'trigger-press') {
-    if (next && props.disabled) {
-      return
-    }
-    let canceled = false
-    const details: OverlayOpenChangeDetails = {
-      reason,
-      cancel: () => {
-        canceled = true
-      },
-    }
-    props.onOpenChange?.(next, details)
-    if (canceled) {
-      return
-    }
-    lastCloseReason = next ? undefined : 'imperative'
-    flush(() => commitOpen(next))
-  }
-
-  const hoverDelay = createHoverDelay({
-    openDelay: () => props.openDelay ?? 100,
-    closeDelay: () => props.closeDelay ?? 100,
-    enabled: () => Boolean(props.openOnHover) && !props.disabled,
-    setOpen: (next) => setOpen(next, 'trigger-hover'),
-  })
-
-  createEffect(
-    () => (props.openOnHover ? 1 : 0) | (props.disabled ? 2 : 0),
-    () => {
-      hoverDelay.invalidate()
-    },
-    { defer: true },
-  )
-
   function handleOpenChange(nextOpen: boolean, details: PopoverRootChangeEventDetails) {
     if (nextOpen) {
       if (props.disabled) {
@@ -107,11 +69,6 @@ export function Popover(props: PopoverProps): JSX.Element {
       if (!details.isCanceled) {
         commitOpen(true)
       }
-      return
-    }
-
-    if (details.reason === 'focus-out' && props.openOnHover) {
-      details.cancel()
       return
     }
 
@@ -146,7 +103,6 @@ export function Popover(props: PopoverProps): JSX.Element {
   const behavior: PopoverContextValue = {
     options: props,
     open,
-    setOpen,
     presence,
     triggerElement,
     setTriggerElement,
@@ -154,10 +110,6 @@ export function Popover(props: PopoverProps): JSX.Element {
     setContentElement,
     ownerDocument,
     shouldRestoreFocus,
-    scheduleOpen: hoverDelay.scheduleOpen,
-    scheduleClose: hoverDelay.scheduleClose,
-    clearCloseTimer: hoverDelay.cancelClose,
-    invalidateHoverTimers: hoverDelay.invalidate,
     get slotOverrides() {
       return { classes: props.classes, styles: props.styles }
     },

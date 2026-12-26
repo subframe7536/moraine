@@ -142,28 +142,6 @@ describe('popover', () => {
     }
   })
 
-  it.each([0, 100])('keeps hover content open when clicked after %i ms', async (delay) => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={100} closeDelay={100} onOpenChange={onOpenChange}>
-        <Popover.Trigger>Hover target</Popover.Trigger>
-        <Popover.Content>{'Hover content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByText('Hover target')
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(delay)
-    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
-    fireEvent.focus(trigger)
-    fireEvent.click(trigger)
-    await vi.advanceTimersByTimeAsync(200)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(onOpenChange.mock.calls).toEqual([[true, expect.anything()]])
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(100)
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-  })
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -180,7 +158,7 @@ describe('popover', () => {
       </Popover>
     ))
     const trigger = screen.getByText('Hover target')
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     fireEvent.focus(trigger)
     fireEvent.click(trigger)
     await vi.advanceTimersByTimeAsync(100)
@@ -319,95 +297,6 @@ describe('popover', () => {
     await waitFor(() => expect(trigger.hasAttribute('aria-controls')).toBe(false))
   })
 
-  it('opens hover mode only for mouse pointers', async () => {
-    vi.useFakeTimers()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={50}>
-        <Popover.Trigger as="button" type="button">
-          Trigger
-        </Popover.Trigger>
-        <Popover.Content>{'Mouse content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByRole('button')
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'touch' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'pen' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Mouse content')
-  })
-
-  it('does not refocus trigger or reopen when dismissed by pointer leave in hover mode', async () => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={50} closeDelay={50} onOpenChange={onOpenChange}>
-        <Popover.Trigger as="button" type="button">
-          Trigger
-        </Popover.Trigger>
-        <Popover.Content>{'Mouse content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByRole('button')
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
-    const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-    expect(content).not.toBeNull()
-
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
-
-    await finishExitMotion(content)
-
-    expect(document.activeElement).not.toBe(trigger)
-    await vi.advanceTimersByTimeAsync(100)
-    expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
-  })
-
-  it('does not refocus trigger or reopen when pointer leaves content in hover mode', async () => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={50} closeDelay={50} onOpenChange={onOpenChange}>
-        <Popover.Trigger as="button" type="button">
-          Trigger
-        </Popover.Trigger>
-        <Popover.Content>{'Hover content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByRole('button')
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
-    const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-    expect(content).not.toBeNull()
-
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(content!, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-
-    fireEvent.pointerLeave(content!, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
-
-    await finishExitMotion(content)
-
-    expect(document.activeElement).not.toBe(trigger)
-    await vi.advanceTimersByTimeAsync(100)
-    expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
-  })
-
   it('focuses the finalFocus target instead of the trigger after close', async () => {
     const target = document.createElement('button')
     document.body.append(target)
@@ -455,11 +344,56 @@ describe('popover', () => {
     expect(document.activeElement).not.toBe(trigger)
   })
 
-  it('keeps hover mode reachable by keyboard focus and press', async () => {
+  it('cancels a pending hover open when disabled changes', async () => {
+    vi.useFakeTimers()
+    const [disabled, setDisabled] = createSignal(false)
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Popover openOnHover disabled={disabled()} openDelay={50} onOpenChange={onOpenChange}>
+        <Popover.Trigger as="button" type="button">
+          Trigger
+        </Popover.Trigger>
+        <Popover.Content>{'Timed content'}</Popover.Content>
+      </Popover>
+    ))
+    const trigger = screen.getByRole('button')
+
+    fireEvent.mouseEnter(trigger)
+    flush(() => setDisabled(true))
+    flush(() => setDisabled(false))
+    await vi.advanceTimersByTimeAsync(50)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('opens on hover after `openDelay` and reports trigger-hover', async () => {
     vi.useFakeTimers()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <Popover openOnHover open={false} openDelay={50} onOpenChange={onOpenChange}>
+      <Popover openOnHover openDelay={50} onOpenChange={onOpenChange}>
+        <Popover.Trigger as="button" type="button">
+          Trigger
+        </Popover.Trigger>
+        <Popover.Content>{'Mouse content'}</Popover.Content>
+      </Popover>
+    ))
+    const trigger = screen.getByRole('button')
+
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(25)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    await vi.advanceTimersByTimeAsync(25)
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Mouse content')
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
+  })
+
+  it('does not open on keyboard focus in hover mode', async () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Popover openOnHover openDelay={0} onOpenChange={onOpenChange}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
@@ -469,137 +403,46 @@ describe('popover', () => {
     const trigger = screen.getByRole('button')
 
     fireEvent.focus(trigger)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
+    await vi.advanceTimersByTimeAsync(100)
+    expect(onOpenChange).not.toHaveBeenCalled()
 
-    onOpenChange.mockClear()
     fireEvent.click(trigger, { detail: 0 })
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-press' }),
+    )
   })
 
-  it('bridges keyboard-open hover content and cancels its close timer', async () => {
+  it('closes a hover-opened popover after `closeDelay` when the pointer leaves', async () => {
     vi.useFakeTimers()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <>
-        <Popover openOnHover openDelay={0} closeDelay={50} onOpenChange={onOpenChange}>
-          <Popover.Trigger>Trigger</Popover.Trigger>
-          <Popover.Content>
-            <button type="button" data-testid="popover-action">
-              Action
-            </button>
-          </Popover.Content>
-        </Popover>
-        <button type="button" data-testid="following-page-control">
-          Next
-        </button>
-      </>
-    ))
-    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Trigger' })
-    trigger.focus()
-    await vi.advanceTimersByTimeAsync(0)
-    const action = document.body.querySelector<HTMLButtonElement>('[data-testid="popover-action"]')!
-
-    const forward = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab' })
-    trigger.dispatchEvent(forward)
-    expect(forward.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(action)
-
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[data-testid="popover-action"]')).not.toBeNull()
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
-
-    const reverse = new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-      shiftKey: true,
-    })
-    action.dispatchEvent(reverse)
-    expect(reverse.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(trigger)
-
-    const enterAgain = new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-    })
-    trigger.dispatchEvent(enterAgain)
-    expect(document.activeElement).toBe(action)
-
-    const leaveForward = new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-    })
-    action.dispatchEvent(leaveForward)
-    expect(leaveForward.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(screen.getByTestId('following-page-control'))
-
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
-  })
-
-  it('does not bridge a controlled hover popover that rejected opening', async () => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <>
-        <Popover openOnHover open={false} openDelay={0} onOpenChange={onOpenChange}>
-          <Popover.Trigger>Trigger</Popover.Trigger>
-          <Popover.Content>
-            <button type="button">Action</button>
-          </Popover.Content>
-        </Popover>
-        <button type="button" data-testid="following-page-control">
-          Next
-        </button>
-      </>
-    ))
-    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Trigger' })
-    trigger.focus()
-    await vi.advanceTimersByTimeAsync(0)
-
-    const forward = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab' })
-    trigger.dispatchEvent(forward)
-    expect(forward.defaultPrevented).toBe(false)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
-  })
-
-  it('cancels hover timers when openOnHover or disabled changes', async () => {
-    vi.useFakeTimers()
-    const [openOnHover, setOpenOnHover] = createSignal(true)
-    const [disabled, setDisabled] = createSignal(false)
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover
-        openOnHover={openOnHover()}
-        disabled={disabled()}
-        openDelay={50}
-        onOpenChange={onOpenChange}
-      >
+      <Popover openOnHover openDelay={0} closeDelay={50} onOpenChange={onOpenChange}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
-        <Popover.Content>{'Timed content'}</Popover.Content>
+        <Popover.Content>{'Mouse content'}</Popover.Content>
       </Popover>
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    flush(() => setOpenOnHover(false))
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
-    flush(() => setOpenOnHover(true))
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    flush(() => setDisabled(true))
-    flush(() => setDisabled(false))
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).not.toHaveBeenCalled()
+    // brace-ui tracks a safe polygon after the pointer leaves and starts `closeDelay` once the
+    // pointer moves out of it.
+    fireEvent.mouseLeave(trigger, { clientX: 0, clientY: 0 })
+    fireEvent.mouseMove(document.body, { clientX: 900, clientY: 900 })
+    await vi.advanceTimersByTimeAsync(25)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    await vi.advanceTimersByTimeAsync(25)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
+    expect(document.activeElement).not.toBe(trigger)
   })
 
   it('emits one controlled hover request after rapid re-entry', async () => {
@@ -615,35 +458,34 @@ describe('popover', () => {
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(100)
 
     expect(onOpenChange).toHaveBeenCalledTimes(1)
     expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
   })
 
-  it('emits one controlled close request after rapid pointer leave', async () => {
+  it('keeps hover content open when the trigger is clicked after it opened', async () => {
     vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <Popover openOnHover open closeDelay={50} onOpenChange={onOpenChange}>
+      <Popover openOnHover openDelay={0} closeDelay={50}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
-        <Popover.Content>{'Controlled content'}</Popover.Content>
+        <Popover.Content>{'Mouse content'}</Popover.Content>
       </Popover>
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(25)
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(0)
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.mouseLeave(trigger)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('provides an explicit accessible name for dialog content', () => {

@@ -38,10 +38,10 @@
           "name": "closeDelay",
           "optional": true,
           "type": "number",
-          "description": "Delay in milliseconds between the pointer or focus leaving the trigger and content and\nclosing; re-entering within the delay keeps it open. Only used with `openOnHover`.",
+          "description": "Delay in milliseconds between the pointer leaving the trigger and content and closing. Only\nused with `openOnHover`. Uses brace-ui's default when omitted.",
           "default": {
             "kind": "literal",
-            "value": 100
+            "value": 0
           }
         },
         {
@@ -128,7 +128,7 @@
           "name": "onOpenChange",
           "optional": true,
           "type": "(open: boolean, details: OverlayOpenChangeDetails) => void",
-          "description": "Called with the next open state when an interaction (trigger press, hover or focus delay,\nEscape, outside press) requests a change, and with `{ reason, event }` naming the cause. It\nis not called when `open` is changed from outside, and it does not apply the change itself\nwhen `open` is controlled: update `open` in the handler.",
+          "description": "Called with the next open state when an interaction (trigger press, hover, Escape, outside press) requests a change, and with `{ reason, event }` naming the cause. It\nis not called when `open` is changed from outside, and it does not apply the change itself\nwhen `open` is controlled: update `open` in the handler.",
           "examples": [
             "import { Button, Popover } from 'moraine'\nimport { createSignal } from 'solid-js'\n\nconst [open, setOpen] = createSignal(false)\n\n<Popover open={open()} onOpenChange={(next, { reason }) => reason !== 'outside-press' && setOpen(next)}>\n  <Popover.Trigger as={Button}>Details</Popover.Trigger>\n  <Popover.Content>More information</Popover.Content>\n</Popover>"
           ]
@@ -143,17 +143,17 @@
           "name": "openDelay",
           "optional": true,
           "type": "number",
-          "description": "Delay in milliseconds between pointer enter or trigger focus and opening. Only used with\n`openOnHover`.",
+          "description": "Delay in milliseconds between the pointer entering the trigger and opening. Only used with\n`openOnHover`. Uses brace-ui's default when omitted.",
           "default": {
             "kind": "literal",
-            "value": 100
+            "value": 300
           }
         },
         {
           "name": "openOnHover",
           "optional": true,
           "type": "boolean",
-          "description": "Opens the popover when a mouse pointer enters the trigger or the trigger receives keyboard\nfocus, and closes it `closeDelay` ms after the pointer or focus leaves the trigger and content.\nClicking the trigger then only opens it instead of toggling. Touch hover is ignored. Outside\nfocus no longer dismisses the content, and focus is not restored to the trigger on close\nunless `finalFocus` is set.",
+          "description": "Opens the popover when the pointer hovers the trigger, in addition to opening on click. The\npopover stays open while the pointer moves from the trigger into the content, and clicking\nthe trigger while it is open from hover keeps it open. Hover and delays are handled by\nbrace-ui; keyboard focus does not open the popover.",
           "default": {
             "kind": "literal",
             "value": false

@@ -69,12 +69,7 @@ export function Example() {
 
 Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event, cancel })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`. Call `details.cancel()` inside `onOpenChange` to keep the current state; this is brace-ui's own cancel, so `details` also carries `isCanceled` and `trigger`.
 
-Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger receives keyboard focus, and close `closeDelay` ms after the pointer or focus leaves both trigger and content (`openDelay` and `closeDelay` default to `100` ms). When `openOnHover` is enabled:
-
-- Clicking the trigger only opens the popover.
-- Touch hover is ignored.
-- Outside focus no longer dismisses the content.
-- Closing does not restore focus to the trigger unless `finalFocus` is set.
+Set `openOnHover` to also open when the pointer hovers the trigger. Hover timing, the pointer corridor from trigger to content, and the stay-open-on-click rule are brace-ui's: `openDelay` (default `300` ms) is the wait before opening, `closeDelay` (default `0`) the wait before closing after the pointer leaves, and clicking the trigger while it is open from hover keeps it open. Keyboard focus does not open the popover; the trigger still opens on click, <kbd>Enter</kbd> and <kbd>Space</kbd>, and focus stays in tab order around the content.
 
 ```tsx
 <Popover>
@@ -83,7 +78,7 @@ Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger
 </Popover>
 <Popover openOnHover openDelay={150} closeDelay={100}>
   <Popover.Trigger as={Button}>Profile</Popover.Trigger>
-  <Popover.Content>Hover or focus to preview.</Popover.Content>
+  <Popover.Content>Hover to preview.</Popover.Content>
 </Popover>
 ```
 
@@ -128,13 +123,6 @@ Escape and outside interaction close a popover. Closing restores focus to the tr
 
 Keyboard activation follows the trigger element. Escape requests dismissal with reason `escape-key`, and focusable controls inside the content participate in normal document focus order.
 
-With `openOnHover`:
-
-- <kbd>Tab</kbd> from the trigger moves into the open content.
-- <kbd>Tab</kbd> from the last control inside the content moves to the next focusable element after
-  the trigger.
-- <kbd>Shift</kbd> + <kbd>Tab</kbd> from the first control returns to the trigger.
-
 ## Examples
 
 ### Trigger modes
@@ -153,7 +141,7 @@ popover.
 ### Hover trigger
 
 Use `openOnHover` instead of [HoverCard](/components/hover-card) when the preview holds controls
-the user must reach, such as the Follow button here: Tab from the trigger moves into the card.
+the user must reach, such as the Follow button here: the pointer can travel from the trigger into the card.
 `openDelay` and `closeDelay` prevent flicker as the pointer moves between trigger and content.
 
 <Preview path="./hover-mode" />

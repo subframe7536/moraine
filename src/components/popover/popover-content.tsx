@@ -5,11 +5,9 @@ import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'sol
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
 import { hasContent } from '../../shared/jsx-content'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { callHandler, resolvePropsChildren } from '../../shared/utils'
+import { resolvePropsChildren } from '../../shared/utils'
 import { toDataAttributes } from '../../theme/style-contract'
-import { getFocusableElements } from '../shared/overlay/focus'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { usePopoverContext } from './popover-context'
@@ -87,56 +85,6 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
     },
   )
 
-  const handleHoverTab = createKeyDownHandler<HTMLDivElement>({
-    disabled: () => !behavior.options.openOnHover,
-    keys: {
-      Tab: {
-        preventDefault: false,
-        handle: (event) => {
-          const content = behavior.contentElement()
-          const focusable = content ? getFocusableElements(content) : []
-          const firstFocusable = focusable[0]
-          const lastFocusable = focusable.at(-1)
-
-          if (event.shiftKey) {
-            if (event.target !== content && event.target !== firstFocusable) {
-              return
-            }
-
-            event.preventDefault()
-            behavior.triggerElement()?.focus()
-            behavior.clearCloseTimer()
-            return
-          }
-
-          if (event.target !== lastFocusable) {
-            return
-          }
-
-          const trigger = behavior.triggerElement()
-          if (!trigger) {
-            return
-          }
-          const documentOrder = getFocusableElements(trigger.ownerDocument.body)
-          const triggerIndex = documentOrder.indexOf(trigger)
-          if (triggerIndex < 0) {
-            return
-          }
-          const nextFocusable = documentOrder
-            .slice(triggerIndex + 1)
-            .find((element) => !content?.contains(element))
-          if (!nextFocusable) {
-            return
-          }
-
-          event.preventDefault()
-          nextFocusable.focus()
-          behavior.scheduleClose()
-        },
-      },
-    },
-  })
-
   const {
     slots: { body: bodySlot },
     slotWith,
@@ -173,7 +121,7 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
       return false
     }
     if (configured === undefined) {
-      return behavior.options.openOnHover ? false : (untrack(behavior.triggerElement) ?? true)
+      return untrack(behavior.triggerElement) ?? true
     }
     if (typeof configured === 'function') {
       const target = configured()
@@ -205,7 +153,6 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
           data-slot="popover-content"
           {...(behavior.options.id ? { id: behavior.options.id } : {})}
           hidden={isHidden()}
-          initialFocus={!behavior.options.openOnHover}
           finalFocus={resolveFinalFocus}
           {...contentSlot}
           {...rest}
@@ -213,32 +160,6 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
             setPopupElement(node)
             if (typeof props.ref === 'function') {
               props.ref(node)
-            }
-          }}
-          onFocus={(event: FocusEvent) => {
-            callHandler(event, rest.onFocus)
-            if (behavior.options.openOnHover) {
-              behavior.clearCloseTimer()
-            }
-          }}
-          onBlur={(event: FocusEvent) => {
-            callHandler(event, rest.onBlur)
-            behavior.scheduleClose()
-          }}
-          onKeyDown={(event: KeyboardEvent) => {
-            callHandler(event, rest.onKeyDown)
-            handleHoverTab(event)
-          }}
-          onPointerEnter={(event: PointerEvent) => {
-            callHandler(event, rest.onPointerEnter)
-            if (behavior.options.openOnHover && event.pointerType === 'mouse') {
-              behavior.clearCloseTimer()
-            }
-          }}
-          onPointerLeave={(event: PointerEvent) => {
-            callHandler(event, rest.onPointerLeave)
-            if (event.pointerType === 'mouse') {
-              behavior.scheduleClose()
             }
           }}
         >

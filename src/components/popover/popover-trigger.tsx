@@ -6,10 +6,8 @@ import { createEffect, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import type { ValidComponent } from '../../shared/types'
 import { callHandler, invokeRef } from '../../shared/utils'
-import { focusContent, getFocusableElements } from '../shared/overlay/focus'
 
 import { usePopoverContext } from './popover-context'
 import { popoverRecipe } from './popover.recipe'
@@ -60,32 +58,14 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
     }
   })
 
-  const handleTabKeyDown = createKeyDownHandler({
-    keys: {
-      Tab: {
-        when: (event) => {
-          if (!context.options.openOnHover || event.shiftKey || !context.open()) {
-            return false
-          }
-          const content = context.contentElement()
-          return Boolean(content && getFocusableElements(content).length > 0)
-        },
-        handle: () => {
-          const content = context.contentElement()
-          if (content) {
-            focusContent(content)
-            context.clearCloseTimer()
-          }
-        },
-      },
-    },
-  })
-
   const Root = dynamic(tag)
 
   return (
     <UIPopover.Trigger
       disabled={disabled()}
+      openOnHover={context.options.openOnHover}
+      delay={context.options.openDelay}
+      closeDelay={context.options.closeDelay}
       nativeButton={tag() === 'button'}
       render={(uiProps) => {
         uiRefTarget = uiProps.ref
@@ -117,59 +97,22 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
             if (el && !el.isConnected) {
               return
             }
-            if (context.options.openOnHover) {
-              context.invalidateHoverTimers()
-              if (!context.open()) {
-                context.setOpen(true)
-              }
-              return
-            }
             callHandler(event, uiProps.onClick)
           },
           onKeyDown: (event: KeyboardEvent) => {
             callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onKeyDown)
-            if (event.defaultPrevented) {
-              return
-            }
-            handleTabKeyDown(event)
             if (event.defaultPrevented || disabled()) {
-              return
-            }
-            if (
-              context.options.openOnHover &&
-              tag() !== 'button' &&
-              (event.key === 'Enter' || event.key === ' ')
-            ) {
-              event.preventDefault()
-              context.invalidateHoverTimers()
-              if (!context.open()) {
-                context.setOpen(true)
-              }
               return
             }
             callHandler(event, uiProps.onKeyDown)
           },
-          onFocus: (event: FocusEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onFocus)
-            if (!disabled()) {
-              context.scheduleOpen()
-            }
+          onMouseEnter: (event: MouseEvent) => {
+            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onMouseEnter)
+            callHandler(event, uiProps.onMouseEnter)
           },
-          onBlur: (event: FocusEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onBlur)
-            context.scheduleClose()
-          },
-          onPointerEnter: (event: PointerEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onPointerEnter)
-            if (event.pointerType === 'mouse' && !disabled()) {
-              context.scheduleOpen()
-            }
-          },
-          onPointerLeave: (event: PointerEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onPointerLeave)
-            if (event.pointerType === 'mouse') {
-              context.scheduleClose()
-            }
+          onMouseLeave: (event: MouseEvent) => {
+            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onMouseLeave)
+            callHandler(event, uiProps.onMouseLeave)
           },
         })
         const binding = root.bind(merged)
