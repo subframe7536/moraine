@@ -89,9 +89,10 @@ natural width.
 Custom scrollbars only appear on an axis whose content overflows. Set `scrollbarWidth="thin"` for
 thinner custom scrollbars; with `native` it applies `scrollbar-width: thin`.
 
-`hover` and `scroll` scrollbars stay visible for `scrollHideDelay` milliseconds (default `600`)
-after activity ends. Drag the thumb to scroll, or press the track to jump to that position.
-Scrollbars are hidden from assistive technology; keyboard scrolling goes through the focusable
+`scrollHideDelay` sets how many milliseconds (default `500`) after scrolling stops `data-scrolling`
+clears and `scroll` scrollbars hide. In `hover` mode the scrollbar hides as soon as the pointer
+leaves the area. Drag the thumb to scroll, or press the track to jump to that position. Scrollbars
+are hidden from assistive technology; keyboard scrolling goes through the focusable
 viewport.
 
 ### Edge shadows
@@ -108,33 +109,35 @@ switching on. The mask fades content into the background behind the container.
 
 ### Overflow state
 
-`onOverflowChange` receives `{ x: { start, end }, y: { start, end } }` whenever the edges with
-more content beyond them change. `start` and `end` are logical: in RTL content, the `x` start
-edge is on the right.
+`onOverflowChange` receives `{ hasOverflowX, hasOverflowY, overflowXStart, overflowXEnd,
+overflowYStart, overflowYEnd }` whenever overflow appears or disappears or the edges with more
+content beyond them change. Start and end are logical: in RTL content, the `x` start edge is on
+the right.
 
 `scrollThreshold` sets how close to an edge, in pixels, scrolling counts as reaching it. It applies
-to `onOverflowChange`, the `data-overflow-*-start` and `-end` attributes, and the `on*Reached`
+to `onOverflowChange`, the `data-overflow-*-start` and `-end` attributes, and the reached
 callbacks, not to the shadow mask.
 
-`onTopReached`, `onBottomReached`, `onLeftReached`, and `onRightReached` fire once each time scrolling
-reaches a physical edge (within `scrollThreshold`) of an overflowing axis. In RTL content,
-`onLeftReached` and `onRightReached` follow the physical edges, not the logical `start`/`end`. They
-do not fire for the initial position; combine `onBottomReached` with `scrollThreshold` to load more
-content before the end.
+`onTopReached` and `onBottomReached` fire once each time scrolling reaches the top or bottom edge
+(within `scrollThreshold`) of an overflowing vertical axis. They do not fire for the initial
+position; combine `onBottomReached` with `scrollThreshold` to load more content before the end.
+There are no horizontal reached callbacks; use `onOverflowChange` for the horizontal edges.
 
 To scroll programmatically, take the viewport from `viewportRef` and call `scrollTo` on it.
 
 ### Data attributes and CSS variables
 
-The root and scrollbar slots expose state attributes for custom styling:
+The parts expose brace-ui state attributes for custom styling:
 
-- Root: `data-orientation`, `data-overflow-x` and `data-overflow-y` while an axis overflows,
-  `data-overflow-{x,y}-{start,end}` for each overflowing edge, `data-scrolling`, and `data-hovering`.
-- Scrollbar: `data-orientation`, `data-visible`, `data-dragging`, and `data-corner` while the corner
-  is shown.
-- Corner: `data-visible`.
+- Root, viewport, and content: `data-has-overflow-x` and `data-has-overflow-y` while an axis
+  overflows, `data-overflow-{x,y}-{start,end}` for each edge with more content beyond it, and
+  `data-scrolling`. The root also has `data-orientation`, `data-hovering`, `data-dragging`, and
+  `data-scrollbar-mode`.
+- Scrollbar: `data-orientation`, `data-hovering`, `data-scrolling`, and `data-dragging`, plus the
+  overflow attributes. A scrollbar is only rendered while its axis overflows.
+- Thumb: `data-orientation` and `data-scrolling`.
 
-The root also exposes the remaining scroll distance of each edge in pixels as
+The viewport also exposes the remaining scroll distance of each edge in pixels as
 `--scroll-area-overflow-x-start`, `--scroll-area-overflow-x-end`,
 `--scroll-area-overflow-y-start`, and `--scroll-area-overflow-y-end`. Use them for custom
 edge effects.
@@ -143,8 +146,8 @@ edge effects.
 
 Set `scrollArea.defaultVariants` to choose the scrollbar mode or enable shadows across a provider;
 `scrollbarMode: 'native'` restores browser scrollbars everywhere. The recipe exposes
-`--scroll-area-shadow-size` and the mask layers `--scroll-area-shadow-y` and
-`--scroll-area-shadow-x`.
+`--scroll-area-shadow-size` on the root; the mask layers are declared on the viewport, next to
+brace-ui's `--scroll-area-overflow-*` distances.
 
 The shadow size resolves in this order, highest first: root `style`, `styles.root`, an explicit
 `fadeSize`, then recipe and Theme defaults.
