@@ -4,7 +4,6 @@ import { Show, createEffect, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { callHandler } from '../../shared/utils'
 import { KbdGroup } from '../kbd-group'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
@@ -45,6 +44,7 @@ function syncPopperCssVars(node: HTMLElement): void {
  */
 export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
   const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'kbds', 'ref', 'children')
+  const domRest = omit(rest, 'onMouseEnter', 'onMouseLeave')
   const behavior = useTooltipContext()
 
   const [positionerElement, setPositionerElement] = createSignal<HTMLDivElement>()
@@ -110,7 +110,9 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
             ref={setPositionerElement}
           >
             <UITooltip.Popup
-              id={rest.id ?? behavior.contentId()}
+              id={rest.id}
+              onMouseEnter={rest.onMouseEnter}
+              onMouseLeave={rest.onMouseLeave}
               hidden={isHidden()}
               render={(uiProps, state) => {
                 const contentSlot = slotWith('content', {
@@ -119,7 +121,7 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
                     closed: () => !behavior.open(),
                     side: () => state.side,
                     align: () => state.align,
-                    instantMotion: behavior.instantMotion,
+                    instantMotion: () => state.instant !== undefined,
                   },
                 })
                 const uiRest = omit(
@@ -132,8 +134,6 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
                   'data-instant',
                   'data-starting-style',
                   'data-ending-style',
-                  'onMouseEnter',
-                  'onMouseLeave',
                 )
                 const uiRefs = Array.isArray(uiProps.ref)
                   ? uiProps.ref
@@ -146,23 +146,8 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
                     data-slot="tooltip-content"
                     {...uiRest}
                     {...contentSlot}
-                    {...rest}
+                    {...domRest}
                     ref={[...uiRefs, setPopupElement, props.ref]}
-                    onPointerEnter={(event: PointerEvent) => {
-                      callHandler(event, rest.onPointerEnter)
-                      if (event.pointerType === 'mouse' || !event.pointerType) {
-                        behavior.keepOpen()
-                      }
-                    }}
-                    onPointerLeave={(event: PointerEvent) => {
-                      const { defaultPrevented } = callHandler(event, rest.onPointerLeave)
-                      if (
-                        !defaultPrevented &&
-                        (event.pointerType === 'mouse' || !event.pointerType)
-                      ) {
-                        behavior.scheduleClose()
-                      }
-                    }}
                   >
                     <Show when={typeof props.children === 'string'} fallback={props.children}>
                       <span data-slot="tooltip-text" {...textSlot}>

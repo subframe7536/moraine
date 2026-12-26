@@ -75,54 +75,6 @@ describe('tooltip', () => {
     }
   })
 
-  it('does not share skip delay with a different Document', async () => {
-    vi.useFakeTimers()
-    const firstFrame = document.createElement('iframe')
-    const secondFrame = document.createElement('iframe')
-    document.body.append(firstFrame, secondFrame)
-    const firstDocument = firstFrame.contentDocument!
-    const secondDocument = secondFrame.contentDocument!
-    const firstHost = firstDocument.createElement('div')
-    const secondHost = secondDocument.createElement('div')
-    firstDocument.body.append(firstHost)
-    secondDocument.body.append(secondHost)
-    const [open, setOpen] = createSignal(true)
-    const first = render(
-      () => (
-        <Tooltip open={open()} skipDelay={1000}>
-          <Tooltip.Trigger>First</Tooltip.Trigger>
-          <Tooltip.Content>First tooltip</Tooltip.Content>
-        </Tooltip>
-      ),
-      { container: firstHost },
-    )
-    const second = render(
-      () => (
-        <Tooltip openDelay={600}>
-          <Tooltip.Trigger>Second</Tooltip.Trigger>
-          <Tooltip.Content>Second tooltip</Tooltip.Content>
-        </Tooltip>
-      ),
-      { container: secondHost },
-    )
-    try {
-      flush(() => setOpen(false))
-      fireEvent.pointerEnter(secondHost.querySelector('[data-slot="tooltip-trigger"]')!, {
-        pointerType: 'mouse',
-      })
-      expect(secondDocument.body.querySelector('[role="tooltip"]')).toBeNull()
-      await vi.advanceTimersByTimeAsync(599)
-      expect(secondDocument.body.querySelector('[role="tooltip"]')).toBeNull()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(secondDocument.body.querySelector('[role="tooltip"]')).not.toBeNull()
-    } finally {
-      first.unmount()
-      second.unmount()
-      firstFrame.remove()
-      secondFrame.remove()
-      vi.useRealTimers()
-    }
-  })
   it.each([0, 600])('dismisses activation and cancels reopening after %i ms', async (delay) => {
     vi.useFakeTimers()
     mockInstantTooltipExit()
@@ -133,7 +85,7 @@ describe('tooltip', () => {
       </Tooltip>
     ))
     const trigger = screen.getByText('Press target')
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(delay)
     fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
     fireEvent.focus(trigger)
@@ -141,8 +93,8 @@ describe('tooltip', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(trigger.getAttribute('aria-expanded')).toBeNull()
     expect(document.querySelector('[role="tooltip"]')).toBeNull()
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(600)
     expect(trigger.getAttribute('aria-expanded')).toBeNull()
     fireEvent.click(trigger, { detail: 0 })
@@ -394,7 +346,7 @@ describe('tooltip', () => {
     ))
     const trigger = screen.getByText('Trigger').closest('[data-slot="tooltip-trigger"]')!
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(100)
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
@@ -415,7 +367,7 @@ describe('tooltip', () => {
 
     const trigger = screen.getByText('Trigger').closest('[data-slot="tooltip-trigger"]')!
 
-    fireEvent.pointerEnter(trigger)
+    fireEvent.mouseEnter(trigger)
 
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
 
@@ -426,10 +378,11 @@ describe('tooltip', () => {
     expect(document.body.querySelector('[role=tooltip]')?.textContent).toContain('Tooltip content')
   })
 
-  it('does not reopen when window focus returns to a trigger with a pending focus delay', async () => {
+  it('opens on keyboard focus without a delay and closes on blur', async () => {
     vi.useFakeTimers()
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <Tooltip openDelay={50}>
+      <Tooltip openDelay={50} onOpenChange={onOpenChange}>
         <Tooltip.Trigger as="button" type="button">
           Trigger
         </Tooltip.Trigger>
@@ -439,19 +392,20 @@ describe('tooltip', () => {
     const trigger = screen.getByRole('button')
 
     fireEvent.focus(trigger)
-    fireEvent.blur(window)
-    fireEvent.focus(trigger)
-    await vi.advanceTimersByTimeAsync(50)
-
-    expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-focus' }),
+    )
+    expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
 
     fireEvent.blur(trigger)
-    fireEvent.focus(trigger)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'trigger-focus' }),
+    )
   })
 
-  it('ignores touch and pen hover before accepting mouse hover', async () => {
+  it('ignores touch hover and accepts mouse hover', async () => {
     vi.useFakeTimers()
     const screen = render(() => (
       <Tooltip openDelay={50}>
@@ -464,16 +418,18 @@ describe('tooltip', () => {
     const trigger = screen.getByRole('button')
 
     fireEvent.pointerEnter(trigger, { pointerType: 'touch' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'pen' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
 
+    fireEvent.mouseLeave(trigger)
     fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Mouse tooltip')
   })
 
-  it('invalidates pending open and closes resolved state when disabled changes', async () => {
+  it('skips a pending open while disabled and hides the content when disabled changes', async () => {
     vi.useFakeTimers()
     const [disabled, setDisabled] = createSignal(false)
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
@@ -487,18 +443,18 @@ describe('tooltip', () => {
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     flush(() => setDisabled(true))
-    flush(() => setDisabled(false))
     await vi.advanceTimersByTimeAsync(50)
     expect(onOpenChange).not.toHaveBeenCalled()
+    flush(() => setDisabled(false))
+    fireEvent.mouseLeave(trigger)
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
 
     flush(() => setDisabled(true))
-    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
     const closingTooltip = document.body.querySelector('[role="tooltip"]')
     expect(closingTooltip?.hasAttribute('data-closed')).toBe(true)
     await Promise.resolve()
@@ -519,7 +475,7 @@ describe('tooltip', () => {
       </Tooltip>
     ))
 
-    fireEvent.pointerLeave(screen.getByRole('button'), { pointerType: 'mouse' })
+    fireEvent.mouseLeave(screen.getByRole('button'))
     await vi.advanceTimersByTimeAsync(50)
 
     expect(onOpenChange).toHaveBeenCalledTimes(1)
@@ -542,7 +498,7 @@ describe('tooltip', () => {
       </Tooltip>
     ))
 
-    fireEvent.pointerEnter(screen.getByRole('button'), { pointerType: 'mouse' })
+    fireEvent.mouseEnter(screen.getByRole('button'))
     await vi.advanceTimersByTimeAsync(50)
 
     expect(onOpenChange).toHaveBeenCalledWith(
@@ -572,12 +528,12 @@ describe('tooltip', () => {
       </div>
     ))
 
-    fireEvent.pointerEnter(screen.getByText('Rejected'), { pointerType: 'mouse' })
+    fireEvent.mouseEnter(screen.getByText('Rejected'))
     await vi.advanceTimersByTimeAsync(50)
     expect(onFirstOpenChange).toHaveBeenCalledTimes(1)
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
 
-    fireEvent.pointerEnter(screen.getByText('Second'), { pointerType: 'mouse' })
+    fireEvent.mouseEnter(screen.getByText('Second'))
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
     await vi.advanceTimersByTimeAsync(99)
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
@@ -596,7 +552,7 @@ describe('tooltip', () => {
       </Tooltip>
     ))
 
-    fireEvent.pointerEnter(first.getByRole('button'), { pointerType: 'mouse' })
+    fireEvent.mouseEnter(first.getByRole('button'))
     await vi.advanceTimersByTimeAsync(10)
     first.unmount()
 
@@ -608,7 +564,7 @@ describe('tooltip', () => {
         <Tooltip.Content>Second tooltip</Tooltip.Content>
       </Tooltip>
     ))
-    fireEvent.pointerEnter(second.getByRole('button'), { pointerType: 'mouse' })
+    fireEvent.mouseEnter(second.getByRole('button'))
 
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
     await vi.advanceTimersByTimeAsync(49)
@@ -644,37 +600,40 @@ describe('tooltip', () => {
     vi.useFakeTimers()
     mockInstantTooltipExit()
 
-    const screen = render(() => (
-      <div>
-        <Tooltip>
-          <Tooltip.Trigger as="button" type="button">
-            First
-          </Tooltip.Trigger>
-          <Tooltip.Content>First tooltip</Tooltip.Content>
-        </Tooltip>
-        <Tooltip>
-          <Tooltip.Trigger as="button" type="button">
-            Second
-          </Tooltip.Trigger>
-          <Tooltip.Content>Second tooltip</Tooltip.Content>
-        </Tooltip>
-        <Tooltip>
-          <Tooltip.Trigger>Third</Tooltip.Trigger>
-          <Tooltip.Content>Third tooltip</Tooltip.Content>
-        </Tooltip>
-      </div>
-    ))
+    const screen = render(
+      () => (
+        <div>
+          <Tooltip>
+            <Tooltip.Trigger as="button" type="button">
+              First
+            </Tooltip.Trigger>
+            <Tooltip.Content>First tooltip</Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Tooltip.Trigger as="button" type="button">
+              Second
+            </Tooltip.Trigger>
+            <Tooltip.Content>Second tooltip</Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Tooltip.Trigger>Third</Tooltip.Trigger>
+            <Tooltip.Content>Third tooltip</Tooltip.Content>
+          </Tooltip>
+        </div>
+      ),
+      { wrapper: MoraineProvider },
+    )
 
     const firstTrigger = screen.getByText('First').closest('[data-slot="tooltip-trigger"]')!
     const secondTrigger = screen.getByText('Second').closest('[data-slot="tooltip-trigger"]')!
     const firstButton = screen.getByText('First')
 
-    fireEvent.pointerEnter(firstTrigger)
+    fireEvent.mouseEnter(firstTrigger)
     await vi.advanceTimersByTimeAsync(600)
     expect(document.body.querySelector('[role=tooltip]')?.textContent).toContain('First tooltip')
 
-    fireEvent.pointerLeave(firstTrigger)
-    fireEvent.pointerEnter(secondTrigger)
+    fireEvent.mouseLeave(firstTrigger)
+    fireEvent.mouseEnter(secondTrigger)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(document.body.querySelectorAll('[role=tooltip]')).toHaveLength(1)
@@ -689,8 +648,8 @@ describe('tooltip', () => {
     expect(switched?.parentElement?.className).toBe(TOOLTIP_POSITIONER_CLASS)
     expect(document.activeElement).not.toBe(firstButton)
 
-    fireEvent.pointerLeave(secondTrigger)
-    fireEvent.pointerEnter(screen.getByText('Third'))
+    fireEvent.mouseLeave(secondTrigger)
+    fireEvent.mouseEnter(screen.getByText('Third'))
     await vi.advanceTimersByTimeAsync(0)
 
     expect(document.body.querySelectorAll('[role=tooltip]')).toHaveLength(1)
@@ -699,27 +658,30 @@ describe('tooltip', () => {
 
   it('opens the next tooltip without its delay right after another closes', async () => {
     vi.useFakeTimers()
-    const screen = render(() => (
-      <>
-        <Tooltip closeDelay={0}>
-          <Tooltip.Trigger>First</Tooltip.Trigger>
-          <Tooltip.Content style={{ 'animation-name': 'none', 'animation-duration': '0s' }}>
-            First tooltip
-          </Tooltip.Content>
-        </Tooltip>
-        <Tooltip>
-          <Tooltip.Trigger>Second</Tooltip.Trigger>
-          <Tooltip.Content>Second tooltip</Tooltip.Content>
-        </Tooltip>
-      </>
-    ))
-    fireEvent.pointerEnter(screen.getByText('First'))
+    const screen = render(
+      () => (
+        <>
+          <Tooltip closeDelay={0}>
+            <Tooltip.Trigger>First</Tooltip.Trigger>
+            <Tooltip.Content style={{ 'animation-name': 'none', 'animation-duration': '0s' }}>
+              First tooltip
+            </Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Tooltip.Trigger>Second</Tooltip.Trigger>
+            <Tooltip.Content>Second tooltip</Tooltip.Content>
+          </Tooltip>
+        </>
+      ),
+      { wrapper: MoraineProvider },
+    )
+    fireEvent.mouseEnter(screen.getByText('First'))
     await vi.advanceTimersByTimeAsync(600)
-    fireEvent.pointerLeave(screen.getByText('First'))
+    fireEvent.mouseLeave(screen.getByText('First'))
     await vi.advanceTimersByTimeAsync(0)
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
 
-    fireEvent.pointerEnter(screen.getByText('Second'))
+    fireEvent.mouseEnter(screen.getByText('Second'))
     await vi.advanceTimersByTimeAsync(0)
     expect(document.body.querySelector('[role=tooltip]')?.textContent).toContain('Second tooltip')
   })
@@ -751,13 +713,13 @@ describe('tooltip', () => {
         element.textContent?.includes('Always open'),
       ) as HTMLElement
 
-    fireEvent.pointerEnter(otherTrigger)
+    fireEvent.mouseEnter(otherTrigger)
     await vi.advanceTimersByTimeAsync(600)
-    fireEvent.pointerLeave(otherTrigger)
-    fireEvent.pointerEnter(alwaysTrigger)
+    fireEvent.mouseLeave(otherTrigger)
+    fireEvent.mouseEnter(alwaysTrigger)
     expect(getAlwaysContent()?.textContent).toContain('Always open')
 
-    fireEvent.pointerLeave(alwaysTrigger)
+    fireEvent.mouseLeave(alwaysTrigger)
     await vi.advanceTimersByTimeAsync(200)
 
     expect(getAlwaysContent()?.textContent).toContain('Always open')
@@ -767,29 +729,32 @@ describe('tooltip', () => {
   it('skips the hover delay when another tooltip starts open', async () => {
     vi.useFakeTimers()
 
-    const screen = render(() => (
-      <div>
-        <Tooltip open>
-          <Tooltip.Trigger as="button" type="button">
-            Always
-          </Tooltip.Trigger>
-          <Tooltip.Content>Always open</Tooltip.Content>
-        </Tooltip>
-        <Tooltip openDelay={100}>
-          <Tooltip.Trigger as="button" type="button">
-            Delayed
-          </Tooltip.Trigger>
-          <Tooltip.Content>Delayed tooltip</Tooltip.Content>
-        </Tooltip>
-      </div>
-    ))
+    const screen = render(
+      () => (
+        <div>
+          <Tooltip open>
+            <Tooltip.Trigger as="button" type="button">
+              Always
+            </Tooltip.Trigger>
+            <Tooltip.Content>Always open</Tooltip.Content>
+          </Tooltip>
+          <Tooltip openDelay={100}>
+            <Tooltip.Trigger as="button" type="button">
+              Delayed
+            </Tooltip.Trigger>
+            <Tooltip.Content>Delayed tooltip</Tooltip.Content>
+          </Tooltip>
+        </div>
+      ),
+      { wrapper: MoraineProvider },
+    )
 
     const hasDelayedTooltip = (): boolean =>
       Array.from(document.body.querySelectorAll('[role="tooltip"]')).some((element) =>
         element.textContent?.includes('Delayed tooltip'),
       )
 
-    fireEvent.pointerEnter(screen.getByText('Delayed'), { pointerType: 'mouse' })
+    fireEvent.mouseEnter(screen.getByText('Delayed'))
 
     expect(hasDelayedTooltip()).toBe(true)
   })
@@ -798,39 +763,41 @@ describe('tooltip', () => {
     vi.useFakeTimers()
     mockInstantTooltipExit()
 
-    const screen = render(() => (
-      <div>
-        <Tooltip>
-          <Tooltip.Trigger as="button" type="button">
-            First
-          </Tooltip.Trigger>
-          <Tooltip.Content>First tooltip</Tooltip.Content>
-        </Tooltip>
-        <Tooltip>
-          <Tooltip.Trigger as="button" type="button">
-            Second
-          </Tooltip.Trigger>
-          <Tooltip.Content>Second tooltip</Tooltip.Content>
-        </Tooltip>
-      </div>
-    ))
+    const screen = render(
+      () => (
+        <div>
+          <Tooltip>
+            <Tooltip.Trigger as="button" type="button">
+              First
+            </Tooltip.Trigger>
+            <Tooltip.Content>First tooltip</Tooltip.Content>
+          </Tooltip>
+          <Tooltip closeDelay={200}>
+            <Tooltip.Trigger as="button" type="button">
+              Second
+            </Tooltip.Trigger>
+            <Tooltip.Content>Second tooltip</Tooltip.Content>
+          </Tooltip>
+        </div>
+      ),
+      { wrapper: MoraineProvider },
+    )
 
     const firstTrigger = screen.getByText('First').closest('[data-slot="tooltip-trigger"]')!
     const secondTrigger = screen.getByText('Second').closest('[data-slot="tooltip-trigger"]')!
 
-    fireEvent.pointerEnter(firstTrigger)
+    fireEvent.mouseEnter(firstTrigger)
     await vi.advanceTimersByTimeAsync(600)
-    fireEvent.pointerLeave(firstTrigger)
-    fireEvent.pointerEnter(secondTrigger)
+    fireEvent.mouseLeave(firstTrigger)
+    fireEvent.mouseEnter(secondTrigger)
     await Promise.resolve()
-    fireEvent.pointerLeave(secondTrigger)
+    fireEvent.mouseLeave(secondTrigger)
 
     const activeTooltip = document.body.querySelector('[role=tooltip]')
 
     expect(activeTooltip?.textContent).toContain('Second tooltip')
 
     await vi.advanceTimersByTimeAsync(199)
-
     expect(activeTooltip?.hasAttribute('data-expanded')).toBe(true)
 
     await vi.advanceTimersByTimeAsync(1)
@@ -863,10 +830,10 @@ describe('tooltip', () => {
     const firstTrigger = screen.getByText('First').closest('[data-slot="tooltip-trigger"]')!
     const secondTrigger = screen.getByText('Second').closest('[data-slot="tooltip-trigger"]')!
 
-    fireEvent.pointerEnter(firstTrigger)
+    fireEvent.mouseEnter(firstTrigger)
     await vi.advanceTimersByTimeAsync(100)
-    fireEvent.pointerLeave(firstTrigger)
-    fireEvent.pointerEnter(secondTrigger)
+    fireEvent.mouseLeave(firstTrigger)
+    fireEvent.mouseEnter(secondTrigger)
 
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
 

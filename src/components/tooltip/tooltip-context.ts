@@ -7,8 +7,6 @@ import type { TooltipProps, TooltipT } from './tooltip.types'
 
 export interface TooltipContextValue {
   options: TooltipProps
-  id: Accessor<string>
-  contentId: Accessor<string>
   open: Accessor<boolean>
   disabled: Accessor<boolean>
   presence: TransitionPresenceState
@@ -17,12 +15,6 @@ export interface TooltipContextValue {
   setTriggerElement: (element: HTMLElement | undefined) => void
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
-  instantMotion: Accessor<boolean>
-  scheduleOpen: (fromFocus?: boolean) => void
-  scheduleClose: () => void
-  dismiss: () => void
-  resetPress: () => void
-  keepOpen: () => void
   slotOverrides: { classes?: TooltipT.Classes; styles?: TooltipT.Styles }
 }
 

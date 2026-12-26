@@ -1,15 +1,28 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { callHandler, invokeRef } from '../../shared/utils'
 
 import { useTooltipContext } from './tooltip-context'
 import { tooltipRecipe } from './tooltip.recipe'
 import type { TooltipT } from './tooltip.types'
+
+const TRIGGER_HANDLER_KEYS = [
+  'aria-describedby',
+  'onPointerEnter',
+  'onPointerDown',
+  'onMouseOver',
+  'onMouseEnter',
+  'onMouseMove',
+  'onMouseLeave',
+  'onClick',
+  'onFocus',
+  'onBlur',
+] as const
 
 /**
  * Element that the surrounding `Tooltip` is anchored to; it opens the tooltip on pointer hover
@@ -53,50 +66,44 @@ export function TooltipTrigger<T extends ValidComponent = 'button'>(
   const Root = dynamic<ValidComponent>(() => local.as ?? 'button')
   const isNativeButton = () => local.as === undefined || local.as === 'button'
 
+  // brace-ui's trigger owns hover, focus, press dismissal, delays and aria-describedby. User
+  // handlers go through it so brace-ui composes them with its own.
+  const domRest = omit(rest, ...TRIGGER_HANDLER_KEYS)
+
   return (
-    <Root
-      data-slot="tooltip-trigger"
-      {...triggerSlot}
-      {...rest}
-      type={isNativeButton() ? ((rest.type as string | undefined) ?? 'button') : rest.type}
-      aria-describedby={
-        context.open() ? context.contentId() : (rest['aria-describedby'] as string | undefined)
-      }
-      ref={(el: HTMLElement) => {
-        context.setTriggerElement(el)
-        invokeRef(local.ref, el)
-      }}
-      onPointerDown={(event: PointerEvent) => {
-        callHandler(event, rest.onPointerDown)
-        context.dismiss()
-      }}
-      onClick={(event: MouseEvent) => {
-        callHandler(event, rest.onClick)
-        context.dismiss()
-      }}
-      onFocus={(event: FocusEvent) => {
-        callHandler(event, rest.onFocus)
-        if (!disabled()) {
-          context.scheduleOpen(true)
-        }
-      }}
-      onBlur={(event: FocusEvent) => {
-        callHandler(event, rest.onBlur)
-        context.resetPress()
-        context.scheduleClose()
-      }}
-      onPointerEnter={(event: PointerEvent) => {
-        callHandler(event, rest.onPointerEnter)
-        if ((event.pointerType === 'mouse' || !event.pointerType) && !disabled()) {
-          context.resetPress()
-          context.scheduleOpen()
-        }
-      }}
-      onPointerLeave={(event: PointerEvent) => {
-        callHandler(event, rest.onPointerLeave)
-        if (event.pointerType === 'mouse' || !event.pointerType) {
-          context.scheduleClose()
-        }
+    <UITooltip.Trigger
+      disabled={disabled()}
+      delay={context.options.openDelay}
+      closeDelay={context.options.closeDelay}
+      aria-describedby={rest['aria-describedby']}
+      onPointerEnter={rest.onPointerEnter}
+      onPointerDown={rest.onPointerDown}
+      onMouseOver={rest.onMouseOver}
+      onMouseEnter={rest.onMouseEnter}
+      onMouseMove={rest.onMouseMove}
+      onMouseLeave={rest.onMouseLeave}
+      onClick={rest.onClick}
+      onFocus={rest.onFocus}
+      onBlur={rest.onBlur}
+      render={(uiProps) => {
+        const uiRefs = Array.isArray(uiProps.ref) ? uiProps.ref : uiProps.ref ? [uiProps.ref] : []
+        const uiRest = omit(uiProps, 'ref', 'type')
+        return (
+          <Root
+            data-slot="tooltip-trigger"
+            {...uiRest}
+            {...triggerSlot}
+            {...domRest}
+            type={isNativeButton() ? ((rest.type as string | undefined) ?? 'button') : rest.type}
+            ref={[
+              ...uiRefs,
+              (el: HTMLElement) => {
+                context.setTriggerElement(el)
+              },
+              local.ref,
+            ]}
+          />
+        )
       }}
     />
   )

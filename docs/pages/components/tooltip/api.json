@@ -38,10 +38,10 @@
           "name": "closeDelay",
           "optional": true,
           "type": "number",
-          "description": "Delay in milliseconds between the pointer leaving the trigger and content, or the trigger\nlosing focus, and closing; moving onto the content keeps the tooltip open. `0` closes\nimmediately.",
+          "description": "Delay in milliseconds between the pointer leaving the trigger and closing. Moving onto the\ncontent keeps the tooltip open. Passed to brace-ui's trigger.",
           "default": {
             "kind": "literal",
-            "value": 200
+            "value": 0
           }
         },
         {
@@ -98,12 +98,6 @@
           }
         },
         {
-          "name": "id",
-          "optional": true,
-          "type": "string",
-          "description": "Unique identifier used to derive the content id, which becomes `<id>-content`. Generated when\nomitted."
-        },
-        {
           "name": "kbdVariant",
           "optional": true,
           "type": "'default' | 'outline' | 'invert'",
@@ -140,7 +134,7 @@
           "name": "openDelay",
           "optional": true,
           "type": "number",
-          "description": "Delay in milliseconds between pointer hover or keyboard focus on the trigger and opening;\n`0` opens immediately. The delay is skipped while another tooltip is open or within\n`skipDelay` of one closing.",
+          "description": "Delay in milliseconds between pointer hover on the trigger and opening; `0` opens\nimmediately. Passed to brace-ui's trigger, which skips it while another tooltip of the same\n`MoraineProvider` is open or just closed (about 400 ms).",
           "default": {
             "kind": "literal",
             "value": 600
@@ -174,16 +168,6 @@
           "default": {
             "kind": "literal",
             "value": 0
-          }
-        },
-        {
-          "name": "skipDelay",
-          "optional": true,
-          "type": "number",
-          "description": "Duration in milliseconds after a tooltip closes during which any tooltip in the same document\nopens without `openDelay`, so moving across a toolbar does not wait on every button. `0`\ndisables the grace period.",
-          "default": {
-            "kind": "literal",
-            "value": 300
           }
         },
         {

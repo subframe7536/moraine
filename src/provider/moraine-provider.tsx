@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { Show, createMemo } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'
@@ -64,7 +65,7 @@ export interface MoraineProviderProps {
    * ```
    */
   messages?: MoraineMessagesInput
-  /** Components that receive the theme, class merging, and locale rules. Rendered without adding any DOM element. */
+  /** Components that receive the theme, class merging, and locale rules. The outermost provider also wraps them in brace-ui's tooltip group, so tooltips open instantly while another one is open or just closed. Rendered without adding any DOM element. */
   children?: JSX.Element
 }
 
@@ -113,6 +114,12 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
   )
   const direction = (): 'ltr' | 'rtl' => locale().dir ?? readDocumentDirection()
 
+  const content = () => (
+    <Show when={providesDirection()} fallback={props.children}>
+      <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
+    </Show>
+  )
+
   return (
     <MoraineContextProvider
       value={{
@@ -133,8 +140,8 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
         },
       }}
     >
-      <Show when={providesDirection()} fallback={props.children}>
-        <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
+      <Show when={parent} fallback={<UITooltip.Provider>{content()}</UITooltip.Provider>}>
+        {content()}
       </Show>
     </MoraineContextProvider>
   )
