@@ -6,12 +6,12 @@ import type { Accessor } from 'solid-js'
 import { createMemo, createSignal, untrack } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { programmaticOpenChange } from '../shared/overlay/dismiss-guard'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
   resolveOverlayInitialFocus,
 } from '../shared/overlay/owner-mount'
+import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
 import { DrawerBody } from './drawer-body'
 import { DrawerClose } from './drawer-close'

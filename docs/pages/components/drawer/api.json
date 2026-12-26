@@ -45,20 +45,10 @@
           }
         },
         {
-          "name": "closeOnEscape",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether pressing Escape dismisses the overlay. When `false`, Escape fires `onClosePrevented`\ninstead.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
           "name": "closeOnOutsideClick",
           "optional": true,
           "type": "boolean",
-          "description": "Whether a pointer press outside the overlay and its trigger dismisses it. Menus also close\nwhen focus moves outside; dialogs do not, since a modal dialog keeps focus inside and a\nnon-modal one stays open. When `false`, a blocked attempt fires `onClosePrevented` instead.",
+          "description": "Whether a pointer press outside the content dismisses it. Maps to brace-ui's\n`disablePointerDismissal` (inverted). Escape has no prop: call `details.cancel()` from\n`onOpenChange` when `details.reason` is `escape-key`.",
           "default": {
             "kind": "literal",
             "value": true
@@ -116,7 +106,7 @@
           "name": "modal",
           "optional": true,
           "type": "boolean",
-          "description": "Whether the surface contains focus, restores focus on close, hides outside content from\nassistive technology, and prevents the native default action of outside pointer events.\nOutside pointer dismissal is controlled by `closeOnOutsideClick`.\nEscape dismissal is controlled by `closeOnEscape`. When `false`, focus is neither trapped,\nmoved on open nor restored on close, so `initialFocus` and `finalFocus` have no effect.",
+          "description": "Whether the surface contains focus, restores focus on close, hides outside content from\nassistive technology, and prevents the native default action of outside pointer events.\nOutside pointer dismissal is controlled by `closeOnOutsideClick`. When `false`, focus is neither trapped,\nmoved on open nor restored on close, so `initialFocus` and `finalFocus` have no effect.",
           "default": {
             "kind": "literal",
             "value": true
@@ -129,12 +119,6 @@
           "description": "DOM node that the content of `Dialog`, `Sheet`, and `Drawer` renders into,\nfor example a container element or a shadow root. Defaults to the `body` of the trigger's document."
         },
         {
-          "name": "onClosePrevented",
-          "optional": true,
-          "type": "() => void",
-          "description": "Called with no arguments when Escape (`closeOnEscape` is `false`) or an outside interaction\n(`closeOnOutsideClick` is `false`) tried to close the overlay and was blocked."
-        },
-        {
           "name": "onExitComplete",
           "optional": true,
           "type": "() => void",
@@ -143,8 +127,8 @@
         {
           "name": "onOpenChange",
           "optional": true,
-          "type": "(open: boolean) => void",
-          "description": "Called with the next open state when the trigger, a close part, Escape or an outside press\nrequests a change. It is not called when `open` is changed from outside, and it does not\napply the change itself when `open` is controlled: update `open` in the handler."
+          "type": "(open: boolean, details: OverlayOpenChangeDetails) => void",
+          "description": "Called with the next open state when the trigger, a close part, Escape or an outside press\nrequests a change. It is not called when `open` is changed from outside, and it does not\napply the change itself when `open` is controlled: update `open` in the handler. The second\nargument names the cause, such as `escape-key`, `outside-press`, `trigger-press`, or\n`close-press`."
         },
         {
           "name": "onSnapPointChange",

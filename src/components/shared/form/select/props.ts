@@ -24,9 +24,6 @@ export const SELECT_ROOT_FORWARD_PROP_KEYS = [
   'flip',
   'slide',
   'overflowPadding',
-  'closeOnEscape',
-  'closeOnOutsideClick',
-  'onClosePrevented',
 ] as const
 
 /** Single-value Select wrappers may additionally configure closing after selection. */

@@ -928,22 +928,13 @@ describe('select form and keyboard regressions', () => {
     expect(document.body.style.getPropertyValue('overflow')).toBe('')
   })
 
-  it('closes on Tab when closeOnOutsideClick is false', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Select
-        items={ITEMS}
-        defaultOpen
-        closeOnOutsideClick={false}
-        onClosePrevented={onClosePrevented}
-      />
-    ))
+  it('closes on Tab', async () => {
+    const screen = render(() => <Select items={ITEMS} defaultOpen />)
     const trigger = screen.getByRole('combobox')
     await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
     const listbox = within(document.body).getByRole('listbox', { hidden: true })
     fireEvent.keyDown(listbox, { key: 'Tab' })
     await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
-    expect(onClosePrevented).not.toHaveBeenCalled()
   })
 
   it('associates grouped options with their group through aria-owns', () => {

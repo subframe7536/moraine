@@ -148,9 +148,7 @@ disable the select.
 The popup opens below the control and aligns to its start edge. `placement`, `align`, `gutter`,
 `shift`, `flip`, `slide`, and `overflowPadding` adjust that position.
 
-`closeOnEscape` and `closeOnOutsideClick` default to `true`; set either to `false` to block that
-dismissal. To decide per attempt, call `details.cancel()` inside `onOpenChange`; the popup stays open.
-`onClosePrevented` is deprecated and is called for blocked and cancelled closes. `open`,
+To block a dismissal, call `details.cancel()` inside `onOpenChange`; the popup stays open. `open`,
 `defaultOpen`, and `onOpenChange` (called with `(open, { reason, event, cancel })`, for example
 `escape-key`, `outside-press`, or `item-press`) control the popup state. Combobox and MultiSelect accept the same props.
 

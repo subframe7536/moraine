@@ -3,16 +3,13 @@ import type { Accessor } from 'solid-js'
 import { createEffect, createMemo, createSignal, flush, For, onSettled, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../../../shared/controllable-value'
-import { attachEventListener } from '../../../../shared/event-listener'
 import { HiddenInput } from '../../../../shared/hidden-input'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
-import { createDismissGuard, emitOpenChange } from '../../overlay/dismiss-guard'
-import type { OpenChangeRequest } from '../../overlay/dismiss-guard'
 import { resolveCollisionAvoidance } from '../../overlay/placement'
 import type { ResolvedCollisionAvoidance } from '../../overlay/placement'
-import type { OverlayOpenChangeReason } from '../../overlay/types'
+import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../../overlay/types'
 import { useFormReset } from '../use-form-reset'
 import { useHiddenInputValidation } from '../use-hidden-input-validation'
 
@@ -108,7 +105,7 @@ export interface SelectState<T extends SelectBaseItem> {
   itemDisabled: (item: T) => boolean
   open: Accessor<boolean>
   setOpen: (next: boolean, reason?: OverlayOpenChangeReason) => void
-  handleOpenChange: (next: boolean, eventDetails: { reason: string; cancel: () => void }) => void
+  handleOpenChange: (next: boolean, eventDetails: SelectOpenChangeDetails) => void
   highlightedValue: Accessor<T['value'] | undefined>
   setHighlightedValue: (value: T['value'] | undefined) => void
   anchor: Accessor<HTMLElement | undefined>
@@ -126,9 +123,8 @@ export interface SelectState<T extends SelectBaseItem> {
   HiddenInputs: () => JSX.Element
 }
 
-function isTabKey(event: Event | undefined): boolean {
-  return event?.type === 'keydown' && (event as KeyboardEvent).key === 'Tab'
-}
+/** brace-ui's open-change details as `handleOpenChange` receives them. */
+type SelectOpenChangeDetails = OverlayOpenChangeDetails & { readonly isCanceled?: boolean }
 
 export function createSelectState<T extends SelectBaseItem>(
   options: CreateSelectStateOptions<T>,
@@ -201,17 +197,29 @@ export function createSelectState<T extends SelectBaseItem>(
     )
   }
 
-  const [open, setOpenValue] = createControllableValue<boolean, OpenChangeRequest>({
-    value: () => props.open,
-    defaultValue: () => props.defaultOpen ?? false,
-    beforeChange: (next, details) =>
-      emitOpenChange(
-        next,
-        details ?? { reason: 'imperative-action' },
-        props.onOpenChange,
-        props.onClosePrevented,
-      ),
-  })
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => props.defaultOpen ?? false),
+  )
+  const open = () => props.open ?? uncontrolledOpen()
+  function commitOpen(next: boolean): void {
+    if (props.open === undefined) {
+      setUncontrolledOpen(next)
+    }
+  }
+  // Changes moraine starts itself (control clicks, key handlers, the disabled close) have no
+  // brace-ui event details, so this builds them.
+  function requestOpen(next: boolean, reason: OverlayOpenChangeReason): void {
+    let canceled = false
+    props.onOpenChange?.(next, {
+      reason,
+      cancel: () => {
+        canceled = true
+      },
+    })
+    if (!canceled) {
+      commitOpen(next)
+    }
+  }
   const [highlightedValue, setHighlightedValue] = createSignal<T['value'] | undefined>()
   const [anchor, setAnchor] = createSignal<HTMLElement>()
   const [focusOwner, setFocusOwner] = createSignal<HTMLElement>()
@@ -223,7 +231,7 @@ export function createSelectState<T extends SelectBaseItem>(
 
   createEffect(field.disabled, (isDisabled) => {
     if (isDisabled && untrack(open)) {
-      setOpenValue(false)
+      requestOpen(false, 'imperative-action')
     }
   })
 
@@ -242,61 +250,24 @@ export function createSelectState<T extends SelectBaseItem>(
 
   function setOpen(next: boolean, reason: OverlayOpenChangeReason = 'imperative-action') {
     if (!next || !field.disabled()) {
-      setOpenValue(next, { reason })
+      requestOpen(next, reason)
     }
   }
 
-  const guardDismiss = createDismissGuard({
-    closeOnEscape: () => props.closeOnEscape,
-    closeOnOutsideClick: () => props.closeOnOutsideClick,
-    onClosePrevented: () => props.onClosePrevented?.(),
-    // Pointer presses and focus moving elsewhere are blocked; `Tab` out of the control still closes.
-    isOutside: (details) =>
-      details.reason === 'outside-press' ||
-      (details.reason === 'focus-out' && !tabbing && !isTabKey(details.event)),
-  })
-
-  function handleOpenChange(
-    next: boolean,
-    eventDetails: { reason: string; event?: Event; cancel: () => void },
-  ) {
+  function handleOpenChange(next: boolean, eventDetails: SelectOpenChangeDetails) {
     if (next && field.disabled()) {
       eventDetails.cancel()
       return
     }
-    if (!next) {
-      if (guardDismiss(eventDetails)) {
-        return
-      }
-      if (eventDetails.reason === 'item-press' && options.closeOnSelect?.() === false) {
-        eventDetails.cancel()
-        return
-      }
+    if (!next && eventDetails.reason === 'item-press' && options.closeOnSelect?.() === false) {
+      eventDetails.cancel()
+      return
     }
-    setOpenValue(next, eventDetails)
+    props.onOpenChange?.(next, eventDetails)
+    if (!eventDetails.isCanceled) {
+      commitOpen(next)
+    }
   }
-
-  // Set while a `Tab` keydown from the control or popup moves focus, so the resulting
-  // `focus-out` close is told apart from focus moved by a pointer or script.
-  let tabbing = false
-  createEffect(
-    () => (open() ? (anchor()?.ownerDocument ?? undefined) : undefined),
-    (doc) =>
-      attachEventListener(
-        doc,
-        'keydown',
-        (event) => {
-          if (event.key !== 'Tab' || !containsFocusTarget(event.target)) {
-            return
-          }
-          tabbing = true
-          setTimeout(() => {
-            tabbing = false
-          })
-        },
-        true,
-      ),
-  )
 
   let focusWithin = false
 

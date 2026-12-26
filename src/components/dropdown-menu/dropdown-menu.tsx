@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Menu as UiMenu } from 'brace-ui/menu'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { programmaticOpenChange } from '../shared/overlay/dismiss-guard'
+import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
 import { DropdownMenuContent } from './dropdown-menu-content'
 import { DropdownMenuProvider, createDropdownMenu } from './dropdown-menu-context'

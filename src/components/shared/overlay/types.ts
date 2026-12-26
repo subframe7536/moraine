@@ -11,7 +11,8 @@ export interface Coords {
  * `trigger-focus`, `outside-press`, `item-press`, `close-press`, `link-press`, `clear-press`,
  * `input-change`, `input-clear`, `input-blur`, `focus-out`, `escape-key`, `close-watcher`
  * (the platform back gesture), `list-navigation`, `keyboard`, `pointer`, `cancel-open`,
- * `sibling-open`, `window-resize`, `swipe` (Drawer gesture). Programmatic reasons: `disabled` (the overlay became disabled),
+ * `sibling-open`, `window-resize`, `swipe` (Drawer gesture), and `chip-remove-press`,
+ * `input-press` and `focus` (MultiSelect and Combobox). Programmatic reasons: `disabled` (the overlay became disabled),
  * `imperative-action` (closed by a component API call), `reset`, `none`.
  */
 export type OverlayOpenChangeReason =
@@ -40,6 +41,9 @@ export type OverlayOpenChangeReason =
   | 'reset'
   | 'window-resize'
   | 'swipe'
+  | 'chip-remove-press'
+  | 'input-press'
+  | 'focus'
 
 /** Second argument of `onOpenChange`: what caused the change. */
 export interface OverlayOpenChangeDetails {
@@ -81,31 +85,6 @@ export interface OverlayDisclosureProps {
    * overlay is open.
    */
   onExitComplete?: () => void
-}
-
-/** Shared dismissal props for interactive overlays. */
-export interface OverlayDismissProps {
-  /**
-   * Whether pressing Escape dismisses the overlay. When `false`, Escape fires `onClosePrevented`
-   * instead.
-   * @default true
-   */
-  closeOnEscape?: boolean
-
-  /**
-   * Whether a pointer press outside the overlay and its trigger dismisses it. Menus also close
-   * when focus moves outside; dialogs do not, since a modal dialog keeps focus inside and a
-   * non-modal one stays open. When `false`, a blocked attempt fires `onClosePrevented` instead.
-   * @default true
-   */
-  closeOnOutsideClick?: boolean
-
-  /**
-   * Called with no arguments when Escape (`closeOnEscape` is `false`) or an outside interaction
-   * (`closeOnOutsideClick` is `false`) tried to close the overlay and was blocked.
-   * @deprecated May be replaced in a future major version.
-   */
-  onClosePrevented?: () => void
 }
 
 /** Shared portal mount target prop for portalled overlays. */

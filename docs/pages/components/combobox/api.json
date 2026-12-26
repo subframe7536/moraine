@@ -73,26 +73,6 @@
           }
         },
         {
-          "name": "closeOnEscape",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether `Escape` closes the popup. When `false` the popup stays open and `onClosePrevented`\nis called instead.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
-          "name": "closeOnOutsideClick",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether an outside interaction, pointer press or focus moving elsewhere, closes the popup.\nWhen `false` the popup stays open and `onClosePrevented` is called instead. Tabbing out of\nthe control still closes it.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
           "name": "closeOnSelect",
           "optional": true,
           "type": "boolean",
@@ -276,12 +256,6 @@
           "description": "Called once after a clear action (see `clearable`), following `onValueChange(null)`."
         },
         {
-          "name": "onClosePrevented",
-          "optional": true,
-          "type": "() => void",
-          "description": "Called, without arguments, when `Escape` or an outside interaction was blocked by\n`closeOnEscape={false}` or `closeOnOutsideClick={false}`. The popup remains open."
-        },
-        {
           "name": "onExitComplete",
           "optional": true,
           "type": "() => void",
@@ -290,8 +264,8 @@
         {
           "name": "onOpenChange",
           "optional": true,
-          "type": "(open: boolean) => void",
-          "description": "Called with the next state whenever the popup should open or close (typing, arrow keys,\nselecting an item, `Escape`, `Tab`, or an outside press). Not called when the state would not\nchange. A disabled select never opens."
+          "type": "(open: boolean, details: OverlayOpenChangeDetails) => void",
+          "description": "Called with the next state whenever the popup should open or close (typing, arrow keys,\nselecting an item, `Escape`, `Tab`, or an outside press). Not called when the state would not\nchange. A disabled select never opens. The second argument names the cause, such as\n`escape-key`, `outside-press`, `item-press`, or `focus-out`."
         },
         {
           "name": "onReset",

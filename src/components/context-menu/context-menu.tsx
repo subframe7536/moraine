@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { programmaticOpenChange } from '../shared/overlay/dismiss-guard'
+import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
 import { ContextMenuContent } from './context-menu-content'
 import { ContextMenuProvider, createContextMenu } from './context-menu-context'

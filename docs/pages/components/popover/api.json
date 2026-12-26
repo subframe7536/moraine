@@ -45,26 +45,6 @@
           }
         },
         {
-          "name": "closeOnEscape",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether pressing Escape closes the content. When `false` the key press is blocked, the content\nstays open and `onClosePrevented` is called.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
-          "name": "closeOnOutsideClick",
-          "optional": true,
-          "type": "boolean",
-          "description": "Whether a pointer press outside the content and its trigger, or focus moving outside, closes\nthe content (focus does not dismiss hover-opened popovers). When `false` the attempt is blocked,\nthe content stays open and `onClosePrevented` is called.",
-          "default": {
-            "kind": "literal",
-            "value": true
-          }
-        },
-        {
           "name": "defaultOpen",
           "optional": true,
           "type": "boolean",
@@ -139,12 +119,6 @@
           "description": "DOM node the portal mounts into. Defaults to `document.body` (resolved from the trigger's\ndocument when available)."
         },
         {
-          "name": "onClosePrevented",
-          "optional": true,
-          "type": "() => void",
-          "description": "Called with no arguments when Escape (`closeOnEscape` is `false`) or an outside press or focus\nmove (`closeOnOutsideClick` is `false`) tried to close the content and was blocked."
-        },
-        {
           "name": "onExitComplete",
           "optional": true,
           "type": "() => void",
@@ -153,10 +127,10 @@
         {
           "name": "onOpenChange",
           "optional": true,
-          "type": "(open: boolean) => void",
-          "description": "Called with the next open state when an interaction (trigger press, hover or focus delay,\nEscape, outside press) requests a change. It is not called when `open` is changed from outside,\nand it does not apply the change itself when `open` is controlled: update `open` in the handler.",
+          "type": "(open: boolean, details: OverlayOpenChangeDetails) => void",
+          "description": "Called with the next open state when an interaction (trigger press, hover or focus delay,\nEscape, outside press) requests a change, and with `{ reason, event }` naming the cause. It\nis not called when `open` is changed from outside, and it does not apply the change itself\nwhen `open` is controlled: update `open` in the handler.",
           "examples": [
-            "import { Button, Popover } from 'moraine'\nimport { createSignal } from 'solid-js'\n\nconst [open, setOpen] = createSignal(false)\n\n<Popover open={open()} onOpenChange={setOpen}>\n  <Popover.Trigger as={Button}>Details</Popover.Trigger>\n  <Popover.Content>More information</Popover.Content>\n</Popover>"
+            "import { Button, Popover } from 'moraine'\nimport { createSignal } from 'solid-js'\n\nconst [open, setOpen] = createSignal(false)\n\n<Popover open={open()} onOpenChange={(next, { reason }) => reason !== 'outside-press' && setOpen(next)}>\n  <Popover.Trigger as={Button}>Details</Popover.Trigger>\n  <Popover.Content>More information</Popover.Content>\n</Popover>"
           ]
         },
         {

@@ -7,7 +7,6 @@ import type { ListVirtualizer } from '../../../../virtualizer/virtualizer.types'
 import type { IconT } from '../../../icon/index'
 import type {
   OverlayDisclosureProps,
-  OverlayDismissProps,
   OverlayOpenChangeDetails,
   OverlayPositionProps,
 } from '../../overlay/types'
@@ -57,7 +56,7 @@ export interface SelectDisclosureProps extends OverlayDisclosureProps {
   onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
 }
 
-export interface SelectPopupProps extends OverlayDismissProps, OverlayPositionProps {
+export interface SelectPopupProps extends OverlayPositionProps {
   /**
    * Locks body scroll while the popup is open. Set `false` to keep the page scrollable.
    * @default true
@@ -94,25 +93,6 @@ export interface SelectPopupProps extends OverlayDismissProps, OverlayPositionPr
    * @default 4
    */
   overflowPadding?: number
-  /**
-   * Whether `Escape` closes the popup. When `false` the popup stays open and `onClosePrevented`
-   * is called instead.
-   * @default true
-   */
-  closeOnEscape?: boolean
-  /**
-   * Whether an outside interaction, pointer press or focus moving elsewhere, closes the popup.
-   * When `false` the popup stays open and `onClosePrevented` is called instead. Tabbing out of
-   * the control still closes it.
-   * @default true
-   */
-  closeOnOutsideClick?: boolean
-  /**
-   * Called, without arguments, when `Escape` or an outside interaction was blocked by
-   * `closeOnEscape={false}` or `closeOnOutsideClick={false}`. The popup remains open.
-   * @deprecated May be replaced in a future major version.
-   */
-  onClosePrevented?: () => void
 }
 
 export interface SelectItemBehaviorProps<TItem extends SelectBaseItem> {

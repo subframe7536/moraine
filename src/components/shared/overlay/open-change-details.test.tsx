@@ -209,27 +209,6 @@ describe('onOpenChange details', () => {
       expect(onOpenChange.mock.calls[0]![0]).toBe(false)
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('item-press')
     })
-
-    it('fires onClosePrevented and not onOpenChange for a blocked escape', async () => {
-      const onOpenChange = spy()
-      const onClosePrevented = vi.fn<() => void>()
-      const screen = render(() => (
-        <Select
-          items={SELECT_ITEMS}
-          defaultOpen
-          closeOnEscape={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        />
-      ))
-      const trigger = screen.getByRole('combobox')
-      await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
-      const listbox = within(document.body).getByRole('listbox', { hidden: true })
-      fireEvent.keyDown(listbox, { key: 'Escape' })
-
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange).not.toHaveBeenCalled()
-    })
   })
 
   describe('cancel()', () => {
@@ -406,43 +385,31 @@ describe('onOpenChange details', () => {
       expect(document.body.querySelector('[data-slot="context-menu-content"]')).not.toBeNull()
     })
 
-    it('select: cancelling escape keeps it open and fires onClosePrevented', async () => {
+    it('select: cancelling escape keeps it open', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
-        <Select
-          items={SELECT_ITEMS}
-          defaultOpen
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        />
+        <Select items={SELECT_ITEMS} defaultOpen onOpenChange={onOpenChange} />
       ))
       const trigger = screen.getByRole('combobox')
       await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
       const listbox = within(document.body).getByRole('listbox', { hidden: true })
       fireEvent.keyDown(listbox, { key: 'Escape' })
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('escape-key')
       expect(trigger.getAttribute('aria-expanded')).toBe('true')
     })
 
     it('select: cancelling an item press keeps the popup open and the value unchanged', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
-        <Select
-          items={SELECT_ITEMS}
-          defaultOpen
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        />
+        <Select items={SELECT_ITEMS} defaultOpen onOpenChange={onOpenChange} />
       ))
       const trigger = screen.getByRole('combobox')
       await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
       fireEvent.click(within(document.body).getByRole('option', { name: 'Banana', hidden: true }))
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('item-press')
       expect(trigger.getAttribute('aria-expanded')).toBe('true')
     })

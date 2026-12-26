@@ -806,11 +806,10 @@ describe('combobox form and keyboard regressions', () => {
     expect(highlighted()).toBe('Item 2')
   })
 
-  it('closes on Tab when closeOnOutsideClick is false', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('closes on Tab', async () => {
     const screen = render(() => (
       <>
-        <Combobox items={ITEMS} closeOnOutsideClick={false} onClosePrevented={onClosePrevented} />
+        <Combobox items={ITEMS} />
         <button type="button">Next</button>
       </>
     ))
@@ -821,14 +820,19 @@ describe('combobox form and keyboard regressions', () => {
     fireEvent.keyDown(input, { key: 'Tab' })
     screen.getByRole('button', { name: 'Next' }).focus()
     await waitFor(() => expect(input.getAttribute('aria-expanded')).toBe('false'))
-    expect(onClosePrevented).not.toHaveBeenCalled()
   })
 
-  it('stays open when focus moves elsewhere without Tab and closeOnOutsideClick is false', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('stays open when onOpenChange cancels a focus-out close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (open, details) => {
+        if (!open) {
+          details.cancel()
+        }
+      },
+    )
     const screen = render(() => (
       <>
-        <Combobox items={ITEMS} closeOnOutsideClick={false} onClosePrevented={onClosePrevented} />
+        <Combobox items={ITEMS} onOpenChange={onOpenChange} />
         <button type="button">Next</button>
       </>
     ))
@@ -837,7 +841,7 @@ describe('combobox form and keyboard regressions', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     await waitFor(() => expect(input.getAttribute('aria-expanded')).toBe('true'))
     screen.getByRole('button', { name: 'Next' }).focus()
-    await waitFor(() => expect(onClosePrevented).toHaveBeenCalled())
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything()))
     expect(input.getAttribute('aria-expanded')).toBe('true')
   })
 
