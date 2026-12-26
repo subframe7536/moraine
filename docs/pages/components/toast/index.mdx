@@ -47,7 +47,8 @@ import Playground from './playground'
 notification is an `item` placed directly in it, and brace-ui gives every item `role="dialog"`. The
 `root` always stays mounted, so the live region exists before the first toast. The `icon` reflects the
 `type`. The `actions` row (holding `cancel` and `action`), `close`, and `progress` appear when the
-matching option is set.
+matching option is set. Every toast type is announced politely, including `error`. Use
+[Alert Dialog](/components/alert-dialog) when a message must interrupt the user.
 
 ## Usage
 

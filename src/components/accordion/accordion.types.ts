@@ -44,8 +44,7 @@ export namespace AccordionT {
     value: string
 
     /**
-     * Whether this item's trigger is disabled. A disabled item cannot be toggled and is skipped by
-     * arrow-key, `Home` and `End` navigation.
+     * Whether this item's trigger is disabled. A disabled item cannot be toggled.
      * @default false
      */
     disabled?: boolean

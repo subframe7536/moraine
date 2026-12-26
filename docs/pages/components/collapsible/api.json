@@ -97,7 +97,7 @@
           "name": "transition",
           "optional": true,
           "type": "boolean",
-          "description": "Whether to animate the content height when opening and closing. brace-ui measures the\ncontent and exposes it as the `--collapsible-panel-height` CSS variable on the content\nwrapper, and on close keeps it mounted until the height transition ends. The transition is\nskipped with `prefers-reduced-motion`.",
+          "description": "Whether to animate the content height when opening and closing. brace-ui measures the\ncontent and exposes it as the `--collapsible-panel-height` CSS variable on the content\nwrapper, and on close keeps it mounted until the height animation ends. The height is `auto`\nat rest, so content that grows while open is not clipped. The animation is skipped with\n`prefers-reduced-motion`.",
           "default": {
             "kind": "literal",
             "value": true
