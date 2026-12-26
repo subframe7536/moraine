@@ -9,7 +9,6 @@ import { useCn } from '../../provider/cn-context'
 import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { callHandler } from '../../shared/utils'
 
 import { useDropdownMenuContext } from './dropdown-menu-context'
 import { dropdownMenuRecipe } from './dropdown-menu.recipe'
@@ -46,24 +45,16 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
   const isNativeButton = () => local.as === undefined || local.as === 'button'
   const triggerTabIndex = () => (!isNativeButton() ? (disabled() ? -1 : 0) : undefined)
   const triggerDisabled = () => (isNativeButton() ? disabled() : undefined)
-  let spaceCanceled = false
 
   return (
     <UiMenu.Trigger
       disabled={disabled()}
       nativeButton={isNativeButton()}
       onClick={local.onClick}
+      onKeyDown={local.onKeyDown}
+      onKeyUp={local.onKeyUp}
       render={(uiProps, state) => {
-        const uiRest = omit(
-          uiProps,
-          'ref',
-          'class',
-          'style',
-          'id',
-          'disabled',
-          'onKeyDown',
-          'onKeyUp',
-        )
+        const uiRest = omit(uiProps, 'ref', 'class', 'style', 'id', 'disabled')
         return (
           <Dynamic
             component={local.as ?? 'button'}
@@ -79,28 +70,6 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
             })}
             disabled={triggerDisabled()}
             ref={[uiProps.ref as Ref<HTMLButtonElement>, local.ref]}
-            onKeyDown={(event: KeyboardEvent) => {
-              if (event.key === ' ') {
-                spaceCanceled = event.defaultPrevented
-              }
-              callHandler(event as never, local.onKeyDown)
-              if (event.key === ' ' && event.defaultPrevented) {
-                spaceCanceled = true
-              }
-              if (!event.defaultPrevented) {
-                callHandler(event as never, uiProps.onKeyDown)
-              }
-            }}
-            onKeyUp={(event: KeyboardEvent) => {
-              if (event.key === ' ' && spaceCanceled) {
-                spaceCanceled = false
-                return
-              }
-              callHandler(event as never, local.onKeyUp)
-              if (!event.defaultPrevented) {
-                callHandler(event as never, uiProps.onKeyUp)
-              }
-            }}
           >
             {local.children}
           </Dynamic>

@@ -145,17 +145,17 @@ describe('navigationMenu', () => {
     render(() => <TestMenu openDelay={80} onValueChange={changes} />)
     const products = page.getByRole('button', { name: 'Products' })
     const guides = page.getByRole('button', { name: 'Guides' })
-    pointer(products, 'pointerenter')
+    fireEvent.mouseEnter(products)
     await vi.advanceTimersByTimeAsync(79)
     expect(products.getAttribute('aria-expanded')).toBe('false')
-    pointer(products, 'pointerleave')
+    fireEvent.mouseLeave(products)
     await vi.advanceTimersByTimeAsync(100)
     expect(changes).not.toHaveBeenCalled()
-    pointer(products, 'pointerenter')
+    fireEvent.mouseEnter(products)
     await vi.advanceTimersByTimeAsync(80)
     expect(products.getAttribute('aria-expanded')).toBe('true')
     const panel = document.querySelector('[data-slot="navigation-menu-panel"]')
-    pointer(guides, 'pointerenter')
+    fireEvent.mouseEnter(guides)
     expect(guides.getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelector('[data-slot="navigation-menu-panel"]')).toBe(panel)
     expect(changes.mock.calls).toEqual([['products'], ['guides']])
@@ -167,12 +167,13 @@ describe('navigationMenu', () => {
     const _screen = render(() => <TestMenu onValueChange={changes} />)
     const trigger = page.getByRole('button', { name: 'Products' })
     pointer(trigger, 'pointerenter', { pointerType: 'touch' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(100)
     expect(changes).not.toHaveBeenCalled()
     fireEvent.click(trigger)
     await vi.advanceTimersByTimeAsync(0)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    pointer(page.getByRole('button', { name: 'Guides' }), 'pointerleave')
+    fireEvent.mouseLeave(page.getByRole('button', { name: 'Guides' }))
     _screen.unmount()
     await vi.runAllTimersAsync()
     expect(changes.mock.calls).toEqual([['products']])
@@ -491,13 +492,19 @@ describe('navigationMenu', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('does not open when a trigger click handler calls preventDefault', () => {
+  it('does not open when a trigger click handler calls preventBaseUIHandler', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     render(() => (
       <NavigationMenu aria-label="Main" onValueChange={onValueChange}>
         <NavigationMenu.List>
           <NavigationMenu.Item value="products">
-            <NavigationMenu.Trigger onClick={(event) => event.preventDefault()}>
+            <NavigationMenu.Trigger
+              onClick={(event) =>
+                (
+                  event as MouseEvent & { preventBaseUIHandler?: () => void }
+                ).preventBaseUIHandler?.()
+              }
+            >
               Products
             </NavigationMenu.Trigger>
             <NavigationMenu.Content>

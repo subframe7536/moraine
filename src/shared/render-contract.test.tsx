@@ -299,9 +299,6 @@ describe('render and polymorphic contracts', () => {
             <Popover onOpenChange={onOpenChange}>
               <Popover.Trigger as={Custom}>Popover</Popover.Trigger>
             </Popover>
-            <DropdownMenu onOpenChange={onOpenChange}>
-              <DropdownMenu.Trigger as={Custom}>DropdownMenu</DropdownMenu.Trigger>
-            </DropdownMenu>
             <ContextMenu onOpenChange={onOpenChange}>
               <ContextMenu.Trigger as={Custom}>ContextMenu</ContextMenu.Trigger>
             </ContextMenu>
@@ -320,8 +317,50 @@ describe('render and polymorphic contracts', () => {
           }
           expect(trigger.getAttribute('aria-expanded')).toBe('false')
         }
-        expect(customKeyDown).toHaveBeenCalledTimes(7)
+        expect(customKeyDown).toHaveBeenCalledTimes(5)
         expect(onOpenChange).not.toHaveBeenCalled()
+      } finally {
+        view.unmount()
+        host.remove()
+        iframe.remove()
+      }
+    },
+  )
+
+  it.each(['main', 'iframe'] as const)(
+    'dropdownMenu follows brace-ui when a custom trigger prevents default keydown in %s',
+    (realm) => {
+      const iframe = document.createElement('iframe')
+      document.body.append(iframe)
+      const ownerDocument = realm === 'iframe' ? iframe.contentDocument! : document
+      const host = ownerDocument.createElement('div')
+      ownerDocument.body.append(host)
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const Custom = (props: JSX.HTMLAttributes<HTMLDivElement>) => (
+        <div
+          {...props}
+          onKeyDown={(event) => {
+            event.preventDefault()
+            callHandler(event, props.onKeyDown)
+          }}
+        />
+      )
+      const view = render(
+        () => (
+          <DropdownMenu onOpenChange={onOpenChange}>
+            <DropdownMenu.Trigger as={Custom}>DropdownMenu</DropdownMenu.Trigger>
+          </DropdownMenu>
+        ),
+        { container: host },
+      )
+      try {
+        const trigger = host.querySelector('[aria-haspopup]')!
+        fireEvent.keyDown(trigger, { key: 'Enter' })
+        expect(onOpenChange).not.toHaveBeenCalled()
+        fireEvent.keyDown(trigger, { key: ' ' })
+        fireEvent.keyUp(trigger, { key: ' ' })
+        // brace-ui opens on Space keyup even when a wrapping component prevented the keydown.
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
       } finally {
         view.unmount()
         host.remove()

@@ -3,7 +3,6 @@ import { NavigationMenu as UiNavigationMenu } from 'brace-ui/navigation-menu'
 import { omit } from 'solid-js'
 
 import { uiDataAttrs } from '../../shared/merge-ui-slot-props'
-import { callHandler } from '../../shared/utils'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { useNavigationMenuContext } from './navigation-menu-context'
@@ -34,16 +33,6 @@ export function NavigationMenuPanel(): JSX.Element {
               {...uiDataAttrs({ expanded: () => state.open, closed: () => !state.open })}
               {...posRest}
               class={NAVIGATION_MENU_POSITIONER_CLASS}
-              onPointerEnter={(event: PointerEvent) => {
-                if (!event.pointerType || event.pointerType === 'mouse') {
-                  callHandler(event, posProps.onMouseEnter)
-                }
-              }}
-              onPointerLeave={(event: PointerEvent) => {
-                if (!event.pointerType || event.pointerType === 'mouse') {
-                  callHandler(event, posProps.onMouseLeave)
-                }
-              }}
             />
           )
         }}

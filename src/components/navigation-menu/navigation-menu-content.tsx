@@ -5,7 +5,6 @@ import { onCleanup, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { callHandler } from '../../shared/utils'
 
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
 import { navigationMenuRecipe } from './navigation-menu.recipe'
@@ -52,6 +51,7 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
     })
   })
   const rest = omit(props, ...STYLE_OMIT_KEYS)
+  const domRest = omit(rest, 'onKeyDown', 'onFocus', 'onBlur')
   const { slotWith } = useRecipe(navigationMenuRecipe, props, {
     slot: 'content',
     varsSlot: 'content',
@@ -64,6 +64,9 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
 
   return (
     <UiNavigationMenu.Content
+      onKeyDown={rest.onKeyDown}
+      onFocus={rest.onFocus}
+      onBlur={rest.onBlur}
       render={(uiProps, state) => {
         const contentSlot = slotWith('content', {
           data: {
@@ -89,27 +92,13 @@ export function NavigationMenuContent(props: NavigationMenuT.ContentProps): JSX.
             data-slot="navigation-menu-content"
             {...uiRest}
             {...contentSlot}
-            {...rest}
+            {...domRest}
             id={item.contentId()}
             role={rest.role ?? 'region'}
             aria-labelledby={item.triggerId() || undefined}
             aria-hidden={!state.open ? 'true' : undefined}
             tabindex={-1}
             ref={[uiProps.ref as Ref<HTMLDivElement>, props.ref]}
-            onKeyDown={(event) => {
-              callHandler(event, rest.onKeyDown)
-              if (!event.defaultPrevented) {
-                callHandler(event, uiProps.onKeyDown)
-              }
-            }}
-            onFocus={(event) => {
-              callHandler(event, rest.onFocus)
-              callHandler(event, uiProps.onFocus)
-            }}
-            onBlur={(event) => {
-              callHandler(event, rest.onBlur)
-              callHandler(event, uiProps.onBlur)
-            }}
           >
             {props.children}
           </div>

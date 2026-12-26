@@ -97,6 +97,8 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
       <UiNavigationMenu.Link
         active={props.active}
         closeOnClick={false}
+        onFocus={rest.onFocus}
+        onBlur={rest.onBlur}
         render={(uiProps) => {
           const uiRest = omit(
             uiProps,
@@ -107,12 +109,10 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
             'data-active',
             'aria-current',
             'onClick',
-            'onFocus',
-            'onBlur',
           )
           const linkProps = merge(
             uiRest,
-            rest,
+            omit(rest, 'onFocus', 'onBlur'),
             {
               get id() {
                 return props.id
@@ -130,14 +130,6 @@ export function NavigationMenuLink(props: NavigationMenuT.LinkProps): JSX.Elemen
                 if (!event.defaultPrevented && props.closeOnSelect !== false) {
                   context.close()
                 }
-              },
-              onFocus: (event: FocusEvent) => {
-                callHandler(event, rest.onFocus)
-                callHandler(event, uiProps.onFocus)
-              },
-              onBlur: (event: FocusEvent) => {
-                callHandler(event, rest.onBlur)
-                callHandler(event, uiProps.onBlur)
               },
             },
             linkSlot,
