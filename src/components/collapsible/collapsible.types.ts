@@ -36,7 +36,7 @@ export namespace CollapsibleT {
 
     /**
      * Called with the next open state when the user toggles the collapsible with the trigger, or
-     * when in-page search reveals `forceMount`ed content. It is not called while `disabled`, nor
+     * when in-page search reveals `forceMount`ed content (`hidden="until-found"`). It is not called while `disabled`, nor
      * when `open` changes from outside. When `open` is controlled, the state only changes if you
      * update `open`.
      */
@@ -50,19 +50,19 @@ export namespace CollapsibleT {
     disabled?: boolean
 
     /**
-     * Whether to animate the content height when opening and closing. The content is measured in
-     * pixels and exposed as the `--mo-collapsible-content-height` CSS variable on the root, and
-     * on close it stays mounted until the animation ends. Animations are skipped with
-     * `prefers-reduced-motion`.
+     * Whether to animate the content height when opening and closing. brace-ui measures the
+     * content and exposes it as the `--collapsible-panel-height` CSS variable on the content
+     * wrapper, and on close keeps it mounted until the height transition ends. The transition is
+     * skipped with `prefers-reduced-motion`.
      * @default true
      */
     transition?: boolean
 
     /**
-     * Whether closed content stays mounted. When `false`, content mounts on first open and
-     * unmounts once it closes; when `true`, content mounts even before the first open and stays
-     * hidden (and `inert`) while closed. Mounted closed content can be found by browser
-     * in-page search, which opens the collapsible.
+     * Whether closed content stays mounted. When `false`, the content wrapper and its children
+     * mount on open and unmount once closed; when `true`, they mount even before the first open
+     * and stay `hidden="until-found"` while closed, so browser in-page search can find them and
+     * open the collapsible.
      * @default false
      */
     forceMount?: boolean

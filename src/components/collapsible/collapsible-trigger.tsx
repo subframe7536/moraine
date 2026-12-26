@@ -44,15 +44,14 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
   if (!context) {
     throw new Error('Collapsible.Trigger must be used within Collapsible')
   }
-  const disclosure = context.disclosure
   const {
     slots: { trigger: triggerSlot },
   } = useRecipe(collapsibleRecipe, local, {
     slot: 'trigger',
     data: {
       trigger: {
-        expanded: () => disclosure.open(),
-        closed: () => disclosure.closed(),
+        expanded: () => context.open(),
+        closed: () => !context.open(),
         disabled: () => disabled(),
       },
     },
@@ -62,7 +61,7 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
     const href = (rest as { href?: unknown }).href
     return local.as ?? (href !== undefined && href !== null ? 'a' : 'button')
   }
-  const disabled = () => Boolean(disclosure.disabled() || local.disabled)
+  const disabled = () => Boolean(context.disabled() || local.disabled)
   const isNativeButton = () => tag() === 'button'
   const Root = dynamic(tag)
 
@@ -72,14 +71,8 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
       id={context.triggerId()}
       disabled={disabled()}
       nativeButton={isNativeButton()}
-      aria-controls={context.contentId()}
       render={isNativeButton() ? undefined : (renderProps) => <Root {...renderProps} />}
-      ref={[
-        local.ref,
-        (el: HTMLElement) => {
-          disclosure.setTriggerElement(el)
-        },
-      ]}
+      ref={local.ref}
       onClick={local.onClick}
       {...triggerSlot}
       {...rest}

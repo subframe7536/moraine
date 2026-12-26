@@ -262,10 +262,13 @@ describe('animations', () => {
         .filter((token) => token.startsWith('peer-')),
     ]
     const css = await compileCSS(tokens)
-    expect(css).toMatch(/\[data-(?:transition\]\[data-expanded|expanded\]\[data-transition)\]/)
-    expect(css).toMatch(/\[data-(?:transition\]\[data-closed|closed\]\[data-transition)\]/)
-    expect(css).toContain('@keyframes accordion-down')
-    expect(css).toContain('@keyframes accordion-up')
+    expect(css).toMatch(
+      /\[data-(?:transition\]\[data-starting-style|starting-style\]\[data-transition)\]/,
+    )
+    expect(css).toMatch(
+      /\[data-(?:transition\]\[data-ending-style|ending-style\]\[data-transition)\]/,
+    )
+    expect(css).toContain('var(--collapsible-panel-height)')
     expect(css).toMatch(/\.peer\)?\[data-focus-visible\] ?~/)
     expect(css).toMatch(/\.peer\)?:hover ?~/)
     expect(css).toMatch(/\.peer\)?\[data-dragging\] ?~/)

@@ -13,10 +13,10 @@ export type CollapsibleDataAttributes = DefineDataAttributes<
 
 export type CollapsibleWrapperDataAttributes = 'closed' | 'expanded' | 'transition'
 
-// The height wrapper is implementation-only: it needs library styling for
-// measurement and presence, but is not a stable family styling responsibility.
+// The height wrapper is implementation-only: brace-ui's panel measures it and writes
+// `--collapsible-panel-height`, and holds it mounted while the height transition runs.
 export const COLLAPSIBLE_CONTENT_WRAPPER_CLASS =
-  'data-transition:h-(--mo-collapsible-content-height) data-transition:overflow-hidden data-transition:data-closed:h-0 data-transition:data-closed:animate-accordion-up data-transition:data-expanded:animate-accordion-down data-transition:motion-reduce:animate-none'
+  'data-transition:h-(--collapsible-panel-height) data-transition:transition-[height] data-transition:duration-200 data-transition:ease-out data-transition:overflow-hidden data-transition:data-ending-style:h-0 data-transition:data-starting-style:h-0 data-transition:motion-reduce:transition-none'
 
 export const collapsibleRecipe = /* @__PURE__ */ defineRecipe<
   CollapsibleStyleSlot,
@@ -24,7 +24,6 @@ export const collapsibleRecipe = /* @__PURE__ */ defineRecipe<
   CollapsibleDataAttributes
 >('collapsible', {
   base: {
-    '--mo-collapsible-content-height': '0px',
     root: '',
     trigger: '',
     content: '',

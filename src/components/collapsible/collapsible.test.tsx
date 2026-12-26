@@ -234,12 +234,12 @@ describe('collapsible', () => {
     expect(inner.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('keeps aria-controls pointing at the stable shell', async () => {
+  it('sets aria-controls only while brace-ui mounts the content', async () => {
     const screen = renderCollapsible({ defaultOpen: false })
     const trigger = screen.getByTestId('trigger-control')
 
-    const contentId = trigger.getAttribute('aria-controls')
-    expect(document.getElementById(contentId!)).not.toBeNull()
+    expect(trigger.hasAttribute('aria-controls')).toBe(false)
+    expect(screen.container.querySelector('[data-slot="collapsible-content-wrapper"]')).toBeNull()
 
     fireEvent.click(trigger)
     await Promise.resolve()
@@ -253,76 +253,46 @@ describe('collapsible', () => {
     fireEvent.click(trigger)
     await Promise.resolve()
 
-    expect(trigger.getAttribute('aria-controls')).toBe(contentId)
+    expect(trigger.hasAttribute('aria-controls')).toBe(false)
   })
 
-  it('transition=true keeps content mounted until close transition ends', async () => {
+  it('unmounts content after close once brace-ui finds no running animation', async () => {
     const screen = renderCollapsible({ defaultOpen: true, transition: true })
     const trigger = screen.getByTestId('trigger-control')
-    const content = screen.container.querySelector(
-      '[data-slot="collapsible-content-wrapper"]',
-    ) as HTMLElement
 
-    fireEvent.click(trigger)
-    await Promise.resolve()
-
-    expect(trigger.getAttribute('aria-controls')).toBe(content.id)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(content.firstElementChild?.getAttribute('data-closed')).toBe('')
     expect(screen.queryByTestId('content')).not.toBeNull()
+    fireEvent.click(trigger)
 
-    fireEvent.animationEnd(content, { animationName: 'accordion-up' })
-    await Promise.resolve()
-
-    expect(screen.queryByTestId('content')).toBeNull()
+    // jsdom has no Web Animations, so brace-ui finishes the exit at once.
+    await waitFor(() => expect(screen.queryByTestId('content')).toBeNull())
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('transition defaults to true and transition=false unmounts content immediately', async () => {
+  it('marks the wrapper with data-transition unless transition is false', async () => {
     const animated = renderCollapsible({ defaultOpen: true })
-    const animatedTrigger = animated.getByTestId('trigger-control')
     const wrapper = animated.container.querySelector(
       '[data-slot="collapsible-content-wrapper"]',
     ) as HTMLElement
-
-    fireEvent.click(animatedTrigger)
-    await Promise.resolve()
-    expect(animated.queryByTestId('content')).not.toBeNull()
-
-    fireEvent.animationEnd(wrapper, { animationName: 'accordion-up' })
-    await Promise.resolve()
-    expect(animated.queryByTestId('content')).toBeNull()
+    expect(wrapper.hasAttribute('data-transition')).toBe(true)
     animated.unmount()
 
     const immediate = renderCollapsible({ defaultOpen: true, transition: false })
+    const immediateWrapper = immediate.container.querySelector(
+      '[data-slot="collapsible-content-wrapper"]',
+    ) as HTMLElement
+    expect(immediateWrapper.hasAttribute('data-transition')).toBe(false)
     fireEvent.click(immediate.getByTestId('trigger-control'))
-    await Promise.resolve()
-    expect(immediate.queryByTestId('content')).toBeNull()
+    await waitFor(() => expect(immediate.queryByTestId('content')).toBeNull())
   })
 
-  it('initial open with transition suppresses entrance animation until toggled', async () => {
+  it('exposes the brace-ui panel height variable on the wrapper', () => {
     const screen = renderCollapsible({ defaultOpen: true, transition: true })
-    const trigger = screen.getByTestId('trigger-control')
     const wrapper = screen.container.querySelector(
       '[data-slot="collapsible-content-wrapper"]',
     ) as HTMLElement
 
-    expect(wrapper.style.animation).toBe('none')
-    expect(wrapper.style.height).toBe('auto')
-
-    fireEvent.click(trigger)
-    await Promise.resolve()
-
+    expect(wrapper.style.getPropertyValue('--collapsible-panel-height')).toBe('auto')
     expect(wrapper.style.animation).toBe('')
-    expect(wrapper.style.height).toBe('')
-
-    fireEvent.animationEnd(wrapper, { animationName: 'accordion-up' })
-    await Promise.resolve()
-
-    fireEvent.click(trigger)
-    await Promise.resolve()
-
-    expect(wrapper.style.animation).toBe('')
-    expect(wrapper.style.height).toBe('')
   })
 
   it('forwards root, trigger, and content class and style props to their own elements', () => {
@@ -449,21 +419,17 @@ describe('collapsible', () => {
     )!
     const trigger = screen.getByRole('button', { name: 'Keep Mounted Trigger' })
 
-    expect(wrapper.hidden).toBe(true)
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
-    expect(wrapper.inert).toBe(true)
+    expect(wrapper.getAttribute('hidden')).toBe('until-found')
     expect(screen.queryByRole('link', { name: 'Retained details' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Retained details', hidden: true })).not.toBeNull()
 
     fireEvent.click(trigger)
 
-    expect(wrapper.hidden).toBe(false)
-    expect(wrapper.hasAttribute('aria-hidden')).toBe(false)
-    expect(wrapper.inert).not.toBe(true)
+    expect(wrapper.hasAttribute('hidden')).toBe(false)
     expect(screen.getByRole('link', { name: 'Retained details' })).not.toBeNull()
   })
 
-  it('keeps retained content inaccessible during and after an exit transition', async () => {
+  it('hides retained content again after an exit', async () => {
     const screen = render(() => (
       <Collapsible defaultOpen transition forceMount>
         <Collapsible.Trigger>Retained transition trigger</Collapsible.Trigger>
@@ -478,23 +444,14 @@ describe('collapsible', () => {
     )!
 
     fireEvent.click(trigger)
-    await Promise.resolve()
 
-    expect(wrapper.hidden).toBe(false)
-    expect(wrapper.getAttribute('aria-hidden')).toBe('true')
-    expect(wrapper.inert).toBe(true)
-    expect(screen.queryByRole('link', { name: 'Retained transition details' })).toBeNull()
-
-    fireEvent.animationEnd(wrapper, { animationName: 'accordion-up' })
-    await Promise.resolve()
-
-    expect(wrapper.hidden).toBe(true)
+    await waitFor(() => expect(wrapper.getAttribute('hidden')).toBe('until-found'))
     expect(
       screen.getByRole('link', { name: 'Retained transition details', hidden: true }),
     ).not.toBeNull()
   })
 
-  it('restores trigger focus when a controlled close hides focused content', () => {
+  it('leaves focus in place when a controlled close hides focused content', async () => {
     const [open, setOpen] = createSignal(true)
     const screen = render(() => (
       <Collapsible open={open()}>
@@ -512,63 +469,11 @@ describe('collapsible', () => {
 
     flush(() => setOpen(false))
 
-    expect(document.activeElement).toBe(trigger)
-  })
-
-  it('does not restore trigger focus after focus leaves open content', () => {
-    const [open, setOpen] = createSignal(true)
-    const screen = render(() => (
-      <>
-        <button>Outside</button>
-        <Collapsible open={open()}>
-          <Collapsible.Trigger>Controlled trigger</Collapsible.Trigger>
-          <Collapsible.Content>
-            <a href="/details">Controlled details</a>
-          </Collapsible.Content>
-        </Collapsible>
-      </>
-    ))
-    const outside = screen.getByRole('button', { name: 'Outside' })
-    const link = screen.getByRole('link', { name: 'Controlled details' })
-
-    link.focus()
-    outside.focus()
-    flush(() => setOpen(false))
-
-    expect(document.activeElement).toBe(outside)
-  })
-
-  it('restores focus within the content owner document on controlled close', () => {
-    const iframe = document.createElement('iframe')
-    document.body.append(iframe)
-    const iframeDocument = iframe.contentDocument!
-    const container = iframeDocument.createElement('div')
-    iframeDocument.body.append(container)
-    const [open, setOpen] = createSignal(true)
-    const screen = render(
-      () => (
-        <Collapsible open={open()}>
-          <Collapsible.Trigger>Frame trigger</Collapsible.Trigger>
-          <Collapsible.Content>
-            <a href="/details">Frame details</a>
-          </Collapsible.Content>
-        </Collapsible>
-      ),
-      { container, baseElement: iframeDocument.body },
+    // brace-ui does not move focus back to the trigger when the panel closes.
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Controlled details' })).toBeNull(),
     )
-    const trigger = screen.getByRole('button', { name: 'Frame trigger' })
-    const link = screen.getByRole('link', { name: 'Frame details' })
-
-    link.focus()
-    expect(iframeDocument.activeElement).toBe(link)
-
-    flush(() => setOpen(false))
-
-    expect(iframeDocument.activeElement).toBe(trigger)
-    expect(document.activeElement).toBe(iframe)
-
-    screen.unmount()
-    iframe.remove()
+    expect(document.activeElement).not.toBe(trigger)
   })
 
   it('forwards Content polymorphism, class, and ref to the rendered element', () => {
@@ -668,7 +573,7 @@ describe('collapsible', () => {
     expect(trigger.className).not.toContain('user-trigger-a')
   })
 
-  it('stays functional with an empty theme and exposes transition state', () => {
+  it('stays functional with an empty theme and exposes transition state', async () => {
     const design = defineTheme({})
     const screen = render(() => (
       <MoraineProvider theme={design}>
@@ -683,6 +588,6 @@ describe('collapsible', () => {
     expect(wrapper.hasAttribute('data-transition')).toBe(true)
     expect(screen.getByText('Empty preset content')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Toggle empty' }))
-    expect(wrapper.hasAttribute('data-closed')).toBe(true)
+    await waitFor(() => expect(screen.queryByText('Empty preset content')).toBeNull())
   })
 })
