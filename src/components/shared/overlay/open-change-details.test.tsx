@@ -134,36 +134,6 @@ describe('onOpenChange details', () => {
       expect(onOpenChange.mock.calls[0]![0]).toBe(false)
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('outside-press')
     })
-
-    it('fires onClosePrevented and not onOpenChange for a blocked outside press', async () => {
-      const onOpenChange = spy()
-      const onClosePrevented = vi.fn<() => void>()
-      const screen = render(() => (
-        <>
-          <button type="button" data-testid="outside">
-            Outside
-          </button>
-          <Popover
-            defaultOpen
-            closeOnOutsideClick={false}
-            onOpenChange={onOpenChange}
-            onClosePrevented={onClosePrevented}
-          >
-            <Popover.Trigger as="button" type="button">
-              Trigger
-            </Popover.Trigger>
-            <Popover.Content>Content</Popover.Content>
-          </Popover>
-        </>
-      ))
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 0)
-      })
-      clickPrimaryMouse(screen.getByTestId('outside'))
-
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange).not.toHaveBeenCalled()
-    })
   })
 
   describe('dropdown-menu', () => {
@@ -352,15 +322,14 @@ describe('onOpenChange details', () => {
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })
 
-    it('popover: cancelling an outside press keeps it open and fires onClosePrevented', async () => {
+    it('popover: cancelling an outside press keeps it open', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
         <>
           <button type="button" data-testid="outside">
             Outside
           </button>
-          <Popover defaultOpen onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
+          <Popover defaultOpen onOpenChange={onOpenChange}>
             <Popover.Trigger as="button" type="button">
               Trigger
             </Popover.Trigger>
@@ -373,8 +342,7 @@ describe('onOpenChange details', () => {
       })
       clickPrimaryMouse(screen.getByTestId('outside'))
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('outside-press')
       expect(screen.getByRole('button', { name: 'Trigger' }).getAttribute('aria-expanded')).toBe(
         'true',
@@ -383,9 +351,8 @@ describe('onOpenChange details', () => {
 
     it('popover: cancelling escape keeps it open', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
-        <Popover defaultOpen onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
+        <Popover defaultOpen onOpenChange={onOpenChange}>
           <Popover.Trigger as="button" type="button">
             Trigger
           </Popover.Trigger>
@@ -396,7 +363,7 @@ describe('onOpenChange details', () => {
       content.focus()
       fireEvent.keyDown(content, { key: 'Escape' })
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('escape-key')
       expect(screen.getByRole('button', { name: 'Trigger' }).getAttribute('aria-expanded')).toBe(
         'true',

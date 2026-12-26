@@ -43,9 +43,6 @@ export namespace PopoverT {
     | 'overflowPadding'
     | 'forceMount'
     | 'preventScroll'
-    | 'closeOnEscape'
-    | 'closeOnOutsideClick'
-    | 'onClosePrevented'
     | 'finalFocus'
   > {
     /**

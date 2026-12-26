@@ -9,7 +9,6 @@ import type {
   Coords,
   Placement,
   OverlayDisclosureProps,
-  OverlayDismissProps,
   OverlayPortalProps,
   OverlayPositionProps,
 } from './types'
@@ -102,8 +101,7 @@ export type PopperTriggerProps<T extends ValidComponent = 'button'> =
      */
     toggleOnClick?: boolean
   }
-export interface PopperContentOptions
-  extends OverlayDismissProps, OverlayPortalProps, OverlayPositionProps {
+export interface PopperContentOptions extends OverlayPortalProps, OverlayPositionProps {
   /** Id of the element that describes the positioned content. */
   ariaDescribedBy?: string
 
@@ -121,21 +119,6 @@ export interface PopperContentOptions
    * @default 0
    */
   detachedPadding?: number
-
-  /**
-   * Whether pressing Escape closes the content. When `false` the key press is blocked, the content
-   * stays open and `onClosePrevented` is called.
-   * @default true
-   */
-  closeOnEscape?: boolean
-
-  /**
-   * Whether a pointer press outside the content and its trigger, or focus moving outside, closes
-   * the content (focus does not dismiss hover-opened popovers). When `false` the attempt is blocked,
-   * the content stays open and `onClosePrevented` is called.
-   * @default true
-   */
-  closeOnOutsideClick?: boolean
 
   /**
    * Whether content dimensions should be constrained to the available viewport.
@@ -179,13 +162,6 @@ export interface PopperContentOptions
    * @default false
    */
   hideWhenDetached?: boolean
-
-  /**
-   * Called with no arguments when Escape (`closeOnEscape` is `false`) or an outside press or focus
-   * move (`closeOnOutsideClick` is `false`) tried to close the content and was blocked.
-   * @deprecated May be replaced in a future major version.
-   */
-  onClosePrevented?: () => void
 
   /** Called when Escape is pressed while the content is active. */
   onEscapeKeyDown?: (event: KeyboardEvent) => void

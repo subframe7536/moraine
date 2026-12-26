@@ -8,7 +8,6 @@ import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../shared/types'
 import { useButtonInteraction } from '../../shared/use-button-interaction'
 
-import { usePopoverContext } from './popover-context'
 import type { PopoverT } from './popover.types'
 
 /**
@@ -33,8 +32,8 @@ export function PopoverClose<T extends ValidComponent = 'button'>(
 ): JSX.Element {
   const refKey = 'ref' as keyof PopoverT.CloseProps<T>
   const rest = omit(props, 'as', 'disabled', refKey)
-  const behavior = usePopoverContext()
   const tag: Accessor<ValidComponent> = () => props.as ?? 'button'
+  let uiOnClick: ((event: MouseEvent) => void) | undefined
   const root = createPolymorphicRoot({
     tag,
     ref: () => (props as { ref?: (el: HTMLElement) => void }).ref,
@@ -44,7 +43,7 @@ export function PopoverClose<T extends ValidComponent = 'button'>(
       disabled: () => Boolean(props.disabled),
       disabledForComponent: true,
       element: root.element,
-      onPress: () => behavior.setOpen(false),
+      onPress: (event) => uiOnClick?.(event),
       tag,
     },
     rest,
@@ -56,7 +55,10 @@ export function PopoverClose<T extends ValidComponent = 'button'>(
     <UIPopover.Close
       disabled={Boolean(props.disabled)}
       nativeButton={tag() === 'button'}
-      render={() => <Root data-slot="popover-close" {...binding} />}
+      render={(uiProps) => {
+        uiOnClick = uiProps.onClick as typeof uiOnClick
+        return <Root data-slot="popover-close" {...binding} />
+      }}
     />
   )
 }

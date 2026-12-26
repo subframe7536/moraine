@@ -67,7 +67,7 @@ export function Example() {
 
 ### Trigger modes and state
 
-Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event, cancel })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`. Call `details.cancel()` inside `onOpenChange` to keep the current state; a cancelled close also calls `onClosePrevented`, which is deprecated in favor of `cancel()`.
+Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event, cancel })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`. Call `details.cancel()` inside `onOpenChange` to keep the current state; this is brace-ui's own cancel, so `details` also carries `isCanceled` and `trigger`.
 
 Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger receives keyboard focus, and close `closeDelay` ms after the pointer or focus leaves both trigger and content (`openDelay` and `closeDelay` default to `100` ms). When `openOnHover` is enabled:
 
@@ -104,7 +104,7 @@ Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger
 
 Escape and outside interaction close a popover. Closing restores focus to the trigger, except after an outside press or focus move where focus has already moved elsewhere. Give `Popover.Content` an accessible name with `aria-label` when it has no visible heading.
 
-`closeOnEscape` and `closeOnOutsideClick` control dismissal independently, and `preventScroll` locks body scroll while the popover is open.
+`preventScroll` locks body scroll while the popover is open. To block Escape or outside presses, call `details.cancel()` in `onOpenChange` for the `escape-key` or `outside-press` reason.
 
 ```tsx
 <Popover>
@@ -126,7 +126,7 @@ Escape and outside interaction close a popover. Closing restores focus to the tr
 
 ### Keyboard interaction
 
-Keyboard activation follows the trigger element. Escape requests dismissal when `closeOnEscape` allows it, and focusable controls inside the content participate in normal document focus order.
+Keyboard activation follows the trigger element. Escape requests dismissal with reason `escape-key`, and focusable controls inside the content participate in normal document focus order.
 
 With `openOnHover`:
 
@@ -160,7 +160,7 @@ the user must reach, such as the Follow button here: Tab from the trigger moves 
 
 ### Prevent dismissal
 
-`closeOnEscape={false}` and `closeOnOutsideClick={false}` block Escape and outside clicks.
-`onClosePrevented` counts blocked attempts.
+Calling `details.cancel()` in `onOpenChange` blocks Escape and outside clicks. The example counts the
+blocked attempts.
 
 <Preview path="./dismiss-control" />

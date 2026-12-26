@@ -1,15 +1,12 @@
 import type { JSX } from '@solidjs/web'
 import { Popover as UIPopover } from 'brace-ui/popover'
 import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
-import { createEffect, createMemo, createSignal, flush, onSettled, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
-import { createControllableValue } from '../../shared/controllable-value'
 import { createTransitionPresence } from '../../shared/transition-presence'
-import { createDismissGuard, emitOpenChange } from '../shared/overlay/dismiss-guard'
-import type { OpenChangeRequest } from '../shared/overlay/dismiss-guard'
 import { createHoverDelay } from '../shared/overlay/hover-delay'
 import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
-import type { OverlayOpenChangeReason } from '../shared/overlay/types'
+import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../shared/overlay/types'
 
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
@@ -37,17 +34,15 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const [requestedOpen, setOpenState] = createControllableValue<boolean, OpenChangeRequest>({
-    value: () => props.open,
-    defaultValue: () => Boolean(props.defaultOpen),
-    beforeChange: (next, details) =>
-      emitOpenChange(
-        next,
-        details ?? { reason: 'imperative-action' },
-        props.onOpenChange,
-        props.onClosePrevented,
-      ),
-  })
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
+  const requestedOpen = () => props.open ?? uncontrolledOpen()
+  // Commits an accepted change: brace-ui is always given the resolved `open`, so moraine mirrors
+  // uncontrolled state itself.
+  function commitOpen(next: boolean): void {
+    if (props.open === undefined) {
+      setUncontrolledOpen(next)
+    }
+  }
   // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
   const open = createMemo(() => requestedOpen() && !props.disabled)
 
@@ -84,23 +79,26 @@ export function Popover(props: PopoverProps): JSX.Element {
   )
 
   let lastCloseReason: string | undefined
-  let hasPreventedPointerAttempt = false
-  let resetTimeout: ReturnType<typeof setTimeout> | undefined
-  onSettled(() => () => clearTimeout(resetTimeout))
 
-  function setOpen(
-    next: boolean,
-    reason: OverlayOpenChangeReason = next ? 'trigger-press' : 'close-press',
-  ) {
+  // Changes moraine starts itself (hover timers, `openOnHover` trigger presses) have no brace-ui
+  // event details, so this builds them. Pending removal with the hover logic.
+  function setOpen(next: boolean, reason: OverlayOpenChangeReason = 'trigger-press') {
     if (next && props.disabled) {
       return
     }
-    if (!next) {
-      lastCloseReason = 'imperative'
-    } else {
-      lastCloseReason = undefined
+    let canceled = false
+    const details: OverlayOpenChangeDetails = {
+      reason,
+      cancel: () => {
+        canceled = true
+      },
     }
-    flush(() => setOpenState(next, { reason }))
+    props.onOpenChange?.(next, details)
+    if (canceled) {
+      return
+    }
+    lastCloseReason = next ? undefined : 'imperative'
+    flush(() => commitOpen(next))
   }
 
   const hoverDelay = createHoverDelay({
@@ -118,20 +116,6 @@ export function Popover(props: PopoverProps): JSX.Element {
     { defer: true },
   )
 
-  const guardDismiss = createDismissGuard({
-    closeOnEscape: () => props.closeOnEscape ?? true,
-    closeOnOutsideClick: () => props.closeOnOutsideClick ?? true,
-    onClosePrevented: () => props.onClosePrevented?.(),
-    onOutsideBlocked: () => {
-      hasPreventedPointerAttempt = true
-      clearTimeout(resetTimeout)
-      resetTimeout = setTimeout(() => {
-        hasPreventedPointerAttempt = false
-        resetTimeout = undefined
-      }, 0)
-    },
-  })
-
   function handleOpenChange(nextOpen: boolean, details: PopoverRootChangeEventDetails) {
     if (nextOpen) {
       if (props.disabled) {
@@ -139,30 +123,23 @@ export function Popover(props: PopoverProps): JSX.Element {
         return
       }
       lastCloseReason = undefined
-      setOpenState(true, details)
+      props.onOpenChange?.(true, details)
+      if (!details.isCanceled) {
+        commitOpen(true)
+      }
       return
     }
 
-    if (guardDismiss(details)) {
+    if (details.reason === 'focus-out' && props.openOnHover) {
+      details.cancel()
       return
-    }
-
-    if (details.reason === 'focus-out') {
-      if (props.openOnHover) {
-        details.cancel()
-        return
-      }
-      if (!(props.closeOnOutsideClick ?? true)) {
-        details.cancel()
-        if (!hasPreventedPointerAttempt) {
-          props.onClosePrevented?.()
-        }
-        return
-      }
     }
 
     lastCloseReason = details.reason
-    flush(() => setOpenState(false, details))
+    props.onOpenChange?.(false, details)
+    if (!details.isCanceled) {
+      flush(() => commitOpen(false))
+    }
   }
 
   function shouldRestoreFocus(): boolean {
