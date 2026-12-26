@@ -156,16 +156,14 @@ describe('drawer', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
-  it('blocks Escape dismissal and fires onClosePrevented when closeOnEscape is false', async () => {
-    const onOpenChange = vi.fn<(open: boolean) => void>()
-    const onClosePrevented = vi.fn<() => void>()
+  it('keeps the drawer open when onOpenChange cancels an Escape close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
     render(() => (
-      <Drawer
-        defaultOpen
-        closeOnEscape={false}
-        onOpenChange={onOpenChange}
-        onClosePrevented={onClosePrevented}
-      >
+      <Drawer defaultOpen onOpenChange={onOpenChange}>
         <Drawer.Content title="Guarded">
           <Drawer.Body>Body</Drawer.Body>
         </Drawer.Content>
@@ -175,8 +173,11 @@ describe('drawer', () => {
     const dialog = await screen.findByRole('dialog')
     fireEvent.keyDown(dialog, { key: 'Escape' })
 
-    expect(onClosePrevented).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'escape-key' }),
+    )
     expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
   })
 
@@ -264,18 +265,12 @@ describe('drawer', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
-  it('blocks outside click dismissal and fires onClosePrevented when closeOnOutsideClick is false', async () => {
+  it('blocks outside click dismissal when closeOnOutsideClick is false', async () => {
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const onClosePrevented = vi.fn<() => void>()
     render(() => (
       <div>
         <button type="button">Outside</button>
-        <Drawer
-          defaultOpen
-          closeOnOutsideClick={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        >
+        <Drawer defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Drawer.Content title="Guarded outside">
             <Drawer.Body>Body</Drawer.Body>
           </Drawer.Content>
@@ -288,7 +283,6 @@ describe('drawer', () => {
     fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' })
     fireEvent.click(outside)
 
-    expect(onClosePrevented).toHaveBeenCalledTimes(1)
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
   })
@@ -665,25 +659,26 @@ describe('drawer', () => {
       expect(watchers).toHaveLength(0)
     })
 
-    it('closeOnEscape={false} prevents a cancelable back gesture and reports it once', async () => {
+    it('lets onOpenChange cancel a cancelable back gesture', async () => {
       stubAndroidAndWatcher()
-      const onClosePrevented = vi.fn<() => void>()
-      const onOpenChange = vi.fn<(open: boolean) => void>()
+      const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+        (_open, details) => {
+          details.cancel()
+        },
+      )
       render(() => (
-        <Drawer
-          defaultOpen
-          closeOnEscape={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Drawer defaultOpen onOpenChange={onOpenChange}>
           <Drawer.Content title="Kept">Body</Drawer.Content>
         </Drawer>
       ))
       await screen.findByRole('dialog')
 
       requestClose(true)
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
-      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'close-watcher' }),
+      )
       expect(document.body.querySelector('[data-slot="drawer-content"]')).not.toBeNull()
     })
   })

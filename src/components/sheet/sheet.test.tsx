@@ -672,11 +672,15 @@ describe('sheet', () => {
     expect(overlay.classList.contains('provider-sheet-overlay')).toBe(true)
   })
 
-  it('prevents close when closeOnEscape is false and emits onClosePrevented', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps the sheet open when onOpenChange cancels an Escape close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
 
     render(() => (
-      <Sheet defaultOpen closeOnEscape={false} onClosePrevented={onClosePrevented}>
+      <Sheet defaultOpen onOpenChange={onOpenChange}>
         <Sheet.Trigger as="button" type="button">
           Trigger
         </Sheet.Trigger>
@@ -691,20 +695,24 @@ describe('sheet', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'escape-key' }),
+      )
       expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
     })
   })
 
-  it('emits onClosePrevented once for blocked outside pointer interaction', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('does not request a close for an outside press when closeOnOutsideClick is false', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Sheet defaultOpen closeOnOutsideClick={false} onClosePrevented={onClosePrevented}>
+        <Sheet defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Sheet.Trigger as="button" type="button">
             Trigger
           </Sheet.Trigger>
@@ -724,17 +732,16 @@ describe('sheet', () => {
     fireEvent.click(outside)
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull()
     })
   })
 
   it('closes on Escape by default', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     render(() => (
-      <Sheet defaultOpen onClosePrevented={onClosePrevented} onOpenChange={onOpenChange}>
+      <Sheet defaultOpen onOpenChange={onOpenChange}>
         <Sheet.Trigger as="button" type="button">
           Trigger
         </Sheet.Trigger>
@@ -751,7 +758,6 @@ describe('sheet', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onClosePrevented).not.toHaveBeenCalled()
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeNull()
     })

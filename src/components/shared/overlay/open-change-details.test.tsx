@@ -86,29 +86,6 @@ describe('onOpenChange details', () => {
       expect(onOpenChange.mock.calls[0]![0]).toBe(true)
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('trigger-press')
     })
-
-    it('fires onClosePrevented and not onOpenChange for a blocked escape', async () => {
-      const onOpenChange = spy()
-      const onClosePrevented = vi.fn<() => void>()
-      render(() => (
-        <Dialog
-          defaultOpen
-          closeOnEscape={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        >
-          <Dialog.Content>
-            <Dialog.Body>Body</Dialog.Body>
-          </Dialog.Content>
-        </Dialog>
-      ))
-      const content = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
-      content.focus()
-      fireEvent.keyDown(content, { key: 'Escape' })
-
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange).not.toHaveBeenCalled()
-    })
   })
 
   describe('popover', () => {
@@ -312,39 +289,10 @@ describe('onOpenChange details', () => {
   })
 
   describe('cancel()', () => {
-    it('dialog: cancelling escape keeps it open, fires onClosePrevented, and keeps the reason', async () => {
+    it('dialog: cancelling escape keeps it open and keeps the reason', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       render(() => (
-        <Dialog defaultOpen onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
-          <Dialog.Content>
-            <Dialog.Body>Body</Dialog.Body>
-          </Dialog.Content>
-        </Dialog>
-      ))
-      const content = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
-      content.focus()
-      fireEvent.keyDown(content, { key: 'Escape' })
-
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange).toHaveBeenCalledTimes(1)
-      expect(onOpenChange.mock.calls[0]![0]).toBe(false)
-      expect(onOpenChange.mock.calls[0]![1].reason).toBe('escape-key')
-      expect(onClosePrevented).toHaveBeenCalledWith()
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 20)
-      })
-      expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
-      expect(
-        document.body.querySelector('[data-slot="dialog-content"]')?.hasAttribute('data-closed'),
-      ).toBe(false)
-    })
-
-    it('dialog: without cancel the same escape closes and does not fire onClosePrevented', async () => {
-      const onOpenChange = spy()
-      const onClosePrevented = vi.fn<() => void>()
-      render(() => (
-        <Dialog defaultOpen onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
+        <Dialog defaultOpen onOpenChange={onOpenChange}>
           <Dialog.Content>
             <Dialog.Body>Body</Dialog.Body>
           </Dialog.Content>
@@ -355,14 +303,40 @@ describe('onOpenChange details', () => {
       fireEvent.keyDown(content, { key: 'Escape' })
 
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
-      expect(onClosePrevented).not.toHaveBeenCalled()
+      expect(onOpenChange.mock.calls[0]![0]).toBe(false)
+      expect(onOpenChange.mock.calls[0]![1].reason).toBe('escape-key')
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 20)
+      })
+      expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+      expect(
+        document.body.querySelector('[data-slot="dialog-content"]')?.hasAttribute('data-closed'),
+      ).toBe(false)
     })
 
-    it('dialog: cancelling an open request keeps it closed without onClosePrevented', async () => {
+    it('dialog: without cancel the same escape closes', async () => {
+      const onOpenChange = spy()
+      render(() => (
+        <Dialog defaultOpen onOpenChange={onOpenChange}>
+          <Dialog.Content>
+            <Dialog.Body>Body</Dialog.Body>
+          </Dialog.Content>
+        </Dialog>
+      ))
+      const content = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
+      content.focus()
+      fireEvent.keyDown(content, { key: 'Escape' })
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull(),
+      )
+    })
+
+    it('dialog: cancelling an open request keeps it closed', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       const screen = render(() => (
-        <Dialog onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
+        <Dialog onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Open
           </Dialog.Trigger>
@@ -375,31 +349,7 @@ describe('onOpenChange details', () => {
 
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![0]).toBe(true)
-      expect(onClosePrevented).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
-    })
-
-    it('dialog: a moraine prop block still fires onClosePrevented without onOpenChange', async () => {
-      const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
-      render(() => (
-        <Dialog
-          defaultOpen
-          closeOnEscape={false}
-          onOpenChange={onOpenChange}
-          onClosePrevented={onClosePrevented}
-        >
-          <Dialog.Content>
-            <Dialog.Body>Body</Dialog.Body>
-          </Dialog.Content>
-        </Dialog>
-      ))
-      const content = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement
-      content.focus()
-      fireEvent.keyDown(content, { key: 'Escape' })
-
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
-      expect(onOpenChange).not.toHaveBeenCalled()
     })
 
     it('popover: cancelling an outside press keeps it open and fires onClosePrevented', async () => {
@@ -568,11 +518,10 @@ describe('onOpenChange details', () => {
       expect(trigger.getAttribute('aria-expanded')).toBe('true')
     })
 
-    it('drawer: cancelling escape keeps it open and fires onClosePrevented', async () => {
+    it('drawer: cancelling escape keeps it open', async () => {
       const onOpenChange = vi.fn<OpenChangeSpy>((_open, details) => details.cancel())
-      const onClosePrevented = vi.fn<() => void>()
       render(() => (
-        <Drawer defaultOpen onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
+        <Drawer defaultOpen onOpenChange={onOpenChange}>
           <Drawer.Content title="Kept">
             <Drawer.Body>Body</Drawer.Body>
           </Drawer.Content>
@@ -581,7 +530,7 @@ describe('onOpenChange details', () => {
       const dialog = within(document.body).getByRole('dialog')
       fireEvent.keyDown(dialog, { key: 'Escape' })
 
-      await waitFor(() => expect(onClosePrevented).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1))
       expect(onOpenChange.mock.calls[0]![1].reason).toBe('escape-key')
       expect(within(document.body).queryByRole('dialog')).not.toBeNull()
     })

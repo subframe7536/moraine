@@ -1,11 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic, isServer } from '@solidjs/web'
 import { Dialog as UiDialog } from 'brace-ui/dialog'
-import type { DialogRootChangeEventDetails } from 'brace-ui/dialog'
+import type { DialogRootActions, DialogRootChangeEventDetails } from 'brace-ui/dialog'
 import type { Accessor } from 'solid-js'
 import { createMemo, createSignal, merge, onCleanup, onSettled, omit, untrack } from 'solid-js'
 
-import { createControllableValue } from '../../../shared/controllable-value'
 import { createContextProvider } from '../../../shared/create-context-provider'
 import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../../shared/types'
@@ -14,8 +13,6 @@ import { createId, invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
-import { createDismissGuard, emitOpenChange } from './dismiss-guard'
-import type { OpenChangeRequest } from './dismiss-guard'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
@@ -29,7 +26,8 @@ import type { OverlayTriggerDataAttributes } from './trigger.recipe'
 
 export interface DialogShellContext {
   open: Accessor<boolean>
-  updateOpen: (open: boolean, details?: OpenChangeRequest) => void
+  /** Closes the surface through brace-ui's imperative `close()` action. */
+  close: () => void
   contentId: Accessor<string>
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
@@ -58,28 +56,17 @@ export type DialogShellRootProps = DialogShellBase
 export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
   const rootId = createId(() => props.id, 'dialog')
   const contentId = () => `${rootId()}-content`
-  const [open, setOpenValue] = createControllableValue<boolean, OpenChangeRequest>({
-    value: () => props.open,
-    defaultValue: () => props.defaultOpen ?? false,
-    beforeChange: (nextOpen, details) =>
-      emitOpenChange(
-        nextOpen,
-        details ?? { reason: 'imperative-action' },
-        props.onOpenChange,
-        props.onClosePrevented,
-      ),
-  })
-  // Opens come from a trigger press and closes from a close press unless the caller says otherwise.
-  function updateOpen(nextOpen: boolean, details?: OpenChangeRequest): void {
-    setOpenValue(nextOpen, details ?? { reason: nextOpen ? 'trigger-press' : 'close-press' })
-  }
+  // brace-ui owns the open state. This mirror only feeds moraine's data attributes and scroll lock.
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => props.defaultOpen ?? false),
+  )
+  const open = () => props.open ?? uncontrolledOpen()
+  let actions: DialogRootActions | undefined
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   const [overlayElement, setOverlayElement] = createSignal<HTMLElement | undefined>()
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const isModal = () => props.modal !== false
   const transition = () => props.transition !== false
-  const closeOnOutsideClick = () => props.closeOnOutsideClick !== false
-  const closeOnEscape = () => props.closeOnEscape !== false
   const shouldPreventScroll = createMemo(() => props.preventScroll ?? isModal())
   const [overlayScroll, setOverlayScroll] = createSignal<Accessor<boolean> | undefined>(undefined, {
     ownedWrite: true,
@@ -102,19 +89,10 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     isSettled: owner.isSettled,
   })
 
-  const guardDismiss = createDismissGuard({
-    closeOnEscape,
-    closeOnOutsideClick,
-    onClosePrevented: () => props.onClosePrevented?.(),
-  })
-
   function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
     if (nextOpen) {
       hadOpen = true
     } else {
-      if (guardDismiss(details)) {
-        return
-      }
       if (details.reason === 'focus-out') {
         details.cancel()
         return
@@ -124,12 +102,15 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         return
       }
     }
-    updateOpen(nextOpen, details)
+    props.onOpenChange?.(nextOpen, details)
+    if (!details.isCanceled && props.open === undefined) {
+      setUncontrolledOpen(nextOpen)
+    }
   }
 
   const context: DialogShellContext = {
     open,
-    updateOpen,
+    close: () => actions?.close(),
     contentId,
     contentElement,
     setContentElement: (element) => {
@@ -167,11 +148,15 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
 
   return (
     <UiDialog.Root
-      open={open()}
+      open={props.open}
+      defaultOpen={props.defaultOpen}
       modal={isModal()}
       preventScroll={false}
       trapFocus={isModal()}
-      disablePointerDismissal={false}
+      disablePointerDismissal={props.closeOnOutsideClick === false}
+      actionsRef={(next) => {
+        actions = next
+      }}
       onOpenChange={handleUiOpenChange}
       onOpenChangeComplete={(isOpen) => {
         if (isOpen) {
@@ -200,6 +185,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
   const context = useDialogShellContext()
   const tag = () => local.as ?? 'button'
   let uiRefTarget: unknown
+  let uiOnClick: ((event: MouseEvent) => void) | undefined
   let currentTrigger: HTMLElement | undefined
   const root = createPolymorphicRoot({
     tag,
@@ -223,13 +209,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
       disabled,
       disabledForComponent: true,
       element: root.element,
-      onPress: () => {
-        if (!context.isModal()) {
-          context.updateOpen(!context.open(), { reason: 'trigger-press' })
-        } else {
-          context.updateOpen(true)
-        }
-      },
+      onPress: (event) => uiOnClick?.(event),
       tag,
     },
     rest,
@@ -256,6 +236,7 @@ export function DialogShellTrigger<T extends ValidComponent = 'button'>(
       disabled={disabled()}
       render={(uiProps) => {
         uiRefTarget = uiProps.ref
+        uiOnClick = uiProps.onClick as typeof uiOnClick
         const uiRest = omit(
           uiProps,
           'children',
@@ -295,16 +276,16 @@ export function DialogShellClose<T extends ValidComponent = 'button'>(
 ): JSX.Element {
   const local = props as DialogShellCloseProps & { 'data-slot'?: string }
   const rest = omit(local, 'as', 'disabled', 'ref', 'data-slot')
-  const context = useDialogShellContext()
   const tag: Accessor<ValidComponent> = () => local.as ?? 'button'
   const disabled = () => Boolean(local.disabled)
+  let uiOnClick: ((event: MouseEvent) => void) | undefined
   const root = createPolymorphicRoot({ tag, ref: () => local.ref })
   const interaction = useButtonInteraction(
     {
       disabled,
       disabledForComponent: true,
       element: root.element,
-      onPress: () => context.updateOpen(false),
+      onPress: (event) => uiOnClick?.(event),
       tag,
     },
     rest,
@@ -317,6 +298,7 @@ export function DialogShellClose<T extends ValidComponent = 'button'>(
       nativeButton={tag() === 'button'}
       disabled={disabled()}
       render={(uiProps) => {
+        uiOnClick = uiProps.onClick as typeof uiOnClick
         const uiRest = omit(
           uiProps,
           'children',

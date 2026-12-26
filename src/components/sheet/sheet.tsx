@@ -39,8 +39,6 @@ export function Sheet(props: SheetProps): JSX.Element {
         onExitComplete={props.onExitComplete}
         transition={props.transition}
         closeOnOutsideClick={props.closeOnOutsideClick}
-        closeOnEscape={props.closeOnEscape}
-        onClosePrevented={props.onClosePrevented}
         preventScroll={props.preventScroll}
         modal={props.modal}
         mount={props.mount}

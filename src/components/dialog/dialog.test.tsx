@@ -888,11 +888,17 @@ describe('dialog', () => {
     expect(document.body.querySelector('[data-slot="dialog-content-close"]')).toBeNull()
   })
 
-  it('prevents close when closeOnEscape is false and emits onClosePrevented', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps the dialog open when onOpenChange cancels an Escape close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (open, details) => {
+        if (!open) {
+          details.cancel()
+        }
+      },
+    )
 
     render(() => (
-      <Dialog defaultOpen closeOnEscape={false} onClosePrevented={onClosePrevented}>
+      <Dialog defaultOpen onOpenChange={onOpenChange}>
         <Dialog.Trigger as="button" type="button">
           Trigger
         </Dialog.Trigger>
@@ -907,20 +913,24 @@ describe('dialog', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'escape-key' }),
+      )
       expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
   })
 
-  it('emits onClosePrevented once for blocked outside pointer interaction', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('does not request a close for an outside press when closeOnOutsideClick is false', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Dialog defaultOpen closeOnOutsideClick={false} onClosePrevented={onClosePrevented}>
+        <Dialog defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Trigger
           </Dialog.Trigger>
@@ -940,7 +950,7 @@ describe('dialog', () => {
     fireEvent.click(outside)
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
   })
@@ -987,7 +997,6 @@ describe('dialog', () => {
   })
 
   it('blocks outside pointer dismissal without blocking Escape', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     const screen = render(() => (
@@ -995,12 +1004,7 @@ describe('dialog', () => {
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Dialog
-          defaultOpen
-          closeOnOutsideClick={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Dialog defaultOpen closeOnOutsideClick={false} onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Trigger
           </Dialog.Trigger>
@@ -1020,7 +1024,6 @@ describe('dialog', () => {
     fireEvent.click(outside)
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
@@ -1037,20 +1040,21 @@ describe('dialog', () => {
   })
 
   it('blocks Escape without blocking outside pointer dismissal', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    let blockEscape = true
+    const onOpenChange = vi.fn<
+      (open: boolean, details: { reason: string; cancel: () => void }) => void
+    >((open, details) => {
+      if (!open && blockEscape && details.reason === 'escape-key') {
+        details.cancel()
+      }
+    })
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Dialog
-          defaultOpen
-          closeOnEscape={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Dialog defaultOpen onOpenChange={onOpenChange}>
           <Dialog.Trigger as="button" type="button">
             Trigger
           </Dialog.Trigger>
@@ -1066,9 +1070,10 @@ describe('dialog', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
-      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     })
+    blockEscape = false
 
     await new Promise((resolve) => {
       setTimeout(resolve, 0)
@@ -1086,11 +1091,10 @@ describe('dialog', () => {
   })
 
   it('closes on Escape by default', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     render(() => (
-      <Dialog defaultOpen onClosePrevented={onClosePrevented} onOpenChange={onOpenChange}>
+      <Dialog defaultOpen onOpenChange={onOpenChange}>
         <Dialog.Trigger as="button" type="button">
           Trigger
         </Dialog.Trigger>
@@ -1107,7 +1111,6 @@ describe('dialog', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onClosePrevented).not.toHaveBeenCalled()
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull()
     })

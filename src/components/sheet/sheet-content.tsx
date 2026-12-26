@@ -85,7 +85,7 @@ export function SheetContent<T extends ValidComponent = 'div'>(
     const child = resolvePropsChildren(local as { children?: JSX.Element })
     const explicitChildren = createMemo(() =>
       renderWithProps(child(), {
-        close: () => shell.updateOpen(false),
+        close: () => shell.close(),
       }),
     )
     const tag = (): ValidComponent => local.as ?? 'div'

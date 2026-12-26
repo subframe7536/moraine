@@ -23,14 +23,12 @@ export default function SheetPlayground() {
           label: 'Close on outside click',
           defaultValue: true,
         },
-        { kind: 'switch', prop: 'closeOnEscape', label: 'Close on Escape', defaultValue: true },
         { kind: 'switch', prop: 'overlay', label: 'Overlay', defaultValue: true },
       ]}
     >
       {(props) => (
         <Sheet
           closeOnOutsideClick={props.closeOnOutsideClick}
-          closeOnEscape={props.closeOnEscape}
           side={props.side}
           overlay={props.overlay}
         >

@@ -11,7 +11,7 @@ export interface Coords {
  * `trigger-focus`, `outside-press`, `item-press`, `close-press`, `link-press`, `clear-press`,
  * `input-change`, `input-clear`, `input-blur`, `focus-out`, `escape-key`, `close-watcher`
  * (the platform back gesture), `list-navigation`, `keyboard`, `pointer`, `cancel-open`,
- * `sibling-open`, `window-resize`. Programmatic reasons: `disabled` (the overlay became disabled),
+ * `sibling-open`, `window-resize`, `swipe` (Drawer gesture). Programmatic reasons: `disabled` (the overlay became disabled),
  * `imperative-action` (closed by a component API call), `reset`, `none`.
  */
 export type OverlayOpenChangeReason =
@@ -39,6 +39,7 @@ export type OverlayOpenChangeReason =
   | 'imperative-action'
   | 'reset'
   | 'window-resize'
+  | 'swipe'
 
 /** Second argument of `onOpenChange`: what caused the change. */
 export interface OverlayOpenChangeDetails {
@@ -48,7 +49,7 @@ export interface OverlayOpenChangeDetails {
   event?: Event
   /**
    * Cancels the change: the overlay keeps its current state. Call it synchronously inside
-   * `onOpenChange`. When a close is cancelled this way, `onClosePrevented` is called.
+   * `onOpenChange`. This is brace-ui's own `details.cancel()`.
    */
   cancel: () => void
 }

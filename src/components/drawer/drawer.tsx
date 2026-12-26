@@ -6,11 +6,7 @@ import type { Accessor } from 'solid-js'
 import { createMemo, createSignal, untrack } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import {
-  createDismissGuard,
-  emitOpenChange,
-  programmaticOpenChange,
-} from '../shared/overlay/dismiss-guard'
+import { programmaticOpenChange } from '../shared/overlay/dismiss-guard'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
@@ -142,27 +138,13 @@ export function Drawer(props: DrawerProps): JSX.Element {
     props.onExitComplete?.()
   }
 
-  const guardDismiss = createDismissGuard({
-    closeOnEscape: () => props.closeOnEscape,
-    closeOnOutsideClick: () => props.closeOnOutsideClick,
-    onClosePrevented: () => props.onClosePrevented?.(),
-    escapeReasons: ['escape-key', 'close-watcher'],
-  })
-
   const handleOpenChange = (nextOpen: boolean, details: DrawerRootChangeEventDetails) => {
-    if (!nextOpen) {
-      if (guardDismiss(details)) {
-        return
-      }
-      if (details.reason === 'focus-out') {
-        details.cancel()
-        return
-      }
-    }
-    if (!emitOpenChange(nextOpen, details, props.onOpenChange, props.onClosePrevented)) {
+    if (!nextOpen && details.reason === 'focus-out') {
+      details.cancel()
       return
     }
-    if (props.open === undefined) {
+    props.onOpenChange?.(nextOpen, details)
+    if (!details.isCanceled && props.open === undefined) {
       setUncontrolledOpen(nextOpen)
     }
   }
@@ -244,7 +226,7 @@ export function Drawer(props: DrawerProps): JSX.Element {
           defaultOpen={props.defaultOpen}
           modal={isModal()}
           preventScroll={props.preventScroll}
-          disablePointerDismissal={false}
+          disablePointerDismissal={props.closeOnOutsideClick === false}
           swipeDirection={toSwipeDirection(side())}
           snapPoints={isVertical() ? props.snapPoints : undefined}
           snapPoint={isVertical() ? activeSnapPoint() : undefined}

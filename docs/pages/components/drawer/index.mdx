@@ -190,14 +190,14 @@ Content declares these variables. Override them with `styles.content`, or read t
 
 ### Keyboard interaction
 
-| Key                    | Description                                             |
-| ---------------------- | ------------------------------------------------------- |
-| <kbd>Escape</kbd>      | Dismisses the drawer unless `closeOnEscape` is `false`. |
-| <kbd>Tab</kbd>         | Moves focus forward; modal drawers contain focus.       |
-| <kbd>Shift + Tab</kbd> | Moves focus backward; modal drawers contain focus.      |
+| Key                    | Description                                        |
+| ---------------------- | -------------------------------------------------- |
+| <kbd>Escape</kbd>      | Dismisses the drawer with reason `escape-key`.     |
+| <kbd>Tab</kbd>         | Moves focus forward; modal drawers contain focus.  |
+| <kbd>Shift + Tab</kbd> | Moves focus backward; modal drawers contain focus. |
 
 On Android, the system back gesture closes the drawer in browsers that support `CloseWatcher`. It
-follows `closeOnEscape` and reports blocked requests through `onClosePrevented` (deprecated). Call `details.cancel()` inside `onOpenChange` to keep the drawer open for a single attempt.
+reports reason `close-watcher` through `onOpenChange`. Call `details.cancel()` there to keep the drawer open for a single attempt; use the same for `escape-key`.
 
 ## Examples
 

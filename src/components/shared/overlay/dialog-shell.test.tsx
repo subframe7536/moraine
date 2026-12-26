@@ -357,13 +357,12 @@ describe('dialog shell behavior through Dialog', () => {
     screen.unmount()
   })
 
-  it('does not dismiss or report prevention for an outside right-click', async () => {
+  it('does not dismiss for an outside right-click', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)
     const onOpenChange = vi.fn<(open: boolean) => void>()
-    const onClosePrevented = vi.fn<() => void>()
     const screen = render(() => (
-      <Dialog defaultOpen onOpenChange={onOpenChange} onClosePrevented={onClosePrevented}>
+      <Dialog defaultOpen onOpenChange={onOpenChange}>
         <Dialog.Content aria-label="Right click">Content</Dialog.Content>
       </Dialog>
     ))
@@ -375,7 +374,6 @@ describe('dialog shell behavior through Dialog', () => {
     fireEvent.pointerUp(outside, { button: 2 })
 
     expect(onOpenChange).not.toHaveBeenCalled()
-    expect(onClosePrevented).not.toHaveBeenCalled()
     expect(document.body.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
     screen.unmount()
     outside.remove()

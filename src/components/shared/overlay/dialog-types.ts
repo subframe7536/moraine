@@ -3,20 +3,14 @@ import type { JSX } from '@solidjs/web'
 import type { ValidComponent } from '../../../shared/types'
 
 import type { OverlayCloseBase, OverlayCloseComponentProps } from './trigger'
-import type {
-  OverlayDisclosureProps,
-  OverlayDismissProps,
-  OverlayOpenChangeDetails,
-  OverlayPortalProps,
-} from './types'
+import type { OverlayDisclosureProps, OverlayOpenChangeDetails, OverlayPortalProps } from './types'
 
 export interface DialogShellContentRenderProps {
   /** Closes the modal. */
   close: () => void
 }
 
-export interface DialogShellBase
-  extends OverlayDisclosureProps, OverlayDismissProps, OverlayPortalProps {
+export interface DialogShellBase extends OverlayDisclosureProps, OverlayPortalProps {
   /**
    * Unique identifier used to derive the content id, which becomes `<id>-content`. Generated
    * when omitted.
@@ -31,6 +25,14 @@ export interface DialogShellBase
    * `close-press`.
    */
   onOpenChange?: (open: boolean, details: OverlayOpenChangeDetails) => void
+
+  /**
+   * Whether a pointer press outside the content dismisses it. Maps to brace-ui's
+   * `disablePointerDismissal` (inverted). Escape has no prop: call `details.cancel()` from
+   * `onOpenChange` when `details.reason` is `escape-key`.
+   * @default true
+   */
+  closeOnOutsideClick?: boolean
 
   /**
    * Called once after a close has finished: the exit motion is over and the content is
@@ -56,8 +58,7 @@ export interface DialogShellBase
   /**
    * Whether the surface contains focus, restores focus on close, hides outside content from
    * assistive technology, and prevents the native default action of outside pointer events.
-   * Outside pointer dismissal is controlled by `closeOnOutsideClick`.
-   * Escape dismissal is controlled by `closeOnEscape`. When `false`, focus is neither trapped,
+   * Outside pointer dismissal is controlled by `closeOnOutsideClick`. When `false`, focus is neither trapped,
    * moved on open nor restored on close, so `initialFocus` and `finalFocus` have no effect.
    * @default true
    */
@@ -102,8 +103,6 @@ export const DIALOG_SHELL_ROOT_KEYS = [
   'onExitComplete',
   'transition',
   'closeOnOutsideClick',
-  'closeOnEscape',
-  'onClosePrevented',
   'preventScroll',
   'modal',
   'mount',
