@@ -165,8 +165,8 @@ export namespace SliderT {
     onValueChange?: (value: TValue) => void
 
     /**
-     * Called once an interaction that changed the value finishes: when the pointer is released,
-     * when a navigation key is released, or when focus leaves the slider. Receives the final value in
+     * Called once an interaction that changed the value finishes: when the pointer is released
+     * or after each key press that changes the value. Receives the final value in
      * the same shape as `value`.
      * @example
      * ```tsx

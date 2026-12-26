@@ -46,24 +46,6 @@ function toArrayValue(value: number | ReadonlyArray<number>): Array<number> {
   return typeof value === 'number' ? [value] : [...value]
 }
 
-/**
- * Range slider for choosing a number or range by moving one or more thumbs; a number `value` gives
- * one thumb and an array gives a range. Use `NumberInput` when the value is typed and stepped
- * rather than dragged, and `BoldSlider` for a compact single value with the label inside the track.
- * Controlled with `value` and `onValueChange`, or uncontrolled with `defaultValue`; wrap it in
- * `Field` for a label and messages, or set `aria-label`.
- */
-const SLIDER_NAV_KEYS = new Set([
-  'ArrowUp',
-  'ArrowRight',
-  'ArrowDown',
-  'ArrowLeft',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-])
-
 function sameSliderValue(a: SliderT.Value | undefined, b: SliderT.Value | undefined): boolean {
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
@@ -74,6 +56,13 @@ function sameSliderValue(a: SliderT.Value | undefined, b: SliderT.Value | undefi
   return Object.is(a, b)
 }
 
+/**
+ * Range slider for choosing a number or range by moving one or more thumbs; a number `value` gives
+ * one thumb and an array gives a range. Use `NumberInput` when the value is typed and stepped
+ * rather than dragged, and `BoldSlider` for a compact single value with the label inside the track.
+ * Controlled with `value` and `onValueChange`, or uncontrolled with `defaultValue`; wrap it in
+ * `Field` for a label and messages, or set `aria-label`.
+ */
 export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   props: SliderProps<TValue>,
 ): JSX.Element {
@@ -301,27 +290,6 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   const isMultiple = createMemo(() => thumbCount() > 1)
 
   let rootEl: HTMLDivElement | undefined
-  let pendingKeyboardCommit: TValue | undefined
-  let hasPendingKeyboardCommit = false
-
-  const flushKeyboardCommit = (): void => {
-    if (!hasPendingKeyboardCommit) {
-      return
-    }
-    const committed = pendingKeyboardCommit as TValue
-    hasPendingKeyboardCommit = false
-    pendingKeyboardCommit = undefined
-    field.setFormValue(committed)
-    merged.onValueCommit?.(committed)
-    field.emit('change')
-  }
-
-  const handleThumbKeyUp = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || !SLIDER_NAV_KEYS.has(event.key)) {
-      return
-    }
-    flushKeyboardCommit()
-  }
 
   // A drag whose value the parent replaced with a different controlled value is not committed.
   let lastEmittedValue: TValue | undefined
@@ -332,20 +300,6 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     (controlled) => {
       if (controlled !== undefined && hasEmittedValue) {
         staleInteraction = !sameSliderValue(controlled, lastEmittedValue)
-      }
-    },
-    { defer: true },
-  )
-
-  createEffect(
-    () => merged.value,
-    (controlled) => {
-      if (controlled === undefined || !hasPendingKeyboardCommit) {
-        return
-      }
-      if (!sameSliderValue(controlled, pendingKeyboardCommit)) {
-        hasPendingKeyboardCommit = false
-        pendingKeyboardCommit = undefined
       }
     },
     { defer: true },
@@ -363,8 +317,6 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   }
 
   useFormReset(getForm, () => {
-    hasPendingKeyboardCommit = false
-    pendingKeyboardCommit = undefined
     if (merged.value === undefined) {
       setUncontrolledValues(initialValues)
       field.setFormValue(initialDefaultValue)
@@ -405,11 +357,9 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
 
   const handleThumbBlur = (event: FocusEvent): void => {
     const related = event.relatedTarget as Node | null
-    // Moving focus between thumbs keeps a pending keyboard commit until focus leaves the slider.
     if (related && rootEl?.contains(related)) {
       return
     }
-    flushKeyboardCommit()
     callHandler(
       event as FocusEvent & { currentTarget: HTMLDivElement; target: Element },
       props.onBlur,
@@ -451,16 +401,9 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
           merged.onValueChange?.(pub)
           field.emit('input')
         }}
-        onValueCommitted={(nextValue, details) => {
+        onValueCommitted={(nextValue) => {
           const nextArray = toArrayValue(nextValue)
           const pub = toPublicValue(nextArray)
-          if (details.reason === 'keyboard') {
-            pendingKeyboardCommit = pub
-            hasPendingKeyboardCommit = true
-            return
-          }
-          hasPendingKeyboardCommit = false
-          pendingKeyboardCommit = undefined
           const stale = staleInteraction
           staleInteraction = false
           hasEmittedValue = false
@@ -590,7 +533,6 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                             total: uiState.values.length,
                           })
                         }
-                        onKeyUp={handleThumbKeyUp}
                         onFocus={handleThumbFocus}
                         onBlur={handleThumbBlur}
                       />

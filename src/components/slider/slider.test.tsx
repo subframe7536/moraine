@@ -546,11 +546,9 @@ describe('slider', () => {
     fireEvent.keyDown(thumbs[0] as HTMLElement, { key: 'ArrowRight' })
 
     expect(onValueChange).toHaveBeenLastCalledWith(11)
-    expect(onChange).not.toHaveBeenCalled()
     expect(typeof onValueChange.mock.calls[0]?.[0]).toBe('number')
 
-    fireEvent.blur(thumbs[0] as HTMLElement)
-
+    // brace-ui commits each keyboard change on keydown.
     expect(onChange).toHaveBeenLastCalledWith(11)
     expect(typeof onChange.mock.calls[0]?.[0]).toBe('number')
   })
@@ -687,7 +685,7 @@ describe('slider', () => {
     ).toEqual(['20 thumb 1 of 3', '50 thumb 2 of 3', '80 thumb 3 of 3'])
   })
 
-  it('emits Field boundaries and commits range values only when focus leaves the slider', () => {
+  it('emits Field boundaries and commits keyboard range values on keydown and emits Field boundaries only when focus leaves the slider', () => {
     const emit = vi.fn<(...args: Array<any>) => void>()
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const binding: FieldBinding = {
@@ -710,7 +708,7 @@ describe('slider', () => {
     expect(emit.mock.calls.filter(([type]) => type === 'focus' || type === 'blur')).toEqual([
       ['focus', expect.any(FocusEvent)],
     ])
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenLastCalledWith([21, 80])
 
     fireEvent.blur(second!, { relatedTarget: outside })
 
@@ -770,7 +768,6 @@ describe('slider', () => {
     fireEvent.blur(first!, { relatedTarget: second })
     fireEvent.focus(second!, { relatedTarget: first })
 
-    expect(onChange).not.toHaveBeenCalled()
     expect(screen.queryByText('Range is too narrow.')).toBeNull()
 
     fireEvent.blur(second!, { relatedTarget: outside })
@@ -1198,7 +1195,7 @@ describe('slider', () => {
   })
 
   describe('commit semantics', () => {
-    it('keyboard changes commit on keyup without requiring blur', async () => {
+    it('keyboard changes commit on keydown (brace-ui)', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
@@ -1210,54 +1207,45 @@ describe('slider', () => {
       fireEvent.keyDown(thumb, { key: 'ArrowRight' })
 
       expect(onValueChange).toHaveBeenLastCalledWith(51)
-      expect(onChange).not.toHaveBeenCalled()
+      expect(onChange).toHaveBeenLastCalledWith(51)
+      expect(onChange).toHaveBeenCalledTimes(1)
 
       fireEvent.keyUp(thumb, { key: 'ArrowRight' })
 
-      expect(onChange).toHaveBeenLastCalledWith(51)
       expect(onChange).toHaveBeenCalledTimes(1)
     })
 
-    it('home key commits on keyup', async () => {
+    it('home key commits on keydown', async () => {
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => <Slider defaultValue={50} onValueCommit={onChange} />)
       const thumb = getThumbs(screen.container)[0] as HTMLElement
 
       fireEvent.focus(thumb)
       fireEvent.keyDown(thumb, { key: 'Home' })
-      expect(onChange).not.toHaveBeenCalled()
-
-      fireEvent.keyUp(thumb, { key: 'Home' })
       expect(onChange).toHaveBeenLastCalledWith(0)
     })
 
-    it('end key commits on keyup', async () => {
+    it('end key commits on keydown', async () => {
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => <Slider defaultValue={50} onValueCommit={onChange} />)
       const thumb = getThumbs(screen.container)[0] as HTMLElement
 
       fireEvent.focus(thumb)
       fireEvent.keyDown(thumb, { key: 'End' })
-      expect(onChange).not.toHaveBeenCalled()
-
-      fireEvent.keyUp(thumb, { key: 'End' })
       expect(onChange).toHaveBeenLastCalledWith(100)
     })
 
-    it('pageUp key commits on keyup', async () => {
+    it('pageUp key commits on keydown', async () => {
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => <Slider defaultValue={50} onValueCommit={onChange} />)
       const thumb = getThumbs(screen.container)[0] as HTMLElement
 
       fireEvent.focus(thumb)
       fireEvent.keyDown(thumb, { key: 'PageUp' })
-      expect(onChange).not.toHaveBeenCalled()
-
-      fireEvent.keyUp(thumb, { key: 'PageUp' })
       expect(onChange).toHaveBeenCalledWith(60)
     })
 
-    it('multiple keydown events only commit once on final keyup', async () => {
+    it('each keydown that changes the value commits once', async () => {
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => <Slider defaultValue={50} onValueCommit={onChange} />)
       const thumb = getThumbs(screen.container)[0] as HTMLElement
@@ -1273,7 +1261,7 @@ describe('slider', () => {
       expect(onChange).toHaveBeenNthCalledWith(2, 52)
     })
 
-    it('blur still commits if keyup was missed', async () => {
+    it('blur does not commit again after a keyboard commit', async () => {
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => <Slider defaultValue={50} onValueCommit={onChange} />)
       const thumb = getThumbs(screen.container)[0] as HTMLElement
@@ -1283,6 +1271,7 @@ describe('slider', () => {
 
       fireEvent.blur(thumb)
 
+      expect(onChange).toHaveBeenCalledTimes(1)
       expect(onChange).toHaveBeenLastCalledWith(51)
     })
   })
@@ -1609,7 +1598,7 @@ describe('slider', () => {
     )
   })
 
-  it('drops stale keyboard pending values after a controlled update', async () => {
+  it('commits a keyboard change on keydown before a later controlled update', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const [value, setValue] = createSignal(20)
@@ -1620,12 +1609,13 @@ describe('slider', () => {
 
     fireEvent.keyDown(thumb, { key: 'ArrowRight' })
     expect(onValueChange).toHaveBeenCalledWith(21)
+    expect(onChange).toHaveBeenCalledTimes(1)
 
     flush(() => setValue(60))
     await waitFor(() => expect(thumb.getAttribute('aria-valuenow')).toBe('60'))
     fireEvent.keyUp(thumb, { key: 'ArrowRight' })
 
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('drops stale pointer pending values after a controlled update', async () => {
@@ -1987,27 +1977,27 @@ describe('slider combined scenarios', () => {
     const input = getInputs(screen.container)[0]!
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     expect(onValueChange).toHaveBeenLastCalledWith(55)
-    expect(onValueCommit).not.toHaveBeenCalled()
+    expect(onValueCommit).toHaveBeenLastCalledWith(55)
     expect(input.getAttribute('aria-valuenow')).toBe('55')
 
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     expect(onValueChange).toHaveBeenLastCalledWith(60)
-    expect(onValueCommit).not.toHaveBeenCalled()
+    expect(onValueCommit).toHaveBeenCalledTimes(2)
 
     fireEvent.keyUp(input, { key: 'ArrowRight' })
-    expect(onValueCommit).toHaveBeenCalledTimes(1)
+    expect(onValueCommit).toHaveBeenCalledTimes(2)
     expect(onValueCommit).toHaveBeenLastCalledWith(60)
 
     fireEvent.keyDown(input, { key: 'Home' })
     expect(onValueChange).toHaveBeenLastCalledWith(0)
-    expect(onValueCommit).toHaveBeenCalledTimes(1)
+    expect(onValueCommit).toHaveBeenCalledTimes(3)
 
     fireEvent.keyDown(input, { key: 'End' })
     expect(onValueChange).toHaveBeenLastCalledWith(100)
-    expect(onValueCommit).toHaveBeenCalledTimes(1)
+    expect(onValueCommit).toHaveBeenCalledTimes(4)
 
     fireEvent.blur(input)
-    expect(onValueCommit).toHaveBeenCalledTimes(2)
+    expect(onValueCommit).toHaveBeenCalledTimes(4)
     expect(onValueCommit).toHaveBeenLastCalledWith(100)
   })
 
@@ -2206,7 +2196,7 @@ describe('slider combined scenarios', () => {
     expect(onValueChange).not.toHaveBeenCalled()
   })
 
-  it('commits keyboard sequence only on navigation keyup or blur, ignoring Shift keyup and canceled keyup', () => {
+  it('commits every keyboard change on keydown and ignores keyup, blur and canceled keydown', () => {
     const onValueChange = vi.fn<(value: number) => void>()
     const onValueCommit = vi.fn<(value: number) => void>()
     const screen = render(() => (
@@ -2220,44 +2210,29 @@ describe('slider combined scenarios', () => {
     ))
     const input = getInputs(screen.container)[0]!
 
-    // Press ArrowRight with Shift, then release Shift first — must NOT commit yet
     fireEvent.keyDown(input, { key: 'ArrowRight', shiftKey: true })
     expect(onValueChange).toHaveBeenLastCalledWith(30)
-    fireEvent.keyUp(input, { key: 'Shift' })
-    expect(onValueCommit).not.toHaveBeenCalled()
-
-    // Repeat ArrowRight — still no commit until navigation keyup
-    fireEvent.keyDown(input, { key: 'ArrowRight', repeat: true })
-    expect(onValueChange).toHaveBeenLastCalledWith(35)
-    expect(onValueCommit).not.toHaveBeenCalled()
-
-    // Canceled navigation keyup must NOT commit
-    const cancelOnce = (e: KeyboardEvent) => e.preventDefault()
-    input.addEventListener('keyup', cancelOnce, { once: true })
-    fireEvent.keyUp(input, { key: 'ArrowRight' })
-    expect(onValueCommit).not.toHaveBeenCalled()
-
-    // Uncanceled navigation keyup commits once with latest value
-    fireEvent.keyUp(input, { key: 'ArrowRight' })
     expect(onValueCommit).toHaveBeenCalledTimes(1)
-    expect(onValueCommit).toHaveBeenLastCalledWith(35)
+    expect(onValueCommit).toHaveBeenLastCalledWith(30)
 
-    // Subsequent keyup or blur does not double-commit
+    fireEvent.keyUp(input, { key: 'Shift' })
     fireEvent.keyUp(input, { key: 'ArrowRight' })
     fireEvent.blur(input)
     expect(onValueCommit).toHaveBeenCalledTimes(1)
 
-    // Canceled navigation keydown must not change or schedule a commit
+    fireEvent.keyDown(input, { key: 'ArrowRight', repeat: true })
+    expect(onValueChange).toHaveBeenLastCalledWith(35)
+    expect(onValueCommit).toHaveBeenCalledTimes(2)
+    expect(onValueCommit).toHaveBeenLastCalledWith(35)
+
     const cancelKeyDown = (e: KeyboardEvent) => e.preventDefault()
     input.addEventListener('keydown', cancelKeyDown, { once: true })
     fireEvent.keyDown(input, { key: 'ArrowRight' })
-    fireEvent.keyUp(input, { key: 'ArrowRight' })
-    fireEvent.blur(input)
     expect(onValueChange).toHaveBeenLastCalledWith(35)
-    expect(onValueCommit).toHaveBeenCalledTimes(1)
+    expect(onValueCommit).toHaveBeenCalledTimes(2)
   })
 
-  it('drops stale keyboard pending values after a controlled update', () => {
+  it('commits a keyboard change on keydown before a later controlled update', () => {
     const onCommit = vi.fn<(value: number) => void>()
     const onValueChange = vi.fn<(value: number) => void>()
     const [value, setValue] = createSignal(20)
@@ -2268,15 +2243,17 @@ describe('slider combined scenarios', () => {
 
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     expect(onValueChange).toHaveBeenCalledWith(21)
+    expect(onCommit).toHaveBeenCalledTimes(1)
+    expect(onCommit).toHaveBeenLastCalledWith(21)
 
     flush(() => setValue(60))
     expect(input.getAttribute('aria-valuenow')).toBe('60')
     fireEvent.keyUp(input, { key: 'ArrowRight' })
 
-    expect(onCommit).not.toHaveBeenCalled()
+    expect(onCommit).toHaveBeenCalledTimes(1)
   })
 
-  it('commits the latest controlled value on keyup when owner synchronously accepts interactive updates', () => {
+  it('commits each controlled keyboard step on keydown when owner synchronously accepts updates', () => {
     const onCommit = vi.fn<(value: number) => void>()
     const [value, setValue] = createSignal(20)
     const screen = render(() => (
@@ -2290,14 +2267,14 @@ describe('slider combined scenarios', () => {
 
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     expect(input.getAttribute('aria-valuenow')).toBe('21')
-    expect(onCommit).not.toHaveBeenCalled()
+    expect(onCommit).toHaveBeenLastCalledWith(21)
 
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     expect(input.getAttribute('aria-valuenow')).toBe('22')
-    expect(onCommit).not.toHaveBeenCalled()
+    expect(onCommit).toHaveBeenCalledTimes(2)
+    expect(onCommit).toHaveBeenLastCalledWith(22)
 
     fireEvent.keyUp(input, { key: 'ArrowRight' })
-    expect(onCommit).toHaveBeenCalledTimes(1)
-    expect(onCommit).toHaveBeenLastCalledWith(22)
+    expect(onCommit).toHaveBeenCalledTimes(2)
   })
 })

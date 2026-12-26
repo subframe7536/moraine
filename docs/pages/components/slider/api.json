@@ -163,7 +163,7 @@
           "name": "onValueCommit",
           "optional": true,
           "type": "(value: TValue) => void",
-          "description": "Called once an interaction that changed the value finishes: when the pointer is released,\nwhen a navigation key is released, or when focus leaves the slider. Receives the final value in\nthe same shape as `value`.",
+          "description": "Called once an interaction that changed the value finishes: when the pointer is released\nor after each key press that changes the value. Receives the final value in\nthe same shape as `value`.",
           "examples": [
             "import { Slider } from 'moraine'\n\n<Slider\n  defaultValue={[20, 80]}\n  onValueCommit={(range) => console.log(`${range[0]} to ${range[1]}`)}\n/>"
           ]
