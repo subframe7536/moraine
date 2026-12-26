@@ -138,7 +138,7 @@ describe('pagination', () => {
     expect(current?.textContent).toBe('2')
   })
 
-  it('does not change pages when a caller cancels the click during capture', async () => {
+  it('changes pages even when a caller default-prevents the click during capture', async () => {
     const onPageChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Pagination
@@ -155,8 +155,8 @@ describe('pagination', () => {
 
     fireEvent.click(screen.getByText('3'))
 
-    expect(onPageChange).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Page 2 of 5, current page')).not.toBeNull()
+    expect(onPageChange).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Page 3 of 5, current page')).not.toBeNull()
   })
 
   it('toggles controls visibility', () => {

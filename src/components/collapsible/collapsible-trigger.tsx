@@ -7,7 +7,6 @@ import { omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { POLYMORPHIC_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { bridgePrevented, callHandler } from '../../shared/utils'
 
 import { useCollapsibleContext } from './collapsible-context'
 import { collapsibleRecipe } from './collapsible.recipe'
@@ -81,10 +80,7 @@ export function CollapsibleTrigger<T extends ValidComponent = 'button'>(
           disclosure.setTriggerElement(el)
         },
       ]}
-      onClick={(event) => {
-        callHandler(event, local.onClick)
-        bridgePrevented(event)
-      }}
+      onClick={local.onClick}
       {...triggerSlot}
       {...rest}
     />

@@ -27,7 +27,7 @@ export namespace ToggleButtonT {
     defaultPressed?: boolean
     /**
      * Called with the new pressed state when the user activates the button, unless an `onClick`
-     * handler calls `event.preventDefault()`. It does not fire for programmatic changes to `pressed`.
+     * handler calls `event.preventBaseUIHandler()`. It does not fire for programmatic changes to `pressed`.
      */
     onPressedChange?: (pressed: boolean) => void
     /**

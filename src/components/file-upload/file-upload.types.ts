@@ -136,33 +136,33 @@ export namespace FileUploadT {
 
     /**
      * Called when the control button is clicked, before it opens the file dialog. Calling
-     * `preventDefault` on the event keeps the dialog closed.
+     * `preventBaseUIHandler()` on the event keeps the dialog closed.
      */
     onClick?: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent>
 
     /**
      * Called on `keydown` on the control button, before `Enter` / `Space` open the file dialog.
-     * Calling `preventDefault` on the event skips that handling.
+     * Calling `preventBaseUIHandler()` on the event skips that handling.
      */
     onKeyDown?: JSX.EventHandlerUnion<HTMLButtonElement, KeyboardEvent>
 
     /**
      * Called on `dragover` on the control button, before it accepts a file drag and sets
-     * `data-dragging`. Calling `preventDefault` on the event skips that handling. Only called
+     * `data-dragging`. Calling `preventBaseUIHandler()` on the event skips that handling. Only called
      * while `dropzone` is `true`.
      */
     onDragOver?: JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>
 
     /**
      * Called on `dragleave` on the control button, before it clears `data-dragging`. Calling
-     * `preventDefault` on the event keeps the dragging state. Only called while `dropzone` is
+     * `preventBaseUIHandler()` on the event keeps the dragging state. Only called while `dropzone` is
      * `true`.
      */
     onDragLeave?: JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>
 
     /**
      * Called on `drop` on the control button, before the dropped files are validated and added.
-     * Calling `preventDefault` on the event keeps the files out of the selection; the dragging
+     * Calling `preventBaseUIHandler()` on the event keeps the files out of the selection; the dragging
      * state is cleared either way. Only called while `dropzone` is `true`.
      */
     onDrop?: JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>

@@ -140,7 +140,12 @@ describe('fileUpload', () => {
     inputClick.mockRestore()
 
     const canceled = render(() => (
-      <FileUpload onClick={(event) => event.preventDefault()} dropzone={false} />
+      <FileUpload
+        onClick={(event) =>
+          (event as MouseEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+        }
+        dropzone={false}
+      />
     ))
     const canceledInput = getFileInput(canceled.container)
     const canceledClick = vi.spyOn(canceledInput, 'click').mockImplementation(() => undefined)
@@ -492,7 +497,12 @@ describe('fileUpload', () => {
   it('respects canceled drag handlers and does not process non-file drops', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <FileUpload onValueChange={onValueChange} onDragOver={(event) => event.preventDefault()} />
+      <FileUpload
+        onValueChange={onValueChange}
+        onDragOver={(event) =>
+          (event as DragEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+        }
+      />
     ))
     const control = screen.getByRole('button', { name: 'File upload' })
     const fileTransfer = {

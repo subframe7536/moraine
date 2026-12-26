@@ -9,7 +9,7 @@ import {
 } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
-import { bridgePrevented, callHandler, resolvePropsChildren } from '../../shared/utils'
+import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { toDataAttributes } from '../../theme/style-contract'
 import { Button } from '../button'
 import { useButtonGroupContext } from '../button-group/button-group-context'
@@ -99,7 +99,6 @@ export function ToggleButton<T extends ValidComponent = 'button'>(
       onClick={(event) => {
         const { result } = callHandler(event, local.onClick)
         lastClickResult = result
-        bridgePrevented(event)
       }}
       render={(toggleProps, state) => {
         const buttonChildren = createMemo(() => {

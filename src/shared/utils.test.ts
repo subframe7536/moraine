@@ -1,9 +1,9 @@
 import { createRoot, createSignal, flush, createProjection, untrack } from 'solid-js'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { cn } from '../theme/cn'
 
-import { bridgePrevented, createId, mergeDefinedProps, publishElement } from './utils'
+import { createId, mergeDefinedProps, publishElement } from './utils'
 
 function resolveId(deterministicId?: () => string | null | undefined, prefix?: string): string {
   return createRoot((dispose) => {
@@ -209,26 +209,5 @@ describe('mergeDefinedProps', () => {
       expect(untrack(() => merged.closable)).toBe(true)
       dispose()
     })
-  })
-})
-
-describe('bridgePrevented', () => {
-  function createEvent(cancelable = true) {
-    const event = new Event('click', { cancelable }) as Event & { preventBaseUIHandler: () => void }
-    event.preventBaseUIHandler = vi.fn<() => void>()
-    return event
-  }
-
-  it('calls preventBaseUIHandler when the event is default-prevented', () => {
-    const event = createEvent()
-    event.preventDefault()
-    bridgePrevented(event)
-    expect(event.preventBaseUIHandler).toHaveBeenCalledTimes(1)
-  })
-
-  it('does nothing when the event is not default-prevented', () => {
-    const event = createEvent()
-    bridgePrevented(event)
-    expect(event.preventBaseUIHandler).not.toHaveBeenCalled()
   })
 })

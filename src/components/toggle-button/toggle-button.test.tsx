@@ -88,9 +88,9 @@ describe('toggleButton', () => {
       <>
         <ToggleButton
           onClick={[
-            (cancel: boolean, event) => {
+            (cancel: boolean, event: MouseEvent & { preventBaseUIHandler?: () => void }) => {
               if (cancel) {
-                event.preventDefault()
+                event.preventBaseUIHandler?.()
               }
             },
             true,

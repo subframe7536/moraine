@@ -12,13 +12,7 @@ import {
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import {
-  bridgePrevented,
-  callHandler,
-  createId,
-  invokeRef,
-  mergeDefinedProps,
-} from '../../shared/utils'
+import { callHandler, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
 import { useFormReset } from '../shared/form/use-form-reset'
@@ -367,25 +361,11 @@ export function FileUpload<TMultiple extends boolean = false>(
           <UiFileField.Dropzone
             nativeButton
             noDrag={!dropzone()}
-            onClick={(event) => {
-              callHandler(event as unknown as MouseEvent, merged.onClick)
-              bridgePrevented(event)
-            }}
-            onKeyDown={(event) => {
-              callHandler(event as unknown as KeyboardEvent, merged.onKeyDown)
-              bridgePrevented(event)
-            }}
-            onDragOver={(event) => {
-              callHandler(event as unknown as DragEvent, merged.onDragOver)
-              bridgePrevented(event)
-            }}
-            onDragLeave={(event) => {
-              callHandler(event as unknown as DragEvent, merged.onDragLeave)
-            }}
-            onDrop={(event) => {
-              callHandler(event as unknown as DragEvent, merged.onDrop)
-              bridgePrevented(event)
-            }}
+            onClick={merged.onClick as never}
+            onKeyDown={merged.onKeyDown as never}
+            onDragOver={merged.onDragOver as never}
+            onDragLeave={merged.onDragLeave as never}
+            onDrop={merged.onDrop as never}
             onFocus={(event) => {
               callHandler(event as unknown as FocusEvent, props.onFocus)
               field.emit('focus', event)

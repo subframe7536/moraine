@@ -152,24 +152,42 @@ describe('collapsible', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('honors a canceled trigger event before toggling', () => {
+  it('skips toggling when the trigger onClick calls preventBaseUIHandler', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClick = vi.fn<(event: MouseEvent & { preventBaseUIHandler?: () => void }) => void>(
+      (event) => event.preventBaseUIHandler?.(),
+    )
     const screen = render(() => (
       <Collapsible onOpenChange={onOpenChange}>
-        <Collapsible.Trigger>Prevented</Collapsible.Trigger>
+        <Collapsible.Trigger onClick={onClick}>Prevented</Collapsible.Trigger>
         <Collapsible.Content>Content</Collapsible.Content>
       </Collapsible>
     ))
     const trigger = screen.getByRole('button', { name: 'Prevented' })
-    const root = screen.container.querySelector('[data-slot="collapsible"]')!
-    root.addEventListener('click', (event) => event.preventDefault(), { capture: true })
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
 
-    trigger.dispatchEvent(click)
+    fireEvent.click(trigger)
 
-    expect(click.defaultPrevented).toBe(true)
+    expect(onClick).toHaveBeenCalledTimes(1)
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('still toggles when a click is only default-prevented', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Collapsible onOpenChange={onOpenChange}>
+        <Collapsible.Trigger onClick={(event) => event.preventDefault()}>
+          Toggle
+        </Collapsible.Trigger>
+        <Collapsible.Content>Content</Collapsible.Content>
+      </Collapsible>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Toggle' })
+
+    fireEvent.click(trigger)
+
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('cancels stale close completion when controlled state reopens', async () => {

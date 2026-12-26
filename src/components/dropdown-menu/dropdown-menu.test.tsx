@@ -32,7 +32,10 @@ describe('dropdownMenu', () => {
 
   it('lets nested Button consumers cancel click and keyboard activation', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const cancel = (event: Event) => event.preventDefault()
+    const cancel = (event: Event & { preventBaseUIHandler?: () => void }) => {
+      event.preventBaseUIHandler?.()
+      event.preventDefault()
+    }
     const screen = render(() => (
       <DropdownMenu onOpenChange={onOpenChange}>
         <DropdownMenu.Trigger as={Button} onClick={cancel} onKeyDown={cancel}>
@@ -79,19 +82,13 @@ describe('dropdownMenu', () => {
   })
 
   it.each([
-    ['default trigger with preventDefault', undefined, 'preventDefault'],
-    ['Button trigger with preventDefault', Button, 'preventDefault'],
-    ['default trigger with preventBaseUIHandler', undefined, 'preventBaseUIHandler'],
-    ['Button trigger with preventBaseUIHandler', Button, 'preventBaseUIHandler'],
-  ] as const)('vetoes opening on click for %s', (_label, asComponent, mode) => {
+    ['default trigger', undefined],
+    ['Button trigger', Button],
+  ] as const)('vetoes opening on click with preventBaseUIHandler for %s', (_label, asComponent) => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const onClick = vi.fn<(event: MouseEvent & { preventBaseUIHandler?: () => void }) => void>(
       (event) => {
-        if (mode === 'preventDefault') {
-          event.preventDefault()
-        } else {
-          event.preventBaseUIHandler?.()
-        }
+        event.preventBaseUIHandler?.()
       },
     )
     const screen = render(() => (

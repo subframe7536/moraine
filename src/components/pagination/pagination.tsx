@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_TONE_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { bridgePrevented, mergeDefinedProps } from '../../shared/utils'
+import { mergeDefinedProps } from '../../shared/utils'
 import { VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
 import { Button } from '../button'
 import type { ButtonProps } from '../button'
@@ -214,9 +214,6 @@ export function Pagination(props: PaginationProps): JSX.Element {
               <Show when={merged.controls}>
                 <li data-slot="pagination-list-item" {...listItemSlot}>
                   <UiPagination.Previous
-                    onClick={(event) => {
-                      bridgePrevented(event)
-                    }}
                     render={(prevProps) => (
                       <Button
                         data-slot="pagination-prev"
@@ -281,9 +278,6 @@ export function Pagination(props: PaginationProps): JSX.Element {
                           return (
                             <UiPagination.Item
                               page={pageNumber()}
-                              onClick={(event) => {
-                                bridgePrevented(event)
-                              }}
                               render={(itemProps) => (
                                 <Button
                                   data-slot="pagination-item"
@@ -321,9 +315,6 @@ export function Pagination(props: PaginationProps): JSX.Element {
               <Show when={merged.controls}>
                 <li data-slot="pagination-list-item" {...listItemSlot}>
                   <UiPagination.Next
-                    onClick={(event) => {
-                      bridgePrevented(event)
-                    }}
                     render={(nextProps) => (
                       <Button
                         data-slot="pagination-next"

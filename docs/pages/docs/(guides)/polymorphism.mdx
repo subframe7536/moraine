@@ -70,7 +70,7 @@ When writing a custom component target for `as={Component}`:
 Overlay triggers (`Dialog.Trigger`, `Sheet.Trigger`, `Drawer.Trigger`, `Popover.Trigger`, `Tooltip.Trigger`, `DropdownMenu.Trigger`) are designed to compose with `as={Button}`:
 
 1. **State Injection**: The trigger injects ARIA state (`aria-haspopup`, `aria-expanded`, and `aria-controls` while the content is present) and the click, pointer, and keyboard handlers it needs into the rendered element. `Tooltip.Trigger` sets `aria-describedby` instead.
-2. **Event Merging**: If you provide your own `onClick` handler on `<Dialog.Trigger as={Button} onClick={...}>`, Moraine calls your handler first. Calling `event.preventDefault()` cancels the disclosure action.
+2. **Event Merging**: If you provide your own `onClick` handler on `<Dialog.Trigger as={Button} onClick={...}>`, Moraine calls your handler first. Calling `event.preventDefault()` cancels the disclosure action on `Dialog`, `Sheet`, `Drawer`, `Popover` and `Tooltip` triggers. On `DropdownMenu.Trigger` and `Collapsible.Trigger` the handler runs inside brace-ui's handler chain, so call `event.preventBaseUIHandler()` to cancel it.
 3. **Ref Forwarding**: The `ref` you pass receives the rendered DOM element for focus management.
 
 `Dialog`, `Sheet`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, and `DropdownMenu` triggers attach click activation directly to the resolved DOM element after the custom component's own click handler runs (and cancel activation if `preventDefault()` was called), including inside an `<iframe>` document. `ContextMenu.Trigger` forwards `onClick` through props.

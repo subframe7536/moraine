@@ -124,7 +124,7 @@
           "name": "onPressedChange",
           "optional": true,
           "type": "(pressed: boolean) => void",
-          "description": "Called with the new pressed state when the user activates the button, unless an `onClick`\nhandler calls `event.preventDefault()`. It does not fire for programmatic changes to `pressed`."
+          "description": "Called with the new pressed state when the user activates the button, unless an `onClick`\nhandler calls `event.preventBaseUIHandler()`. It does not fire for programmatic changes to `pressed`."
         },
         {
           "name": "pressed",

@@ -183,25 +183,25 @@
           "name": "onClick",
           "optional": true,
           "type": "JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent>",
-          "description": "Called when the control button is clicked, before it opens the file dialog. Calling\n`preventDefault` on the event keeps the dialog closed."
+          "description": "Called when the control button is clicked, before it opens the file dialog. Calling\n`preventBaseUIHandler()` on the event keeps the dialog closed."
         },
         {
           "name": "onDragLeave",
           "optional": true,
           "type": "JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>",
-          "description": "Called on `dragleave` on the control button, before it clears `data-dragging`. Calling\n`preventDefault` on the event keeps the dragging state. Only called while `dropzone` is\n`true`."
+          "description": "Called on `dragleave` on the control button, before it clears `data-dragging`. Calling\n`preventBaseUIHandler()` on the event keeps the dragging state. Only called while `dropzone` is\n`true`."
         },
         {
           "name": "onDragOver",
           "optional": true,
           "type": "JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>",
-          "description": "Called on `dragover` on the control button, before it accepts a file drag and sets\n`data-dragging`. Calling `preventDefault` on the event skips that handling. Only called\nwhile `dropzone` is `true`."
+          "description": "Called on `dragover` on the control button, before it accepts a file drag and sets\n`data-dragging`. Calling `preventBaseUIHandler()` on the event skips that handling. Only called\nwhile `dropzone` is `true`."
         },
         {
           "name": "onDrop",
           "optional": true,
           "type": "JSX.EventHandlerUnion<HTMLButtonElement, DragEvent>",
-          "description": "Called on `drop` on the control button, before the dropped files are validated and added.\nCalling `preventDefault` on the event keeps the files out of the selection; the dragging\nstate is cleared either way. Only called while `dropzone` is `true`."
+          "description": "Called on `drop` on the control button, before the dropped files are validated and added.\nCalling `preventBaseUIHandler()` on the event keeps the files out of the selection; the dragging\nstate is cleared either way. Only called while `dropzone` is `true`."
         },
         {
           "name": "onFocus",
@@ -213,7 +213,7 @@
           "name": "onKeyDown",
           "optional": true,
           "type": "JSX.EventHandlerUnion<HTMLButtonElement, KeyboardEvent>",
-          "description": "Called on `keydown` on the control button, before `Enter` / `Space` open the file dialog.\nCalling `preventDefault` on the event skips that handling."
+          "description": "Called on `keydown` on the control button, before `Enter` / `Space` open the file dialog.\nCalling `preventBaseUIHandler()` on the event skips that handling."
         },
         {
           "name": "onValueChange",
