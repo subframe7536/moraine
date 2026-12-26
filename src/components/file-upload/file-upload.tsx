@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { FileField as UiFileField } from 'brace-ui/file-field'
 import type { FileFieldRoot } from 'brace-ui/file-field'
-import { For, Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -19,8 +19,6 @@ import { useFormReset } from '../shared/form/use-form-reset'
 import { useFormValue } from '../shared/form/use-form-value'
 import { useHiddenInputValidation } from '../shared/form/use-hidden-input-validation'
 
-import { createFilePreviews } from './create-file-previews'
-import { FileUploadItem } from './file-upload-item'
 import { defaultFileUploadMessages } from './file-upload.messages'
 import { fileUploadRecipe } from './file-upload.recipe'
 import type { FileUploadProps, FileUploadT } from './file-upload.types'
@@ -61,49 +59,14 @@ function mapRejectionReason(reason: FileFieldRoot.RejectionReason): FileUploadT.
   }
 }
 
-/**
- * brace stops at the first failed check, so a file rejected for its type is checked against the
- * size limits here to report `typeMismatch` together with a size reason.
- */
-function getRejectionReasons(
-  entry: FileFieldRoot.FileRejection,
-  limits: { minSize: number | undefined; maxSize: number | undefined },
-): Array<FileUploadT.Reason> {
-  const mapped = mapRejectionReason(entry.reason)
-  if (!mapped) {
-    return []
-  }
-  if (mapped !== 'typeMismatch') {
-    return [mapped]
-  }
-  const size = entry.file.size
-  if (limits.minSize !== undefined && size < limits.minSize) {
-    return [mapped, 'rangeUnderflow']
-  }
-  if (limits.maxSize !== undefined && size > limits.maxSize) {
-    return [mapped, 'rangeOverflow']
-  }
-  return [mapped]
-}
-
-function groupRejections(
+/** brace reports one reason per file, so each rejected file maps to a single moraine reason. */
+function toRejections(
   rejections: ReadonlyArray<FileFieldRoot.FileRejection>,
-  limits: { minSize: number | undefined; maxSize: number | undefined },
 ): Array<FileUploadT.Rejection> {
-  const byFile = new Map<File, Array<FileUploadT.Reason>>()
-  for (const entry of rejections) {
-    for (const reason of getRejectionReasons(entry, limits)) {
-      const list = byFile.get(entry.file)
-      if (list) {
-        if (!list.includes(reason)) {
-          list.push(reason)
-        }
-      } else {
-        byFile.set(entry.file, [reason])
-      }
-    }
-  }
-  return [...byFile.entries()].map(([file, reasons]) => ({ file, reasons }))
+  return rejections.flatMap((entry) => {
+    const reason = mapRejectionReason(entry.reason)
+    return reason ? [{ file: entry.file, reasons: [reason] }] : []
+  })
 }
 
 /**
@@ -244,7 +207,6 @@ export function FileUpload<TMultiple extends boolean = false>(
 
   const selectedFiles = createMemo(() => toFileArray(formValue()))
   const interactive = () => !field.disabled() && !field.readOnly()
-  const previewUrls = createFilePreviews({ files: selectedFiles, enabled: fileList })
 
   useFormReset(
     () => hiddenInput()?.form,
@@ -288,16 +250,6 @@ export function FileUpload<TMultiple extends boolean = false>(
     return attrs
   })
 
-  const itemSlots = {
-    file: fileSlot,
-    filePreview: filePreviewSlot,
-    icon: iconSlot,
-    fileMeta: fileMetaSlot,
-    fileName: fileNameSlot,
-    fileSize: fileSizeSlot,
-    fileRemove: fileRemoveSlot,
-  }
-
   function removeFileAt(index: number): void {
     if (!interactive()) {
       return
@@ -331,10 +283,7 @@ export function FileUpload<TMultiple extends boolean = false>(
         setFormValue((merged.multiple ? files : (files[0] ?? null)) as FileUploadT.Value<TMultiple>)
       }}
       onReject={(rejections) => {
-        const grouped = groupRejections(rejections, {
-          minSize: merged.minSize,
-          maxSize: merged.maxSize,
-        })
+        const grouped = toRejections(rejections)
         if (grouped.length > 0) {
           merged.onValueInvalid?.({ rejections: grouped })
         }
@@ -423,37 +372,52 @@ export function FileUpload<TMultiple extends boolean = false>(
           />
 
           <Show when={fileList() && selectedFiles().length > 0}>
-            <ul data-slot="file-upload-files" {...filesSlot}>
-              <For each={selectedFiles()}>
-                {(file, index) => (
-                  <Show
-                    when={merged.itemRender}
-                    keyed
-                    fallback={
-                      <FileUploadItem
-                        file={file}
-                        previewUrl={previewUrls().get(file)}
-                        fileIcon={merged.fileIcon}
-                        removeLabel={messages().remove({ name: file.name })}
-                        disabled={!interactive()}
-                        slots={itemSlots}
-                        onRemove={() => removeFileAt(index())}
+            <UiFileField.ItemList data-slot="file-upload-files" {...filesSlot}>
+              {(file, index) => (
+                <Show
+                  when={merged.itemRender}
+                  keyed
+                  fallback={
+                    <UiFileField.Item
+                      file={file}
+                      index={index()}
+                      data-slot="file-upload-file"
+                      {...fileSlot}
+                    >
+                      <UiFileField.ItemPreview
+                        data-slot="file-upload-file-preview"
+                        {...filePreviewSlot}
+                        fallback={
+                          <Icon name={merged.fileIcon} data-slot="file-upload-icon" {...iconSlot} />
+                        }
                       />
-                    }
-                  >
-                    {(ItemRender) => (
-                      <ItemRender
-                        file={file}
-                        index={index()}
-                        previewUrl={previewUrls().get(file)}
-                        remove={() => removeFileAt(index())}
-                        disabled={!interactive()}
-                      />
-                    )}
-                  </Show>
-                )}
-              </For>
-            </ul>
+
+                      <div data-slot="file-upload-file-meta" {...fileMetaSlot}>
+                        <UiFileField.ItemName data-slot="file-upload-file-name" {...fileNameSlot} />
+                        <UiFileField.ItemSize data-slot="file-upload-file-size" {...fileSizeSlot} />
+                      </div>
+
+                      <UiFileField.ItemDelete
+                        aria-label={messages().remove({ name: file.name })}
+                        data-slot="file-upload-file-remove"
+                        {...fileRemoveSlot}
+                      >
+                        <Icon name="icon-close" />
+                      </UiFileField.ItemDelete>
+                    </UiFileField.Item>
+                  }
+                >
+                  {(ItemRender) => (
+                    <ItemRender
+                      file={file}
+                      index={index()}
+                      remove={() => removeFileAt(index())}
+                      disabled={!interactive()}
+                    />
+                  )}
+                </Show>
+              )}
+            </UiFileField.ItemList>
           </Show>
         </div>
       )}

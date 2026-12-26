@@ -341,6 +341,40 @@ describe('fileUpload', () => {
     expect(onValueChange).toHaveBeenNthCalledWith(2, null)
   })
 
+  it('renders brace-ui list parts with their roles, formatted size and preview image', async () => {
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation(() => 'blob:parts-image')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+
+    try {
+      const screen = render(() => <FileUpload multiple />)
+      const image = createFile('image.png', 'image/png', 'x'.repeat(1536))
+      const text = createFile('note.txt', 'text/plain', 'abc')
+
+      await setInputFiles(getFileInput(screen.container), [image, text])
+
+      const list = screen.container.querySelector('[data-slot="file-upload-files"]')!
+      expect(list.getAttribute('role')).toBe('list')
+      const items = list.querySelectorAll('[data-slot="file-upload-file"]')
+      expect(items).toHaveLength(2)
+      expect(items[0]!.getAttribute('role')).toBe('listitem')
+      const previews = list.querySelectorAll('[data-slot="file-upload-file-preview"]')
+      expect(previews[0]!.hasAttribute('data-image')).toBe(true)
+      expect(previews[0]!.querySelector('img')?.getAttribute('src')).toBe('blob:parts-image')
+      expect(previews[1]!.hasAttribute('data-fallback')).toBe(true)
+      const sizes = list.querySelectorAll('[data-slot="file-upload-file-size"]')
+      expect(sizes[0]!.textContent).toBe('1.5 KB')
+      expect(sizes[1]!.textContent).toBe('3 B')
+      expect(list.querySelector('[data-slot="file-upload-file-name"]')!.textContent).toBe(
+        'image.png',
+      )
+    } finally {
+      createObjectURL.mockRestore()
+      revokeObjectURL.mockRestore()
+    }
+  })
+
   it('preview creates and revokes object URL for image files', async () => {
     const createObjectURL = vi
       .spyOn(URL, 'createObjectURL')
@@ -698,7 +732,7 @@ describe('fileUpload', () => {
     })
   })
 
-  it('reports type and size reasons together and keeps one file in single mode', async () => {
+  it('reports the first failed check per file and keeps one file in single mode', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const onValueInvalid = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -718,7 +752,8 @@ describe('fileUpload', () => {
     expect(onValueChange).toHaveBeenCalledWith(first)
     expect(onValueInvalid).toHaveBeenCalledWith({
       rejections: [
-        { file: invalid, reasons: ['typeMismatch', 'rangeOverflow'] },
+        // brace-ui stops at the first failed check, so the size overflow is not reported.
+        { file: invalid, reasons: ['typeMismatch'] },
         { file: second, reasons: ['tooLong'] },
       ],
     })

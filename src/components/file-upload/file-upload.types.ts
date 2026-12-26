@@ -59,8 +59,6 @@ export namespace FileUploadT {
     file: File
     /** Zero-based position of the file in the selection. */
     index: number
-    /** Object URL of an image thumbnail; `undefined` for non-image files. */
-    previewUrl?: string
     /** Removes this file from the selection; does nothing while `disabled`. */
     remove: () => void
     /** Whether the control is disabled or read-only, so the entry should not offer removal. */
@@ -175,8 +173,8 @@ export namespace FileUploadT {
     dropzone?: boolean
 
     /**
-     * Whether to render the list of selected files below the control, with an object-URL
-     * thumbnail for image files. When `false`, no list or previews are rendered and `itemRender`
+     * Whether to render the list of selected files below the control, with a thumbnail
+     * for image files. When `false`, no list or previews are rendered and `itemRender`
      * is not used; the selection is still available from `onValueChange`.
      * @default true
      */
@@ -238,8 +236,8 @@ export namespace FileUploadT {
 
     /**
      * Replaces the default entry for each selected file in the file list. Receives the `file`,
-     * its `index`, an image `previewUrl` when available, a `remove()` function, and `disabled`
-     * (`true` while disabled or read-only). Render a list item (`<li>`), since entries sit in a `<ul>`.
+     * its `index`, a `remove()` function, and `disabled` (`true` while disabled or read-only).
+     * Entries sit in a `<div role="list">`, so render an element with `role="listitem"`.
      * @example
      * ```tsx
      * import { FileUpload } from 'moraine'
@@ -247,12 +245,12 @@ export namespace FileUploadT {
      * <FileUpload
      *   multiple
      *   itemRender={(item) => (
-     *     <li>
+     *     <div role="listitem">
      *       {item.file.name}
      *       <button type="button" disabled={item.disabled} onClick={item.remove}>
      *         Remove
      *       </button>
-     *     </li>
+     *     </div>
      *   )}
      * />
      * ```
