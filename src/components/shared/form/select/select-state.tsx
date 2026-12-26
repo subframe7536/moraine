@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
-import { createEffect, createMemo, createSignal, flush, For, onSettled, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, onSettled, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../../../shared/controllable-value'
 import { HiddenInput } from '../../../../shared/hidden-input'
@@ -17,7 +17,6 @@ import {
   diagnoseDuplicateItems,
   labelString,
   normalizeSelection,
-  sameValue,
   selectionEqual,
 } from './collection'
 import type {
@@ -436,54 +435,4 @@ export function createSelectState<T extends SelectBaseItem>(
     collisionAvoidance,
     HiddenInputs,
   }
-}
-
-const PAGE_STEP = 10
-
-/**
- * `PageUp` / `PageDown` for an editable combobox input: moves the highlight by a page of enabled
- * items, clamped to the ends. brace-ui only exposes single-step list navigation, so the move is
- * replayed as arrow key steps through `step` (the brace-ui input key handler). Returns whether the
- * key was handled.
- */
-export function handleComboboxPageKey<T extends SelectBaseItem>(
-  event: KeyboardEvent,
-  state: Pick<SelectState<T>, 'open' | 'highlightedValue' | 'itemDisabled'>,
-  items: ReadonlyArray<T>,
-  step: (event: KeyboardEvent) => void,
-): boolean {
-  if (
-    (event.key !== 'PageDown' && event.key !== 'PageUp') ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    !state.open()
-  ) {
-    return false
-  }
-  const enabled = items.filter((item) => !state.itemDisabled(item))
-  if (enabled.length === 0) {
-    return false
-  }
-  event.preventDefault()
-  const down = event.key === 'PageDown'
-  const highlighted = state.highlightedValue()
-  const current =
-    highlighted === undefined ? -1 : enabled.findIndex((item) => sameValue(item.value, highlighted))
-  // Without a highlight the first arrow step lands on the first (or last) enabled item.
-  const steps =
-    current < 0
-      ? Math.min(enabled.length, PAGE_STEP)
-      : Math.abs(
-          Math.max(0, Math.min(enabled.length - 1, current + (down ? PAGE_STEP : -PAGE_STEP))) -
-            current,
-        )
-  const key = down ? 'ArrowDown' : 'ArrowUp'
-  for (let index = 0; index < steps; index += 1) {
-    step(new KeyboardEvent('keydown', { key, cancelable: true }))
-    // Each step reads the highlight the previous one wrote.
-    flush()
-  }
-  return true
 }

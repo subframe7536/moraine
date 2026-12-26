@@ -33,7 +33,7 @@ import {
   SELECT_LOADING_ICON_CLASS,
   selectLoadingData,
 } from '../shared/form/select/select-field.recipe'
-import { createSelectState, handleComboboxPageKey } from '../shared/form/select/select-state'
+import { createSelectState } from '../shared/form/select/select-state'
 import { createTagsField } from '../shared/form/select/tags-field'
 
 import { defaultMultiSelectMessages } from './multi-select.messages'
@@ -736,14 +736,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                       return
                     }
                     dispatchEditableInputKeyDown(event)
-                    if (
-                      !event.defaultPrevented &&
-                      handleComboboxPageKey(event, state, search.view().items, (step) =>
-                        callHandler(step, uiProps.onKeyDown),
-                      )
-                    ) {
-                      return
-                    }
                     if (!event.defaultPrevented) {
                       callHandler(event, uiProps.onKeyDown)
                     }

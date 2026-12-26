@@ -97,8 +97,6 @@ const ROW_OMIT_KEYS = new Set([
 
 const LISTBOX_OMIT_KEYS = new Set(['class', 'style', 'ref', 'onScroll', 'id', 'tabindex'])
 
-const PAGE_STEP = 10
-
 function scrollOptionIntoListbox(listboxEl: HTMLElement, optionEl: HTMLElement): void {
   const listboxRect = listboxEl.getBoundingClientRect()
   const optionRect = optionEl.getBoundingClientRect()
@@ -113,15 +111,6 @@ function scrollOptionIntoListbox(listboxEl: HTMLElement, optionEl: HTMLElement):
   } else if (topDelta < 0) {
     listboxEl.scrollTop = Math.max(0, listboxEl.scrollTop + topDelta)
   }
-}
-
-function enabledOption(element: HTMLElement): boolean {
-  return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('data-disabled')
-}
-
-function focusOption(listboxEl: HTMLElement, option: HTMLElement): void {
-  option.focus({ preventScroll: true })
-  scrollOptionIntoListbox(listboxEl, option)
 }
 
 export function DefaultSelectContent<T extends SelectItem>(
@@ -175,54 +164,6 @@ export function DefaultSelectContent<T extends SelectItem>(
 
   const groupOwns = (values: ReadonlyArray<T['value']>) =>
     values.length > 0 ? values.map(props.state.itemId).join(' ') : undefined
-
-  /**
-   * `PageUp` / `PageDown` in the `Select` popup: moves the highlight by a page of enabled options,
-   * clamped to the ends. brace-ui (`skipDisabled`) handles arrows, `Home` and `End`, but has no
-   * page keys. Returns whether the key was handled.
-   */
-  function movePageHighlight(event: KeyboardEvent): boolean {
-    if (event.altKey || event.ctrlKey || event.metaKey) {
-      return false
-    }
-    const key = event.key
-    if (key !== 'PageDown' && key !== 'PageUp') {
-      return false
-    }
-    const listboxEl = listbox()
-    if (!listboxEl) {
-      return false
-    }
-    const options = Array.from(listboxEl.querySelectorAll<HTMLElement>('[role="option"]'))
-    const enabled = options.filter(enabledOption)
-    if (enabled.length === 0) {
-      return false
-    }
-    const highlighted = listboxEl.querySelector<HTMLElement>('[role="option"][data-highlighted]')
-    const currentIndex = highlighted ? options.indexOf(highlighted) : -1
-    // Position among enabled options; a disabled highlight sits between its enabled neighbours.
-    const enabledBefore =
-      currentIndex < 0 ? -1 : options.slice(0, currentIndex).filter(enabledOption).length
-    const currentEnabled = highlighted && enabledOption(highlighted) ? enabledBefore : -1
-    let target: HTMLElement | undefined
-    if (currentIndex < 0) {
-      target =
-        key === 'PageDown'
-          ? enabled[Math.min(enabled.length - 1, PAGE_STEP - 1)]
-          : enabled[Math.max(0, enabled.length - PAGE_STEP)]
-    } else {
-      const from =
-        currentEnabled < 0 ? enabledBefore - (key === 'PageDown' ? 1 : 0) : currentEnabled
-      const delta = key === 'PageDown' ? PAGE_STEP : -PAGE_STEP
-      target = enabled[Math.max(0, Math.min(enabled.length - 1, from + delta))]
-    }
-    if (!target) {
-      return false
-    }
-    event.preventDefault()
-    focusOption(listboxEl, target)
-    return true
-  }
 
   let atBottom = false
 
@@ -594,12 +535,6 @@ export function DefaultSelectContent<T extends SelectItem>(
                   onFocusOut={(event) => {
                     callHandler(event, popupProps.onFocusOut)
                     props.state.onFocusOut(event)
-                  }}
-                  onKeyDown={(event) => {
-                    if (!event.defaultPrevented && movePageHighlight(event)) {
-                      return
-                    }
-                    callHandler(event, popupProps.onKeyDown)
                   }}
                 >
                   <UiSelect.List

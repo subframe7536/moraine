@@ -185,7 +185,7 @@ describe('select', () => {
     expect(trigger.textContent).toContain('Carrot')
   })
 
-  it('moves the highlight with Home, End, ArrowDown, ArrowUp, PageDown, and PageUp', () => {
+  it('moves the highlight with Home, End, ArrowDown, and ArrowUp, and leaves PageDown and PageUp to brace-ui', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
     render(() => <Select defaultOpen items={items} />)
     const listbox = within(document.body).getByRole('listbox', { hidden: true })
@@ -196,19 +196,13 @@ describe('select', () => {
     expect(activeOption()?.textContent).toContain('Item 1')
 
     fireEvent.keyDown(listbox, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 11')
-
-    fireEvent.keyDown(listbox, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 21')
-
-    fireEvent.keyDown(listbox, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 25')
+    expect(activeOption()?.textContent).toContain('Item 1')
 
     fireEvent.keyDown(listbox, { key: 'PageUp' })
-    expect(activeOption()?.textContent).toContain('Item 15')
+    expect(activeOption()?.textContent).toContain('Item 1')
 
     fireEvent.keyDown(listbox, { key: 'ArrowDown' })
-    expect(activeOption()?.textContent).toContain('Item 16')
+    expect(activeOption()?.textContent).toContain('Item 2')
 
     fireEvent.keyDown(listbox, { key: 'End' })
     expect(activeOption()?.textContent).toContain('Item 25')
@@ -655,38 +649,6 @@ it('supports typeahead with string shorthand', () => {
   expect(onChange).toHaveBeenLastCalledWith('Banana')
 })
 
-it('ignores PageDown and PageUp when canceled in capture phase on the focused option', () => {
-  const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
-  render(() => <Select defaultOpen items={items} />)
-  const listbox = within(document.body).getByRole('listbox', { hidden: true })
-  const activeOption = () =>
-    document.body.querySelector<HTMLElement>('[data-slot="select-item"][data-highlighted]')
-
-  fireEvent.keyDown(listbox, { key: 'Home' })
-  const initial = activeOption()!
-  expect(initial.textContent).toContain('Item 1')
-  initial.focus()
-  expect(document.activeElement).toBe(initial)
-
-  const cancelCapture = (event: KeyboardEvent) => {
-    if (event.key === 'PageDown' || event.key === 'PageUp') {
-      event.preventDefault()
-    }
-  }
-  document.addEventListener('keydown', cancelCapture, true)
-  try {
-    fireEvent.keyDown(initial, { key: 'PageDown' })
-    expect(activeOption()?.textContent).toContain('Item 1')
-    expect(document.activeElement).toBe(initial)
-
-    fireEvent.keyDown(initial, { key: 'PageUp' })
-    expect(activeOption()?.textContent).toContain('Item 1')
-    expect(document.activeElement).toBe(initial)
-  } finally {
-    document.removeEventListener('keydown', cancelCapture, true)
-  }
-})
-
 it('forwards flip fallback placements with alignment and preserves flip=[] on Select', async () => {
   const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
   const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
@@ -897,7 +859,7 @@ describe('select form and keyboard regressions', () => {
     fireEvent.keyDown(listbox, { key: 'End' })
     expect(active()).toBe('Banana')
     fireEvent.keyDown(listbox, { key: 'PageUp' })
-    expect(active()).toBe('Apple')
+    expect(active()).toBe('Banana')
   })
 
   it('locks body scroll by default without a click-swallowing backdrop', async () => {

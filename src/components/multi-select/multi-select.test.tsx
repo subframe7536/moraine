@@ -1009,7 +1009,7 @@ describe('multiSelect form and keyboard regressions', () => {
     expect(active()).toBe('Banana')
   })
 
-  it('moves the editable highlight by a page on PageUp and PageDown', () => {
+  it('leaves PageUp and PageDown to brace-ui, which does not move the editable highlight', () => {
     const items = Array.from({ length: 25 }, (_, index) => `Item ${index + 1}`)
     const screen = render(() => <MultiSelect items={items} searchable defaultOpen />)
     const input = screen.getByRole('combobox')
@@ -1017,14 +1017,11 @@ describe('multiSelect form and keyboard regressions', () => {
       document.body.querySelector('[data-slot="multi-select-item"][data-highlighted]')?.textContent
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowDown' })
-    const start = Number(active()?.replace('Item ', ''))
+    const before = active()
     fireEvent.keyDown(input, { key: 'PageDown' })
-    expect(active()).toBe(`Item ${start + 10}`)
-    fireEvent.keyDown(input, { key: 'PageDown' })
-    fireEvent.keyDown(input, { key: 'PageDown' })
-    expect(active()).toBe('Item 25')
+    expect(active()).toBe(before)
     fireEvent.keyDown(input, { key: 'PageUp' })
-    expect(active()).toBe('Item 15')
+    expect(active()).toBe(before)
   })
 
   it.each([false, true])(
