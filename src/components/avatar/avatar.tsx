@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Avatar as UiAvatar } from 'brace-ui/avatar'
-import { Show, createEffect, createMemo, createSignal, untrack, omit } from 'solid-js'
+import { Show, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -90,10 +90,6 @@ export function Avatar(props: AvatarProps): JSX.Element {
   const rootAriaLabel = () => (rest as JSX.AriaAttributes)['aria-label']
   const [status, setStatus] = createSignal<AvatarT.Status>(() => (source() ? 'loading' : 'error'))
 
-  createEffect(status, (nextStatus) => {
-    untrack(() => props.onStatusChange)?.(nextStatus)
-  })
-
   return (
     <UiAvatar.Root
       render={(uiRootProps) => {
@@ -110,13 +106,13 @@ export function Avatar(props: AvatarProps): JSX.Element {
               keepMounted
               src={source()}
               alt={props.alt ?? ''}
-              onLoadingStatusChange={(nextStatus) => {
-                if (!untrack(source)) {
-                  setStatus('error')
-                  return
-                }
+              onLoadingStatusChange={(uiStatus) => {
+                // A blank `src` renders an `<img>` without a source, which brace-ui (keepMounted)
+                // reads as `loading` until the element completes; moraine reports `error` at once.
+                const nextStatus = untrack(source) ? uiStatus : 'error'
                 if (nextStatus !== 'idle') {
                   setStatus(nextStatus)
+                  untrack(() => props.onStatusChange)?.(nextStatus)
                 }
               }}
               render={(uiImageProps) => {
