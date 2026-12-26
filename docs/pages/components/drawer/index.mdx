@@ -156,7 +156,9 @@ explicit height (for example `class="h-[calc(100dvh-0.5rem)]"`) when using fract
 points.
 
 `snapPoint`, `defaultSnapPoint`, and `onSnapPointChange` control the resting point. It defaults to
-the first snap point, and `null` means fully open.
+the first snap point, and `null` means fully open. After a close the drawer requested itself, brace-ui
+reports a reset to the default through `onSnapPointChange`; a parent that sets `open` to `false`
+keeps the current point.
 
 Releasing a swipe settles on the closest point (projected by the swipe velocity), and dragging past
 the lowest point closes the drawer. With `snapToSequentialPoints`, a flick advances at most one

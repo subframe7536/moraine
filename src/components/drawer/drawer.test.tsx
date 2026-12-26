@@ -508,7 +508,7 @@ describe('drawer', () => {
     await waitFor(() => expect(dialog.getAttribute('data-swipe-direction')).toBe('right'))
   })
 
-  it('reports the snap point reset only after a dismissed drawer finishes closing', async () => {
+  it("reports brace-ui's snap point reset only after a dismissed drawer finishes closing", async () => {
     const exit = stubPendingExitAnimation()
     const onSnapPointChange = vi.fn<(snapPoint: DrawerT.SnapPoint | null) => void>()
     const onExitComplete = vi.fn<() => void>()
@@ -538,13 +538,14 @@ describe('drawer', () => {
 
       exit.finish()
       await waitFor(() => expect(onExitComplete).toHaveBeenCalledTimes(1))
-      expect(onSnapPointChange).not.toHaveBeenCalled()
+      // brace-ui reports the reset to the default even when the snap point did not move.
+      expect(onSnapPointChange).toHaveBeenCalledExactlyOnceWith(1)
     } finally {
       exit.restore()
     }
   })
 
-  it('resets a moved snap point to the default after the drawer finishes closing', async () => {
+  it('keeps a controlled snap point when a controlled open is set to false', async () => {
     const exit = stubPendingExitAnimation()
     const onSnapPointChange = vi.fn<(snapPoint: DrawerT.SnapPoint | null) => void>()
     const [open, setOpen] = createSignal(true)
@@ -571,7 +572,9 @@ describe('drawer', () => {
       await waitFor(() => {
         expect(document.body.querySelector('[data-slot="drawer-content"]')).toBeNull()
       })
-      expect(onSnapPointChange).toHaveBeenCalledExactlyOnceWith('148px')
+      // brace-ui resets snap points only after a close it requested itself, not for a parent
+      // that sets `open` to false.
+      expect(onSnapPointChange).not.toHaveBeenCalled()
     } finally {
       exit.restore()
     }

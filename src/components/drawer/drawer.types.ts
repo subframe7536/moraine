@@ -110,15 +110,16 @@ export namespace DrawerT {
     snapPoint?: SnapPoint | null
 
     /**
-     * Snap point the drawer opens at when `snapPoint` is not set; `null` opens it fully. The drawer
-     * returns to it after each close.
+     * Snap point the drawer opens at when `snapPoint` is not set; `null` opens it fully. brace-ui
+     * returns to it after a close the drawer requested itself (swipe, Escape, outside press, close
+     * part); a parent setting `open` to `false` keeps the current point.
      * @default snapPoints[0] ?? null
      */
     defaultSnapPoint?: SnapPoint | null
 
     /**
      * Called with the new active snap point when a swipe settles on a different one, and with the
-     * default point after the drawer has finished closing, if the active point differed. `null`
+     * default point after a drawer-requested close has finished, even when the point did not move. `null`
      * means fully open.
      * @example
      * ```tsx

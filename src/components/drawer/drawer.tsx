@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Drawer as UiDrawer } from 'brace-ui/drawer'
 import type { DrawerRootActions, DrawerRootChangeEventDetails } from 'brace-ui/drawer'
 import type { Accessor } from 'solid-js'
-import { createMemo, createSignal, untrack } from 'solid-js'
+import { createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
 import {
@@ -88,54 +88,10 @@ export function Drawer(props: DrawerProps): JSX.Element {
     return current === 'bottom' || current === 'top'
   }
 
-  // Moraine owns the active snap point so the reset to the default also runs when a controlled
-  // `open` becomes `false`, which brace-ui's own exit-complete reset does not cover.
-  const resolvedDefaultSnapPoint = (): DrawerT.SnapPoint | null =>
-    props.defaultSnapPoint !== undefined ? props.defaultSnapPoint : (props.snapPoints?.[0] ?? null)
-  const [uncontrolledSnapPoint, setUncontrolledSnapPoint] = createSignal<DrawerT.SnapPoint | null>(
-    untrack(resolvedDefaultSnapPoint),
-  )
-  const activeSnapPoint = createMemo((): DrawerT.SnapPoint | null => {
-    if (props.snapPoint !== undefined) {
-      return props.snapPoint
-    }
-    const current = uncontrolledSnapPoint()
-    const points = props.snapPoints
-    if (!points || points.length === 0) {
-      return current
-    }
-    return current !== null && points.some((point) => Object.is(point, current))
-      ? current
-      : resolvedDefaultSnapPoint()
-  })
-  const commitSnapPoint = (next: DrawerT.SnapPoint | null): void => {
-    if (props.snapPoint === undefined) {
-      setUncontrolledSnapPoint(() => next)
-    }
-    props.onSnapPointChange?.(next)
-  }
-
-  const handleSnapPointChange = (next: DrawerT.SnapPoint | null): void => {
-    // brace-ui resets the snap point at exit complete, when the drawer is already closed. Moraine
-    // commits that reset itself (it also covers a controlled `open` set to `false`), so a change
-    // reported while closed is brace-ui's own reset.
-    if (untrack(isOpen)) {
-      commitSnapPoint(next)
-    }
-  }
-
   const handleOpenChangeComplete = (nextOpen: boolean): void => {
-    if (nextOpen) {
-      return
+    if (!nextOpen) {
+      props.onExitComplete?.()
     }
-    // Covers both close requests and a controlled `open` prop set to `false`.
-    if (isVertical() && (props.snapPoints?.length ?? 0) > 0) {
-      const next = resolvedDefaultSnapPoint()
-      if (!Object.is(next, untrack(activeSnapPoint))) {
-        commitSnapPoint(next)
-      }
-    }
-    props.onExitComplete?.()
   }
 
   const handleOpenChange = (nextOpen: boolean, details: DrawerRootChangeEventDetails) => {
@@ -226,9 +182,10 @@ export function Drawer(props: DrawerProps): JSX.Element {
           disablePointerDismissal={props.closeOnOutsideClick === false}
           swipeDirection={toSwipeDirection(side())}
           snapPoints={isVertical() ? props.snapPoints : undefined}
-          snapPoint={isVertical() ? activeSnapPoint() : undefined}
+          snapPoint={isVertical() ? props.snapPoint : undefined}
+          defaultSnapPoint={props.defaultSnapPoint}
           snapToSequentialPoints={props.snapToSequentialPoints}
-          onSnapPointChange={(next) => handleSnapPointChange(next as DrawerT.SnapPoint | null)}
+          onSnapPointChange={(next) => props.onSnapPointChange?.(next as DrawerT.SnapPoint | null)}
           onOpenChange={handleOpenChange}
           onOpenChangeComplete={handleOpenChangeComplete}
           actionsRef={(nextActions) => {

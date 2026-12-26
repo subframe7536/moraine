@@ -68,7 +68,7 @@
           "name": "defaultSnapPoint",
           "optional": true,
           "type": "SnapPoint | null",
-          "description": "Snap point the drawer opens at when `snapPoint` is not set; `null` opens it fully. The drawer\nreturns to it after each close.",
+          "description": "Snap point the drawer opens at when `snapPoint` is not set; `null` opens it fully. brace-ui\nreturns to it after a close the drawer requested itself (swipe, Escape, outside press, close\npart); a parent setting `open` to `false` keeps the current point.",
           "default": {
             "kind": "expression",
             "text": "snapPoints[0] ?? null"
@@ -128,7 +128,7 @@
           "name": "onSnapPointChange",
           "optional": true,
           "type": "(snapPoint: SnapPoint | null) => void",
-          "description": "Called with the new active snap point when a swipe settles on a different one, and with the\ndefault point after the drawer has finished closing, if the active point differed. `null`\nmeans fully open.",
+          "description": "Called with the new active snap point when a swipe settles on a different one, and with the\ndefault point after a drawer-requested close has finished, even when the point did not move. `null`\nmeans fully open.",
           "examples": [
             "import { Button, Drawer } from 'moraine'\nimport type { DrawerT } from 'moraine'\nimport { createSignal } from 'solid-js'\n\nconst [snapPoint, setSnapPoint] = createSignal<DrawerT.SnapPoint | null>(0.4)\n\n<Drawer snapPoints={[0.4, 1]} snapPoint={snapPoint()} onSnapPointChange={setSnapPoint}>\n  <Drawer.Trigger as={Button}>Open</Drawer.Trigger>\n  <Drawer.Content title=\"Details\">Drawer content</Drawer.Content>\n</Drawer>"
           ]
