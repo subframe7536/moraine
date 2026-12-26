@@ -4,13 +4,15 @@ import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { ToastStyleSlot, ToastStyleVariants } from './toast.style-types'
 export const TOAST_PROGRESS_CLASS =
-  'bg-primary size-full origin-left animate-toast-progress motion-reduce:animate-none'
+  'bg-primary size-full origin-left animate-toast-progress [[data-expanded]_&]:[animation-play-state:paused] motion-reduce:animate-none'
+
+/** Wraps the toast content so brace-ui can watch it for height changes without adding a box. */
+export const TOAST_CONTENT_CLASS = 'contents'
 
 export type ToastDataAttributes = DefineDataAttributes<
   keyof ToastStyleSlot,
   {
-    item: 'front' | 'behind' | 'expanded' | 'limited' | 'bump' | 'swiping' | 'swipe-out' | 'closed'
-    list: 'expanded'
+    item: 'front' | 'behind' | 'bump'
   }
 >
 
@@ -20,9 +22,8 @@ export const toastRecipe = /* @__PURE__ */ defineRecipe<
   ToastDataAttributes
 >('toast', {
   base: {
-    root: 'pointer-events-none fixed z-floating',
-    list: 'outline-none list-none flex flex-col w-sm pointer-events-auto fixed z-floating',
-    item: `text-popover-foreground p-4 outline-none will-change-transform border border-border rounded-xl bg-popover flex gap-3 max-w-[calc(100vw-2rem)] w-sm select-none shadow-overlay absolute overflow-hidden touch-none ${FOCUS_VISIBLE_CLASS} transition-[transform,opacity,height,box-shadow] duration-400 data-limited:(opacity-0 pointer-events-none) data-swipe-out:duration-200 data-swiping:transition-none motion-reduce:transition-none data-bump:animate-toast-bump motion-reduce:animate-none`,
+    root: 'outline-none max-w-[calc(100vw-2rem)] w-sm pointer-events-none fixed z-floating',
+    item: `text-popover-foreground p-4 outline-none will-change-transform border border-border rounded-xl bg-popover flex gap-3 w-full pointer-events-auto select-none shadow-overlay left-0 absolute overflow-hidden touch-none ${FOCUS_VISIBLE_CLASS} duration-400 [height:var(--toast-height,auto)] [scale:max(0.85,calc(1_-_var(--toast-index,0)*0.05))] [transition-property:translate,scale,transform,opacity,height,box-shadow] [translate:0_calc(var(--toast-lift)*var(--toast-index,0)*var(--toast-gap))] z-[calc(100_-_var(--toast-index,0))] data-ending-style:(opacity-0 [translate:0_calc(var(--toast-lift)*-100%)]) data-limited:(opacity-0 pointer-events-none) data-starting-style:(opacity-0 [translate:0_calc(var(--toast-lift)*-100%)]) after:h-[calc(var(--toast-gap)+1px)] after:w-full after:content-[''] motion-reduce:transition-none data-expanded:([scale:1] [translate:0_calc(var(--toast-lift)*(var(--toast-offset-y,0px)_+_var(--toast-index,0)*var(--toast-gap)))]) after:left-0 after:absolute data-bump:animate-toast-bump motion-reduce:animate-none data-[swipe-direction=down]:data-ending-style:([transform:translateY(calc(var(--toast-swipe-movement-y)_+_150%))] [translate:none]) data-[swipe-direction=left]:data-ending-style:([transform:translateX(calc(var(--toast-swipe-movement-x)_-_150%))] [translate:none]) data-[swipe-direction=right]:data-ending-style:([transform:translateX(calc(var(--toast-swipe-movement-x)_+_150%))] [translate:none]) data-[swipe-direction=up]:data-ending-style:([transform:translateY(calc(var(--toast-swipe-movement-y)_-_150%))] [translate:none])`,
     wrapper: 'flex flex-1 flex-col gap-1 min-w-0 overflow-hidden',
     title: 'text-sm text-foreground leading-5 font-medium',
     description: 'text-sm text-muted-foreground leading-normal',
@@ -72,31 +73,22 @@ export const toastRecipe = /* @__PURE__ */ defineRecipe<
     placement: {
       top: {
         root: 'top-4',
-        list: 'top-4',
-        item: 'top-0',
+        item: 'top-0 after:top-full',
       },
       bottom: {
         root: 'bottom-4',
-        list: 'bottom-4',
-        item: 'bottom-0',
+        item: 'bottom-0 after:bottom-full',
       },
     },
     align: {
       start: {
         root: 'left-4',
-        list: 'items-start left-4',
-        item: 'left-0',
       },
       center: {
-        // No transform here: it would become the containing block for the fixed lists.
-        root: 'mx-auto left-0 right-0',
-        list: 'items-center left-1/2 -translate-x-1/2',
-        item: 'mx-auto left-0 right-0',
+        root: 'left-1/2 -translate-x-1/2',
       },
       end: {
         root: 'right-4',
-        list: 'items-end right-4',
-        item: 'right-0',
       },
     },
   },
