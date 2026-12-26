@@ -27,14 +27,14 @@ import type {
   SelectView,
 } from './types'
 
-export interface SelectEmptyRenderProps<T extends SelectItem = SelectItem> {
+interface SelectEmptyRenderProps<T extends SelectItem = SelectItem> {
   /** Currently selected value, or `null` when nothing is selected. */
   selectedValue: T['value'] | null
   /** Close the select popup. */
   close: () => void
 }
 
-export type SelectPopupSlotName =
+type SelectPopupSlotName =
   | 'content'
   | 'listbox'
   | 'item'
@@ -48,7 +48,7 @@ export type SelectPopupSlotName =
   | 'itemDescription'
   | 'itemIndicator'
 
-export interface DefaultSelectContentProps<T extends SelectItem> extends ContentProps<T> {
+interface DefaultSelectContentProps<T extends SelectItem> extends ContentProps<T> {
   mode: 'select' | 'combobox'
   state: SelectState<T>
   view: SelectView<T>

@@ -19,7 +19,7 @@ import type { OverlayTriggerComponentProps } from './trigger'
 import { validateOverlayTrigger } from './trigger'
 import type { OverlayTriggerDataAttributes } from './trigger.recipe'
 
-export interface DialogShellContext {
+interface DialogShellContext {
   open: Accessor<boolean>
   /** Closes the surface through brace-ui's imperative `close()` action. */
   close: () => void
@@ -43,9 +43,7 @@ export interface DialogShellContext {
 export const [DialogShellProvider, useDialogShellContext] =
   /* @__PURE__ */ createContextProvider<DialogShellContext>('DialogShell')
 
-export type DialogShellRootProps = DialogShellBase
-
-export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
+export function DialogShellRoot(props: DialogShellBase): JSX.Element {
   // brace-ui owns the open state. This mirror only feeds moraine's data attributes.
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => props.defaultOpen ?? false),

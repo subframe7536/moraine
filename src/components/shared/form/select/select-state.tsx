@@ -60,7 +60,7 @@ function formValueMatches(
     : Object.is(values[0] ?? null, formValue)
 }
 
-export interface CreateSelectStateOptions<T extends SelectBaseItem> {
+interface CreateSelectStateOptions<T extends SelectBaseItem> {
   slotOwner: string
   multiple: boolean
   items: Accessor<ReadonlyArray<T>>

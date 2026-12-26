@@ -63,7 +63,7 @@ export function createDrawerContentRegistration() {
   }
 }
 
-export interface DrawerContentContext extends ReturnType<typeof createDrawerContentRegistration> {
+interface DrawerContentContext extends ReturnType<typeof createDrawerContentRegistration> {
   readonly variants: Required<DrawerT.Variants>
 }
 
