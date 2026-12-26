@@ -205,7 +205,8 @@ export interface PopperContentOptions extends OverlayPortalProps, OverlayPositio
   align?: OverlayAlign
 
   /**
-   * Whether body scroll is locked while the content is present.
+   * Whether body scroll is locked while the content is mounted, using brace-ui's scroll lock. The
+   * value is read live, so changing it while open takes effect at once.
    * @default false
    */
   preventScroll?: boolean

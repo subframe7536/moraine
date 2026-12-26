@@ -120,7 +120,7 @@ describe('popper behavior through Popover', () => {
     screen.unmount()
   })
 
-  it('keeps preventScroll state for an open cycle when preventScroll changes', async () => {
+  it('follows preventScroll reactively through brace-ui while open', async () => {
     const [open, setOpen] = createSignal(true)
     const [preventScroll, setPreventScroll] = createSignal(true)
     const screen = render(() => (
@@ -131,23 +131,16 @@ describe('popper behavior through Popover', () => {
     ))
     try {
       await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+      // brace-ui reads preventScroll live instead of keeping the value from the open cycle.
       flush(() => setPreventScroll(false))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('hidden')
+      await waitFor(() => expect(document.body.style.overflow).toBe(''))
+      flush(() => setPreventScroll(true))
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
 
       flush(() => setOpen(false))
       await finishExitMotion()
       await waitFor(() => expect(document.body.style.overflow).toBe(''))
 
-      flush(() => setOpen(true))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('')
-      flush(() => setPreventScroll(true))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('')
-
-      flush(() => setOpen(false))
-      await finishExitMotion()
       flush(() => setOpen(true))
       await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
     } finally {

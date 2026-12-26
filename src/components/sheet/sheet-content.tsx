@@ -63,7 +63,6 @@ export function SheetContent<T extends ValidComponent = 'div'>(
         transition: shell.transition,
       },
       overlay: {
-        overlayScroll: undefined,
         expanded: shell.open,
         closed: () => !shell.open(),
         transition: shell.transition,

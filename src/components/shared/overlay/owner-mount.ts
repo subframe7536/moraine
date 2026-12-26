@@ -4,8 +4,6 @@ import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack }
 
 import { createContextProvider } from '../../../shared/create-context-provider'
 
-import { acquireBodyScrollLock } from './scroll-lock'
-
 export interface OverlayOwnerContextValue {
   readonly ownerDocument: Accessor<Document | undefined>
   readonly isSettled: Accessor<boolean>
@@ -234,74 +232,6 @@ export function createOverlayOwner<TMount extends Node = Element | ShadowRoot>(
       registerOpenDescendant,
     },
   }
-}
-
-export interface OverlayScrollLockOptions {
-  enabled: Accessor<boolean>
-  element: Accessor<HTMLElement | undefined>
-  ownerDocument?: Accessor<Document | undefined>
-  isSettled?: Accessor<boolean>
-}
-
-/**
- * Acquires the shared body/ancestor scroll lock only once the overlay element
- * is connected in its settled owner document, rebinding cleanly if adoption or
- * reactive portal remounting moves it to another document.
- */
-export function useOverlayScrollLock(options: OverlayScrollLockOptions): void {
-  // Memoized so a flip that keeps the lock enabled (open -> exiting) does not re-acquire it.
-  const enabled = createMemo(() => options.enabled())
-  createEffect(
-    () => {
-      if (isServer || !enabled()) {
-        return undefined
-      }
-      if (options.isSettled && !options.isSettled()) {
-        return undefined
-      }
-      return {
-        element: options.element(),
-        expectedDocument: options.ownerDocument?.(),
-      }
-    },
-    (state) => {
-      const element = state?.element
-      if (!element) {
-        return
-      }
-
-      let cancelled = false
-      let lockedDocument: Document | undefined
-      let release: (() => void) | undefined
-
-      const syncLock = () => {
-        if (cancelled || !element.isConnected) {
-          return
-        }
-        const expectedDocument = state.expectedDocument
-        if (expectedDocument && element.ownerDocument !== expectedDocument) {
-          return
-        }
-        const nextDocument = element.ownerDocument
-        if (release && lockedDocument === nextDocument) {
-          return
-        }
-        release?.()
-        lockedDocument = nextDocument
-        release = acquireBodyScrollLock(element)
-      }
-
-      syncLock()
-      queueMicrotask(syncLock)
-
-      return () => {
-        cancelled = true
-        release?.()
-        release = undefined
-        lockedDocument = undefined
-      }
-    },
-  )
 }
 
 export type OverlayInitialFocusInput =

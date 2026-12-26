@@ -12,6 +12,7 @@ import type { ValidComponent } from '../../shared/types'
 import { callHandler, invokeRef, mergeDefinedProps, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 import { DialogShellClose, useDialogShellContext } from '../shared/overlay/dialog-shell'
+import { DIALOG_VIEWPORT_CLASS } from '../shared/overlay/dialog-shell.recipe'
 import { createShorthandContent } from '../shared/overlay/shorthand-content'
 
 import { DialogProvider, createDialogContentRegistration, useDialogContext } from './dialog-context'
@@ -61,7 +62,6 @@ export function DialogContent<T extends ValidComponent = 'div'>(
         transition: shell.transition,
       },
       overlay: {
-        overlayScroll: () => overlayScroll(),
         expanded: shell.open,
         closed: () => !shell.open(),
         transition: shell.transition,
@@ -74,13 +74,6 @@ export function DialogContent<T extends ValidComponent = 'div'>(
   })
   const registration = createDialogContentRegistration()
   const overlayScroll = (): boolean => variants.scrollable && isOverlay() && !variants.fullscreen
-  // Resolved variants include theme defaults, so a theme-level `scrollable` also moves the
-  // scroll-lock anchor to the overlay.
-  shell.setOverlayScroll(overlayScroll)
-  onCleanup(() => {
-    shell.setOverlayElement(undefined)
-    shell.setOverlayScroll(undefined)
-  })
 
   const ariaLabel = () => (rest as { 'aria-label'?: string })['aria-label']
   const ariaLabelledBy = () =>
@@ -194,13 +187,16 @@ export function DialogContent<T extends ValidComponent = 'div'>(
                 data-slot={isOverlay() ? 'dialog-overlay' : undefined}
                 {...(isOverlay() ? overlaySlot : undefined)}
                 ref={(el: HTMLDivElement) => {
-                  shell.setOverlayElement(isOverlay() ? el : undefined)
                   if (isOverlay()) {
                     invokeRef(backdropUiProps.ref, el)
                   }
                 }}
               >
-                <RenderDialogContent />
+                {/* brace-ui exempts its Viewport from the scroll lock, so a scrollable panel can scroll
+                    here. It stays mounted so toggling `scrollable` does not remount the panel. */}
+                <UiDialog.Viewport class={overlayScroll() ? DIALOG_VIEWPORT_CLASS : undefined}>
+                  <RenderDialogContent />
+                </UiDialog.Viewport>
               </div>
             )}
           />

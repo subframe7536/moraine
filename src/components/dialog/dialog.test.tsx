@@ -712,10 +712,13 @@ describe('dialog', () => {
     expect(document.body.style.overflow).toBe('hidden')
   })
 
-  it('moves long dialog scrolling to the overlay when scrollable is true', () => {
-    // Model the recipe's overflow utility in jsdom so scroll locking detects the overlay.
-    render(() => (
-      <Dialog open scrollable styles={{ overlay: { 'overflow-y': 'auto' } }}>
+  it('moves long dialog scrolling to the brace-ui viewport when scrollable is true', () => {
+    // Model the recipe's overflow utility in jsdom so scroll locking detects the viewport.
+    const style = document.createElement('style')
+    style.textContent = '.overflow-y-auto { overflow-y: auto; }'
+    document.head.append(style)
+    const screen = render(() => (
+      <Dialog open scrollable>
         <Dialog.Content title="Overlay scroll">
           <Dialog.Body>Long body</Dialog.Body>
           <Dialog.Footer>Actions</Dialog.Footer>
@@ -724,14 +727,20 @@ describe('dialog', () => {
     ))
 
     const overlay = document.body.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')
-    const content = document.body.querySelector('[data-slot="dialog-content"]')
+    const content = document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+    const viewport = content?.parentElement
     const body = content?.querySelector('[data-slot="dialog-body"]')
 
     expect(overlay?.contains(content ?? null)).toBe(true)
     expect(overlay?.getAttribute('aria-hidden')).toBeNull()
-    expect(overlay?.style.overflowY).toBe('auto')
+    expect(viewport?.parentElement).toBe(overlay)
+    expect(viewport?.classList.contains('overflow-y-auto')).toBe(true)
+    // brace-ui exempts its Viewport from the lock, so the scroller keeps its overflow.
+    expect(viewport?.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('hidden')
     expect(body?.hasAttribute('data-scroll')).toBe(false)
+    screen.unmount()
+    style.remove()
   })
 
   it('reacts to root fullscreen and scrollable changes', () => {
@@ -789,19 +798,20 @@ describe('dialog', () => {
     screen.unmount()
   })
 
-  it('keeps body scroll locked when scrolling moves to the overlay', () => {
+  it('keeps body scroll locked when scrolling moves to the viewport', () => {
     const [scrollable, setScrollable] = createSignal(false)
     const screen = render(() => (
-      <Dialog open scrollable={scrollable()} styles={{ overlay: { 'overflow-y': 'auto' } }}>
+      <Dialog open scrollable={scrollable()}>
         <Dialog.Content title="Scroll reference">Body</Dialog.Content>
       </Dialog>
     ))
+    const viewport = () =>
+      document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')?.parentElement
     expect(document.body.style.overflow).toBe('hidden')
+    expect(viewport()?.classList.contains('overflow-y-auto')).toBe(false)
     flush(() => setScrollable(true))
     expect(document.body.style.overflow).toBe('hidden')
-    expect(
-      document.body.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')?.style.overflowY,
-    ).toBe('auto')
+    expect(viewport()?.classList.contains('overflow-y-auto')).toBe(true)
     screen.unmount()
     expect(document.body.style.overflow).toBe('')
   })
@@ -1420,20 +1430,20 @@ describe('dialog', () => {
     expect(dialog?.getAttribute('role')).toBe('dialog')
   })
 
-  it('anchors the scroll lock on the overlay when a theme makes the dialog scrollable', () => {
+  it('scrolls inside the brace-ui viewport when a theme makes the dialog scrollable', () => {
     const theme = defineTheme({ dialog: { defaultVariants: { scrollable: true } } })
     const screen = render(() => (
       <MoraineProvider theme={theme}>
-        <Dialog open styles={{ overlay: { 'overflow-y': 'auto' } }}>
+        <Dialog open>
           <Dialog.Content title="Theme scrollable">Body</Dialog.Content>
         </Dialog>
       </MoraineProvider>
     ))
-    const overlay = document.body.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')
-    expect(overlay?.hasAttribute('data-overlay-scroll')).toBe(true)
+    const viewport = document.body.querySelector<HTMLElement>(
+      '[data-slot="dialog-content"]',
+    )?.parentElement
+    expect(viewport?.classList.contains('overflow-y-auto')).toBe(true)
     expect(document.body.style.overflow).toBe('hidden')
-    expect(overlay?.style.overflow).toBe('')
-    expect(overlay?.style.overflowY).toBe('auto')
     screen.unmount()
     expect(document.body.style.overflow).toBe('')
   })

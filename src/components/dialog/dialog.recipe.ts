@@ -42,7 +42,7 @@ export const dialogRecipe = /* @__PURE__ */ defineRecipe<
   base: {
     trigger: OVERLAY_TRIGGER_CLASS,
     content: '',
-    overlay: `${DIALOG_OVERLAY_CLASS} data-overlay-scroll:(p-4 overflow-y-auto)`,
+    overlay: DIALOG_OVERLAY_CLASS,
     header: `${DIALOG_HEADER_CLASS} min-w-0`,
     title: DIALOG_TITLE_CLASS,
     description: DIALOG_DESCRIPTION_CLASS,

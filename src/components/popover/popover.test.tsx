@@ -1192,7 +1192,7 @@ describe('popover', () => {
     expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
   })
 
-  it('keeps preventScroll through exit presence and restores trigger focus when closed from its content', async () => {
+  it('releases the brace-ui preventScroll lock on close and restores trigger focus when closed from its content', async () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Popover defaultOpen preventScroll onOpenChange={onOpenChange}>
@@ -1210,7 +1210,9 @@ describe('popover', () => {
     fireEvent.click(document.body.querySelector('[data-slot="popover-close"]')!)
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
     expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(document.body.style.overflow).toBe('hidden')
+    // brace-ui holds the lock while its popup is mounted; jsdom runs no exit animation, so
+    // brace-ui unmounts at once and releases the lock before moraine's exit motion ends.
+    await waitFor(() => expect(document.body.style.overflow).toBe(''))
 
     await finishExitMotion(content)
     await waitFor(() => {

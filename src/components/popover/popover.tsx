@@ -5,7 +5,6 @@ import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js
 
 import { createTransitionPresence } from '../../shared/transition-presence'
 import { createHoverDelay } from '../shared/overlay/hover-delay'
-import { acquireBodyScrollLock } from '../shared/overlay/scroll-lock'
 import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../shared/overlay/types'
 
 import { PopoverClose } from './popover-close'
@@ -58,25 +57,6 @@ export function Popover(props: PopoverProps): JSX.Element {
     open,
     onExitComplete: () => props.onExitComplete?.(),
   })
-
-  // `preventScroll` is read when the popover opens and kept through its exit motion.
-  const preventScroll = createMemo<boolean>((previous) =>
-    open() ? untrack(() => Boolean(props.preventScroll)) : (previous ?? false),
-  )
-
-  // The lock lives with the mounted content, so conditional content releases it on unmount.
-  createEffect(
-    () => ({
-      locked: preventScroll() && presence.present(),
-      refEl: contentElement(),
-    }),
-    ({ locked, refEl }) => {
-      if (!locked || !refEl) {
-        return
-      }
-      return acquireBodyScrollLock(refEl)
-    },
-  )
 
   let lastCloseReason: string | undefined
 
@@ -184,7 +164,12 @@ export function Popover(props: PopoverProps): JSX.Element {
   }
 
   return (
-    <UIPopover.Root open={open()} onOpenChange={handleOpenChange} modal={false}>
+    <UIPopover.Root
+      open={open()}
+      onOpenChange={handleOpenChange}
+      modal={false}
+      preventScroll={props.preventScroll}
+    >
       {() => untrack(() => <PopoverProvider value={behavior}>{props.children}</PopoverProvider>)}
     </UIPopover.Root>
   )

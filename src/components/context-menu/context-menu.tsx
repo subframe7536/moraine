@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { ContextMenu as UiContextMenu } from 'brace-ui/context-menu'
-import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import { createEffect, createSignal, untrack } from 'solid-js'
 
 import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
@@ -22,12 +22,6 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
   )
-  const isOpen = () => (isControlled() ? Boolean(props.open) : uncontrolledOpen())
-  // `preventScroll` is read when the menu opens; changing it while open applies to the next open.
-  const preventScroll = createMemo(() => {
-    isOpen()
-    return untrack(() => props.preventScroll ?? true)
-  })
 
   createEffect(
     () => context.disabled(),
@@ -52,7 +46,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
       open={props.open}
       defaultOpen={context.disabled() ? false : props.defaultOpen}
       disabled={context.disabled()}
-      preventScroll={preventScroll()}
+      preventScroll={props.preventScroll ?? true}
       actionsRef={context.setActions}
       onOpenChange={(nextOpen, eventDetails) => {
         props.onOpenChange?.(nextOpen, eventDetails)

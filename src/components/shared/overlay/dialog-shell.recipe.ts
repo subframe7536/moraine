@@ -8,7 +8,7 @@ export interface DialogShellStyleSlot<T = unknown> {
 export type DialogShellDataAttributes = DefineDataAttributes<
   keyof DialogShellStyleSlot,
   {
-    overlay: 'closed' | 'expanded' | 'overlay-scroll' | 'transition'
+    overlay: 'closed' | 'expanded' | 'transition'
     content: 'closed' | 'expanded' | 'transition'
   }
 >
@@ -16,6 +16,9 @@ export type DialogShellDataAttributes = DefineDataAttributes<
 /** Default backdrop classes for modal overlays. */
 export const DIALOG_OVERLAY_CLASS =
   'bg-backdrop inset-0 fixed z-floating motion-reduce:animate-none supports-[backdrop-filter]:backdrop-blur-[4px] data-transition:data-closed:(animate-mo-exit exit-opacity-0) data-transition:data-expanded:(animate-mo-enter enter-opacity-0)'
+
+/** Scroll container that lets a tall `scrollable` Dialog panel scroll inside the backdrop. */
+export const DIALOG_VIEWPORT_CLASS = 'p-4 size-full overflow-y-auto'
 
 /** Default transition classes for modal content. */
 export const DIALOG_CONTENT_BASE_CLASS =

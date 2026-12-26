@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Menu as UiMenu } from 'brace-ui/menu'
-import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import { createEffect, createSignal, untrack } from 'solid-js'
 
 import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
@@ -23,12 +23,6 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
   )
-  const isOpen = () => (isControlled() ? Boolean(props.open) : uncontrolledOpen())
-  // `preventScroll` is read when the menu opens; changing it while open applies to the next open.
-  const preventScroll = createMemo(() => {
-    isOpen()
-    return untrack(() => props.preventScroll ?? true)
-  })
 
   createEffect(
     () => context.disabled(),
@@ -55,7 +49,7 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
       disabled={context.disabled()}
       // Non-modal: no internal backdrop swallows the first outside press, matching ContextMenu.
       modal={false}
-      preventScroll={preventScroll()}
+      preventScroll={props.preventScroll ?? true}
       actionsRef={(actions) => {
         menuActions = actions
       }}

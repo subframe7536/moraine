@@ -2056,7 +2056,7 @@ describe('dropdownMenu', () => {
     },
   )
 
-  it('applies preventScroll only when the menu opens', async () => {
+  it('follows preventScroll live through brace-ui while the menu is open', async () => {
     const [open, setOpen] = createSignal(true)
     const [preventScroll, setPreventScroll] = createSignal(true)
     const screen = render(() => (
@@ -2068,14 +2068,14 @@ describe('dropdownMenu', () => {
     try {
       await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
       flush(() => setPreventScroll(false))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('hidden')
+      await waitFor(() => expect(document.body.style.overflow).toBe(''))
+      flush(() => setPreventScroll(true))
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
       flush(() => setOpen(false))
       await finishMenuExitMotion()
       await waitFor(() => expect(document.body.style.overflow).toBe(''))
       flush(() => setOpen(true))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('')
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
     } finally {
       screen.unmount()
     }

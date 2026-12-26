@@ -72,8 +72,8 @@ export namespace ContextMenuT {
      */
     shift?: number
     /**
-     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. The value
-     * is read when the menu opens. It only controls scrolling: the menu is always modal, so an
+     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. brace-ui
+     * reads the value live, so changing it while open applies at once. It only controls scrolling: the menu is always modal, so an
      * outside press closes it without reaching the element below.
      * @default true
      */

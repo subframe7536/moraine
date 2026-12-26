@@ -180,7 +180,6 @@ export const moraineTailwind = plugin(
           'overflow-y',
           'overflow-y-end',
           'overflow-y-start',
-          'overlay-scroll',
           'pinned',
           'placeholder',
           'positioned',

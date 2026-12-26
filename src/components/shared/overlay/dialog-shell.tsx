@@ -3,7 +3,7 @@ import { dynamic, isServer } from '@solidjs/web'
 import { Dialog as UiDialog } from 'brace-ui/dialog'
 import type { DialogRootActions, DialogRootChangeEventDetails } from 'brace-ui/dialog'
 import type { Accessor } from 'solid-js'
-import { createMemo, createSignal, merge, onCleanup, onSettled, omit, untrack } from 'solid-js'
+import { createSignal, merge, onCleanup, onSettled, omit, untrack } from 'solid-js'
 
 import { createContextProvider } from '../../../shared/create-context-provider'
 import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
@@ -13,12 +13,7 @@ import { invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
-import {
-  createOverlayOwner,
-  OverlayOwnerProvider,
-  resolveOverlayInitialFocus,
-  useOverlayScrollLock,
-} from './owner-mount'
+import { createOverlayOwner, OverlayOwnerProvider, resolveOverlayInitialFocus } from './owner-mount'
 import type { ResolvedOverlayInitialFocus } from './owner-mount'
 import type { OverlayTriggerComponentProps } from './trigger'
 import { validateOverlayTrigger } from './trigger'
@@ -30,13 +25,11 @@ export interface DialogShellContext {
   close: () => void
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
-  setOverlayElement: (element: HTMLElement | undefined) => void
   /**
    * Registers whether the mounted content scrolls inside its overlay, resolved from the content's
    * theme-aware variants. The scroll lock then anchors on the overlay so the overlay itself is
    * not locked.
    */
-  setOverlayScroll: (overlayScroll: Accessor<boolean> | undefined) => void
   setTriggerElement: (element: HTMLElement | undefined) => void
   clearTriggerElement: (element: HTMLElement) => void
   isModal: Accessor<boolean>
@@ -53,22 +46,16 @@ export const [DialogShellProvider, useDialogShellContext] =
 export type DialogShellRootProps = DialogShellBase
 
 export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
-  // brace-ui owns the open state. This mirror only feeds moraine's data attributes and scroll lock.
+  // brace-ui owns the open state. This mirror only feeds moraine's data attributes.
   const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
     untrack(() => props.defaultOpen ?? false),
   )
   const open = () => props.open ?? uncontrolledOpen()
   let actions: DialogRootActions | undefined
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
-  const [overlayElement, setOverlayElement] = createSignal<HTMLElement | undefined>()
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const isModal = () => props.modal !== false
   const transition = () => props.transition !== false
-  const shouldPreventScroll = createMemo(() => props.preventScroll ?? isModal())
-  const [overlayScroll, setOverlayScroll] = createSignal<Accessor<boolean> | undefined>(undefined, {
-    ownedWrite: true,
-  })
-  const isOverlayScroll = createMemo(() => Boolean(overlayScroll()?.()))
   let hadOpen = false
 
   const owner = createOverlayOwner({
@@ -76,14 +63,6 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
     takesInitialFocus: () => isModal() && props.initialFocus !== false,
     explicitMount: () => props.mount,
     triggerElement,
-  })
-
-  useOverlayScrollLock({
-    // Hold the lock through exit motion: the content unmounts once the close animation ends.
-    enabled: () => shouldPreventScroll() && (open() || contentElement() !== undefined),
-    element: () => (isOverlayScroll() ? overlayElement() : contentElement()),
-    ownerDocument: owner.ownerDocument,
-    isSettled: owner.isSettled,
   })
 
   function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
@@ -114,16 +93,6 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
         setContentElement(element)
       }
     },
-    setOverlayElement: (element) => {
-      if (!isServer) {
-        setOverlayElement(element)
-      }
-    },
-    setOverlayScroll: (accessor) => {
-      if (!isServer) {
-        setOverlayScroll(() => accessor)
-      }
-    },
     setTriggerElement: (element) => {
       if (!isServer) {
         setTriggerElement(element)
@@ -147,7 +116,7 @@ export function DialogShellRoot(props: DialogShellRootProps): JSX.Element {
       open={props.open}
       defaultOpen={props.defaultOpen}
       modal={isModal()}
-      preventScroll={false}
+      preventScroll={props.preventScroll}
       trapFocus={isModal()}
       disablePointerDismissal={props.closeOnOutsideClick === false}
       actionsRef={(next) => {

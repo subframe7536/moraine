@@ -56,8 +56,8 @@ export namespace DropdownMenuT {
      */
     align?: OverlayAlign
     /**
-     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. The value
-     * is read when the menu opens. It only controls scrolling: the menu never blocks the page, so
+     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. brace-ui
+     * reads the value live, so changing it while open applies at once. It only controls scrolling: the menu never blocks the page, so
      * an outside press closes it and still reaches the element below.
      * @default true
      */

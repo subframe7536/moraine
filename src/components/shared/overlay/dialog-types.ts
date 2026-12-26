@@ -44,8 +44,8 @@ export interface DialogShellBase extends OverlayDisclosureProps, OverlayPortalPr
   transition?: boolean
 
   /**
-   * Whether body scroll should be locked while the shell is present. Defaults to the value of
-   * `modal`: modal shells lock scroll, non-modal shells do not unless set.
+   * Whether body scroll is locked while the surface is mounted, using brace-ui's scroll lock.
+   * Defaults to the value of `modal`: modal shells lock scroll, non-modal shells do not unless set.
    */
   preventScroll?: boolean
 

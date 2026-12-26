@@ -128,7 +128,7 @@
           "name": "preventScroll",
           "optional": true,
           "type": "boolean",
-          "description": "Locks body scroll while the menu is open. Set `false` to keep the page scrollable. The value\nis read when the menu opens. It only controls scrolling: the menu is always modal, so an\noutside press closes it without reaching the element below.",
+          "description": "Locks body scroll while the menu is open. Set `false` to keep the page scrollable. brace-ui\nreads the value live, so changing it while open applies at once. It only controls scrolling: the menu is always modal, so an\noutside press closes it without reaching the element below.",
           "default": {
             "kind": "literal",
             "value": true

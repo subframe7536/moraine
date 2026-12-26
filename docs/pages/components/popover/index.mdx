@@ -104,7 +104,7 @@ Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger
 
 Escape and outside interaction close a popover. Closing restores focus to the trigger, except after an outside press or focus move where focus has already moved elsewhere. Give `Popover.Content` an accessible name with `aria-label` when it has no visible heading.
 
-`preventScroll` locks body scroll while the popover is open. To block Escape or outside presses, call `details.cancel()` in `onOpenChange` for the `escape-key` or `outside-press` reason.
+`preventScroll` locks body scroll through brace-ui while the popover is mounted; changing it while open applies at once. To block Escape or outside presses, call `details.cancel()` in `onOpenChange` for the `escape-key` or `outside-press` reason.
 
 ```tsx
 <Popover>
