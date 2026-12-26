@@ -71,7 +71,7 @@
           "name": "forceMount",
           "optional": true,
           "type": "boolean",
-          "description": "Whether closed content stays mounted. When `false`, an item's content mounts each time it\nopens and unmounts once it has closed (after the exit transition); when `true`, it mounts\nbefore the first open and stays mounted while hidden. The content panel element itself is\nalways rendered.",
+          "description": "Whether closed content stays mounted. When `false`, an item's panel mounts each time it\nopens and unmounts once it has closed (after the exit transition); when `true`, it mounts\nbefore the first open and stays `hidden=\"until-found\"` while closed, so browser in-page\nsearch can open it.",
           "default": {
             "kind": "literal",
             "value": false
@@ -138,7 +138,7 @@
           "name": "transition",
           "optional": true,
           "type": "boolean",
-          "description": "Whether to animate the content height when items expand or collapse. Respects\n`prefers-reduced-motion`.",
+          "description": "Whether to animate the content height when items expand or collapse, through a CSS height\ntransition on brace-ui's `--accordion-panel-height` variable. Respects\n`prefers-reduced-motion`.",
           "default": {
             "kind": "literal",
             "value": true

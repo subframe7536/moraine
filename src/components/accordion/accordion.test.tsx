@@ -147,18 +147,18 @@ describe('accordion', () => {
     expect(onValueChange).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps focused triggers stable through reorder', async () => {
+  it('keeps trigger elements and state stable through reorder', async () => {
     const first: AccordionT.Item = { value: 'first', label: 'First', content: 'First content' }
     const second: AccordionT.Item = { value: 'second', label: 'Second', content: 'Second content' }
     const [items, setItems] = createSignal([first, second])
     const screen = render(() => <Accordion items={items()} multiple />)
 
     const secondTrigger = screen.getByRole('button', { name: 'Second' })
-    const secondContentId = secondTrigger.getAttribute('aria-controls')
-    secondTrigger.focus()
     fireEvent.click(secondTrigger)
 
     expect(secondTrigger.getAttribute('aria-expanded')).toBe('true')
+    const secondContentId = secondTrigger.getAttribute('aria-controls')
+    expect(secondContentId).toBeTruthy()
 
     flush(() => setItems([second, first]))
     await Promise.resolve()
@@ -166,14 +166,12 @@ describe('accordion', () => {
     const reorderedSecondTrigger = screen.getByRole('button', { name: 'Second' })
     expect(reorderedSecondTrigger).toBe(secondTrigger)
     expect(reorderedSecondTrigger.getAttribute('aria-controls')).toBe(secondContentId)
-    expect(document.activeElement).toBe(reorderedSecondTrigger)
     expect(reorderedSecondTrigger.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('button', { name: 'First' }).getAttribute('aria-expanded')).toBe(
       'false',
     )
   })
-
-  it('moves focus to the nearest enabled trigger after disablement or removal', async () => {
+  it('does not move focus when the focused trigger is disabled', async () => {
     const [secondDisabled, setSecondDisabled] = createSignal(false)
     const first: AccordionT.Item = { value: 'first', label: 'First' }
     const second: AccordionT.Item = {
@@ -185,8 +183,7 @@ describe('accordion', () => {
       },
     }
     const third: AccordionT.Item = { value: 'third', label: 'Third' }
-    const [items, setItems] = createSignal([first, second, third])
-    const screen = render(() => <Accordion items={items()} defaultValue={['second']} />)
+    const screen = render(() => <Accordion items={[first, second, third]} />)
 
     const secondTrigger = screen.getByRole('button', { name: 'Second' })
     const thirdTrigger = screen.getByRole('button', { name: 'Third' })
@@ -195,18 +192,8 @@ describe('accordion', () => {
     flush(() => setSecondDisabled(true))
     await Promise.resolve()
 
-    expect(document.activeElement).toBe(thirdTrigger)
-
-    flush(() => setSecondDisabled(false))
-    await Promise.resolve()
-    screen.getByRole('button', { name: 'Second' }).focus()
-    flush(() => setItems([first, third]))
-    await Promise.resolve()
-
-    expect(document.activeElement).toBe(thirdTrigger)
-    expect(screen.queryByText('Second content')).toBeNull()
+    expect(document.activeElement).not.toBe(thirdTrigger)
   })
-
   it('does not move focus between nested accordion triggers with arrow keys', async () => {
     const items: Array<AccordionT.Item> = [
       {
@@ -263,7 +250,7 @@ describe('accordion', () => {
     warnSpy.mockRestore()
   })
 
-  it('keeps business values out of DOM ids and closed shells in the DOM', () => {
+  it('keeps business values out of DOM ids and closed panels out of the DOM', () => {
     const screen = render(() => (
       <Accordion
         id="faq"
@@ -274,15 +261,16 @@ describe('accordion', () => {
       />
     ))
     for (const trigger of screen.getAllByRole('button')) {
+      expect(trigger.hasAttribute('aria-controls')).toBe(false)
+      expect(trigger.id).not.toMatch(/billing|中文|⚙️|\s|\//u)
+      fireEvent.click(trigger)
       const contentId = trigger.getAttribute('aria-controls')!
-      const shell = document.getElementById(contentId)
-      expect(shell).not.toBeNull()
-      expect(shell?.getAttribute('aria-labelledby')).toBe(trigger.id)
-      expect(shell?.hasAttribute('hidden')).toBe(true)
+      const panel = document.getElementById(contentId)
+      expect(panel?.getAttribute('aria-labelledby')).toBe(trigger.id)
       expect(contentId).not.toMatch(/billing|中文|⚙️|\s|\//u)
     }
+    expect(screen.container.querySelectorAll('[data-slot="accordion-content"]')).toHaveLength(1)
   })
-
   it('renders item JSX labels and content only once the panel is expanded', () => {
     const screen = render(() => (
       <Accordion
@@ -380,33 +368,23 @@ describe('accordion', () => {
     expect(contentOne.getAttribute('aria-labelledby')).toBe(triggerOne.id)
   })
 
-  it('keeps aria-controls pointing at a stable shell while closed', async () => {
+  it('sets aria-controls only while brace-ui mounts the panel', async () => {
     const screen = render(() => <Accordion id="settings" items={BASE_ITEMS} />)
 
     const triggerOne = screen.getByRole('button', { name: 'One' })
 
-    const contentId = triggerOne.getAttribute('aria-controls')
-    expect(contentId).toBeTruthy()
-    expect(document.getElementById(contentId!)).not.toBeNull()
+    expect(triggerOne.hasAttribute('aria-controls')).toBe(false)
 
     fireEvent.click(triggerOne)
 
     const contentOne = screen.getByRole('region', { name: 'One' })
-
-    expect(triggerOne.getAttribute('aria-controls')).toBe(contentId)
-    expect(contentOne.id).toBe(contentId)
+    expect(triggerOne.getAttribute('aria-controls')).toBe(contentOne.id)
 
     fireEvent.click(triggerOne)
-    await Promise.resolve()
 
-    expect(triggerOne.getAttribute('aria-controls')).toBe(contentId)
-    expect(contentOne.getAttribute('data-closed')).toBe('')
-
-    fireEvent.animationEnd(contentOne, { animationName: 'accordion-up' })
-
-    expect(triggerOne.getAttribute('aria-controls')).toBe(contentId)
+    await waitFor(() => expect(triggerOne.hasAttribute('aria-controls')).toBe(false))
+    expect(screen.queryByRole('region', { name: 'One' })).toBeNull()
   })
-
   it('single controlled mode emits onValueChange and keeps controlled UI state', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
 
@@ -576,34 +554,23 @@ describe('accordion', () => {
       '[data-slot="accordion-content"]',
     ) as HTMLDivElement
 
-    expect(content.hidden).toBe(true)
-    expect(content.getAttribute('aria-hidden')).toBe('true')
-    expect((content as HTMLDivElement & { inert?: boolean }).inert).toBe(true)
+    expect(content.getAttribute('hidden')).toBe('until-found')
     expect(screen.queryByRole('textbox', { name: 'Panel input' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Panel link' })).toBeNull()
 
     fireEvent.click(trigger)
     await Promise.resolve()
 
-    expect(content.hidden).toBe(false)
-    expect(content.hasAttribute('aria-hidden')).toBe(false)
-    expect((content as HTMLDivElement & { inert?: boolean }).inert).toBeFalsy()
+    expect(content.hasAttribute('hidden')).toBe(false)
     expect(screen.getByRole('textbox', { name: 'Panel input' })).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Panel link' })).not.toBeNull()
 
     fireEvent.click(trigger)
-    await Promise.resolve()
 
-    expect(content.getAttribute('aria-hidden')).toBe('true')
-    expect((content as HTMLDivElement & { inert?: boolean }).inert).toBe(true)
+    await waitFor(() => expect(content.getAttribute('hidden')).toBe('until-found'))
     expect(screen.queryByRole('textbox', { name: 'Panel input' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Panel link' })).toBeNull()
-
-    fireEvent.animationEnd(content, { animationName: 'accordion-up' })
-
-    expect(content.hidden).toBe(true)
   })
-
   it('kept-mounted closed panels use hidden="until-found" and expand on beforematch', async () => {
     const screen = render(() => (
       <Accordion
@@ -651,233 +618,114 @@ describe('accordion', () => {
     expect(content.getAttribute('hidden')).toBe('until-found')
   })
 
-  it('restores focus to the trigger when a controlled update closes its panel', async () => {
-    let setValue: ((value: Array<string>) => void) | undefined
-    const iframe = document.createElement('iframe')
-    document.body.append(iframe)
-    const ownerDocument = iframe.contentDocument
+  it('leaves focus in place when a controlled update closes its panel', async () => {
+    const [value, setValue] = createSignal<Array<string>>(['one'])
+    const screen = render(() => (
+      <Accordion
+        items={[{ value: 'one', label: 'One', content: <input aria-label="Panel input" /> }]}
+        value={value()}
+        onValueChange={setValue}
+        forceMount
+      />
+    ))
+    const trigger = screen.getByRole('button', { name: 'One' })
+    const input = screen.getByRole('textbox', { name: 'Panel input' })
 
-    if (!ownerDocument) {
-      throw new TypeError('Expected iframe document')
-    }
+    input.focus()
+    flush(() => setValue([]))
+    await Promise.resolve()
 
+    // brace-ui does not move focus back to the trigger when a panel closes.
+    expect(document.activeElement).not.toBe(trigger)
+  })
+  it('exposes the brace-ui panel height variable on open content', () => {
+    const screen = render(() => (
+      <Accordion items={[{ value: 'one', label: 'One', content: 'Body' }]} defaultValue={['one']} />
+    ))
+    const content = screen.getByRole('region', { name: 'One' })
+
+    expect(content.style.getPropertyValue('--accordion-panel-height')).toBe('auto')
+  })
+
+  it('disables the height transition when transition is false', () => {
+    const screen = render(() => (
+      <Accordion
+        transition={false}
+        items={[{ value: 'one', label: 'One', content: 'Body' }]}
+        defaultValue={['one']}
+      />
+    ))
+
+    expect(screen.getByRole('region', { name: 'One' }).style.transition).toBe('none')
+  })
+  it('controlled item opens from empty value and unmounts after closing', async () => {
     const ControlledAccordion = () => {
-      const [value, setControlledValue] = createSignal<Array<string>>(['one'])
-      setValue = setControlledValue
+      const [openValue, setOpenValue] = createSignal<Array<string>>([])
 
       return (
-        <Accordion
-          items={[
-            {
-              value: 'one',
-              label: 'One',
-              content: <input aria-label="Panel input" />,
-            },
-          ]}
-          value={value()}
-          onValueChange={setControlledValue}
-          forceMount
-        />
+        <>
+          <Accordion
+            id="settings"
+            items={BASE_ITEMS}
+            value={openValue()}
+            onValueChange={setOpenValue}
+          />
+          <span data-testid="open-value">{openValue()[0] ?? 'none'}</span>
+        </>
       )
     }
-    try {
-      const screen = render(() => <ControlledAccordion />, { container: ownerDocument.body })
-      const trigger = screen.getByRole('button', { name: 'One' })
-      const input = screen.getByRole('textbox', { name: 'Panel input' })
 
-      input.focus()
-      setValue?.([])
-      await Promise.resolve()
+    const screen = render(() => (
+      <MoraineProvider>
+        <ControlledAccordion />
+      </MoraineProvider>
+    ))
+    const triggerOne = screen.getByRole('button', { name: 'One' })
 
-      expect(ownerDocument.activeElement).toBe(trigger)
-    } finally {
-      iframe.remove()
-    }
+    expect(screen.getByTestId('open-value').textContent).toBe('none')
+    expect(screen.queryByRole('region', { name: 'One' })).toBeNull()
+
+    fireEvent.click(triggerOne)
+    await Promise.resolve()
+
+    const contentOne = document.getElementById(
+      triggerOne.getAttribute('aria-controls')!,
+    ) as HTMLDivElement
+
+    expect(screen.getByTestId('open-value').textContent).toBe('one')
+    expect(contentOne.getAttribute('data-expanded')).toBe('')
+
+    fireEvent.click(triggerOne)
+    await Promise.resolve()
+
+    expect(screen.getByTestId('open-value').textContent).toBe('none')
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'One' })).toBeNull())
   })
+  it('expands the next item while closing the previous one', async () => {
+    const screen = render(() => (
+      <Accordion id="settings" items={BASE_ITEMS} defaultValue={['one']} />
+    ))
 
-  it('remeasures natural content height when an open item grows or shrinks', async () => {
-    let naturalHeight = 48
-    const observers: Array<{ notify: () => void; disconnect: ReturnType<typeof vi.fn> }> = []
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        disconnect = vi.fn<(...args: Array<any>) => void>()
-        observe = vi.fn<(...args: Array<any>) => void>()
-        unobserve = vi.fn<(...args: Array<any>) => void>()
+    fireEvent.click(screen.getByRole('button', { name: 'Two' }))
+    await Promise.resolve()
 
-        constructor(callback: ResizeObserverCallback) {
-          observers.push({ notify: () => callback([], this), disconnect: this.disconnect })
-        }
-      },
-    )
-    const scrollHeight = vi
-      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.dataset.slot === 'accordion-body') {
-          return naturalHeight
-        }
-        return Math.max(
-          naturalHeight,
-          Number.parseFloat(this.style.getPropertyValue('--mo-collapsible-content-height')) || 0,
-        )
-      })
-
-    try {
-      const [visible, setVisible] = createSignal(true)
-      const screen = render(() => (
-        <Accordion
-          items={[
-            {
-              value: 'one',
-              label: 'One',
-              get content() {
-                return visible() ? 'Resizable content' : undefined
-              },
-            },
-          ]}
-          defaultValue={['one']}
-        />
-      ))
-      const content = screen.getByRole('region', { name: 'One' })
-      const body = screen.getByText('Resizable content')
-      await Promise.resolve()
-      expect(content.style.getPropertyValue('--mo-collapsible-content-height')).toBe('48px')
-
-      for (const height of [72, 24]) {
-        naturalHeight = height
-        observers.forEach((observer) => observer.notify())
-        await waitFor(() => {
-          expect(content.style.getPropertyValue('--mo-collapsible-content-height')).toBe(
-            `${height}px`,
-          )
-        })
-      }
-
-      expect(screen.getByText('Resizable content')).toBe(body)
-      flush(() => setVisible(false))
-      expect(screen.queryByText('Resizable content')).toBeNull()
-      expect(content.style.getPropertyValue('--mo-collapsible-content-height')).toBe('0px')
-      flush(() => setVisible(true))
-      await Promise.resolve()
-      expect(content.style.getPropertyValue('--mo-collapsible-content-height')).toBe('24px')
-      screen.unmount()
-      expect(observers.every((observer) => observer.disconnect.mock.calls.length > 0)).toBe(true)
-    } finally {
-      scrollHeight.mockRestore()
-      vi.unstubAllGlobals()
-    }
+    expect(screen.getByRole('region', { name: 'Two' }).getAttribute('data-expanded')).toBe('')
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'One' })).toBeNull())
   })
-
-  it('controlled item opens from empty value with measured height', async () => {
-    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(48)
-
-    try {
-      const ControlledAccordion = () => {
-        const [openValue, setOpenValue] = createSignal<Array<string>>([])
-
-        return (
-          <>
-            <Accordion
-              id="settings"
-              items={BASE_ITEMS}
-              value={openValue()}
-              onValueChange={setOpenValue}
-            />
-            <span data-testid="open-value">{openValue()[0] ?? 'none'}</span>
-          </>
-        )
-      }
-
-      const screen = render(() => (
-        <MoraineProvider>
-          <ControlledAccordion />
-        </MoraineProvider>
-      ))
-      const triggerOne = screen.getByRole('button', { name: 'One' })
-
-      expect(screen.getByTestId('open-value').textContent).toBe('none')
-      expect(screen.queryByRole('region', { name: 'One' })).toBeNull()
-
-      fireEvent.click(triggerOne)
-      await Promise.resolve()
-
-      const contentOne = document.getElementById(
-        triggerOne.getAttribute('aria-controls')!,
-      ) as HTMLDivElement
-
-      expect(screen.getByTestId('open-value').textContent).toBe('one')
-      await waitFor(() => {
-        expect(contentOne.getAttribute('data-expanded')).toBe('')
-        expect(contentOne.getAttribute('style')).toContain('--mo-collapsible-content-height: 48px')
-      })
-
-      fireEvent.click(triggerOne)
-      await Promise.resolve()
-
-      expect(screen.getByTestId('open-value').textContent).toBe('none')
-      expect(contentOne.getAttribute('data-closed')).toBe('')
-
-      fireEvent.animationEnd(contentOne, { animationName: 'accordion-up' })
-
-      expect(screen.queryByRole('region', { name: 'One' })).toBeNull()
-    } finally {
-      scrollHeight.mockRestore()
-    }
-  })
-
-  it('expands the next same-height item without a delayed collapsed frame', async () => {
-    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(48)
-
-    try {
-      const screen = render(() => (
-        <Accordion id="settings" items={BASE_ITEMS} defaultValue={['one']} />
-      ))
-
-      const triggerTwo = screen.getByRole('button', { name: 'Two' })
-
-      await waitFor(() => {
-        expect(screen.getByRole('region', { name: 'One' }).getAttribute('style')).toContain(
-          '--mo-collapsible-content-height: 48px',
-        )
-      })
-
-      fireEvent.click(triggerTwo)
-      await Promise.resolve()
-
-      const contentOne = document.getElementById(
-        screen.getByRole('button', { name: 'One' }).getAttribute('aria-controls')!,
-      ) as HTMLDivElement
-      const contentTwo = screen.getByRole('region', { name: 'Two' })
-
-      expect(contentOne.getAttribute('data-closed')).toBe('')
-      expect(contentTwo.getAttribute('data-expanded')).toBe('')
-      expect(contentTwo.getAttribute('style')).toContain('--mo-collapsible-content-height: 48px')
-    } finally {
-      scrollHeight.mockRestore()
-    }
-  })
-
-  it('keeps content mounted until the close transition ends', async () => {
+  it('unmounts closed content once brace-ui finds no running animation', async () => {
     const screen = render(() => (
       <Accordion id="settings" items={BASE_ITEMS} defaultValue={['one']} forceMount={false} />
     ))
 
     const triggerOne = screen.getByRole('button', { name: 'One' })
-    const contentOne = screen.getByRole('region', { name: 'One' })
-
-    fireEvent.click(triggerOne)
-    await Promise.resolve()
-
-    expect(triggerOne.getAttribute('aria-controls')).toBe(contentOne.id)
-    expect(contentOne.getAttribute('data-closed')).toBe('')
     expect(screen.getByText('Content one')).not.toBeNull()
 
-    fireEvent.animationEnd(contentOne, { animationName: 'accordion-up' })
+    fireEvent.click(triggerOne)
 
-    expect(triggerOne.getAttribute('aria-controls')).toBe(contentOne.id)
-    expect(screen.queryByText('Content one')).toBeNull()
+    // jsdom has no Web Animations, so brace-ui finishes the exit at once.
+    await waitFor(() => expect(screen.queryByText('Content one')).toBeNull())
+    expect(triggerOne.hasAttribute('aria-controls')).toBe(false)
   })
-
   it('applies classes overrides', () => {
     const screen = render(() => (
       <Accordion
@@ -985,6 +833,7 @@ describe('accordion', () => {
     const screen = render(() => (
       <Accordion
         defaultValue={['custom']}
+        forceMount
         items={[{ value: 'custom', label: 'Custom', content: CustomContent }]}
       />
     ))

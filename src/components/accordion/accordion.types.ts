@@ -152,16 +152,17 @@ export namespace AccordionT {
     disabled?: boolean
 
     /**
-     * Whether to animate the content height when items expand or collapse. Respects
+     * Whether to animate the content height when items expand or collapse, through a CSS height
+     * transition on brace-ui's `--accordion-panel-height` variable. Respects
      * `prefers-reduced-motion`.
      * @default true
      */
     transition?: boolean
     /**
-     * Whether closed content stays mounted. When `false`, an item's content mounts each time it
+     * Whether closed content stays mounted. When `false`, an item's panel mounts each time it
      * opens and unmounts once it has closed (after the exit transition); when `true`, it mounts
-     * before the first open and stays mounted while hidden. The content panel element itself is
-     * always rendered.
+     * before the first open and stays `hidden="until-found"` while closed, so browser in-page
+     * search can open it.
      * @default false
      */
     forceMount?: boolean

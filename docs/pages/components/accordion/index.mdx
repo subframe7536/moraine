@@ -92,11 +92,10 @@ const [open, setOpen] = createSignal<string[]>(['shipping'])
 
 ### Content lifetime
 
-The content shell stays mounted so each trigger's `aria-controls` points to a real element.
-`forceMount` controls only the content inside that shell.
-
-By default, content mounts each time its item opens and unmounts after it closes. Set `forceMount`
-to mount content before the first open and keep it mounted so hidden fields preserve local state.
+By default, an item's panel mounts each time it opens and unmounts after its closing transition;
+the trigger has `aria-controls` only while the panel is mounted. Set `forceMount` to mount panels
+before the first open and keep them mounted so hidden fields preserve local state. Closed
+`forceMount` panels use `hidden="until-found"`, so browser find-in-page can open them.
 
 ```tsx
 <Accordion forceMount defaultValue={['notes']} items={items} />
