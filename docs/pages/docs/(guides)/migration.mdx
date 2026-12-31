@@ -199,6 +199,10 @@ These differences come from brace-ui and are documented on each component page:
   down and focuses the input. There is no body text-selection lock and no pointer capture. A
   controlled value that lags a step is re-synced to the controlled value. Typed text is clamped on
   blur, not while typing.
+  Enter commits typed text and emits one Formisch `change` per commit (blur, Enter, or step), after
+  the `input` events. A native form reset shows a controlled value again instead of keeping dirty
+  text. `useFormValue` based controls (CheckboxGroup, RadioGroup, FileUpload) now emit `input`
+  before `change`, the same order as NumberInput, Slider, and PinInput.
 - **Slider and BoldSlider**: a track press picks the closest thumb, not the last focused one, when
   thumbs overlap. Pointer positions map to the control's own padding box, so a BoldSlider inset can
   offset the pointer from the value.
