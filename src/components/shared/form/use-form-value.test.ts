@@ -32,6 +32,18 @@ function createMockField(): UseFormFieldReturn {
 }
 
 describe('useFormValue', () => {
+  it('emits input before change, matching the native event order of the other controls', () => {
+    const field = createMockField()
+    const [[, setValue], dispose] = createRoot(
+      (d) => [useFormValue({ defaultValue: () => 'initial', field }), d] as const,
+    )
+
+    flush(() => setValue('updated'))
+    expect(vi.mocked(field.emit).mock.calls.map(([type]) => type)).toEqual(['input', 'change'])
+
+    dispose()
+  })
+
   it('updates the value, notifies the caller, and syncs the form field', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const field = createMockField()

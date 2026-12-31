@@ -78,8 +78,9 @@ export function useFormValue<T>(
 
     options.onValueChange?.(nextValue)
 
-    options.field?.emit('change')
+    // Native order, shared with NumberInput, Slider, and PinInput: `input`, then `change`.
     options.field?.emit('input')
+    options.field?.emit('change')
   }
 
   function reset(): void {
