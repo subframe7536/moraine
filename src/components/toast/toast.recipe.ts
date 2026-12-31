@@ -4,7 +4,7 @@ import type { DefineDataAttributes } from '../../theme/style-contract'
 
 import type { ToastStyleSlot, ToastStyleVariants } from './toast.style-types'
 export const TOAST_PROGRESS_CLASS =
-  'bg-primary size-full origin-left animate-toast-progress [[data-expanded]_&]:[animation-play-state:paused] motion-reduce:animate-none'
+  'bg-primary size-full origin-left animate-toast-progress rtl:origin-right [[data-expanded]_&]:[animation-play-state:paused] motion-reduce:animate-none'
 
 /** Wraps the toast content so brace-ui can watch it for height changes without adding a box. */
 export const TOAST_CONTENT_CLASS = 'contents'
@@ -56,7 +56,7 @@ export const toastRecipe = /* @__PURE__ */ defineRecipe<
       lg: {
         item: 'flex-wrap items-start',
         actions: 'mt-1 w-full justify-end',
-        close: 'right-3.5 top-3.5 absolute',
+        close: 'end-3.5 top-3.5 absolute',
       },
       md: {
         item: 'items-center',
@@ -82,13 +82,13 @@ export const toastRecipe = /* @__PURE__ */ defineRecipe<
     },
     align: {
       start: {
-        root: 'left-4',
+        root: 'start-4',
       },
       center: {
         root: 'left-1/2 -translate-x-1/2',
       },
       end: {
-        root: 'right-4',
+        root: 'end-4',
       },
     },
   },

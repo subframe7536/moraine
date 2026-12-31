@@ -151,13 +151,16 @@ export interface ToastStore {
     options: ToastT.Options,
     render?: JSX.Element | Component<ToastT.ItemRenderProps>,
   ) => ToastT.Handle
-  update: (id: ToastT.Id, options: ToastT.UpdateOptions) => void
-  close: (id: ToastT.Id | undefined, reason?: FeedbackCloseReason) => void
+  /** Without `host`, every host that holds a toast with this id is updated. */
+  update: (id: ToastT.Id, options: ToastT.UpdateOptions, host?: ToastHost) => void
+  /** Without `host`, every host that holds a toast with this id (or every toast) is closed. */
+  close: (id: ToastT.Id | undefined, reason?: FeedbackCloseReason, host?: ToastHost) => void
   /** Records why the toast is about to close when brace-ui closes it (swipe, Escape key). */
-  markReason: (id: ToastT.Id, reason: FeedbackCloseReason) => void
+  markReason: (id: ToastT.Id, reason: FeedbackCloseReason, host: ToastHost) => void
   /** Stops or restarts the auto-close timer through brace-ui's `update` with `timeout`. */
-  setTimerPaused: (id: ToastT.Id, paused: boolean) => void
-  abandonHost: (hostId: string | undefined) => void
+  setTimerPaused: (id: ToastT.Id, paused: boolean, host: ToastHost) => void
+  /** Closes every toast of a host that is being disposed. */
+  abandonHost: (host: ToastHost) => void
 }
 
 // brace-ui commits `add` to its store on the next flush, and `update`/`close` ignore ids it has
@@ -166,12 +169,37 @@ export interface ToastStore {
 
 export function createToastStore(): ToastStore {
   const registry = createHostRegistry<ToastHost>('Toast')
-  const sessions = new Map<string, ToastSession>()
+  // Sessions are scoped to the host that shows them, so the same explicit id can be live on two
+  // hosts. A host's sessions are keyed by the id string it also gives brace-ui's manager.
+  const sessions = new Map<ToastHost, Map<string, ToastSession>>()
   let counter = 1
 
-  const nextId = (): number => {
+  const hostSessions = (host: ToastHost): Map<string, ToastSession> => {
+    let map = sessions.get(host)
+    if (!map) {
+      map = new Map()
+      sessions.set(host, map)
+    }
+    return map
+  }
+
+  const allSessions = (): Array<ToastSession> =>
+    Array.from(sessions.values()).flatMap((map) => Array.from(map.values()))
+
+  /** The sessions an id refers to: one host's when `host` is given, otherwise every host's. */
+  const find = (id: ToastT.Id, host?: ToastHost): Array<ToastSession> => {
+    const key = String(id)
+    if (host) {
+      const session = sessions.get(host)?.get(key)
+      return session ? [session] : []
+    }
+    return allSessions().filter((session) => session.key === key)
+  }
+
+  const nextId = (host: ToastHost): number => {
+    const map = hostSessions(host)
     let id = counter
-    while (sessions.has(String(id))) {
+    while (map.has(String(id))) {
       id += 1
     }
     counter = id + 1
@@ -212,9 +240,8 @@ export function createToastStore(): ToastStore {
     }
   }
 
-  const update = (id: ToastT.Id, options: ToastT.UpdateOptions): void => {
-    const session = sessions.get(String(id))
-    if (!session || session.closed) {
+  const updateSession = (session: ToastSession, options: ToastT.UpdateOptions): void => {
+    if (session.closed) {
       return
     }
     assignDefined(session.options, options)
@@ -225,20 +252,33 @@ export function createToastStore(): ToastStore {
     send(session, () => session.host.manager.update(session.key, payload(session)))
   }
 
-  const close = (id: ToastT.Id | undefined, reason: FeedbackCloseReason = 'api'): void => {
-    const targets =
-      id === undefined ? Array.from(sessions.values()) : [sessions.get(String(id))].filter(Boolean)
-    for (const session of targets as Array<ToastSession>) {
-      if (session.closed) {
-        continue
-      }
-      finish(session, session.reason ?? reason)
-      send(session, () => session.host.manager.close(session.key))
+  const update = (id: ToastT.Id, options: ToastT.UpdateOptions, host?: ToastHost): void => {
+    for (const session of find(id, host)) {
+      updateSession(session, options)
     }
   }
 
-  const markReason = (id: ToastT.Id, reason: FeedbackCloseReason): void => {
-    const session = sessions.get(String(id))
+  const closeSession = (session: ToastSession, reason: FeedbackCloseReason): void => {
+    if (session.closed) {
+      return
+    }
+    finish(session, session.reason ?? reason)
+    send(session, () => session.host.manager.close(session.key))
+  }
+
+  const close = (
+    id: ToastT.Id | undefined,
+    reason: FeedbackCloseReason = 'api',
+    host?: ToastHost,
+  ): void => {
+    const targets = id === undefined ? allSessions() : find(id, host)
+    for (const session of targets) {
+      closeSession(session, reason)
+    }
+  }
+
+  const markReason = (id: ToastT.Id, reason: FeedbackCloseReason, host: ToastHost): void => {
+    const session = sessions.get(host)?.get(String(id))
     if (session && !session.closed && session.reason === undefined) {
       session.reason = reason
       // brace-ui closes synchronously after the event; do not leak the reason to a later timeout.
@@ -250,8 +290,8 @@ export function createToastStore(): ToastStore {
     }
   }
 
-  const setTimerPaused = (id: ToastT.Id, paused: boolean): void => {
-    const session = sessions.get(String(id))
+  const setTimerPaused = (id: ToastT.Id, paused: boolean, host: ToastHost): void => {
+    const session = sessions.get(host)?.get(String(id))
     if (!session || session.closed) {
       return
     }
@@ -262,16 +302,11 @@ export function createToastStore(): ToastStore {
     )
   }
 
-  const abandonHost = (hostId: string | undefined): void => {
-    if (registry.entries().some((host) => host.id() === hostId)) {
-      return
+  const abandonHost = (host: ToastHost): void => {
+    for (const session of Array.from(sessions.get(host)?.values() ?? [])) {
+      finish(session, 'api')
     }
-    for (const session of Array.from(sessions.values())) {
-      if (session.host.id() === hostId) {
-        finish(session, 'api')
-        sessions.delete(session.key)
-      }
-    }
+    sessions.delete(host)
   }
 
   const add = (
@@ -280,26 +315,27 @@ export function createToastStore(): ToastStore {
   ): ToastT.Handle => {
     const host = registry.require(options.hostId)
     const defaults = untrack(() => host.defaults)
-    const id = options.id !== undefined ? options.id : nextId()
+    const id = options.id !== undefined ? options.id : nextId(host)
     const key = String(id)
+    const hostMap = hostSessions(host)
 
     if (options.id !== undefined) {
-      const existing = sessions.get(key)
+      const existing = hostMap.get(key)
       if (existing) {
         if (!existing.closed) {
-          update(id, options)
+          updateSession(existing, options)
           return existing.handle
         }
-        sessions.delete(key)
+        hostMap.delete(key)
       }
     }
 
     const prevent = options.preventDuplicate ?? defaults.preventDuplicate ?? false
     if (prevent && options.id === undefined) {
       const candidate = resolveToastOptions(options, defaults)
-      const front = Array.from(sessions.values())
+      const front = Array.from(hostMap.values())
         .toReversed()
-        .find((session) => !session.closed && session.host === host)
+        .find((session) => !session.closed)
       if (front && isSameToastContent(resolveToastOptions(front.options, defaults), candidate)) {
         front.bump += 1
         send(front, () => front.host.manager.update(front.key, payload(front)))
@@ -320,21 +356,21 @@ export function createToastStore(): ToastStore {
       queue: [],
       handle: {
         id,
-        update: (next) => update(id, next),
-        close: () => close(id, 'api'),
+        update: (next) => updateSession(session, next),
+        close: () => closeSession(session, 'api'),
         result: result.result,
       },
       settle: result.settle,
       onClose: options.onClose,
     }
-    sessions.set(key, session)
+    hostMap.set(key, session)
     host.manager.add({
       id: key,
       ...payload(session),
       onClose: () => finish(session, session.reason ?? 'timeout'),
       onRemove: () => {
-        if (sessions.get(key) === session) {
-          sessions.delete(key)
+        if (hostMap.get(key) === session) {
+          hostMap.delete(key)
         }
       },
     })
