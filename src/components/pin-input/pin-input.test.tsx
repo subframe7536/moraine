@@ -996,6 +996,20 @@ describe('pinInput', () => {
     expect(hidden.tabIndex).toBe(-1)
   })
 
+  it('renders exactly one hidden input and observes its invalid event without a name', () => {
+    const screen = render(() => <PinInput length={4} required />)
+    const hidden = screen.container.querySelectorAll<HTMLInputElement>('input[aria-hidden="true"]')
+    expect(hidden).toHaveLength(1)
+    const root = screen.container.querySelector('[data-slot="pin-input"]')!
+
+    const invalidEvent = new Event('invalid', { cancelable: true })
+    hidden[0]!.dispatchEvent(invalidEvent)
+
+    flush()
+    expect(invalidEvent.defaultPrevented).toBe(true)
+    expect(root.getAttribute('data-invalid')).toBe('')
+  })
+
   it('handles native invalid event on hidden input and focuses visible input', () => {
     const screen = render(() => (
       <PinInput name="code" length={4} validationType="number" required />
