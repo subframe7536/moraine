@@ -1250,3 +1250,24 @@ describe('commandPalette', () => {
     expect(item.style.height).toBe('40px')
   })
 })
+
+describe('commandPalette right-to-left', () => {
+  it('keeps vertical navigation and leaves horizontal arrows to the text caret', () => {
+    render(() => (
+      <MoraineProvider dir="rtl">
+        <CommandPalette items={GROUPS} autoFocus={false} />
+      </MoraineProvider>
+    ))
+    const input = body().getByRole('combobox')
+    const active = () => document.getElementById(input.getAttribute('aria-activedescendant')!)
+    expect(active()?.textContent).toContain('New File')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(active()?.textContent).toContain('Open Folder')
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      input.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(active()?.textContent).toContain('Open Folder')
+    }
+  })
+})
