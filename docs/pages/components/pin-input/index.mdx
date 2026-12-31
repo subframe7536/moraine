@@ -41,7 +41,7 @@ export function Example() {
 - `length` (default `5`): sets the number of single-character input slots.
 - `value` and `defaultValue`: joined string (such as `'123456'`), filtered by `validationType` and truncated to `length`. A native form reset restores `defaultValue`.
 - `onValueChange` and `onComplete`: `onValueChange` fires with the joined string (cleared slots are omitted); `onComplete` fires with the joined string once every slot is filled.
-- `name` and `form`: `name` renders a hidden input to submit the joined value; `form` associates the control with an external `<form>`.
+- `name` and `form`: `name` submits the joined value through the hidden input; `form` associates the control with an external `<form>`.
 
 ```tsx
 <PinInput length={4} value={code()} onValueChange={setCode} />
@@ -64,7 +64,7 @@ Use `otp` to set `autocomplete="one-time-code"`, so mobile devices can fill code
 <PinInput otp length={6} />
 ```
 
-The hidden input, rendered when `name` is set, also accepts pasted or autofilled full codes and
+The hidden input also accepts pasted or autofilled full codes and
 distributes them across the slots.
 
 ### Invalid input

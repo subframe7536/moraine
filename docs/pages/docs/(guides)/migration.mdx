@@ -113,6 +113,20 @@ expanded rows. Custom CSS or themes that read the removed variables stop working
   query the page behind an open overlay need `getByRole(..., { hidden: true })`.
 - A custom component passed to Button `as` that renders a `<button>` gets `role="button"` and
   keyboard handling from brace-ui, and no default `type`. Pass `type="button"` inside forms.
+- Each form control renders exactly one hidden form input, and it is brace-ui's own. Select,
+  Combobox, and MultiSelect no longer add a second `aria-hidden` text input beside it, so tests or
+  styles that expected two inputs, or selected one by `[data-slot]`, need updating. Behavior changes:
+  - The input sits after the control instead of inside it, and has no `name` while nothing is
+    submittable (an empty selection, or a selected disabled item).
+  - A required empty control now shows the browser's validation bubble, and focus moves to the
+    trigger or input. Moraine still marks the control invalid.
+  - A read-only required control no longer blocks form submission.
+  - MultiSelect submits one `type="hidden"` input per selected enabled value, and its single
+    `aria-hidden` input carries no `name`.
+- PinInput wraps its root and brace-ui's hidden input in a `display: contents` element so it can
+  observe the native `invalid` event without depending on brace-ui's sibling layout.
+- The `id`, `data-slot`, and `peer` class that Checkbox, Switch, and RadioGroup put on their hidden
+  input are added after hydration, because brace-ui does not forward attributes to that input.
 
 ## Sidebar
 
