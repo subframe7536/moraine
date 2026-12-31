@@ -933,17 +933,31 @@ describe('multiSelect form and keyboard regressions', () => {
     ))
     const form = screen.container.querySelector('form')!
     const named = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="choice"]'))
-    expect(named).toHaveLength(3)
-    expect(named[0]!.type).toBe('text')
-    expect(named[0]!.tabIndex).toBe(-1)
-    expect(named[0]!.getAttribute('aria-hidden')).toBe('true')
-    expect(named.slice(1).map((input) => input.type)).toEqual(['hidden', 'hidden'])
+    expect(named.map((input) => input.type)).toEqual(['hidden', 'hidden', 'hidden'])
     expect(new FormData(form).getAll('choice')).toEqual(['apple', 'banana', 'date'])
+    // brace-ui's own nameless input is the only aria-hidden text input (no Moraine duplicate).
+    const hidden = Array.from(
+      screen.container.querySelectorAll<HTMLInputElement>('input[aria-hidden="true"]'),
+    )
+    expect(hidden).toHaveLength(1)
+    expect(hidden[0]!.tabIndex).toBe(-1)
+    expect(hidden[0]!.hasAttribute('name')).toBe(false)
 
-    fireEvent.input(named[0]!, { target: { value: 'typed' } })
-    fireEvent.change(named[0]!, { target: { value: 'banana' } })
-    expect(named[0]!.value).toBe('apple')
+    fireEvent.input(hidden[0]!, { target: { value: 'typed' } })
+    fireEvent.change(hidden[0]!, { target: { value: 'banana' } })
     expect(new FormData(form).getAll('choice')).toEqual(['apple', 'banana', 'date'])
+  })
+
+  it.each([false, true])('renders exactly one aria-hidden input, searchable=%s', (searchable) => {
+    const screen = render(() => (
+      <form>
+        <MultiSelect name="choice" items={ITEMS} searchable={searchable} defaultValue={['apple']} />
+      </form>
+    ))
+    expect(screen.container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(1)
+    expect(new FormData(screen.container.querySelector('form')!).getAll('choice')).toEqual([
+      'apple',
+    ])
   })
 
   it.each([false, true])('toggles off an active option, searchable=%s', (searchable) => {

@@ -1,9 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
-import { createEffect, createMemo, createSignal, For, onSettled, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../../../shared/controllable-value'
-import { HiddenInput } from '../../../../shared/hidden-input'
 import { createId } from '../../../../shared/utils'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { useFormField } from '../../../field/field-context'
@@ -13,12 +12,7 @@ import type { OverlayOpenChangeDetails, OverlayOpenChangeReason } from '../../ov
 import { useFormReset } from '../use-form-reset'
 import { useHiddenInputValidation } from '../use-hidden-input-validation'
 
-import {
-  diagnoseDuplicateItems,
-  labelString,
-  normalizeSelection,
-  selectionEqual,
-} from './collection'
+import { diagnoseDuplicateItems, normalizeSelection, selectionEqual } from './collection'
 import type {
   SelectBaseItem,
   SelectDisclosureProps,
@@ -63,11 +57,6 @@ interface CreateSelectStateOptions<T extends SelectBaseItem> {
   slotOwner: string
   multiple: boolean
   items: Accessor<ReadonlyArray<T>>
-  /**
-   * Every selectable item, used to match browser autofill text. Defaults to `items`; pass the
-   * unfiltered collection when `items` is a search view.
-   */
-  autofillItems?: Accessor<ReadonlyArray<T>>
   getItemByValue?: (value: T['value']) => T | undefined
   serializeValue: (value: T['value']) => string | undefined
   value: Accessor<ReadonlyArray<T['value']> | undefined>
@@ -86,6 +75,17 @@ interface CreateSelectStateOptions<T extends SelectBaseItem> {
       disabled?: boolean
       readOnly?: boolean
     }
+}
+
+/** What a root passes to brace-ui so its single hidden input serves this control. */
+export interface HiddenInputBindings<T extends SelectBaseItem> {
+  readonly name: string | undefined
+  readonly form: string | undefined
+  inputRef: (element: HTMLInputElement | null) => void
+  guardAutofill: (
+    next: T['value'] | null | undefined,
+    details: { reason: string; cancel: () => void },
+  ) => boolean
 }
 
 export interface SelectState<T extends SelectBaseItem> {
@@ -119,7 +119,10 @@ export interface SelectState<T extends SelectBaseItem> {
   onFocusOut: (event: FocusEvent) => void
   change: (next: ReadonlyArray<T['value']>) => void
   collisionAvoidance: Accessor<ResolvedCollisionAvoidance>
-  HiddenInputs: () => JSX.Element
+  /** Props for brace-ui's own hidden input, plus a guard for its autofill matches. */
+  hiddenInput: HiddenInputBindings<T>
+  /** Per-value submission inputs for multiple selection; renders nothing otherwise. */
+  SubmittedValues: () => JSX.Element
 }
 
 /** brace-ui's open-change details as `handleOpenChange` receives them. */
@@ -238,8 +241,11 @@ export function createSelectState<T extends SelectBaseItem>(
   const itemId = (v: T['value']) =>
     `${listboxId()}-${encodeURIComponent(`${typeof v}:${String(v)}`)}`
   const locked = () => field.disabled() || field.readOnly()
+  // brace-ui's hidden input shows the browser's validation bubble and redirects its focus to
+  // the control, so `invalid` is observed here without being default-prevented.
   const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
     focusTarget: focusOwner,
+    preventDefault: false,
   })
   const invalid = () => field.invalid() || nativeInvalid()
   const ariaAttrs = (): JSX.AriaAttributes =>
@@ -341,58 +347,57 @@ export function createSelectState<T extends SelectBaseItem>(
     () => value().flatMap((selected) => options.serializeValue(selected) ?? []),
     { equals: selectionEqual },
   )
-  const primarySerialized = () => serialized()[0] ?? ''
-  const secondarySerialized = createMemo(() => serialized().slice(1), { equals: selectionEqual })
 
-  /** Native autofill writes the form string or label of an enabled item into the input. */
-  function findAutofillItem(text: string): T | undefined {
-    const target = text.toLowerCase()
-    if (!target) {
-      return undefined
-    }
-    return (options.autofillItems ?? options.items)().find(
-      (item) =>
-        !itemDisabled(item) &&
-        (options.serializeValue(item.value)?.toLowerCase() === target ||
-          labelString(item, props.getItemLabel).toLowerCase() === target),
-    )
+  /**
+   * Wires brace-ui's own hidden input (rendered by the `Select` / `Combobox` root) to this state;
+   * there is no second Moraine input. `name` is dropped while nothing is submittable, so a
+   * selected disabled item (or an empty selection) adds no entry to the form data.
+   */
+  const hiddenInput = {
+    get name(): string | undefined {
+      return multiple || serialized().length === 0 ? undefined : field.name()
+    },
+    get form(): string | undefined {
+      return props.form
+    },
+    // brace-ui's Combobox root calls this with `null` on cleanup.
+    inputRef: (element: HTMLInputElement | null) => {
+      formInput?.removeEventListener('invalid', onInvalid as EventListener)
+      formInput = element ?? undefined
+      formInput?.addEventListener('invalid', onInvalid as EventListener)
+    },
+    /**
+     * brace-ui's autofill handler matches by label or serialized value and knows nothing about
+     * disabled items, so a match on one is canceled here.
+     */
+    guardAutofill: (
+      next: T['value'] | null | undefined,
+      details: { reason: string; cancel: () => void },
+    ): boolean => {
+      if (details.reason !== 'none' || next === null || next === undefined) {
+        return true
+      }
+      const item = getCanonicalItem(next)
+      if (item && itemDisabled(item)) {
+        details.cancel()
+        return false
+      }
+      return true
+    },
   }
 
-  function handleFormInputEdit(event: Event & { currentTarget: HTMLInputElement }) {
-    const input = event.currentTarget
-    const match = multiple || locked() ? undefined : findAutofillItem(input.value)
-    if (match) {
-      change([match.value])
-    }
-    // Typed or unmatched text never becomes the submitted value.
-    input.value = match ? (options.serializeValue(match.value) ?? '') : primarySerialized()
-  }
-
-  function HiddenInputs(): JSX.Element {
+  /**
+   * Submission carriers for multiple selection. brace-ui joins the selection into one nameless
+   * value on its own hidden input, so each enabled value gets a `type="hidden"` entry here (the
+   * same shape brace-ui renders for named multiple selects, but without selected disabled items).
+   */
+  function SubmittedValues(): JSX.Element {
     return (
-      <>
-        <HiddenInput
-          ref={(el) => {
-            formInput = el
-          }}
-          type="text"
-          aria-hidden="true"
-          tabindex={-1}
-          name={serialized().length > 0 ? field.name() : undefined}
-          form={props.form}
-          value={primarySerialized()}
-          defaultValue={primarySerialized()}
-          disabled={field.disabled()}
-          required={field.required() && value().length === 0}
-          onInput={handleFormInputEdit}
-          onChange={handleFormInputEdit}
-          onInvalid={onInvalid}
-        />
-        <For each={secondarySerialized()} keyed={false}>
+      <Show when={multiple}>
+        <For each={serialized()} keyed={false}>
           {(serializedValue) => (
-            <HiddenInput
+            <input
               type="hidden"
-              visuallyHidden={false}
               name={field.name()}
               form={props.form}
               value={serializedValue()}
@@ -400,7 +405,7 @@ export function createSelectState<T extends SelectBaseItem>(
             />
           )}
         </For>
-      </>
+      </Show>
     )
   }
 
@@ -433,6 +438,7 @@ export function createSelectState<T extends SelectBaseItem>(
     onFocusOut,
     change,
     collisionAvoidance,
-    HiddenInputs,
+    hiddenInput,
+    SubmittedValues,
   }
 }

@@ -135,9 +135,14 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
       id={state.id()}
       multiple={false}
       value={state.value()[0] ?? null}
-      onValueChange={(next) => {
-        state.change(next === null ? [] : [next])
+      onValueChange={(next, details) => {
+        if (state.hiddenInput.guardAutofill(next, details)) {
+          state.change(next === null ? [] : [next])
+        }
       }}
+      name={state.hiddenInput.name}
+      form={state.hiddenInput.form}
+      inputRef={state.hiddenInput.inputRef}
       open={state.open()}
       onOpenChange={(next, details) => state.handleOpenChange(next, details)}
       onOpenChangeComplete={(isOpen) => {
@@ -227,7 +232,6 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
             onClear={clear}
           />
         </Show>
-        <state.HiddenInputs />
       </div>
       <DefaultSelectContent
         {...props}

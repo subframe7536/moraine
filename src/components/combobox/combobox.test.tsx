@@ -736,6 +736,7 @@ describe('combobox form and keyboard regressions', () => {
       screen.container.querySelectorAll<HTMLInputElement>('input[name="choice"]'),
     )
     expect(named).toHaveLength(1)
+    expect(screen.container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(1)
     expect(named[0]!.type).toBe('text')
     expect(named[0]!.tabIndex).toBe(-1)
     expect(named[0]!.getAttribute('aria-hidden')).toBe('true')
@@ -749,17 +750,48 @@ describe('combobox form and keyboard regressions', () => {
         <Combobox name="choice" items={ITEMS} onValueChange={onChange} />
       </form>
     ))
-    const input = screen.container.querySelector<HTMLInputElement>('input[name="choice"]')
-    expect(input).toBeNull()
-    const formInput = screen.container.querySelector<HTMLInputElement>(
-      'input[aria-hidden="true"][type="text"]:not([data-slot])',
-    )!
+    // Nothing is submittable yet, so the hidden input has no `name`.
+    expect(screen.container.querySelector('input[name="choice"]')).toBeNull()
+    const formInput = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
     fireEvent.change(formInput, { target: { value: 'Banana' } })
     expect(onChange).toHaveBeenLastCalledWith('banana')
     expect(formInput.value).toBe('banana')
     fireEvent.change(formInput, { target: { value: 'unknown' } })
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(formInput.value).toBe('banana')
+  })
+
+  it('matches autofill against items hidden by the current search', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} defaultSearchValue="app" onValueChange={onChange} />
+      </form>
+    ))
+    const formInput = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(formInput, { target: { value: 'Banana' } })
+    expect(onChange).toHaveBeenLastCalledWith('banana')
+  })
+
+  it('does not select a disabled item through browser autofill', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} onValueChange={onChange} />
+      </form>
+    ))
+    const formInput = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(formInput, { target: { value: 'Cherry' } })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('does not block submission of an empty readOnly required combobox', () => {
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} required readOnly />
+      </form>
+    ))
+    expect(screen.container.querySelector('form')!.checkValidity()).toBe(true)
   })
 
   it('omits a selected disabled item from submission', () => {

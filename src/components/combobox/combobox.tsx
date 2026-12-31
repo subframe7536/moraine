@@ -73,7 +73,6 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
     slotOwner: 'combobox',
     multiple: false,
     items: () => search.view().items,
-    autofillItems: () => source().items,
     getItemByValue: (value) => source().byValue.get(value),
     serializeValue: (value) => serializeSourceValue(source(), value),
     value: selection,
@@ -204,6 +203,9 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
   }
 
   const uiItemValues = createMemo(() => search.view().items.map((item) => item.value))
+  // brace-ui's hidden input matches browser autofill against `items`, so that is the full
+  // collection and `filteredItems` is the search view.
+  const uiAllItemValues = createMemo(() => source().items.map((item) => item.value))
 
   return (
     <UiCombobox.Root<Value>
@@ -211,11 +213,17 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
       multiple={false}
       value={state.value()[0] ?? null}
       onValueChange={(next, details) => {
+        if (!state.hiddenInput.guardAutofill(next, details)) {
+          return
+        }
         state.change(next === null ? [] : [next])
         if (details.reason === 'clear-press') {
           notifyClearPress()
         }
       }}
+      name={state.hiddenInput.name}
+      form={state.hiddenInput.form}
+      inputRef={state.hiddenInput.inputRef}
       inputValue={displayValue()}
       onInputValueChange={(next, details) => {
         if (details.reason === 'clear-press') {
@@ -253,7 +261,8 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
         }
       }}
       onItemHighlighted={(val) => state.setHighlightedValue(val)}
-      items={uiItemValues()}
+      items={uiAllItemValues()}
+      filteredItems={uiItemValues()}
       filter={null}
       openOnInputClick={props.openOnControlClick ?? false}
       modal={false}
@@ -383,7 +392,6 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
             class={SELECT_LOADING_ICON_CLASS}
           />
         </UiCombobox.Trigger>
-        <state.HiddenInputs />
       </div>
       <DefaultSelectContent
         {...props}

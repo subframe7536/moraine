@@ -71,7 +71,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     slotOwner: 'multi-select',
     multiple: true,
     items: () => search.view().items,
-    autofillItems: () => source().items,
     getItemByValue: (value) => source().byValue.get(value),
     serializeValue: (value) => serializeSourceValue(source(), value),
     value: () => props.value,
@@ -505,6 +504,8 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           onValueChange={(next) => {
             state.change(next)
           }}
+          form={state.hiddenInput.form}
+          inputRef={state.hiddenInput.inputRef}
           open={state.open()}
           onOpenChange={(next, details) => state.handleOpenChange(next, details)}
           onOpenChangeComplete={(isOpen) => {
@@ -608,7 +609,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                 </button>
               )}
             />
-            <state.HiddenInputs />
+            <state.SubmittedValues />
           </div>
           <DefaultSelectContent
             {...props}
@@ -628,6 +629,8 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
         onValueChange={(next) => {
           state.change(next)
         }}
+        form={state.hiddenInput.form}
+        inputRef={state.hiddenInput.inputRef}
         inputValue={composing() ? draft() : search.value()}
         onInputValueChange={(next, details) => {
           if (details.reason === 'input-change') {
@@ -758,7 +761,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
             onFocusOwner={focusControl}
             onClick={() => state.setOpen(!state.open(), 'trigger-press')}
           />
-          <state.HiddenInputs />
+          <state.SubmittedValues />
         </div>
         <DefaultSelectContent
           {...props}

@@ -772,6 +772,50 @@ describe('select form and keyboard regressions', () => {
     expect(input.value).toBe('apple')
   })
 
+  it('renders exactly one hidden input, which brace-ui owns', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} defaultValue="apple" required />
+      </form>
+    ))
+    expect(screen.container.querySelectorAll('input')).toHaveLength(1)
+    expect(screen.container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(1)
+  })
+
+  it('does not select a disabled item through browser autofill', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} onValueChange={onChange} />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(input, { target: { value: 'Cherry' } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input.value).toBe('')
+  })
+
+  it('leaves the native invalid event uncanceled so the browser shows its bubble', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} required />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    const event = new Event('invalid', { cancelable: true })
+    input.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('does not block submission of an empty readOnly required select', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} required readOnly />
+      </form>
+    ))
+    expect(screen.container.querySelector('form')!.checkValidity()).toBe(true)
+  })
+
   it('omits a selected disabled item and the empty selection from submission', () => {
     const screen = render(() => (
       <form>
