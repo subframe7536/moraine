@@ -59,6 +59,9 @@ selection. Without a matching enabled value, the first enabled tab is active. `o
 only when the user selects a different tab. Disabled items, and every tab while `disabled` is set,
 cannot be selected; keyboard navigation skips disabled items.
 
+Only the selected panel is mounted, so a panel's `data-selected` is always set, including while it
+exits. Style an exit animation with `data-ending-style` on `tabs-content` instead.
+
 Every item requires a unique `value` (an item that repeats an earlier value is disabled) and can
 set `icon` to render an icon before the label.
 

@@ -16,7 +16,6 @@ import type { DrawerT } from './drawer.types'
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
-
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>

@@ -16,7 +16,6 @@ import type { DialogT } from './dialog.types'
  * @example
  * ```tsx
  * import { Button, Dialog } from 'moraine'
-
  *
  * <Dialog>
  *   <Dialog.Trigger as={Button}>Open</Dialog.Trigger>

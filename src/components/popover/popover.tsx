@@ -3,6 +3,8 @@ import { Popover as UIPopover } from 'brace-ui/popover'
 import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
 import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
+import { createDisabledClose } from '../shared/overlay/disabled-close'
+
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
 import type { PopoverContextValue } from './popover-context'
@@ -29,7 +31,9 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => Boolean(props.defaultOpen) && !props.disabled),
+  )
   const requestedOpen = () => props.open ?? uncontrolledOpen()
   // Commits an accepted change: brace-ui is always given the resolved `open`, so moraine mirrors
   // uncontrolled state itself.
@@ -38,8 +42,15 @@ export function Popover(props: PopoverProps): JSX.Element {
       setUncontrolledOpen(next)
     }
   }
-  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
+  // `disabled` hides the content even when `open` asks for it.
   const open = createMemo(() => requestedOpen() && !props.disabled)
+  createDisabledClose({
+    disabled: () => Boolean(props.disabled),
+    requestedOpen,
+    onOpenChange: () => props.onOpenChange,
+    closeUncontrolled: () => setUncontrolledOpen(false),
+    isControlled: () => props.open !== undefined,
+  })
 
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()

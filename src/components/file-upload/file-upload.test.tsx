@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createMemo, createSignal, flush } from 'solid-js'
 import * as v from 'valibot'
 import { describe, expect, vi, it } from 'vitest'
 
@@ -438,6 +438,43 @@ describe('fileUpload', () => {
 
       fireEvent.click(entries[0]!.querySelector('button')!)
       await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:item-render'))
+    } finally {
+      createObjectURL.mockRestore()
+      revokeObjectURL.mockRestore()
+    }
+  })
+
+  it('keeps the previewUrl alive when the computation that first read it re-runs', async () => {
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation(() => `blob:preview-${createObjectURL.mock.calls.length}`)
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const [tick, setTick] = createSignal(0)
+
+    try {
+      const screen = render(() => (
+        <FileUpload
+          itemRender={(item) => {
+            const reader = createMemo(() => {
+              tick()
+              return item.previewUrl
+            })
+            return <div data-testid="entry" data-preview={reader() ?? 'none'} />
+          }}
+        />
+      ))
+      await setInputFiles(getFileInput(screen.container), [
+        createFile('image.png', 'image/png', 'img'),
+      ])
+      expect(screen.getByTestId('entry').getAttribute('data-preview')).toBe('blob:preview-1')
+
+      flush(() => setTick(1))
+      expect(revokeObjectURL).not.toHaveBeenCalled()
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('entry').getAttribute('data-preview')).toBe('blob:preview-1')
+
+      screen.unmount()
+      await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-1'))
     } finally {
       createObjectURL.mockRestore()
       revokeObjectURL.mockRestore()

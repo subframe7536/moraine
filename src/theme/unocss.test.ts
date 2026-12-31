@@ -102,7 +102,6 @@ describe('presetMoraine', () => {
       expect(css).toContain('@keyframes accordion-down')
       expect(css).toContain('@keyframes accordion-up')
       expect(css).toContain('--mo-collapsible-content-height')
-      expect(css).toContain('var(--collapsible-panel-height)')
       expect(css).toMatch(/\.peer\)?\[data-focus-visible\] ?~/)
       expect(css).toMatch(/\.peer\)?:hover ?~/)
       expect(css).toMatch(/\.peer\)?\[data-dragging\] ?~/)

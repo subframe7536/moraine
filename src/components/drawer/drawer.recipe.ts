@@ -54,7 +54,7 @@ export const drawerRecipe = /* @__PURE__ */ defineRecipe<
     header: 'p-6 shrink-0 gap-2 grid auto-rows-min min-w-0 data-body:pb-3 max-sm:pb-4',
     title: 'text-foreground font-medium',
     description: 'text-sm text-muted-foreground',
-    contentClose: `right-4 top-4 absolute ${OVERLAY_CLOSE_BUTTON_CLASS}`,
+    contentClose: `end-4 top-4 absolute ${OVERLAY_CLOSE_BUTTON_CLASS}`,
     body: 'p-6 flex-1 min-h-0 overflow-auto data-footer:pb-1 data-header:pt-1',
     footer:
       'mt-auto px-6 pb-[calc(1.5rem+var(--drawer-safe-area-bottom))] pt-4 flex shrink-0 flex-col-reverse gap-2 data-body:pt-3 sm:(flex-row items-center justify-end)',

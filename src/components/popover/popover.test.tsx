@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web'
 import { Show, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
-import { callHandler } from '../../shared/utils'
 import {
   finishExitMotion,
   stubViewportSize,
@@ -126,16 +125,34 @@ describe('popover', () => {
     }
   })
 
-  it('honors a custom trigger that cancels click before forwarding it', async () => {
+  it('does not toggle when a click removes the trigger before the trigger handler runs', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Popover onOpenChange={onOpenChange}>
+        <Popover.Trigger as="div">
+          <span
+            data-testid="remove"
+            onClick={(event) =>
+              event.currentTarget.closest('[data-slot="popover-trigger"]')?.remove()
+            }
+          >
+            Remove
+          </span>
+        </Popover.Trigger>
+        <Popover.Content>Content</Popover.Content>
+      </Popover>
+    ))
+
+    fireEvent.click(screen.getByTestId('remove'))
+    await Promise.resolve()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+  })
+
+  it('honors a custom trigger that does not forward the click', async () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const CancelingButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
-      <button
-        {...props}
-        onClick={(event) => {
-          event.preventDefault()
-          callHandler(event, props.onClick)
-        }}
-      />
+      <button {...props} onClick={() => undefined} />
     )
     const screen = render(() => (
       <Popover onOpenChange={onOpenChange}>
@@ -1443,7 +1460,7 @@ describe('popover', () => {
     }
   })
 
-  it('keeps defaultOpen content hidden while disabled and closes when disabled while open', async () => {
+  it('keeps defaultOpen content hidden while disabled and reports a disabled close', async () => {
     const screen = render(() => (
       <Popover defaultOpen disabled>
         <Popover.Trigger>Open</Popover.Trigger>
@@ -1471,6 +1488,13 @@ describe('popover', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
-    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      false,
+      expect.objectContaining({ reason: 'disabled' }),
+    )
+    // Uncontrolled state closed, so re-enabling does not reopen the content.
+    flush(() => setDisabled(false))
+    await Promise.resolve()
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
   })
 })

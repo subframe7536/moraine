@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
 import { CSPProvider } from 'brace-ui/csp-provider'
+import { useDirection } from 'brace-ui/direction-provider'
 import { ScrollArea as UiScrollArea } from 'brace-ui/scroll-area'
 import type { Ref } from 'solid-js'
-import { For, Show, omit } from 'solid-js'
+import { For, Show, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
@@ -32,9 +33,7 @@ const AXES = {
  * @example
  * ```tsx
  * import { For } from 'solid-js'
-
  * import { ScrollArea } from 'moraine'
-
  *
  * <ScrollArea class="h-48 w-full" role="region" aria-label="Recent activity">
  *   <For each={Array.from({ length: 12 }, (_, index) => index + 1)}>
@@ -98,6 +97,8 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
   const scrollbarMode = (): ScrollbarMode => variants.scrollbarMode ?? 'hover'
   const customScrollbar = () => scrollbarMode() !== 'native' && scrollbarMode() !== 'hidden'
 
+  // The same source brace-ui measures with: the DirectionProvider value, then the computed style.
+  const providerDirection = useDirection()
   // brace-ui reports edge changes only; the reached callbacks derive from them.
   let previous: ScrollAreaT.OverflowDetails | undefined
   let viewportElement: HTMLDivElement | undefined
@@ -113,7 +114,9 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
     }
     if (previous && details.hasOverflowX) {
       // On x, start and end follow the text direction; the callbacks name the physical edge.
-      const rtl = viewportElement ? getComputedStyle(viewportElement).direction === 'rtl' : false
+      const rtl =
+        untrack(providerDirection) === 'rtl' ||
+        (viewportElement ? getComputedStyle(viewportElement).direction === 'rtl' : false)
       if (previous.overflowXStart && !details.overflowXStart) {
         ;(rtl ? props.onRightReached : props.onLeftReached)?.()
       }

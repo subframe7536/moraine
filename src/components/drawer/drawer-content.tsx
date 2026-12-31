@@ -78,7 +78,11 @@ export function DrawerContent<T extends ValidComponent = 'div'>(
   )
   const isOverlay = () => merged.overlay !== false
   const hasTransition = () => drawer.transition !== false
-  const [contentElement, setContentElement] = createSignal<HTMLElement>()
+  const [contentElement, setLocalContentElement] = createSignal<HTMLElement>()
+  const setContentElement = (element: HTMLElement | undefined): void => {
+    setLocalContentElement(element)
+    drawer.setContentElement?.(element)
+  }
   const keyboardInset = createKeyboardInset(drawer.open, contentElement)
   onCleanup(() => {
     if (isServer) {

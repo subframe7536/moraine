@@ -16,7 +16,7 @@ export interface PopperProps extends OverlayDisclosureProps, OverlayPortalProps 
   defaultOpen?: boolean
 
   /**
-   * Whether trigger interactions and content rendering are disabled.
+   * Whether trigger interactions are disabled. While `true`, the content stays hidden even when `open` or `defaultOpen` asks for it. When an open overlay becomes disabled, `onOpenChange(false, details)` is called once with `details.reason` set to `disabled` (it cannot be canceled), and uncontrolled state closes, so re-enabling does not reopen it.
    * @default false
    */
   disabled?: boolean

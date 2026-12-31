@@ -16,7 +16,6 @@ import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { createLazyMemo } from '../../shared/create-lazy-memo'
 import { resolveTextDirection } from '../../shared/direction'
-import { attachEventListener } from '../../shared/event-listener'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -145,7 +144,6 @@ export function PinInput(props: PinInputProps): JSX.Element {
 
   // The slot that should receive focus: the first empty one, or the last when all are filled.
   const targetIndex = () => Math.min(controlledValue().length, length() - 1)
-  const [hiddenInput, setHiddenInput] = createSignal<HTMLInputElement>()
   const { nativeInvalid, resetNativeInvalid, onInvalid } = useHiddenInputValidation({
     focusTarget: () => inputEls[untrack(targetIndex)] ?? inputEls[0],
   })
@@ -185,16 +183,20 @@ export function PinInput(props: PinInputProps): JSX.Element {
     field.setControlRef(inputEls[index] ?? inputEls[0] ?? undefined)
   })
 
-  // brace renders the hidden input as the root's next sibling and has no prop for its `invalid`
-  // event, which drives the native invalid state; focus forwarding to slot 0 is brace's own.
-  createEffect(hiddenInput, (input) => {
-    if (!input) {
-      return
-    }
-    return attachEventListener(input, 'invalid', (event) => {
+  // brace's OTPField has no prop or ref for its hidden input, and its `invalid` event does not
+  // bubble. `host` wraps the whole brace output, so a capture listener there sees the event from
+  // whichever input brace renders without depending on where brace places it. The slot inputs are
+  // the Moraine-owned inputs; any other input under `host` is the hidden one. Focus forwarding to
+  // slot 0 is brace's own.
+  function onHostInvalid(event: Event): void {
+    if (
+      event.target instanceof HTMLInputElement &&
+      !inputEls.includes(event.target) &&
+      event.target.getAttribute('aria-hidden') === 'true'
+    ) {
       callHandler(event, onInvalid)
-    })
-  })
+    }
+  }
 
   const {
     slots: { root: rootSlot, separator: separatorSlot },
@@ -235,17 +237,9 @@ export function PinInput(props: PinInputProps): JSX.Element {
     target?.focus()
   }
 
-  function findHiddenInput(): HTMLInputElement | undefined {
-    const sibling = rootEl?.nextElementSibling
-    return sibling instanceof HTMLInputElement && sibling.getAttribute('aria-hidden') === 'true'
-      ? sibling
-      : undefined
-  }
-
   onSettled(() => {
     updateInputsRef()
     field.setControlRef(inputEls[untrack(targetIndex)] ?? inputEls[0] ?? undefined)
-    setHiddenInput(findHiddenInput())
     let autoFocusTimeoutId: ReturnType<typeof setTimeout> | undefined
     if (props.autoFocus) {
       autoFocusTimeoutId = setTimeout(() => {
@@ -265,7 +259,6 @@ export function PinInput(props: PinInputProps): JSX.Element {
     (len) => {
       inputEls.length = len
       updateInputsRef()
-      setHiddenInput(findHiddenInput())
     },
     { defer: true },
   )
@@ -308,144 +301,151 @@ export function PinInput(props: PinInputProps): JSX.Element {
 
   return (
     <DirectionProvider direction={direction()}>
-      <UiOTPField.Root
-        id={field.id()}
-        name={field.name()}
-        form={props.form}
-        length={length()}
-        value={controlledValue()}
-        defaultValue={props.defaultValue}
-        mask={props.mask}
-        autoComplete={props.otp ? 'one-time-code' : 'off'}
-        inputMode={props.inputMode}
-        validationType={mapValidationType(props.validationType)}
-        normalizeValue={props.normalizeValue}
-        autoSubmit={props.autoSubmit}
-        disabled={field.disabled()}
-        readOnly={field.readOnly()}
-        required={field.required()}
-        onValueChange={applyValue}
-        onValueComplete={(completedValue) => {
-          props.onComplete?.(completedValue)
+      <span
+        class="contents"
+        ref={(host) => {
+          host.addEventListener('invalid', onHostInvalid, true)
         }}
-        onValueInvalid={reportInvalid}
-        render={(uiRootProps) => (
-          <div
-            data-slot="pin-input"
-            {...uiRootProps}
-            {...rootSlot}
-            {...rest}
-            id={`${field.id()}-root`}
-            {...field.ariaAttrs()}
-            ref={(el) => {
-              rootEl = el
-              invokeRef(uiRootProps.ref, el)
-              invokeRef(
-                untrack(() => props.ref),
-                el,
-              )
-            }}
-            onFocusIn={(event) => {
-              if (
-                callHandler(event, props.onFocusIn).defaultPrevented ||
-                (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
-              ) {
-                return
-              }
-              if (!callHandler(event, props.onFocus).defaultPrevented) {
-                field.emit('focus', event)
-              }
-            }}
-            onFocusOut={(event) => {
-              if (
-                callHandler(event, props.onFocusOut).defaultPrevented ||
-                (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
-              ) {
-                return
-              }
-              if (!callHandler(event, props.onBlur).defaultPrevented) {
-                field.emit('blur', event)
-              }
-            }}
-            onMouseDown={(event) => {
-              if (
-                event.button === 0 &&
-                (event.target === event.currentTarget ||
-                  (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]'))
-              ) {
-                event.preventDefault()
-                focusActiveInput()
-              }
-            }}
-            onClick={(event) => {
-              if (
-                event.target === event.currentTarget ||
-                (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]')
-              ) {
-                focusActiveInput()
-              }
-            }}
-          >
-            <Repeat count={length()}>
-              {(idx) => {
-                const itemSlot = slotWith('input', {
-                  data: { invalid: isInvalid },
-                })
-
-                return (
-                  <>
-                    <UiOTPField.Input
-                      data-slot="pin-input-input"
-                      {...itemSlot}
-                      placeholder={focusedSlot() === idx ? '' : props.placeholder}
-                      aria-label={messages().input({ index: idx + 1, length: length() })}
-                      aria-invalid={isInvalid() ? 'true' : undefined}
-                      aria-describedby={field.ariaAttrs()['aria-describedby']}
-                      ref={(el) => {
-                        inputEls[idx] = el
-                      }}
-                      onFocus={() => setFocusedSlot(idx)}
-                      onBlur={() => {
-                        if (untrack(focusedSlot) === idx) {
-                          setFocusedSlot(null)
-                        }
-                      }}
-                      onMouseDown={(event) => {
-                        // Only the primary button moves focus between slots.
-                        if (event.button !== 0) {
-                          event.preventDefault()
-                        }
-                      }}
-                    />
-
-                    <Show when={hasSeparator(idx)}>
-                      {(_shown) => {
-                        const separator = createLazyMemo(() => props.separator)
-                        return (
-                          <span
-                            data-slot="pin-input-separator"
-                            role="presentation"
-                            aria-hidden="true"
-                            {...separatorSlot}
-                          >
-                            <Show
-                              when={typeof separator() === 'function' && separator()}
-                              fallback={(separator() as JSX.Element) ?? '-'}
-                              keyed
-                            >
-                              {(Separator) => <Separator index={idx} />}
-                            </Show>
-                          </span>
-                        )
-                      }}
-                    </Show>
-                  </>
+      >
+        <UiOTPField.Root
+          id={field.id()}
+          name={field.name()}
+          form={props.form}
+          length={length()}
+          value={controlledValue()}
+          defaultValue={props.defaultValue}
+          mask={props.mask}
+          autoComplete={props.otp ? 'one-time-code' : 'off'}
+          inputMode={props.inputMode}
+          validationType={mapValidationType(props.validationType)}
+          normalizeValue={props.normalizeValue}
+          autoSubmit={props.autoSubmit}
+          disabled={field.disabled()}
+          readOnly={field.readOnly()}
+          required={field.required()}
+          onValueChange={applyValue}
+          onValueComplete={(completedValue) => {
+            props.onComplete?.(completedValue)
+          }}
+          onValueInvalid={reportInvalid}
+          render={(uiRootProps) => (
+            <div
+              data-slot="pin-input"
+              {...uiRootProps}
+              {...rootSlot}
+              {...rest}
+              id={`${field.id()}-root`}
+              {...field.ariaAttrs()}
+              ref={(el) => {
+                rootEl = el
+                invokeRef(uiRootProps.ref, el)
+                invokeRef(
+                  untrack(() => props.ref),
+                  el,
                 )
               }}
-            </Repeat>
-          </div>
-        )}
-      />
+              onFocusIn={(event) => {
+                if (
+                  callHandler(event, props.onFocusIn).defaultPrevented ||
+                  (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
+                ) {
+                  return
+                }
+                if (!callHandler(event, props.onFocus).defaultPrevented) {
+                  field.emit('focus', event)
+                }
+              }}
+              onFocusOut={(event) => {
+                if (
+                  callHandler(event, props.onFocusOut).defaultPrevented ||
+                  (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node))
+                ) {
+                  return
+                }
+                if (!callHandler(event, props.onBlur).defaultPrevented) {
+                  field.emit('blur', event)
+                }
+              }}
+              onMouseDown={(event) => {
+                if (
+                  event.button === 0 &&
+                  (event.target === event.currentTarget ||
+                    (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]'))
+                ) {
+                  event.preventDefault()
+                  focusActiveInput()
+                }
+              }}
+              onClick={(event) => {
+                if (
+                  event.target === event.currentTarget ||
+                  (event.target as HTMLElement)?.closest('[data-slot="pin-input-separator"]')
+                ) {
+                  focusActiveInput()
+                }
+              }}
+            >
+              <Repeat count={length()}>
+                {(idx) => {
+                  const itemSlot = slotWith('input', {
+                    data: { invalid: isInvalid },
+                  })
+
+                  return (
+                    <>
+                      <UiOTPField.Input
+                        data-slot="pin-input-input"
+                        {...itemSlot}
+                        placeholder={focusedSlot() === idx ? '' : props.placeholder}
+                        aria-label={messages().input({ index: idx + 1, length: length() })}
+                        aria-invalid={isInvalid() ? 'true' : undefined}
+                        aria-describedby={field.ariaAttrs()['aria-describedby']}
+                        ref={(el) => {
+                          inputEls[idx] = el
+                        }}
+                        onFocus={() => setFocusedSlot(idx)}
+                        onBlur={() => {
+                          if (untrack(focusedSlot) === idx) {
+                            setFocusedSlot(null)
+                          }
+                        }}
+                        onMouseDown={(event) => {
+                          // Only the primary button moves focus between slots.
+                          if (event.button !== 0) {
+                            event.preventDefault()
+                          }
+                        }}
+                      />
+
+                      <Show when={hasSeparator(idx)}>
+                        {(_shown) => {
+                          const separator = createLazyMemo(() => props.separator)
+                          return (
+                            <span
+                              data-slot="pin-input-separator"
+                              role="presentation"
+                              aria-hidden="true"
+                              {...separatorSlot}
+                            >
+                              <Show
+                                when={typeof separator() === 'function' && separator()}
+                                fallback={(separator() as JSX.Element) ?? '-'}
+                                keyed
+                              >
+                                {(Separator) => <Separator index={idx} />}
+                              </Show>
+                            </span>
+                          )
+                        }}
+                      </Show>
+                    </>
+                  )
+                }}
+              </Repeat>
+            </div>
+          )}
+        />
+      </span>
     </DirectionProvider>
   )
 }

@@ -16,7 +16,6 @@ import type { SheetT } from './sheet.types'
  * @example
  * ```tsx
  * import { Button, Sheet } from 'moraine'
-
  *
  * <Sheet>
  *   <Sheet.Trigger as={Button}>Open</Sheet.Trigger>

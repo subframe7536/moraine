@@ -179,6 +179,18 @@ export namespace SelectT {
      */
     clearIcon?: IconT.Name
     /**
+     * Native `autocomplete` token of the hidden form control that browsers fill, such as
+     * `'country'` or `'address-level1'`. Autofill selects the enabled item whose value or label matches.
+     * The visible trigger is unaffected.
+     * @example
+     * ```tsx
+     * import { Select } from 'moraine'
+     *
+     * <Select name="country" autoComplete="country-name" items={['France', 'Japan']} />
+     * ```
+     */
+    autoComplete?: JSX.InputHTMLAttributes<HTMLInputElement>['autocomplete']
+    /**
      * Receives the trigger `<button>` element — the focusable part that owns keyboard
      * interaction — for example to focus it programmatically. The component `ref` receives the
      * outer control `div` instead.

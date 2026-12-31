@@ -60,6 +60,9 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
 
   const Root = dynamic(tag)
 
+  const userHandlers = rest as JSX.HTMLAttributes<HTMLElement>
+  const domRest = omit(userHandlers, 'onClick', 'onKeyDown', 'onMouseEnter', 'onMouseLeave')
+
   return (
     <UIPopover.Trigger
       disabled={disabled()}
@@ -67,19 +70,23 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
       delay={context.options.openDelay}
       closeDelay={context.options.closeDelay}
       nativeButton={tag() === 'button'}
+      // brace-ui composes these with its own handlers: the user handler runs first, and
+      // `event.preventBaseUIHandler()` skips the toggle, as on the other overlay triggers.
+      onClick={(event) => {
+        callHandler(event, userHandlers.onClick)
+        // A handler between the click target and the trigger can remove the trigger from the
+        // document mid-dispatch. The click still reaches it, but it must not toggle the popover.
+        const el = root.element()
+        if (el && !el.isConnected) {
+          event.preventBaseUIHandler?.()
+        }
+      }}
+      onKeyDown={userHandlers.onKeyDown}
+      onMouseEnter={userHandlers.onMouseEnter}
+      onMouseLeave={userHandlers.onMouseLeave}
       render={(uiProps) => {
         uiRefTarget = uiProps.ref
-        const uiRest = omit(
-          uiProps,
-          'ref',
-          'onClick',
-          'onKeyDown',
-          'onMouseEnter',
-          'onMouseLeave',
-          'data-popup-open',
-          'data-pressed',
-          'data-disabled',
-        )
+        const uiRest = omit(uiProps, 'ref', 'data-popup-open', 'data-pressed', 'data-disabled')
         const triggerSlot = slotWith('trigger', {
           data: {
             expanded: context.open,
@@ -87,35 +94,7 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
             disabled,
           },
         })
-        const merged = merge(uiRest, triggerSlot, rest, {
-          onClick: (event: MouseEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onClick)
-            if (event.defaultPrevented || disabled()) {
-              return
-            }
-            const el = root.element()
-            if (el && !el.isConnected) {
-              return
-            }
-            callHandler(event, uiProps.onClick)
-          },
-          onKeyDown: (event: KeyboardEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onKeyDown)
-            if (event.defaultPrevented || disabled()) {
-              return
-            }
-            callHandler(event, uiProps.onKeyDown)
-          },
-          onMouseEnter: (event: MouseEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onMouseEnter)
-            callHandler(event, uiProps.onMouseEnter)
-          },
-          onMouseLeave: (event: MouseEvent) => {
-            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onMouseLeave)
-            callHandler(event, uiProps.onMouseLeave)
-          },
-        })
-        const binding = root.bind(merged)
+        const binding = root.bind(merge(uiRest, triggerSlot, domRest))
         return <Root data-slot="popover-trigger" {...binding} />
       }}
     />

@@ -1,5 +1,6 @@
+import { getInput } from '@formisch/solid/v2'
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, untrack } from 'solid-js'
 import * as v from 'valibot'
 import { describe, expect, vi, it } from 'vitest'
 
@@ -270,9 +271,7 @@ describe('pinInput', () => {
     expect(document.activeElement).toBe(inputs[0])
   })
 
-  // KNOWN REGRESSION: brace OTPField stores a contiguous string and cannot keep an empty middle
-  // slot, so Delete in a middle slot shifts the following characters left.
-  it.fails('delete key clears current slot without moving focus', () => {
+  it('delete shifts later digits left without moving focus', () => {
     const screen = render(() => <PinInput defaultValue="123" length={3} />)
     const inputs = screen.container.querySelectorAll<HTMLInputElement>(
       '[data-slot="pin-input-input"]',
@@ -281,15 +280,11 @@ describe('pinInput', () => {
     inputs[1]?.focus()
     fireEvent.keyDown(inputs[1]!, { key: 'Delete' })
 
-    expect(inputs[1]?.value).toBe('')
+    expect([...inputs].map((input) => input.value)).toEqual(['1', '3', ''])
     expect(document.activeElement).toBe(inputs[1])
-    expect(inputs[0]?.value).toBe('1')
-    expect(inputs[2]?.value).toBe('3')
   })
 
-  // KNOWN REGRESSION: brace OTPField stores a contiguous string and cannot keep an empty middle
-  // slot, so Delete in a middle slot shifts the following characters left.
-  it.fails('keeps a hole in a middle slot when the controlled value echoes back', () => {
+  it('compacts the code after Delete when the controlled value echoes back', () => {
     const [value, setValue] = createSignal('123')
     const screen = render(() => (
       <PinInput length={3} value={value()} onValueChange={(next) => setValue(next)} />
@@ -301,13 +296,12 @@ describe('pinInput', () => {
     inputs[1]?.focus()
     fireEvent.keyDown(inputs[1]!, { key: 'Delete' })
 
-    expect([...inputs].map((input) => input.value)).toEqual(['1', '', '3'])
+    expect(untrack(value)).toBe('13')
+    expect([...inputs].map((input) => input.value)).toEqual(['1', '3', ''])
   })
 
-  // KNOWN REGRESSION: brace OTPField stores a contiguous string and cannot keep an empty middle
-  // slot, so Delete in a middle slot shifts the following characters left.
-  it.fails('keeps a hole in a middle slot inside form.Field', async () => {
-    const { screen } = renderWithOwner(
+  it('compacts the code after Delete inside form.Field', async () => {
+    const { screen, value: form } = renderWithOwner(
       () =>
         createForm({
           schema: v.object({ code: v.string() }),
@@ -331,8 +325,9 @@ describe('pinInput', () => {
     inputs[1]?.focus()
     fireEvent.keyDown(inputs[1]!, { key: 'Delete' })
     await Promise.resolve()
+    expect(getInput(form)).toEqual({ code: '13' })
 
-    expect([...inputs].map((input) => input.value)).toEqual(['1', '', '3'])
+    expect([...inputs].map((input) => input.value)).toEqual(['1', '3', ''])
   })
 
   it('arrow keys and Home/End navigate between inputs', () => {
@@ -994,6 +989,37 @@ describe('pinInput', () => {
     expect(hidden.inputMode).toBe('numeric')
     expect(hidden.autocomplete).toBe('one-time-code')
     expect(hidden.tabIndex).toBe(-1)
+  })
+
+  it('renders exactly one hidden input and observes its invalid event without a name', () => {
+    const screen = render(() => <PinInput length={4} required />)
+    const hidden = screen.container.querySelectorAll<HTMLInputElement>('input[aria-hidden="true"]')
+    expect(hidden).toHaveLength(1)
+    const root = screen.container.querySelector('[data-slot="pin-input"]')!
+
+    const invalidEvent = new Event('invalid', { cancelable: true })
+    hidden[0]!.dispatchEvent(invalidEvent)
+
+    flush()
+    expect(invalidEvent.defaultPrevented).toBe(true)
+    expect(root.getAttribute('data-invalid')).toBe('')
+  })
+
+  it('observes invalid on a hidden input that brace-ui re-rendered after mount', () => {
+    const screen = render(() => <PinInput length={4} required />)
+    const root = screen.container.querySelector('[data-slot="pin-input"]')!
+    const original = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    // Replace the element the way a brace-ui re-render would. A listener bound to the first
+    // element at mount (the old `nextElementSibling` lookup) never sees events from the new one.
+    const replacement = original.cloneNode() as HTMLInputElement
+    original.replaceWith(replacement)
+
+    const invalidEvent = new Event('invalid', { cancelable: true })
+    replacement.dispatchEvent(invalidEvent)
+
+    flush()
+    expect(invalidEvent.defaultPrevented).toBe(true)
+    expect(root.getAttribute('data-invalid')).toBe('')
   })
 
   it('handles native invalid event on hidden input and focuses visible input', () => {

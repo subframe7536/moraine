@@ -97,9 +97,7 @@ function normalizeCheckboxGroupItem(
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { CheckboxGroup } from 'moraine'
-
  *
  * const [channels, setChannels] = createSignal<string[]>(['email'])
  *

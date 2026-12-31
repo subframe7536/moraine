@@ -31,9 +31,7 @@ import type { CheckboxProps } from './checkbox.types'
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Checkbox } from 'moraine'
-
  *
  * const [subscribed, setSubscribed] = createSignal(false)
  *

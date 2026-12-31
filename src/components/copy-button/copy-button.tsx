@@ -42,7 +42,6 @@ const STATUS_MESSAGE_KEYS = {
  * @example
  * ```tsx
  * import { CopyButton } from 'moraine'
-
  *
  * <CopyButton value="npm i moraine">Copy install command</CopyButton>
  * ```

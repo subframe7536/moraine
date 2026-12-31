@@ -30,8 +30,13 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
     'disabled',
     'ref',
     'onClick',
+    'onMouseDown',
+    'onPointerDown',
     'onKeyDown',
     'onKeyUp',
+    'onPointerEnter',
+    'onPointerLeave',
+    'onFocus',
   )
   const context = useDropdownMenuContext()
 
@@ -50,9 +55,15 @@ export function DropdownMenuTrigger<T extends ValidComponent = 'button'>(
     <UiMenu.Trigger
       disabled={disabled()}
       nativeButton={isNativeButton()}
+      // brace-ui composes these handlers with its own, so they must not be spread afterwards.
       onClick={local.onClick}
+      onMouseDown={local.onMouseDown}
+      onPointerDown={local.onPointerDown}
       onKeyDown={local.onKeyDown}
       onKeyUp={local.onKeyUp}
+      onPointerEnter={local.onPointerEnter}
+      onPointerLeave={local.onPointerLeave}
+      onFocus={local.onFocus}
       render={(uiProps, state) => {
         const uiRest = omit(uiProps, 'ref', 'class', 'style', 'id', 'disabled')
         return (

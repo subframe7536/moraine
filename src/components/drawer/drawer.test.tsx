@@ -508,6 +508,82 @@ describe('drawer', () => {
     await waitFor(() => expect(dialog.getAttribute('data-swipe-direction')).toBe('right'))
   })
 
+  it('does not report an exit for a closed drawer that never opened', async () => {
+    const onExitComplete = vi.fn<() => void>()
+    render(() => (
+      <Drawer onExitComplete={onExitComplete}>
+        <Drawer.Trigger>Open</Drawer.Trigger>
+        <Drawer.Content title="Never opened">Body</Drawer.Content>
+      </Drawer>
+    ))
+    await Promise.resolve()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 20)
+    })
+    expect(onExitComplete).not.toHaveBeenCalled()
+  })
+
+  it('reports an exit once after an open drawer closes', async () => {
+    const exit = stubPendingExitAnimation()
+    const onExitComplete = vi.fn<() => void>()
+    try {
+      render(() => (
+        <Drawer defaultOpen onExitComplete={onExitComplete}>
+          <Drawer.Content title="Exit">Body</Drawer.Content>
+        </Drawer>
+      ))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 40)
+      })
+      expect(onExitComplete).not.toHaveBeenCalled()
+      exit.finish()
+      await waitFor(() => expect(onExitComplete).toHaveBeenCalledTimes(1))
+    } finally {
+      exit.restore()
+    }
+  })
+
+  it('keeps a modal drawer open when its trigger is pressed again', async () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Drawer onOpenChange={onOpenChange}>
+        <Drawer.Trigger>Open</Drawer.Trigger>
+        <Drawer.Content title="Modal">Body</Drawer.Content>
+      </Drawer>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    fireEvent.click(trigger)
+    await screen.findByRole('dialog')
+    fireEvent.click(trigger)
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 40)
+    })
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+  })
+
+  it('closes a non-modal drawer when its trigger is pressed again', async () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Drawer modal={false} onOpenChange={onOpenChange}>
+        <Drawer.Trigger>Open</Drawer.Trigger>
+        <Drawer.Content title="Non-modal">Body</Drawer.Content>
+      </Drawer>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    fireEvent.click(trigger)
+    await screen.findByRole('dialog')
+    fireEvent.click(trigger)
+    await waitFor(() =>
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: 'trigger-press' }),
+      ),
+    )
+  })
+
   it("reports brace-ui's snap point reset only after a dismissed drawer finishes closing", async () => {
     const exit = stubPendingExitAnimation()
     const onSnapPointChange = vi.fn<(snapPoint: DrawerT.SnapPoint | null) => void>()

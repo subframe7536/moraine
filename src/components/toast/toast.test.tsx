@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { action, createEffect, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { MoraineProvider } from '../../provider'
 import { finishExitMotion } from '../../test-util/overlay-test'
+import { collectSolidDiagnostics } from '../../test-util/solid-diagnostics'
 
 import { Toast } from './index'
 import type { ToastT } from './index'
@@ -1410,6 +1412,123 @@ describe('toast', () => {
     await finishExitMotion()
     await waitFor(() => {
       expect(screen.queryByText('Updated toast from effect')).toBeNull()
+    })
+  })
+
+  it('keeps explicit ids separate on each host', async () => {
+    render(() => (
+      <>
+        <Toast id="host-a" />
+        <Toast id="host-b" />
+      </>
+    ))
+
+    const first = Toast.show({ id: 'shared', title: 'On A', hostId: 'host-a' })
+    const second = Toast.show({ id: 'shared', title: 'On B', hostId: 'host-b' })
+
+    expect(second).not.toBe(first)
+    expect(await screen.findByText('On A')).not.toBeNull()
+    expect(await screen.findByText('On B')).not.toBeNull()
+
+    second.update({ title: 'B updated' })
+    expect(await screen.findByText('B updated')).not.toBeNull()
+    expect(screen.queryByText('On A')).not.toBeNull()
+
+    const repeat = Toast.show({ id: 'shared', title: 'A again', hostId: 'host-a' })
+    expect(repeat).toBe(first)
+    expect(await screen.findByText('A again')).not.toBeNull()
+    expect(screen.queryByText('B updated')).not.toBeNull()
+  })
+
+  it('closes the same id on every host from the static API', async () => {
+    render(() => (
+      <>
+        <Toast id="close-a" />
+        <Toast id="close-b" />
+      </>
+    ))
+    Toast.show({ id: 'twin', title: 'Twin A', hostId: 'close-a' })
+    Toast.show({ id: 'twin', title: 'Twin B', hostId: 'close-b' })
+    await screen.findByText('Twin B')
+
+    Toast.close('twin')
+    await finishExitMotion()
+    await waitFor(() => {
+      expect(screen.queryByText('Twin A')).toBeNull()
+      expect(screen.queryByText('Twin B')).toBeNull()
+    })
+  })
+
+  it('keeps its toasts when the host id changes', async () => {
+    const [id, setId] = createSignal('rename-a')
+    render(() => <Toast id={id()} />)
+
+    const handle = Toast.show({ title: 'Survives rename', hostId: 'rename-a' })
+    expect(await screen.findByText('Survives rename')).not.toBeNull()
+    const closed = vi.fn<() => void>()
+    void handle.result().then(closed)
+
+    flush(() => setId('rename-b'))
+    await Promise.resolve()
+    expect(closed).not.toHaveBeenCalled()
+    expect(screen.queryByText('Survives rename')).not.toBeNull()
+    expect(() => Toast.show({ title: 'On renamed host', hostId: 'rename-b' })).not.toThrow()
+    expect(() => Toast.show({ title: 'Old id', hostId: 'rename-a' })).toThrow(
+      'Mount <Toast id="rename-a"> before calling Toast.',
+    )
+  })
+
+  it('registers a renamed host without untracked reads', async () => {
+    const diagnostics = collectSolidDiagnostics()
+    try {
+      const [id, setId] = createSignal('diag-a')
+      render(() => <Toast id={id()} />)
+      flush(() => setId('diag-b'))
+      await Promise.resolve()
+      expect(diagnostics.codes()).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      diagnostics.restore()
+    }
+  })
+
+  it('settles the toasts of a host that unmounts', async () => {
+    const view = render(() => <Toast id="gone" />)
+    const handle = Toast.show({ title: 'Orphan', hostId: 'gone' })
+    await screen.findByText('Orphan')
+    view.unmount()
+    await expect(handle.result()).resolves.toBeDefined()
+  })
+
+  it('applies the locale direction to the viewport', async () => {
+    render(() => (
+      <MoraineProvider dir="rtl">
+        <Toast />
+      </MoraineProvider>
+    ))
+    Toast.show({ title: 'RTL toast' })
+    const item = await screen.findByText('RTL toast')
+    expect(item.closest('[data-slot="toast"]')?.getAttribute('dir')).toBe('rtl')
+  })
+  it('swipes an end-aligned toast toward the left edge in right-to-left', async () => {
+    render(() => (
+      <MoraineProvider dir="rtl">
+        <Toast />
+      </MoraineProvider>
+    ))
+
+    Toast.show({ title: 'Swipe rtl' })
+    const itemEl = (await screen.findByText('Swipe rtl')).closest(
+      '[data-slot="toast-item"]',
+    ) as HTMLElement
+
+    fireEvent.pointerDown(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(itemEl, { clientX: 200, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(itemEl, { clientX: 120, clientY: 200, pointerId: 1 })
+    fireEvent.pointerUp(itemEl, { clientX: 120, clientY: 200, pointerId: 1 })
+
+    await finishExitMotion()
+    await waitFor(() => {
+      expect(screen.queryByText('Swipe rtl')).toBeNull()
     })
   })
 })

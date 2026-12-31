@@ -291,15 +291,20 @@ export function createTree<T>(options: TreeT.Options<T>): TreeT.Instance<T> {
       }
     : undefined
 
+  // brace-ui hands over its actions in an effect, so they are missing on the server and during
+  // the first client render. Until then the key readers report what the options pass in, which
+  // matches what that render shows.
   return {
     get expandedKeys() {
-      return actions()?.getExpandedValue() ?? []
+      return (
+        actions()?.getExpandedValue() ?? options.expandedKeys ?? options.defaultExpandedKeys ?? []
+      )
     },
     get selectedKeys() {
-      return actions()?.getValue() ?? []
+      return actions()?.getValue() ?? options.selectedKeys ?? options.defaultSelectedKeys ?? []
     },
     get checkedKeys() {
-      return actions()?.getCheckedValue() ?? []
+      return actions()?.getCheckedValue() ?? options.checkedKeys ?? options.defaultCheckedKeys ?? []
     },
     get focusedKey() {
       return actions()?.getFocusedValue()

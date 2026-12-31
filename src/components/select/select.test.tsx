@@ -747,6 +747,20 @@ describe('select form and keyboard regressions', () => {
     expect(inputs.every((input) => input.tabIndex === -1)).toBe(true)
   })
 
+  it('forwards autoComplete to the hidden form input', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="country" autoComplete="country-name" items={ITEMS} />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    expect(input.getAttribute('autocomplete')).toBe('country-name')
+    expect(screen.container.querySelector('[data-slot="select-control"]')).not.toHaveProperty(
+      'autoComplete',
+      'country-name',
+    )
+  })
+
   it('matches a hidden form input change to the corresponding item and ignores typed text', () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -770,6 +784,50 @@ describe('select form and keyboard regressions', () => {
     fireEvent.change(input, { target: { value: 'cherry' } })
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(input.value).toBe('apple')
+  })
+
+  it('renders exactly one hidden input, which brace-ui owns', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} defaultValue="apple" required />
+      </form>
+    ))
+    expect(screen.container.querySelectorAll('input')).toHaveLength(1)
+    expect(screen.container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(1)
+  })
+
+  it('does not select a disabled item through browser autofill', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} onValueChange={onChange} />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(input, { target: { value: 'Cherry' } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input.value).toBe('')
+  })
+
+  it('leaves the native invalid event uncanceled so the browser shows its bubble', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} required />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    const event = new Event('invalid', { cancelable: true })
+    input.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('does not block submission of an empty readOnly required select', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="choice" items={ITEMS} required readOnly />
+      </form>
+    ))
+    expect(screen.container.querySelector('form')!.checkValidity()).toBe(true)
   })
 
   it('omits a selected disabled item and the empty selection from submission', () => {
@@ -1051,5 +1109,30 @@ describe('select behavior ported from the pre-brace-ui base select', () => {
     expect(
       document.body.querySelector('[data-slot="select-item"][data-highlighted]')?.textContent,
     ).toBe('Carrot')
+  })
+})
+
+describe('select right-to-left', () => {
+  const highlighted = () =>
+    document.body.querySelector('[data-slot="select-item"][data-highlighted]')?.textContent
+
+  it('keeps vertical navigation and ignores horizontal arrows in the list', async () => {
+    const screen = render(() => (
+      <MoraineProvider dir="rtl">
+        <Select items={ITEMS} />
+      </MoraineProvider>
+    ))
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    await waitFor(() => expect(highlighted()).toBe('Apple'))
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    await waitFor(() => expect(highlighted()).toBe('Banana'))
+    fireEvent.keyDown(listbox, { key: 'ArrowRight' })
+    fireEvent.keyDown(listbox, { key: 'ArrowLeft' })
+    flush()
+    expect(highlighted()).toBe('Banana')
   })
 })

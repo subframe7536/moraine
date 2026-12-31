@@ -32,7 +32,7 @@ export const sheetRecipe = /* @__PURE__ */ defineRecipe<
     header: 'p-4 gap-0.5 grid auto-rows-min min-w-0',
     title: 'text-foreground font-medium',
     description: 'text-sm text-muted-foreground',
-    contentClose: `right-4 top-4 absolute ${OVERLAY_CLOSE_BUTTON_CLASS}`,
+    contentClose: `end-4 top-4 absolute ${OVERLAY_CLOSE_BUTTON_CLASS}`,
     body: 'flex-1 overflow-auto data-header:(px-4 pb-4 pt-0)',
     footer: 'mt-auto p-4 flex flex-col gap-2',
   },

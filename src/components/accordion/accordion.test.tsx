@@ -647,6 +647,19 @@ describe('accordion', () => {
     expect(content.style.getPropertyValue('--accordion-panel-height')).toBe('auto')
   })
 
+  it('maps the panel height to the keyframe variable and clips only while animating', () => {
+    const screen = render(() => (
+      <Accordion items={[{ value: 'one', label: 'One', content: 'Body' }]} defaultValue={['one']} />
+    ))
+    const content = screen.getByRole('region', { name: 'One' })
+
+    expect(content.style.getPropertyValue('--mo-collapsible-content-height')).toBe(
+      'var(--accordion-panel-height)',
+    )
+    expect(content.classList.contains('overflow-hidden')).toBe(false)
+    expect(content.classList.contains('data-closed:overflow-hidden')).toBe(true)
+  })
+
   it('disables the height animation when transition is false', () => {
     const screen = render(() => (
       <Accordion

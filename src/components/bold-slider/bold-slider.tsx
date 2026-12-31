@@ -31,9 +31,7 @@ function countDecimals(value: number): number {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { BoldSlider } from 'moraine'
-
  *
  * const [opacity, setOpacity] = createSignal(80)
  *
@@ -63,10 +61,6 @@ export function BoldSlider(props: BoldSliderProps): JSX.Element {
   // The fill is empty only at `min`, which is not necessarily 0.
   const isAtMin = () => internalValue() <= (props.min ?? 0)
 
-  // The track gets a transparent border as wide as the minimum fill on the fill's start side.
-  // Slider positions the range and markers in the track's padding box and maps the pointer onto
-  // it, so values spread over the rest of the track while the range reaches back over the border.
-  const insetSide = () => (props.reversed ? 'end' : 'start')
   const {
     slots: { content: contentSlot },
     variants,
@@ -75,14 +69,7 @@ export function BoldSlider(props: BoldSliderProps): JSX.Element {
   } = useRecipe(boldSliderRecipe, props, {
     context: () => ({ variants: { size: themeField?.size } }),
     enforced: {
-      track: () => ({
-        style: { [`border-inline-${insetSide()}`]: 'var(--bs-inset) solid transparent' },
-      }),
-      range: () => ({
-        style: isAtMin()
-          ? { display: 'none' }
-          : { [`margin-inline-${insetSide()}`]: 'calc(var(--bs-inset) * -1)' },
-      }),
+      range: () => (isAtMin() ? { style: { display: 'none' } } : undefined),
     },
   })
 
@@ -103,14 +90,8 @@ export function BoldSlider(props: BoldSliderProps): JSX.Element {
   // Rendered as Slider root children after the track and thumb, so each part can read their
   // state through `peer-*` selectors.
   function Overlay(state: SliderT.ChildrenRenderProps<number>): JSX.Element {
-    const isEmpty = () => (state.percentages[0] ?? 0) === 0
-
-    // Fill edge on the root: the minimum fill plus the value's share of the remaining width,
-    // matching the range inside the inset track. At `min`, the fill collapses to 0.
-    const fillEdge = () =>
-      isEmpty()
-        ? '0%'
-        : `calc(var(--bs-inset) + (100% - var(--bs-inset)) * ${state.percentages[0] ?? 0})`
+    // Keep the fill, markers and pointer on the same scale as brace-ui's Control.
+    const fillEdge = () => `${(state.percentages[0] ?? 0) * 100}%`
     const fromLeft = () => state.startEdge !== 'right'
     // Clip a track-wide layer to [start edge, fill edge]; `inset()` takes physical sides.
     const clipToFill = (top = '0', bottom = '0', from = '0', to = fillEdge()): string => {
@@ -123,15 +104,14 @@ export function BoldSlider(props: BoldSliderProps): JSX.Element {
     // gradient switches from the fill color to the track color at the fill edge.
     const indicatorStyle = (): { style: JSX.CSSProperties } => {
       const block = 'calc(50% - var(--bs-indicator-height) / 2)'
-      // At `min` the fill is hidden, but dock the indicator at the minimum-fill position
-      // so the user has a visual anchor for the leftmost draggable position.
-      const edge = isEmpty() ? 'var(--bs-inset)' : fillEdge()
+      // Keep the capsule inside the track even when the fill is narrower than it.
+      const edge = `max(var(--bs-inset), ${fillEdge()})`
       const start = `calc(${edge} - var(--bs-indicator-gap) - var(--bs-indicator-width))`
       const end = `calc(${edge} - var(--bs-indicator-gap))`
       return {
         style: {
           'clip-path': `${clipToFill(block, block, start, end)} round var(--bs-indicator-width))`,
-          'background-image': `linear-gradient(to ${fromLeft() ? 'right' : 'left'}, var(--bs-indicator-fill) ${edge}, var(--bs-indicator-track) ${edge})`,
+          'background-image': `linear-gradient(to ${fromLeft() ? 'right' : 'left'}, var(--bs-indicator-fill) ${fillEdge()}, var(--bs-indicator-track) ${fillEdge()})`,
         },
       }
     }

@@ -2,10 +2,10 @@ import type { JSX } from '@solidjs/web'
 import { isServer } from '@solidjs/web'
 import { Toast as UiToast } from 'brace-ui/toast'
 import type { Component } from 'solid-js'
-import { createEffect, createMemo, For, omit } from 'solid-js'
+import { createEffect, createMemo, For, omit, onCleanup, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { useMessages } from '../../provider/locale/locale-context'
+import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { inertFeedbackHandle } from '../shared/overlay/feedback/handle'
 
@@ -37,6 +37,7 @@ function RenderViewport(vpProps: JSX.HTMLAttributes<HTMLElement>): JSX.Element {
 
 function ToastStack(stackProps: {
   host: ToastHostDefaults
+  owner: ToastHost
   store: ToastStore
   itemRender?: Component<ToastT.ItemRenderProps>
 }): JSX.Element {
@@ -51,6 +52,7 @@ function ToastStack(stackProps: {
           toast={toast}
           index={activeToasts().indexOf(toast)}
           host={stackProps.host}
+          owner={stackProps.owner}
           store={stackProps.store}
           itemRender={stackProps.itemRender}
         />
@@ -84,6 +86,7 @@ function ToastRoot(props: ToastProps): JSX.Element {
     'ref',
   )
   const messages = useMessages('toast', defaultToastMessages, () => props.translations)
+  const { dir } = useLocale()
   const store = getDefaultToastStore()
   const toastManager = UiToast.createToastManager<ToastData>()
 
@@ -122,16 +125,14 @@ function ToastRoot(props: ToastProps): JSX.Element {
     },
   })
 
+  // The registry matches hosts by their current id, so an id change only re-registers. Toasts
+  // belong to this host (and its manager), so only disposing the host abandons them.
   createEffect(
     () => props.id,
-    (id) => {
-      const unregister = store.registry.register(controller)
-      return () => {
-        unregister()
-        store.abandonHost(id)
-      }
-    },
+    // The duplicate-id check reads the new id; it does not need to track it here.
+    () => untrack(() => store.registry.register(controller)),
   )
+  onCleanup(() => store.abandonHost(controller))
 
   return (
     <UiToast.Provider
@@ -145,10 +146,16 @@ function ToastRoot(props: ToastProps): JSX.Element {
           ref={props.ref as JSX.Ref<HTMLDivElement>}
           data-slot="toast"
           {...rootSlot}
+          dir={dir()}
           {...rest}
           aria-label={props['aria-label'] ?? messages().label}
         >
-          <ToastStack host={hostDefaults()} store={store} itemRender={props.itemRender} />
+          <ToastStack
+            host={hostDefaults()}
+            owner={controller}
+            store={store}
+            itemRender={props.itemRender}
+          />
         </UiToast.Viewport>
       </UiToast.Portal>
     </UiToast.Provider>

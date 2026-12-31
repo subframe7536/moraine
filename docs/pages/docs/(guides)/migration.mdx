@@ -17,6 +17,26 @@ transitively.
 This page lists what changed so you can update your code. Removed items are shown under their old
 names.
 
+## Breaking and behavior changes at a glance
+
+Each row links to the section with details and replacements.
+
+| Area                   | Change                                                                                                                                                  | What to do                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Removed API            | `BaseDialog`, `BaseSelect`, `createBaseSelectSearchInput`, and their theme keys                                                                         | See [Removed components and utilities](#removed-components-and-utilities).                 |
+| Dismissing overlays    | `closeOnEscape`, `closeOnOutsideClick`, `onClosePrevented`, and the popper options are gone                                                             | Use `onOpenChange` with `details.reason`. See [Dismissing overlays](#dismissing-overlays). |
+| Trigger cancellation   | `event.preventBaseUIHandler()` cancels every overlay trigger, `preventDefault()` cancels none (Popover changed)                                         | See [Trigger cancellation](#trigger-cancellation).                                         |
+| Disabled overlays      | One contract: hidden while disabled, `onOpenChange(false, { reason: 'disabled' })` when disabled while open                                             | See [Disabled overlays](#disabled-overlays).                                               |
+| Props                  | Accordion `loop`, Tooltip `skipDelay` and `id`, Textarea `autoResizeDelay`, Toast `placement`, `align`, `expanded`, and more                            | See [Props removed or changed](#props-removed-or-changed).                                 |
+| Props defaults         | MultiSelect `tokenSeparators`, Tooltip `closeDelay`, Popover hover delays, NumberInput `delay`, `interval`, `pointerType`, ScrollArea `scrollHideDelay` | See [Props removed or changed](#props-removed-or-changed).                                 |
+| Event cancellation     | `preventDefault()` becomes `preventBaseUIHandler()` on FileUpload callbacks and ToggleButton `onClick`                                                  | See [Event cancellation](#event-cancellation).                                             |
+| CSS variables          | `--mo-popper-anchor-width`, `--mo-collapsible-content-height` on Collapsible and Accordion                                                              | See [CSS variables](#css-variables).                                                       |
+| Data attributes        | Tabs triggers no longer set `data-highlighted`                                                                                                          | Replace `hover:data-highlighted:` overrides. See [Data attributes](#data-attributes).      |
+| DOM                    | Shared validation and submission inputs, FileUpload `div` list, inert page behind modals, logical close buttons                                         | See [DOM and accessibility](#dom-and-accessibility).                                       |
+| Sidebar                | `Rail` is a toggle button, width props and `translations.resize` removed                                                                                | See [Sidebar](#sidebar).                                                                   |
+| Provider and direction | Direction comes from `MoraineProvider` or `<html dir>`; portaled content gets the provider `dir`                                                        | See [Provider](#provider).                                                                 |
+| Keyboard and IME       | Select family PageUp/PageDown, IME Enter, RTL tag navigation, read-only MultiSelect                                                                     | See [Component behavior notes](#component-behavior-notes).                                 |
+
 ## Removed components and utilities
 
 | Removed                       | Replacement                                                                                 |
@@ -60,24 +80,58 @@ Other overlay options that were removed with the shared popper layer: `closeOnOu
 `hideWhenDetached`, `fitViewport`, `detachedPadding`, `onEscapeKeyDown`, `onInteractOutside`, and
 `onPointerDownOutside`. Use `onOpenChange` with `details.reason` instead.
 
+The content options of Popover, Tooltip, HoverCard, and NavigationMenu also lost these:
+
+| Removed                             | Replacement                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `overlap`                           | None. brace-ui keeps the content beside its trigger; tune `flip`, `slide`, and `overflowPadding`.                                 |
+| `sameWidth`                         | Set the width in CSS from `--anchor-width`, for example `classes={{ content: 'w-(--anchor-width)' }}`.                            |
+| `role`                              | brace-ui sets the role (`dialog` for Popover, `tooltip` for Tooltip). Pass `role` on the content part to override it.             |
+| `ariaLabelledBy`, `ariaDescribedBy` | Pass `aria-labelledby` and `aria-describedby` on the content part.                                                                |
+| HoverCard pointer anchoring         | The card anchors to the trigger's bounding box. It no longer follows the hovered line of a trigger that wraps over several lines. |
+
+### Trigger cancellation
+
+Every overlay trigger hands your handlers to brace-ui, which runs them first. Call
+`event.preventBaseUIHandler()` to cancel the toggle; `event.preventDefault()` does not cancel it.
+This used to differ on `Popover.Trigger`, where only `preventDefault()` cancelled. A custom `as`
+component that wants to cancel can skip calling the handler it received.
+
+### Disabled overlays
+
+Popover, Tooltip, HoverCard, DropdownMenu, and ContextMenu share one `disabled` contract:
+
+- While `disabled`, the content stays hidden even when `open` or `defaultOpen` asks for it.
+  `defaultOpen` is ignored when the overlay mounts disabled.
+- When an open overlay becomes disabled, `onOpenChange(false, details)` is called once with
+  `details.reason === 'disabled'`, in controlled and uncontrolled mode. It cannot be canceled.
+- Uncontrolled state closes, so re-enabling does not reopen the overlay. A controlled overlay that
+  keeps `open` shows its content again once re-enabled.
+
+Before, Popover, Tooltip, and HoverCard closed silently, DropdownMenu and ContextMenu passed
+brace-ui's own reason in uncontrolled mode, and a controlled open menu stayed visible while
+disabled.
+
 ## Props removed or changed
 
-| Component   | Old                                                       | New                                                                                                                                                                                                                                                   |
-| ----------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accordion   | `loop`                                                    | Removed. brace-ui's accordion does not move focus with arrow keys, `Home`, or `End`, so triggers follow the page tab order.                                                                                                                           |
-| Tooltip     | `skipDelay`                                               | Removed. Tooltips under one `MoraineProvider` skip the open delay while another is open or just closed (about 400 ms). `closeDelay` now defaults to `0` (was `200`).                                                                                  |
-| Tooltip     | `id`                                                      | Removed. brace-ui generates the ids.                                                                                                                                                                                                                  |
-| Textarea    | `autoResizeDelay`                                         | Removed. `autoResize` uses CSS `field-sizing: content` where supported. It no longer keeps `rows` as a minimum height; set a CSS `min-height`.                                                                                                        |
-| ScrollArea  | `onOverflowChange(overflow)` with `{ x, y }` edge objects | Receives `{ hasOverflowX, hasOverflowY, overflowXStart, overflowXEnd, overflowYStart, overflowYEnd }`. The `ScrollAreaT.Axis`, `AxisOverflow`, and `Overflow` types are replaced by `OverflowDetails`. `onLeftReached` and `onRightReached` are kept. |
-| ScrollArea  | `scrollHideDelay` default `600`                           | Default is now `500`, counted from the end of scrolling.                                                                                                                                                                                              |
-| FileUpload  | `itemRender` entries inside `<ul>`, returning `<li>`      | The list is `<div role="list">`. Return an element with `role="listitem"`. `previewUrl` is still passed to `itemRender`.                                                                                                                              |
-| Toast       | per-toast `placement` and `align`                         | Removed from toast options. Use one `Toast` host per placement and give each a unique `id`, then target it with `hostId`.                                                                                                                             |
-| Toast       | host `expanded` prop                                      | Removed. The stack expands while the pointer or focus is inside it.                                                                                                                                                                                   |
-| Toast       | style slot `list`                                         | Removed. The `toast.styles` and theme overrides for `list` give a type error; move them to `root` or `item`.                                                                                                                                          |
-| Popover     | `openOnHover` also opened on keyboard focus               | Hover only. Defaults are `openDelay` 300 and `closeDelay` 0 (were 100 and 100). Keyboard focus does not open the popover.                                                                                                                             |
-| NumberInput | `delay` 500, `interval` 80, `pointerType` `'all'`         | Defaults are 400, 60, and `'mouse'`. The first step happens on pointer down, then repeats after `delay`. Touch and pen holds do not repeat unless you opt in.                                                                                         |
-| Pagination  | ellipsis for a single hidden page near the edges          | The slot count is constant, so near the edges one more page shows instead of an ellipsis.                                                                                                                                                             |
-| Resizable   | `ResizableOrientation` type in the resizable hook         | Removed with the internal hook. Use `'horizontal' \| 'vertical'`.                                                                                                                                                                                     |
+| Component   | Old                                                       | New                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accordion   | `loop`                                                    | Removed. brace-ui's accordion does not move focus with arrow keys, `Home`, or `End`, so triggers follow the page tab order.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Tooltip     | `skipDelay`                                               | Removed. Tooltips under one `MoraineProvider` skip the open delay while another is open or just closed (about 400 ms). `closeDelay` now defaults to `0` (was `200`).                                                                                                                                                                                                                                                                                                                                                                                          |
+| Tooltip     | `id`                                                      | Removed. brace-ui generates the ids.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Textarea    | `autoResizeDelay`                                         | Removed. `autoResize` uses CSS `field-sizing: content` where supported. It no longer keeps `rows` as a minimum height; set a CSS `min-height`.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ScrollArea  | `onOverflowChange(overflow)` with `{ x, y }` edge objects | Receives `{ hasOverflowX, hasOverflowY, overflowXStart, overflowXEnd, overflowYStart, overflowYEnd }`. The `ScrollAreaT.Axis`, `AxisOverflow`, and `Overflow` types are replaced by `OverflowDetails`. `onTopReached`, `onBottomReached`, `onLeftReached` and `onRightReached` are kept, but they are now derived from edge changes: they fire when an edge stops overflowing after a scroll, not for the initial position. The horizontal pair names the physical edge, using the `MoraineProvider` direction first and the viewport's CSS direction second. |
+| ScrollArea  | `scrollHideDelay` default `600`                           | Default is now `500`, counted from the end of scrolling.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| FileUpload  | `itemRender` entries inside `<ul>`, returning `<li>`      | The list is `<div role="list">`. Return an element with `role="listitem"`. `previewUrl` is still passed to `itemRender`.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Toast       | per-toast `placement` and `align`                         | Removed from toast options. Use one `Toast` host per placement and give each a unique `id`, then target it with `hostId`.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Toast       | host `expanded` prop                                      | Removed. The stack expands while the pointer or focus is inside it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Toast       | style slot `list`                                         | Removed. The `toast.styles` and theme overrides for `list` give a type error; move them to `root` or `item`.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Toast       | one explicit `id` across hosts                            | Ids are scoped to their host: the same `id` on two hosts shows two toasts. `Toast.update(id)` and `Toast.close(id)` reach every host that holds the id. Changing a host's `id` keeps its toasts.                                                                                                                                                                                                                                                                                                                                                              |
+| Popover     | `openOnHover` also opened on keyboard focus               | Hover only. Defaults are `openDelay` 300 and `closeDelay` 0 (were 100 and 100). Keyboard focus does not open the popover.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| NumberInput | `delay` 500, `interval` 80, `pointerType` `'all'`         | Defaults are 400, 60, and `'mouse'`. The first step happens on pointer down, then repeats after `delay`. Touch and pen holds do not repeat unless you opt in.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Pagination  | ellipsis for a single hidden page near the edges          | The slot count is constant, so near the edges one more page shows instead of an ellipsis.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| MultiSelect | `tokenSeparators` default `[',']`                         | Defaults to `[',']` only when `createItem` is set and to no separators otherwise. A plain `searchable` MultiSelect no longer drops the text before a comma; pass `tokenSeparators={[',']}` to split anyway.                                                                                                                                                                                                                                                                                                                                                   |
+| Resizable   | `ResizableOrientation` type in the resizable hook         | Removed with the internal hook. Use `'horizontal' \| 'vertical'`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Event cancellation
 
@@ -104,15 +158,49 @@ callbacks and to ToggleButton `onClick`. `preventDefault()` no longer has any ef
 `--mo-collapsible-content-height` still drives the `animate-accordion-*` keyframes for data table
 expanded rows. Custom CSS or themes that read the removed variables stop working.
 
+## Data attributes
+
+Tabs triggers no longer set `data-highlighted`. The recipe now styles hover with `hover:text-foreground` and
+the remaining state with `data-selected` and `data-disabled`. A theme or `classes` override that used
+`hover:data-highlighted:` or `data-highlighted:` on `tabs-trigger` stops matching. Switch it to
+`hover:`.
+
 ## DOM and accessibility
 
 - FileUpload lists render as `<div role="list">` with `<div role="listitem">` entries instead of
   `<ul>` and `<li>`.
+- Accordion and Collapsible content is no longer clipped at rest. The `animate-accordion-*`
+  keyframes set `overflow: hidden` while they run, so focus rings and shadows of controls inside
+  the content stay visible once it has opened.
 - Closed Collapsible and Accordion content uses `hidden="until-found"` when `forceMount` is on.
-- While an overlay is open, brace-ui marks the rest of the page `inert` and `aria-hidden`. Tests that
-  query the page behind an open overlay need `getByRole(..., { hidden: true })`.
+- While a modal Dialog, Sheet, Drawer, or AlertDialog is open, brace-ui marks the rest of the page
+  `inert` and `aria-hidden`. Non-modal shells (`modal={false}`), Popover, Tooltip, HoverCard, and the
+  menus leave the page interactive. Tests that query the page behind an open modal need
+  `getByRole(..., { hidden: true })`.
+- The close buttons of Dialog, Sheet, and Drawer (`contentClose` slot) and the Toast close button
+  and `align` sides use logical utilities (`end-*`, `start-*`), and the Toast progress bar shrinks
+  toward the inline start. In right-to-left layouts they sit on the left. Theme or `classes`
+  overrides that set `left-*` or `right-*` on these slots should switch to `start-*` or `end-*`.
+- The default `div` of `ContextMenu.Trigger` no longer carries `aria-expanded`, which ARIA does not
+  allow on a generic element. Its open state stays on `data-expanded`. With `as="button"` or another
+  element the attribute is kept.
 - A custom component passed to Button `as` that renders a `<button>` gets `role="button"` and
   keyboard handling from brace-ui, and no default `type`. Pass `type="button"` inside forms.
+- Select, Combobox, and MultiSelect use a single `aria-hidden` text input from brace-ui for
+  validation. Update tests and styles that looked for a second text input or used `[data-slot]` to
+  find it.
+  - The input sits after the control instead of inside it, and has no `name` while nothing is
+    submittable (an empty selection, or a selected disabled item).
+  - A required empty control now shows the browser's validation bubble, and focus moves to the
+    trigger or input. Moraine still marks the control invalid.
+  - A read-only required control no longer blocks form submission.
+  - MultiSelect submits one `type="hidden"` input per selected enabled value, and its single
+    `aria-hidden` input carries no `name`.
+- PinInput wraps its root and brace-ui's hidden input in a `display: contents` element so it can
+  observe the native `invalid` event without depending on brace-ui's sibling layout.
+- Checkbox and Switch labels target the visible button on the server. RadioGroup labels target
+  native radio inputs that already have IDs. Hydration adds the checkbox and switch input IDs
+  and applies `data-slot` and the `peer` class to all three controls' inputs.
 
 ## Sidebar
 
@@ -121,18 +209,19 @@ resizes the sidebar, so arrow-key resizing on the rail is gone. The sidebar has 
 to attach keyboard support to, so none was added. For a resizable navigation pane, build the layout
 with `Resizable`, which supports arrow keys, `Home`, and `End` on its handles.
 
-| Old                                                      | New                                                           |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| `width`, `defaultWidth`                                  | Kept as a fixed desktop width. Nothing resizes it at runtime. |
-| `onWidthChange`, `onWidthCommit`, `minWidth`, `maxWidth` | Removed.                                                      |
-| `translations.resize`                                    | `translations.toggle`                                         |
-| `Sidebar.Rail` as `role="separator"`                     | `Sidebar.Rail` as a `<button>`                                |
+| Old                                                      | New                                                                                           |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `width`, `defaultWidth`                                  | Kept as a fixed desktop width. Nothing resizes it at runtime.                                 |
+| `onWidthChange`, `onWidthCommit`, `minWidth`, `maxWidth` | Removed.                                                                                      |
+| `translations.resize`                                    | `translations.toggle`                                                                         |
+| `Sidebar.Trigger` without a name                         | Named from `translations.toggle` when it has no children, `aria-label`, or `aria-labelledby`. |
+| `Sidebar.Rail` as `role="separator"`                     | `Sidebar.Rail` as a `<button>`                                                                |
 
 ## Provider
 
 `MoraineProvider` always supplies brace-ui's direction context, using `dir` when set and the
 `<html dir>` value otherwise, and wraps its children in brace-ui's tooltip provider. Tooltip delay
-grouping applies only under a `MoraineProvider`. Only `<html dir>` is detected: a subtree with its own `dir` attribute needs `dir` on a nested `MoraineProvider`, because brace-ui's per-component `[dir]` ancestor lookup no longer applies under the provider.
+grouping applies only under a `MoraineProvider`. Only `<html dir>` is detected: a subtree with its own `dir` attribute needs `dir` on a nested `MoraineProvider`, because brace-ui's per-component `[dir]` ancestor lookup no longer applies under the provider. Portaled content (Dialog, Sheet, Drawer, Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu and their submenus, the NavigationMenu panel, and the Toast viewport) gets the provider's `dir` on its own root, so it follows the nested provider even though it renders under `body`.
 
 ## Component behavior notes
 
@@ -140,11 +229,34 @@ These differences come from brace-ui and are documented on each component page:
 
 - **NumberInput**: repeat and press behavior follows brace-ui. A mouse press steps on pointer
   down and focuses the input. There is no body text-selection lock and no pointer capture. A
-  controlled value that lags a step is re-synced to the controlled value. Typed text is clamped on
-  blur, not while typing.
-- **Slider and BoldSlider**: a track press picks the closest thumb, not the last focused one, when
-  thumbs overlap. Pointer positions map to the control's own padding box, so a BoldSlider inset can
-  offset the pointer from the value.
+  step proposes a new value and restores the controlled value if the parent declines it. While
+  editing, the numeric value and its ARIA text respect the bounds. The visible text keeps the
+  draft until blur or Enter.
+  Enter commits typed text and emits one Formisch `change` per commit (blur, Enter, or step), after
+  the `input` events. A native form reset shows a controlled value again instead of keeping dirty
+  text. `useFormValue` based controls (CheckboxGroup, RadioGroup, FileUpload) now emit `input`
+  before `change`. Select, Combobox and MultiSelect follow that order as well. These three controls
+  omit selected items disabled by `isItemDisabled` from native form submission.
+- **Slider and BoldSlider**: a track press picks the closest thumb. The last thumb wins a tie.
+  Pointer positions map to the control's content box. BoldSlider uses that same span for the fill
+  and markers.
+- **Select, Combobox, and MultiSelect**: PageUp and PageDown no longer move the highlight by a
+  page. brace-ui does not handle them, and the tests assert that the highlight stays put. Use the
+  arrow keys or type to jump to an option.
+- **Combobox and MultiSelect**: IME composition follows brace-ui's input. The Enter that confirms a
+  candidate is consumed (its default is prevented, so it does not submit a form) and does not
+  select, create, or clear. On Android, filtering and token splitting run while composing.
+- **MultiSelect**: arrow navigation between tags follows the direction brace-ui uses, so `ArrowRight`
+  moves into the tags in right-to-left layouts. Previously it was always `ArrowLeft`.
+- **Select**: new `autoComplete` prop forwarded to the hidden form input.
+- **Drawer**: like Dialog, a modal Drawer now ignores a close requested by its own trigger.
+  Both components still cancel `focus-out` closes before calling `onOpenChange`.
+- **DropdownMenu and ContextMenu**: your `onKeyDown`, `onPointerEnter`, `onPointerLeave`, `id`, and
+  `ref` on the content part, and `onMouseDown`, `onPointerDown`, `onPointerEnter`,
+  `onPointerLeave`, and `onFocus` on `DropdownMenu.Trigger`, now run next to the menu's own
+  handlers instead of replacing them.
+- **MultiSelect**: a read-only searchable control opens with the arrow keys and lets users browse,
+  like Combobox and the non-searchable MultiSelect. It used to ignore every key.
 - **PinInput**: the value is a contiguous string, so `Delete` in a middle slot cannot leave an empty
   slot between filled ones.
 

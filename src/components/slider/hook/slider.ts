@@ -371,7 +371,7 @@ export function createSlider<TValue extends SliderValue = SliderValue>(
   }
 
   // Values map onto the track's padding box, where the range and markers are positioned, so a
-  // track border (such as BoldSlider's start inset) moves pointer mapping with the visuals.
+  // track border moves pointer mapping with the visuals.
   function getTrackBorders(track: HTMLElement): { start: number; end: number } {
     const style = track.ownerDocument.defaultView?.getComputedStyle(track)
     return merged.orientation === 'vertical'

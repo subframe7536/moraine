@@ -1,7 +1,16 @@
 import type { JSX } from '@solidjs/web'
 import { isServer } from '@solidjs/web'
 import type { Component } from 'solid-js'
-import { For, createEffect, createRoot, createSignal, getOwner, runWithOwner } from 'solid-js'
+import {
+  For,
+  createEffect,
+  createRoot,
+  createSignal,
+  getOwner,
+  onCleanup,
+  runWithOwner,
+  untrack,
+} from 'solid-js'
 
 import { inertFeedbackHandle } from '../shared/overlay/feedback/handle'
 import { createHostRegistry } from '../shared/overlay/feedback/host-registry'
@@ -145,18 +154,18 @@ export function AlertDialog(props: AlertDialogProps): JSX.Element {
       }
     },
   }
+  // The registry matches hosts by their current id, so an id change only re-registers. The open
+  // dialogs belong to this host instance, so only disposing it abandons them.
   createEffect(
     () => props.id,
-    () => {
-      const unregister = registry.register(controller)
-      return () => {
-        unregister()
-        for (const item of Array.from(activeRecords)) {
-          item.abandon()
-        }
-      }
-    },
+    // The duplicate-id check reads the new id; it does not need to track it here.
+    () => untrack(() => registry.register(controller)),
   )
+  onCleanup(() => {
+    for (const item of Array.from(activeRecords)) {
+      item.abandon()
+    }
+  })
 
   return (
     <For each={dialogs()}>

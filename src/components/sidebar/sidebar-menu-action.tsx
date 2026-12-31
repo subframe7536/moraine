@@ -16,7 +16,6 @@ import type { SidebarT } from './sidebar.types'
  * @example
  * ```tsx
  * import { Button, Sidebar } from 'moraine'
-
  *
  * <Sidebar>
  *   <Sidebar.Panel>

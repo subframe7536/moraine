@@ -16,7 +16,9 @@ import type { SidebarT } from './sidebar.types'
 
 /**
  * Interactive rail between `Sidebar.Panel` and `Sidebar.Inset` that toggles the desktop sidebar
- * on click or keyboard activation; it renders nothing on mobile.
+ * on click or keyboard activation; it renders nothing on mobile. Its default name is the `toggle`
+ * message, which an unlabeled `Sidebar.Trigger` shares, so give one of them an `aria-label` when both
+ * are visible.
  *
  * @example
  * ```tsx

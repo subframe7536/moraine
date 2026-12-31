@@ -3,7 +3,7 @@ import { dynamic, isServer } from '@solidjs/web'
 import { Dialog as UiDialog } from 'brace-ui/dialog'
 import type { DialogRootActions, DialogRootChangeEventDetails } from 'brace-ui/dialog'
 import type { Accessor, ComponentProps } from 'solid-js'
-import { createSignal, onCleanup, onSettled, omit, untrack } from 'solid-js'
+import { createSignal, onCleanup, onSettled, omit } from 'solid-js'
 
 import { createContextProvider } from '../../../shared/create-context-provider'
 import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
@@ -12,6 +12,7 @@ import type { ValidComponent } from '../../../shared/types'
 import { invokeRef } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 
+import { createDialogOpenState } from './dialog-open-state'
 import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
 import { createOverlayOwner, OverlayOwnerProvider, resolveOverlayInitialFocus } from './owner-mount'
 import type { ResolvedOverlayInitialFocus } from './owner-mount'
@@ -25,11 +26,6 @@ interface DialogShellContext {
   close: () => void
   contentElement: Accessor<HTMLElement | undefined>
   setContentElement: (element: HTMLElement | undefined) => void
-  /**
-   * Registers whether the mounted content scrolls inside its overlay, resolved from the content's
-   * theme-aware variants. The scroll lock then anchors on the overlay so the overlay itself is
-   * not locked.
-   */
   setTriggerElement: (element: HTMLElement | undefined) => void
   clearTriggerElement: (element: HTMLElement) => void
   isModal: Accessor<boolean>
@@ -44,17 +40,21 @@ export const [DialogShellProvider, useDialogShellContext] =
   /* @__PURE__ */ createContextProvider<DialogShellContext>('DialogShell')
 
 export function DialogShellRoot(props: DialogShellBase): JSX.Element {
-  // brace-ui owns the open state. This mirror only feeds moraine's data attributes.
-  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
-    untrack(() => props.defaultOpen ?? false),
-  )
-  const open = () => props.open ?? uncontrolledOpen()
   let actions: DialogRootActions | undefined
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   const isModal = () => props.modal !== false
   const transition = () => props.transition !== false
-  let hadOpen = false
+
+  const state = createDialogOpenState<DialogRootChangeEventDetails>({
+    open: () => props.open,
+    defaultOpen: () => props.defaultOpen,
+    onOpenChange: () => props.onOpenChange,
+    onExitComplete: () => props.onExitComplete,
+    isModal,
+    hasContent: () => contentElement() !== undefined,
+  })
+  const open = state.open
 
   const owner = createOverlayOwner({
     open,
@@ -62,25 +62,6 @@ export function DialogShellRoot(props: DialogShellBase): JSX.Element {
     explicitMount: () => props.mount,
     triggerElement,
   })
-
-  function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
-    if (nextOpen) {
-      hadOpen = true
-    } else {
-      if (details.reason === 'focus-out') {
-        details.cancel()
-        return
-      }
-      if (details.reason === 'trigger-press' && isModal()) {
-        details.cancel()
-        return
-      }
-    }
-    props.onOpenChange?.(nextOpen, details)
-    if (!details.isCanceled && props.open === undefined) {
-      setUncontrolledOpen(nextOpen)
-    }
-  }
 
   const context: DialogShellContext = {
     open,
@@ -120,15 +101,8 @@ export function DialogShellRoot(props: DialogShellBase): JSX.Element {
       actionsRef={(next) => {
         actions = next
       }}
-      onOpenChange={handleUiOpenChange}
-      onOpenChangeComplete={(isOpen) => {
-        if (isOpen) {
-          hadOpen = true
-        } else if (hadOpen || untrack(contentElement) === undefined) {
-          hadOpen = false
-          props.onExitComplete?.()
-        }
-      }}
+      onOpenChange={state.handleOpenChange}
+      onOpenChangeComplete={state.handleOpenChangeComplete}
     >
       <OverlayOwnerProvider value={owner.context}>
         <DialogShellProvider value={context}>{props.children}</DialogShellProvider>

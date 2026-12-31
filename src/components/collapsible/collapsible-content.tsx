@@ -9,7 +9,11 @@ import type { ValidComponent } from '../../shared/types'
 import { toDataAttributes } from '../../theme/style-contract'
 
 import { useCollapsibleContext } from './collapsible-context'
-import { COLLAPSIBLE_CONTENT_WRAPPER_CLASS, collapsibleRecipe } from './collapsible.recipe'
+import {
+  COLLAPSIBLE_CONTENT_WRAPPER_CLASS,
+  COLLAPSIBLE_CONTENT_WRAPPER_STYLE,
+  collapsibleRecipe,
+} from './collapsible.recipe'
 import type { CollapsibleWrapperDataAttributes } from './collapsible.recipe'
 import type { CollapsibleT } from './collapsible.types'
 /**
@@ -66,6 +70,7 @@ export function CollapsibleContent<T extends ValidComponent = 'div'>(
         closed: () => !context.open(),
       })}
       class={COLLAPSIBLE_CONTENT_WRAPPER_CLASS}
+      style={COLLAPSIBLE_CONTENT_WRAPPER_STYLE}
     >
       <Root data-slot="collapsible-content" {...contentSlot} {...rest} ref={local.ref} />
     </UiCollapsible.Panel>

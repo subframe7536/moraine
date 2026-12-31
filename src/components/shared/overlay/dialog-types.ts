@@ -37,8 +37,8 @@ export interface DialogShellBase extends OverlayDisclosureProps, OverlayPortalPr
 
   /**
    * Whether enter and exit transition animations play. When `false`, the content and overlay
-   * mount and unmount without waiting for an animation to end. The value is read when content
-   * registers, so changes take effect the next time content mounts.
+   * mount and unmount without waiting for an animation to end. The content reads the value
+   * reactively, so a change applies to the next enter or exit motion.
    * @default true
    */
   transition?: boolean

@@ -4,6 +4,7 @@ import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, onTestFinished, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
+import { collectSolidDiagnostics } from '../../test-util/solid-diagnostics'
 import { defineTheme } from '../../theme'
 
 import { ScrollArea } from './scroll-area'
@@ -236,6 +237,58 @@ describe('scrollArea', () => {
       await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
       expect(direction === 'rtl' ? onRightReached : onLeftReached).toHaveBeenCalledTimes(1)
       screen.unmount()
+    }
+  })
+
+  it('takes the horizontal reached direction from the provider when the viewport has no CSS direction', async () => {
+    const onLeftReached = vi.fn<(...args: Array<any>) => void>()
+    const onRightReached = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <MoraineProvider dir="rtl">
+        <ScrollArea
+          orientation="horizontal"
+          onLeftReached={onLeftReached}
+          onRightReached={onRightReached}
+        />
+      </MoraineProvider>
+    ))
+    const { root, viewport } = parts(screen.container)
+    flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
+
+    viewport.scrollLeft = -100
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(edges(root, 'x')).toEqual([true, true]))
+    viewport.scrollLeft = -200
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(edges(root, 'x')).toEqual([true, false]))
+    // The end edge is the left edge in RTL.
+    expect(onLeftReached).toHaveBeenCalledTimes(1)
+    expect(onRightReached).not.toHaveBeenCalled()
+  })
+
+  it('reads the provider direction untracked when a horizontal edge is reached', async () => {
+    const diagnostics = collectSolidDiagnostics()
+    try {
+      const screen = render(() => (
+        <MoraineProvider dir="rtl">
+          <ScrollArea orientation="horizontal" onLeftReached={() => undefined} />
+        </MoraineProvider>
+      ))
+      const { root, viewport } = parts(screen.container)
+      flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
+      viewport.scrollLeft = -100
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([true, true]))
+      viewport.scrollLeft = -200
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([true, false]))
+      expect(diagnostics.codes()).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      diagnostics.restore()
     }
   })
 

@@ -42,7 +42,6 @@ const SIDEBAR_DEFAULT_BREAKPOINT = 768
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
-
  *
  * <Sidebar>
  *   <Sidebar.Panel>

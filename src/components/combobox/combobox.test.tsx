@@ -643,9 +643,10 @@ it('ignores Enter immediately after compositionend', () => {
     const input = screen.getByRole('combobox')
     fireEvent.compositionStart(input)
     fireEvent.compositionEnd(input)
+    // brace-ui drops the confirming Enter so it cannot submit a form either.
     const enter = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
     input.dispatchEvent(enter)
-    expect(enter.defaultPrevented).toBe(false)
+    expect(enter.defaultPrevented).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
   } finally {
     vi.useRealTimers()
@@ -704,6 +705,62 @@ it('scrolls a distant initial selection into view once the virtualizer mounts', 
   expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 31_840 }))
 })
 
+describe('combobox virtualized keyboard navigation', () => {
+  // 300 rows of 32 px in a 160 px viewport: only the first few rows mount, so rows 1-120 and
+  // 280-299, which are disabled, are mostly outside the mounted window.
+  function setup() {
+    const items: Array<ComboboxT.Item<string>> = Array.from({ length: 300 }, (_, index) => ({
+      label: `Item ${index}`,
+      value: `item-${index}`,
+      disabled: (index >= 1 && index <= 120) || index >= 280,
+    }))
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(300 * 32)
+    const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(160)
+    onTestFinished(() => {
+      scrollHeight.mockRestore()
+      clientHeight.mockRestore()
+    })
+    // jsdom has no `Element.scrollTo`; the virtualizer scrolls the highlighted row through it.
+    const scrollTo = vi.fn<(...args: Array<any>) => void>()
+    Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: scrollTo })
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollTo')
+    })
+    const virtualizer = createListVirtualizer<ComboboxT.Row<ComboboxT.Item<string>>>({
+      estimateSize: () => 32,
+      ...scrollViewport(200, 160),
+    })
+    const screen = render(() => <Combobox items={items} defaultOpen virtualizer={virtualizer} />)
+    const input = screen.getByRole('combobox')
+    const press = (key: string) => {
+      fireEvent.keyDown(input, { key })
+      flush()
+    }
+    // Aligning the end of row `index` to the 160 px viewport.
+    const rowTop = (index: number) => index * 32 + 32 - 160
+    return { press, scrollTo, rowTop }
+  }
+
+  it('moves past a disabled run that is not mounted', async () => {
+    const { press, scrollTo, rowTop } = setup()
+    await Promise.resolve()
+    press('ArrowDown')
+    press('ArrowDown')
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(121) }))
+    press('ArrowDown')
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(122) }))
+  })
+
+  it('wraps ArrowUp to the last enabled item outside the mounted window', async () => {
+    const { press, scrollTo, rowTop } = setup()
+    await Promise.resolve()
+    press('ArrowUp')
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(279) }))
+  })
+})
+
 it('custom emptyRender shows the selected value and its close action dismisses the popup', () => {
   const screen = render(() => (
     <Combobox
@@ -736,6 +793,7 @@ describe('combobox form and keyboard regressions', () => {
       screen.container.querySelectorAll<HTMLInputElement>('input[name="choice"]'),
     )
     expect(named).toHaveLength(1)
+    expect(screen.container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(1)
     expect(named[0]!.type).toBe('text')
     expect(named[0]!.tabIndex).toBe(-1)
     expect(named[0]!.getAttribute('aria-hidden')).toBe('true')
@@ -749,17 +807,48 @@ describe('combobox form and keyboard regressions', () => {
         <Combobox name="choice" items={ITEMS} onValueChange={onChange} />
       </form>
     ))
-    const input = screen.container.querySelector<HTMLInputElement>('input[name="choice"]')
-    expect(input).toBeNull()
-    const formInput = screen.container.querySelector<HTMLInputElement>(
-      'input[aria-hidden="true"][type="text"]:not([data-slot])',
-    )!
+    // Nothing is submittable yet, so the hidden input has no `name`.
+    expect(screen.container.querySelector('input[name="choice"]')).toBeNull()
+    const formInput = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
     fireEvent.change(formInput, { target: { value: 'Banana' } })
     expect(onChange).toHaveBeenLastCalledWith('banana')
     expect(formInput.value).toBe('banana')
     fireEvent.change(formInput, { target: { value: 'unknown' } })
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(formInput.value).toBe('banana')
+  })
+
+  it('matches autofill against items hidden by the current search', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} defaultSearchValue="app" onValueChange={onChange} />
+      </form>
+    ))
+    const formInput = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(formInput, { target: { value: 'Banana' } })
+    expect(onChange).toHaveBeenLastCalledWith('banana')
+  })
+
+  it('does not select a disabled item through browser autofill', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} onValueChange={onChange} />
+      </form>
+    ))
+    const formInput = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    fireEvent.change(formInput, { target: { value: 'Cherry' } })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('does not block submission of an empty readOnly required combobox', () => {
+    const screen = render(() => (
+      <form>
+        <Combobox name="choice" items={ITEMS} required readOnly />
+      </form>
+    ))
+    expect(screen.container.querySelector('form')!.checkValidity()).toBe(true)
   })
 
   it('omits a selected disabled item from submission', () => {
@@ -869,5 +958,34 @@ describe('combobox form and keyboard regressions', () => {
         .split(' ')
         .map((id) => document.getElementById(id)?.textContent),
     ).toEqual(['Apple', 'Banana', 'Cherry'])
+  })
+})
+
+describe('combobox right-to-left', () => {
+  it('keeps vertical navigation and leaves horizontal arrows to the text caret', () => {
+    const screen = render(() => (
+      <MoraineProvider dir="rtl">
+        <Combobox items={ITEMS} defaultOpen />
+      </MoraineProvider>
+    ))
+    const input = screen.getByRole<HTMLInputElement>('combobox')
+    const active = () => {
+      const id = input.getAttribute('aria-activedescendant')
+      return id ? document.getElementById(id)?.textContent : undefined
+    }
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(active()).toBe('Apple')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(active()).toBe('Banana')
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      input.dispatchEvent(event)
+      flush()
+      expect(event.defaultPrevented).toBe(false)
+      expect(active()).toBe('Banana')
+    }
   })
 })

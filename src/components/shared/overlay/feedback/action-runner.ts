@@ -42,11 +42,11 @@ export function createActionRunner(options: {
       console.error(error)
       return Promise.resolve()
     }
-    if (event?.defaultPrevented) {
-      return Promise.resolve()
-    }
+    // preventDefault vetoes closing. A returned promise still needs a rejection handler.
     if (!isPromiseLike(outcome)) {
-      options.onFinish(kind)
+      if (!event?.defaultPrevented) {
+        options.onFinish(kind)
+      }
       return Promise.resolve()
     }
     setPending(kind)
@@ -57,8 +57,9 @@ export function createActionRunner(options: {
         }
       },
       (error: unknown) => {
+        // Reported once here. Returning normally keeps the click handler's promise from becoming
+        // an unhandled rejection on top of the log.
         console.error(error)
-        throw error
       },
     )
     const tracked = task.finally(() => {

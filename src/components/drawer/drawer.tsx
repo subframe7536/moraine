@@ -6,12 +6,12 @@ import type { Accessor } from 'solid-js'
 import { createSignal } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
+import { createDialogOpenState } from '../shared/overlay/dialog-open-state'
 import {
   createOverlayOwner,
   OverlayOwnerProvider,
   resolveOverlayInitialFocus,
 } from '../shared/overlay/owner-mount'
-import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
 
 import { DrawerBody } from './drawer-body'
 import { DrawerClose } from './drawer-close'
@@ -64,12 +64,21 @@ function toSwipeDirection(
  * ```
  */
 export function Drawer(props: DrawerProps): JSX.Element {
-  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
-  const isOpen = () => (props.open !== undefined ? props.open : uncontrolledOpen())
+  const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
   let actions: DrawerRootActions | undefined
 
   const isModal = () => props.modal !== false
+
+  const state = createDialogOpenState<DrawerRootChangeEventDetails>({
+    open: () => props.open,
+    defaultOpen: () => props.defaultOpen,
+    onOpenChange: () => props.onOpenChange,
+    onExitComplete: () => props.onExitComplete,
+    isModal,
+    hasContent: () => contentElement() !== undefined,
+  })
+  const isOpen = state.open
 
   const owner = createOverlayOwner<Node>({
     open: isOpen,
@@ -86,23 +95,6 @@ export function Drawer(props: DrawerProps): JSX.Element {
   const isVertical = () => {
     const current = side()
     return current === 'bottom' || current === 'top'
-  }
-
-  const handleOpenChangeComplete = (nextOpen: boolean): void => {
-    if (!nextOpen) {
-      props.onExitComplete?.()
-    }
-  }
-
-  const handleOpenChange = (nextOpen: boolean, details: DrawerRootChangeEventDetails) => {
-    if (!nextOpen && details.reason === 'focus-out') {
-      details.cancel()
-      return
-    }
-    props.onOpenChange?.(nextOpen, details)
-    if (!details.isCanceled && props.open === undefined) {
-      setUncontrolledOpen(nextOpen)
-    }
   }
 
   const context: DrawerContextValue = {
@@ -126,10 +118,12 @@ export function Drawer(props: DrawerProps): JSX.Element {
       if (actions) {
         actions.close()
       } else {
-        if (props.open === undefined) {
-          setUncontrolledOpen(false)
-        }
-        props.onOpenChange?.(false, programmaticOpenChange('close-press'))
+        state.closeWithoutActions('close-press')
+      }
+    },
+    setContentElement: (element) => {
+      if (!isServer) {
+        setContentElement(element)
       }
     },
     get side() {
@@ -186,8 +180,8 @@ export function Drawer(props: DrawerProps): JSX.Element {
           defaultSnapPoint={props.defaultSnapPoint}
           snapToSequentialPoints={props.snapToSequentialPoints}
           onSnapPointChange={(next) => props.onSnapPointChange?.(next as DrawerT.SnapPoint | null)}
-          onOpenChange={handleOpenChange}
-          onOpenChangeComplete={handleOpenChangeComplete}
+          onOpenChange={state.handleOpenChange}
+          onOpenChangeComplete={state.handleOpenChangeComplete}
           actionsRef={(nextActions) => {
             actions = nextActions
           }}

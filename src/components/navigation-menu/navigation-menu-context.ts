@@ -11,6 +11,10 @@ export interface NavigationMenuContextValue {
   open: Accessor<boolean>
   activeValue: Accessor<string | null>
   disabled: Accessor<boolean>
+  /** Resolved text direction, for the portaled panel that sits outside the root's subtree. */
+  direction: Accessor<'ltr' | 'rtl'>
+  /** Body of the root's document when it differs from the page's, otherwise `undefined`. */
+  portalContainer: Accessor<HTMLElement | undefined>
   close: () => void
 }
 

@@ -63,7 +63,6 @@ type VirtualConflict = keyof typeof VIRTUAL_CONFLICT_WARNINGS
  * @example
  * ```tsx
  * import { createDataTable } from 'moraine/data-table'
-
  * import type { DataTableT } from 'moraine/data-table'
  *
  * interface User {

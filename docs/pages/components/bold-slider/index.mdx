@@ -108,7 +108,7 @@ interaction, even inside a parent with a `group` class.
 
 ### Known limitations
 
-Pointer positions map onto the slider control, not the track's padding box. The inset border of the track is counted as part of the value range, so a click or drag near the start edge can land slightly off the value the fill shows.
+The fill and markers use the full width of the control. Near the minimum, the indicator stays inside the track so it remains visible even when the fill is very narrow.
 
 ## Examples
 

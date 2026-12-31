@@ -4,6 +4,12 @@ import type { Accessor } from 'solid-js'
 
 export interface UseHiddenInputValidationOptions {
   focusTarget?: () => HTMLElement | undefined | null
+  /**
+   * Whether `invalid` is default-prevented, which suppresses the browser's validation bubble.
+   * Pass `false` when the browser should still show its bubble.
+   * @default true
+   */
+  preventDefault?: boolean
 }
 
 export interface UseHiddenInputValidationReturn {
@@ -19,7 +25,9 @@ export function useHiddenInputValidation(
   const resetNativeInvalid = () => setNativeInvalid(false)
 
   const onInvalid: JSX.EventHandlerUnion<HTMLInputElement, Event> = (event) => {
-    event.preventDefault()
+    if (options?.preventDefault !== false) {
+      event.preventDefault()
+    }
     setNativeInvalid(true)
     options?.focusTarget?.()?.focus()
   }

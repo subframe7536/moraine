@@ -158,7 +158,6 @@ function createNormalizedGroups<TItem extends CommandPaletteT.Item>(
  * @example
  * ```tsx
  * import { CommandPalette } from 'moraine'
-
  *
  * <CommandPalette
  *   placeholder="Find a page..."

@@ -1,6 +1,15 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { For, Show, createEffect, createMemo, createSignal, dynamicComponent, omit } from 'solid-js'
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  dynamicComponent,
+  omit,
+  untrack,
+} from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -55,7 +64,11 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
     slots: { root: rootSlot },
   } = useRecipe(listRecipe, local)
   const [scrollElement, setScrollElement] = createSignal<HTMLElement>()
-  const metrics = createScrollMetrics(scrollElement, () => {})
+  // Measuring reads layout on every scroll, so it runs only while an edge callback needs it.
+  const metrics = createScrollMetrics(
+    () => (local.onTopReached || local.onBottomReached ? scrollElement() : undefined),
+    () => {},
+  )
 
   const edges = createMemo(
     () => {
@@ -77,10 +90,10 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
         return
       }
       if (current.top && !previous.top) {
-        local.onTopReached?.()
+        untrack(() => local.onTopReached)?.()
       }
       if (current.bottom && !previous.bottom) {
-        local.onBottomReached?.()
+        untrack(() => local.onBottomReached)?.()
       }
     },
     { defer: true },

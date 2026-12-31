@@ -25,6 +25,58 @@ describe('contextMenu', () => {
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
   })
 
+  it('does not put aria-expanded on the generic default trigger', () => {
+    const screen = render(() => (
+      <>
+        <ContextMenu>
+          <ContextMenu.Trigger>Generic</ContextMenu.Trigger>
+          <ContextMenu.Content items={[]} />
+        </ContextMenu>
+        <ContextMenu>
+          <ContextMenu.Trigger as="button" type="button">
+            Native
+          </ContextMenu.Trigger>
+          <ContextMenu.Content items={[]} />
+        </ContextMenu>
+      </>
+    ))
+    expect(screen.getByText('Generic').hasAttribute('aria-expanded')).toBe(false)
+    expect(screen.getByText('Native').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('keeps brace-ui menu keyboard handling when content gets a user onKeyDown', async () => {
+    const onKeyDown = vi.fn<(event: KeyboardEvent) => void>()
+    const onContextMenu = vi.fn<(event: MouseEvent) => void>()
+    render(() => (
+      <ContextMenu defaultOpen>
+        <ContextMenu.Trigger>Target</ContextMenu.Trigger>
+        <ContextMenu.Content
+          id="ctx-content"
+          onKeyDown={onKeyDown}
+          onContextMenu={onContextMenu}
+          items={[{ label: 'First' }, { label: 'Second' }]}
+        />
+      </ContextMenu>
+    ))
+    const menu = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>('[role="menu"]')
+      expect(element).not.toBeNull()
+      return element!
+    })
+    expect(menu.id).toBe('ctx-content')
+    const highlighted = () =>
+      document.body.querySelector('[data-slot="context-menu-item"][data-highlighted]')?.textContent
+    const items = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    items[0]!.focus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(highlighted()).toBe('First'))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    await waitFor(() => expect(highlighted()).toBe('Second'))
+    fireEvent.contextMenu(menu)
+    expect(onContextMenu).toHaveBeenCalledTimes(1)
+  })
+
   it('renders a div trigger root by default', () => {
     render(() => (
       <ContextMenu>

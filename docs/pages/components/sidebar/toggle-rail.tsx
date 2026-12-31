@@ -63,7 +63,7 @@ function FileExplorerContent() {
   )
 }
 
-export function ResizableRail() {
+export function ToggleRail() {
   const [open, setOpen] = createSignal(true)
 
   return (

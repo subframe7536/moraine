@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
 import { NavigationMenu as UiNavigationMenu } from 'brace-ui/navigation-menu'
 import type { Ref } from 'solid-js'
-import { createEffect, createSignal, onCleanup, omit } from 'solid-js'
+import { createEffect, createMemo, createSignal, onCleanup, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale } from '../../provider/locale/locale-context'
@@ -80,6 +80,7 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
     return localeDir() ?? 'ltr'
   }
 
+  const [rootElement, setRootElement] = createSignal<HTMLElement | undefined>()
   let actions: UiNavigationMenu.Root.Actions | undefined
   let alive = true
   onCleanup(() => {
@@ -105,12 +106,26 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
     }
   })
 
+  // brace-ui 0.6.6 resolves the panel's portal document from the root element as soon as its ref
+  // runs, which is before the root is inserted into (and adopted by) an iframe document, and does
+  // not read it again. Resolving on open finds the adopted document; the previous value is kept
+  // while the panel closes so it does not move during the exit motion.
+  const portalContainer = createMemo<HTMLElement | undefined>((previous) => {
+    if (!open()) {
+      return previous
+    }
+    const body = rootElement()?.ownerDocument.body
+    return body && body !== globalThis.document?.body ? body : undefined
+  })
+
   const context = {
     options: props,
     orientation: () => variants.orientation,
     open,
     activeValue,
     disabled,
+    direction,
+    portalContainer,
     close: () => {
       if (alive) {
         actions?.close()
@@ -159,7 +174,7 @@ export function NavigationMenu(props: NavigationMenuProps): JSX.Element {
                 {...rootSlot}
                 {...uiRootRest}
                 {...rest}
-                ref={[uiRootProps.ref as Ref<HTMLElement>, props.ref]}
+                ref={[uiRootProps.ref as Ref<HTMLElement>, setRootElement, props.ref]}
                 id={id()}
               >
                 {props.children}

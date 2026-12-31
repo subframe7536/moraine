@@ -23,7 +23,6 @@ import type { InputGroupProps } from './input-group.types'
  * @example
  * ```tsx
  * import { Field, Input, InputGroup } from 'moraine'
-
  *
  * <Field label="Website">
  *   <InputGroup>

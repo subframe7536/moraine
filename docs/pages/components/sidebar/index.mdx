@@ -167,6 +167,10 @@ state.
 </Sidebar.Trigger>
 ```
 
+A trigger with no children, `aria-label`, or `aria-labelledby` is named from the `toggle` message
+(`translations.toggle` or `messages.sidebar.toggle`, "Toggle sidebar" by default). Give an icon
+trigger that has an icon child its own `aria-label`.
+
 Each layout has its own open state:
 
 - Desktop panel: controlled with `open`, `defaultOpen` (default `true`), and `onOpenChange`. The
@@ -218,13 +222,15 @@ The root uses `h-full` so it can sit inside a bounded container. For a viewport 
 
 Call `Sidebar.useContext()` from a descendant for `side`, `variant`, `mobile`, `open` (the active
 layout's state), `setOpen`, `toggle`, and `panelId`. Pass `translations` (`label` for the mobile
-drawer, `toggle` for the rail) to localize the accessible names of one sidebar.
+drawer, `toggle` for the rail and for an unlabeled trigger) to localize the accessible names of one sidebar.
 
 ### Toggle rail
 
 Place `Sidebar.Rail` directly between `Sidebar.Panel` and `Sidebar.Inset` to render an edge toggle
 button for the desktop sidebar; it renders nothing on mobile. Set `disabled` on the rail to disable
-toggling and remove it from the tab order.
+toggling and remove it from the tab order. The rail takes the same default name as an unlabeled
+`Sidebar.Trigger`, so when both are visible, pass a distinct `aria-label` to one of them so
+screen reader users can tell them apart.
 
 To persist desktop open state across reloads, control `open` from the app and store it in a cookie
 inside `onOpenChange`. Leave the drawer uncontrolled unless the app needs to open it
@@ -310,7 +316,7 @@ Mount a global top bar outside `Sidebar` so the sidebar frame fills the remainin
 `Sidebar.Rail` between `Panel` and `Inset` toggles the desktop sidebar on click or keyboard
 activation. On mobile, the same content moves into the Drawer and the rail disappears.
 
-<Preview path="./resizable-rail" />
+<Preview path="./toggle-rail" />
 
 ### Forced mobile
 

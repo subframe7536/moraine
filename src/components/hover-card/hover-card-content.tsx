@@ -3,6 +3,7 @@ import { PreviewCard } from 'brace-ui/preview-card'
 import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { useLocale } from '../../provider/locale/locale-context'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
@@ -34,6 +35,7 @@ import type { HoverCardT } from './hover-card.types'
 export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
   const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'ref', 'children')
   const behavior = useHoverCardContext()
+  const { dir } = useLocale()
   if (!behavior) {
     throw new Error('HoverCard.Content must be used within HoverCard')
   }
@@ -52,6 +54,7 @@ export function HoverCardContent(props: HoverCardT.ContentProps): JSX.Element {
   return (
     <PreviewCard.Portal container={behavior.options.mount} keepMounted={keepMounted()}>
       <PreviewCard.Positioner
+        dir={dir()}
         side={behavior.options.placement ?? 'bottom'}
         align={behavior.options.align ?? 'center'}
         sideOffset={behavior.options.gutter ?? 4}

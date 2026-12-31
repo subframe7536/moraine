@@ -193,6 +193,25 @@ describe('localized component text', () => {
     expect(screen.queryByRole('button', { name: 'Televerser' })).toBeNull()
   })
 
+  it('names the sidebar rail and trigger from messages.sidebar.toggle', () => {
+    const screen = render(() => (
+      <MoraineProvider messages={{ sidebar: { toggle: 'Basculer la barre' } }}>
+        <Sidebar mobile={false}>
+          <Sidebar.Panel>Links</Sidebar.Panel>
+          <Sidebar.Rail data-testid="rail" />
+          <Sidebar.Inset>
+            <Sidebar.Trigger data-testid="trigger" />
+            <Sidebar.Trigger data-testid="explicit" aria-label="Menu" />
+          </Sidebar.Inset>
+        </Sidebar>
+      </MoraineProvider>
+    ))
+
+    expect(screen.getByTestId('rail').getAttribute('aria-label')).toBe('Basculer la barre')
+    expect(screen.getByTestId('trigger').getAttribute('aria-label')).toBe('Basculer la barre')
+    expect(screen.getByTestId('explicit').getAttribute('aria-label')).toBe('Menu')
+  })
+
   it('uses the sidebar message and lets ariaLabel win', async () => {
     function OpenSidebar(props: { label?: string }) {
       const frame = useSidebarContext()

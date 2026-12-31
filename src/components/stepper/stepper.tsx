@@ -35,9 +35,7 @@ interface NormalizedStepperItem {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Button, Stepper } from 'moraine'
-
  *
  * const [step, setStep] = createSignal('account')
  *

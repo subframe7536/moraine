@@ -15,7 +15,6 @@ import type { SeparatorProps } from './separator.types'
  * @example
  * ```tsx
  * import { Separator } from 'moraine'
-
  *
  * <div class="flex h-6 items-center gap-3">
  *   <span>Docs</span>

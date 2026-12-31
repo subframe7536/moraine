@@ -151,7 +151,7 @@ Set `openOnControlClick` explicitly to override either default.
 
 - The created item is added to the top of the option list until a native form reset.
 - Nothing is created when the value is already selected or `maxValues` is reached.
-- Commit text with Enter, a token separator (`tokenSeparators`, default `[',']`), or paste; all go through the same creation path.
+- Commit text with Enter, a token separator (`tokenSeparators`, default `[',']` when `createItem` is set), or paste; all go through the same creation path. A plain `searchable` list has no separators unless you pass `tokenSeparators`, so commas stay in the search text.
 
 ```tsx
 <MultiSelect
@@ -164,16 +164,16 @@ Set `openOnControlClick` explicitly to override either default.
 
 ### Keyboard interaction
 
-| Key                 | Behavior                                                                        |
-| ------------------- | ------------------------------------------------------------------------------- |
-| Backspace           | With an empty input, remove the last removable tag                              |
-| ArrowLeft           | At the start of the input, focus the last tag's remove button                   |
-| ArrowLeft / Right   | On a remove button, focus the neighboring removable tag, or return to the input |
-| Backspace / Delete  | On a remove button, remove that tag and focus a neighbor                        |
-| ArrowDown / ArrowUp | Open the popup and move the highlight through enabled options                   |
-| Enter               | Commit the highlighted option, or create an item from the input text            |
-| Escape              | Close the popup; the search text resets once it closes                          |
-| Tab                 | Close the popup and move focus on                                               |
+| Key                 | Behavior                                                                          |
+| ------------------- | --------------------------------------------------------------------------------- |
+| Backspace           | With an empty input, remove the last removable tag                                |
+| ArrowLeft           | At the start of the input, focus the last tag's remove button (ArrowRight in RTL) |
+| ArrowLeft / Right   | On a remove button, focus the neighboring removable tag, or return to the input   |
+| Backspace / Delete  | On a remove button, remove that tag and focus a neighbor                          |
+| ArrowDown / ArrowUp | Open the popup and move the highlight through enabled options                     |
+| Enter               | Commit the highlighted option, or create an item from the input text              |
+| Escape              | Close the popup; the search text resets once it closes                            |
+| Tab                 | Close the popup and move focus on                                                 |
 
 ### Virtualization
 
@@ -184,6 +184,10 @@ for setup, row measurement, stable keys, and keyboard navigation.
 ```tsx
 <MultiSelect items={items} virtualizer={virtualizer} />
 ```
+
+With or without `searchable`, ArrowDown and ArrowUp skip disabled items across the full
+collection. In the non-editable list, Home and End also reach the first and last enabled items.
+The list scrolls the target into view and focuses it when the row mounts.
 
 ## Examples
 
@@ -230,8 +234,9 @@ Organize options with `type: 'group'`. Group labels are non-selectable.
 
 ### Disabled and read-only
 
-Disable an option to keep it in the list without allowing toggle. `disabled` and `readOnly` on the
-root freeze the whole control.
+Disable an option to keep it in the list without allowing toggle. `disabled` on the root freezes
+the whole control. `readOnly` blocks every change but still lets users open the popup and browse
+the options, including in the searchable input.
 
 <Preview path="./clear-and-disabled" />
 

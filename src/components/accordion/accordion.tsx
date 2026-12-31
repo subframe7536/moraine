@@ -70,9 +70,7 @@ function AccordionItemPanel(props: {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Accordion } from 'moraine'
-
  *
  * const [open, setOpen] = createSignal<string[]>(['shipping'])
  *

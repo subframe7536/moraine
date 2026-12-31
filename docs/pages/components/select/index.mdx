@@ -215,6 +215,13 @@ schema. `required` is satisfied by any selected value, including one whose item 
 case the select passes constraint validation but submits no value, as a native `<select>` does with
 a disabled selected option.
 
+Set `autoComplete` to a token such as `country-name` so the browser can fill the select from saved
+addresses. The filled value or label selects the matching enabled item.
+
+```tsx
+<Select name="country" autoComplete="country-name" items={['France', 'Japan']} />
+```
+
 <Preview path="./form-integration" />
 
 ### Controlled

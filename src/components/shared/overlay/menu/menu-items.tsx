@@ -4,12 +4,14 @@ import type { Component } from 'solid-js'
 import { createMemo, For, Match, Show, Switch } from 'solid-js'
 
 import { useCn } from '../../../../provider/cn-context'
+import { useLocale } from '../../../../provider/locale/locale-context'
 import { mergeUiSlotProps } from '../../../../shared/merge-ui-slot-props'
 import { dataSlotName } from '../../../../theme/data-slot'
 import { mergeSlotBindingData } from '../../../../theme/use-recipe'
 import { Icon } from '../../../icon'
 import type { IconT } from '../../../icon'
 import { KbdGroup } from '../../../kbd-group'
+import type { ResolvedCollisionAvoidance } from '../placement'
 
 import type {
   OverlayMenuActionItem,
@@ -146,6 +148,9 @@ export interface OverlayMenuItemsProps {
   slotBinding: OverlayMenuSlotBinding
   depth?: number
   mount?: Element | ShadowRoot | null
+  /** The root's collision settings, so nested menus flip, slide, and keep padding the same way. */
+  collisionAvoidance?: ResolvedCollisionAvoidance
+  collisionPadding?: number
   checkedIcon?: IconT.Name
   expandIcon?: IconT.Name
   itemRender?: Component<OverlayMenuItemRenderProps>
@@ -155,6 +160,7 @@ export interface OverlayMenuItemsProps {
 
 export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
   const cn = useCn()
+  const { dir } = useLocale()
   const depth = () => props.depth ?? 0
   const groups = createMemo(() => resolveMenuGroups(props.items))
   const slotName = (slot: string) => dataSlotName(props.owner, slot)
@@ -395,8 +401,11 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
         <UiMenu.Portal container={props.mount ?? undefined}>
           <UiMenu.Positioner
             data-slot={slotName('positioner')}
+            dir={dir()}
             sideOffset={4}
             alignOffset={-4}
+            collisionPadding={props.collisionPadding}
+            collisionAvoidance={props.collisionAvoidance}
             class="z-floating"
           >
             <UiMenu.Popup
@@ -416,6 +425,8 @@ export function OverlayMenuItems(props: OverlayMenuItemsProps): JSX.Element {
                       slotBinding={props.slotBinding}
                       depth={depth() + 1}
                       mount={props.mount}
+                      collisionAvoidance={props.collisionAvoidance}
+                      collisionPadding={props.collisionPadding}
                       checkedIcon={props.checkedIcon}
                       expandIcon={props.expandIcon}
                       itemRender={props.itemRender}

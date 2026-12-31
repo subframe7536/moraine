@@ -17,8 +17,9 @@ export function NavigationMenuPanel(): JSX.Element {
   const collisionAvoidance = () => resolveCollisionAvoidance(context.options)
 
   return (
-    <UiNavigationMenu.Portal>
+    <UiNavigationMenu.Portal container={context.portalContainer()}>
       <UiNavigationMenu.Positioner
+        dir={context.direction()}
         side={context.options.placement ?? 'bottom'}
         align={context.options.align ?? 'center'}
         sideOffset={context.options.gutter ?? 8}

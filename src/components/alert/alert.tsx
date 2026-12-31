@@ -32,7 +32,6 @@ const ALERT_TONE_ICONS: Record<string, IconT.Name> = {
  * @example
  * ```tsx
  * import { Alert } from 'moraine'
-
  *
  * <Alert
  *   tone="warning"

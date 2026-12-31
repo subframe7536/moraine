@@ -51,7 +51,8 @@ export namespace ContextMenuT {
      */
     id?: string
     /**
-     * Disables the context menu: right-click, long press and keyboard opening no longer open it, the native browser menu shows instead, and an open menu closes.
+     * Disables the context menu: right-click, long press and keyboard opening no longer open it,
+     * and the native browser menu shows instead. While `true`, the content stays hidden even when `open` or `defaultOpen` asks for it. When an open overlay becomes disabled, `onOpenChange(false, details)` is called once with `details.reason` set to `disabled` (it cannot be canceled), and uncontrolled state closes, so re-enabling does not reopen it.
      * @default false
      */
     disabled?: boolean

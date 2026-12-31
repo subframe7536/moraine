@@ -39,9 +39,7 @@ import type { SwitchProps } from './switch.types'
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Switch } from 'moraine'
-
  *
  * const [enabled, setEnabled] = createSignal(false)
  *

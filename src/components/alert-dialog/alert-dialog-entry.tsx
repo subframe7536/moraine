@@ -191,7 +191,9 @@ export function AlertDialogEntry(props: {
   } = recipe
 
   createEffect(
-    () => DEV && !hasContent(options().title) && !options().ariaLabel,
+    // A custom render is labelled through `titleId` (or its own markup), so only the standard
+    // layout needs a title or `ariaLabel` here.
+    () => DEV && !customRender() && !hasContent(options().title) && !options().ariaLabel,
     (missingLabel) => {
       if (!missingLabel) {
         return

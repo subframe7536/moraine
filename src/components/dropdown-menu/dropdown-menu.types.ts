@@ -46,7 +46,7 @@ export namespace DropdownMenuT {
      */
     id?: string
     /**
-     * Disables the trigger so the menu cannot be opened, and closes the menu if it is open.
+     * Disables the trigger so the menu cannot be opened. While `true`, the content stays hidden even when `open` or `defaultOpen` asks for it. When an open overlay becomes disabled, `onOpenChange(false, details)` is called once with `details.reason` set to `disabled` (it cannot be canceled), and uncontrolled state closes, so re-enabling does not reopen it.
      * @default false
      */
     disabled?: boolean

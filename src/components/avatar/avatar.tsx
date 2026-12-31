@@ -36,7 +36,6 @@ function resolveFallbackText(text: string | undefined, alt: string | undefined):
  * @example
  * ```tsx
  * import { Avatar } from 'moraine'
-
  *
  * <Avatar
  *   src="/alex.png"

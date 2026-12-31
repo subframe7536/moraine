@@ -40,6 +40,8 @@ export type SelectFamilyPropAliases = [
 ;<MultiSelect items={items} ref={divRef} inputRef={inputRef} />
 // @ts-expect-error Select has no inaccessible inner native input.
 ;<Select items={items} inputRef={inputRef} />
+// Select renders the empty state of its list, so its style slots accept `empty`.
+;<Select items={items} classes={{ empty: 'muted' }} styles={{ empty: { opacity: 0.5 } }} />
 // @ts-expect-error MultiSelect always remains open after item selection.
 ;<MultiSelect items={items} closeOnSelect />
 // @ts-expect-error Select and MultiSelect expose control, not root, as their styling slot.

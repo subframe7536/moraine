@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import type { JSX } from '@solidjs/web'
+import { Menu as UiMenu } from 'brace-ui/menu'
 import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
@@ -862,7 +863,10 @@ describe('dropdownMenu', () => {
       expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
     })
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'disabled' }),
+    )
   })
 
   it('reports one controlled close attempt when an open menu becomes disabled', async () => {
@@ -882,11 +886,15 @@ describe('dropdownMenu', () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledTimes(1)
     })
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'disabled' }),
+    )
+    // `disabled` hides the menu even though the app keeps `open`.
     await waitFor(() => {
       expect(
         document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
-      ).not.toBeNull()
+      ).toBeNull()
     })
 
     await Promise.resolve()
@@ -1338,6 +1346,69 @@ describe('dropdownMenu', () => {
 
     const content = document.body.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]')
     expect(content?.style.width).toBe('200px')
+  })
+
+  it('keeps brace-ui menu keyboard handling when content gets a user onKeyDown', async () => {
+    const onKeyDown = vi.fn<(event: KeyboardEvent) => void>()
+    const onPointerEnter = vi.fn<(event: PointerEvent) => void>()
+    render(() => (
+      <DropdownMenu defaultOpen>
+        <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+        <DropdownMenu.Content
+          id="menu-content"
+          onKeyDown={onKeyDown}
+          onPointerEnter={onPointerEnter}
+          items={[{ label: 'First' }, { label: 'Second' }]}
+        />
+      </DropdownMenu>
+    ))
+    const menu = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>('[role="menu"]')
+      expect(element).not.toBeNull()
+      return element!
+    })
+    expect(menu.id).toBe('menu-content')
+    const highlighted = () =>
+      document.body.querySelector('[data-slot="dropdown-menu-item"][data-highlighted]')?.textContent
+    const items = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    items[0]!.focus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(highlighted()).toBe('First'))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    await waitFor(() => expect(highlighted()).toBe('Second'))
+    fireEvent.pointerEnter(menu)
+    expect(onPointerEnter).toHaveBeenCalled()
+  })
+
+  it('runs user pointer, mouse, and focus handlers on the trigger and still opens', async () => {
+    const onMouseDown = vi.fn<(event: MouseEvent) => void>()
+    const onPointerDown = vi.fn<(event: PointerEvent) => void>()
+    const onFocus = vi.fn<(event: FocusEvent) => void>()
+    const onPointerEnter = vi.fn<(event: PointerEvent) => void>()
+    const screen = render(() => (
+      <DropdownMenu>
+        <DropdownMenu.Trigger
+          onMouseDown={onMouseDown}
+          onPointerDown={onPointerDown}
+          onFocus={onFocus}
+          onPointerEnter={onPointerEnter}
+        >
+          Actions
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content items={[{ label: 'Only' }]} />
+      </DropdownMenu>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    fireEvent.pointerEnter(trigger)
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseDown(trigger, { button: 0 })
+    trigger.focus()
+    expect(onPointerEnter).toHaveBeenCalledTimes(1)
+    expect(onPointerDown).toHaveBeenCalledTimes(1)
+    expect(onMouseDown).toHaveBeenCalledTimes(1)
+    expect(onFocus).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
   })
 
   it('forwards content props and applies item class and style directly', async () => {
@@ -1926,6 +1997,40 @@ describe('dropdownMenu', () => {
     fireEvent.click(trigger)
     expect(onOpenChange).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  it('gives submenus the root flip, slide, and overflow padding', async () => {
+    const original = UiMenu.Positioner
+    const seen: Array<Record<string, unknown>> = []
+    const spy = vi.spyOn(UiMenu, 'Positioner').mockImplementation(((
+      positionerProps: Record<string, unknown>,
+    ) => {
+      seen.push(positionerProps)
+      return (original as (p: unknown) => unknown)(positionerProps)
+    }) as unknown as typeof UiMenu.Positioner)
+    try {
+      render(() => (
+        <DropdownMenu defaultOpen flip={false} slide={false} overflowPadding={18}>
+          <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+          <DropdownMenu.Content items={[{ label: 'More', children: [{ label: 'Nested' }] }]} />
+        </DropdownMenu>
+      ))
+      await waitFor(() =>
+        expect(
+          document.body.querySelector('[data-slot="dropdown-menu-positioner"]'),
+        ).not.toBeNull(),
+      )
+      fireEvent.click(document.body.querySelector('[data-slot="dropdown-menu-item"]')!)
+      await waitFor(() => expect(document.body.textContent).toContain('Nested'))
+      const submenu = seen.find(
+        (item) => item['data-slot'] === 'dropdown-menu-positioner' && item.alignOffset === -4,
+      )
+      expect(submenu).toBeDefined()
+      expect(submenu!.collisionPadding).toBe(18)
+      expect(submenu!.collisionAvoidance).toEqual({ side: 'none', align: 'none' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('forwards flip fallback placements with alignment and respects flip=false', async () => {

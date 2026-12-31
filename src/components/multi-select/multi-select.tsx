@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Combobox as UiCombobox } from 'brace-ui/combobox'
 import { Select as UiSelect } from 'brace-ui/select'
-import { createMemo, createSignal, For, omit, Show } from 'solid-js'
+import { createMemo, createSignal, For, omit, onSettled, Show } from 'solid-js'
 
 import { useCn } from '../../provider/cn-context'
 import { useRecipe } from '../../provider/index'
@@ -20,7 +20,6 @@ import {
   labelString,
   normalizeSelectEntries,
   sameValue,
-  serializeSourceValue,
 } from '../shared/form/select/collection'
 import { ClearButton, ToggleTrigger, useControlPress } from '../shared/form/select/control-action'
 import { DefaultSelectContent } from '../shared/form/select/default-content'
@@ -35,6 +34,7 @@ import {
 } from '../shared/form/select/select-field.recipe'
 import { createSelectState } from '../shared/form/select/select-state'
 import { createTagsField } from '../shared/form/select/tags-field'
+import { createCompositionState } from '../shared/overlay/composition'
 
 import { defaultMultiSelectMessages } from './multi-select.messages'
 import { MULTI_SELECT_PLACEHOLDER_CLASS, multiSelectRecipe } from './multi-select.recipe'
@@ -43,12 +43,25 @@ import type { MultiSelectProps, MultiSelectT } from './multi-select.types'
 /**
  * Collection-backed multiple selection that shows the selected items as tags, with optional
  * search and creation of free-form tags.
+ *
+ * @example
+ * ```tsx
+ * import { MultiSelect } from 'moraine'
+ *
+ * <MultiSelect
+ *   items={['Apple', 'Banana', 'Cherry']}
+ *   searchable
+ *   createItem={(input) => ({ value: input, label: input })}
+ *   onValueChange={(values) => console.log(values)}
+ * />
+ * ```
  */
 export function MultiSelect<T extends string | MultiSelectT.Item = string | MultiSelectT.Item>(
   props: MultiSelectProps<T>,
 ): JSX.Element {
   type Item = MultiSelectT.NormalizedItem<T>
   type Value = Item['value']
+  type UiItem = { value: Value; label: string; disabled: boolean }
   const rootProps = omit(props, ...MULTI_SELECT_LOCAL_PROP_KEYS, ...SELECT_ROOT_FORWARD_PROP_KEYS)
   const cn = useCn()
   const field = useFieldContext()
@@ -71,9 +84,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     slotOwner: 'multi-select',
     multiple: true,
     items: () => search.view().items,
-    autofillItems: () => source().items,
     getItemByValue: (value) => source().byValue.get(value),
-    serializeValue: (value) => serializeSourceValue(source(), value),
     value: () => props.value,
     defaultValue: () => props.defaultValue,
     onValueChange: (values) => {
@@ -225,7 +236,9 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     setQuery: search.setValue,
     commitInput,
     commitInputs,
-    tokenSeparators: () => props.tokenSeparators,
+    // Splitting only helps when tokens can become tags; in a plain searchable list it would drop
+    // the text before a `,` that matches no item.
+    tokenSeparators: () => props.tokenSeparators ?? (props.createItem ? [','] : []),
     locked: state.locked,
     slot: (slot) => slots[slot],
     slotName: state.slotName,
@@ -249,8 +262,12 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     },
   })
 
-  const [composing, setComposing] = createSignal(false)
-  const [draft, setDraft] = createSignal('')
+  // brace-ui's Combobox.Input owns IME composition: it holds the in-progress text, commits it
+  // once on compositionend (and on every input on Android), and drops the Enter that confirms a
+  // candidate. This state only gates the key and paste handlers, which run before brace-ui's, so
+  // the Enter that confirms a candidate does not create or select a tag first.
+  const composition = createCompositionState()
+  onSettled(() => () => composition.dispose())
 
   function truncate(next: string): string {
     return props.searchMaxLength !== undefined && props.searchMaxLength >= 0
@@ -288,8 +305,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     if (state.locked()) {
       return
     }
-    setComposing(false)
-    setDraft('')
     state.change(
       state.value().filter((value) => {
         const item = source().byValue.get(value)
@@ -411,6 +426,8 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                 fallback={
                   <span
                     data-slot="multi-select-tag-overflow"
+                    // A generic `span` drops `aria-label`; `img` makes screen readers announce it.
+                    role="img"
                     aria-label={messages().overflow({ count: tags.overflow() })}
                     {...tagOverflowSlot}
                   >
@@ -485,14 +502,21 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     )
   }
 
-  const uiSelectItems = createMemo(() =>
-    source().items.map((item) => ({
-      value: item.value,
-      label: labelString(item, props.getItemLabel),
-    })),
+  // Objects carry `disabled`, which brace-ui reads to skip disabled rows: in the Combobox tree
+  // also rows that a virtualizer has not mounted, and in the Select tree during typeahead.
+  const toUiItem = (item: Item): UiItem => ({
+    value: item.value,
+    label: labelString(item, props.getItemLabel),
+    disabled: state.itemDisabled(item),
+  })
+  const uiSelectItems = createMemo(() => source().items.map(toUiItem))
+  const uiComboboxItems = createMemo(() =>
+    UiCombobox.createItems(source().items.map(toUiItem), {
+      getValue: (item) => item.value,
+      getLabel: (item) => item.label,
+    }),
   )
-
-  const uiComboboxItemValues = createMemo(() => search.view().items.map((item) => item.value))
+  const uiComboboxFilteredItems = createMemo(() => search.view().items.map(toUiItem))
 
   return (
     <Show
@@ -505,6 +529,8 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           onValueChange={(next) => {
             state.change(next)
           }}
+          form={state.hiddenInput.form}
+          inputRef={state.hiddenInput.inputRef}
           open={state.open()}
           onOpenChange={(next, details) => state.handleOpenChange(next, details)}
           onOpenChangeComplete={(isOpen) => {
@@ -608,7 +634,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                 </button>
               )}
             />
-            <state.HiddenInputs />
+            <state.SubmittedValues />
           </div>
           <DefaultSelectContent
             {...props}
@@ -621,21 +647,19 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
         </UiSelect.Root>
       }
     >
-      <UiCombobox.Root<Value, true>
+      <UiCombobox.Root<Value, true, UiItem>
         id={state.id()}
         multiple
         value={state.value()}
         onValueChange={(next) => {
           state.change(next)
         }}
-        inputValue={composing() ? draft() : search.value()}
+        form={state.hiddenInput.form}
+        inputRef={state.hiddenInput.inputRef}
+        inputValue={search.value()}
         onInputValueChange={(next, details) => {
           if (details.reason === 'input-change') {
             if (state.locked()) {
-              return
-            }
-            if (composing()) {
-              setDraft(next)
               return
             }
             const tokenized = tags.tokenize(next)
@@ -659,8 +683,10 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           }
         }}
         onItemHighlighted={(val) => state.setHighlightedValue(val)}
-        items={uiComboboxItemValues()}
+        items={uiComboboxItems()}
+        filteredItems={uiComboboxFilteredItems()}
         filter={null}
+        virtualized={props.virtualizer !== undefined}
         autoHighlight
         openOnInputClick={props.openOnControlClick ?? false}
         modal={false}
@@ -710,32 +736,29 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                   aria-required={state.required() ? 'true' : undefined}
                   placeholder={tags.tags().length ? '' : placeholder()}
                   ref={[uiProps.ref, state.setFocusOwner, props.inputRef]}
-                  onPaste={(event) => tags.onPaste(event, composing())}
+                  onPaste={(event) => tags.onPaste(event, composition.isComposing())}
                   onCompositionStart={(event) => {
-                    setComposing(true)
-                    setDraft(event.currentTarget.value)
+                    composition.onCompositionStart()
                     callHandler(event, uiProps.onCompositionStart)
                   }}
                   onCompositionEnd={(event) => {
-                    setComposing(false)
-                    const committed = truncate(tags.tokenize(event.currentTarget.value))
-                    setDraft('')
-                    if (!state.locked()) {
-                      search.setValue(committed)
-                      if (!state.open()) {
-                        state.setOpen(true)
-                      }
-                    }
+                    composition.onCompositionEnd()
                     callHandler(event, uiProps.onCompositionEnd)
                   }}
                   onKeyDown={(event) => {
-                    if (composing() || event.isComposing || state.locked()) {
+                    if (composition.isComposing() || event.isComposing || event.keyCode === 229) {
+                      // brace-ui swallows the Enter and Escape that confirm or cancel a candidate.
+                      callHandler(event, uiProps.onKeyDown)
                       return
                     }
-                    if (tags.onFocusOwnerKeyDown(event, search.value())) {
-                      return
+                    // Like Combobox and the non-editable tree, a read-only control still lets
+                    // brace-ui open the popup and move the highlight; only editing is blocked.
+                    if (!state.locked()) {
+                      if (tags.onFocusOwnerKeyDown(event, search.value())) {
+                        return
+                      }
+                      dispatchEditableInputKeyDown(event)
                     }
-                    dispatchEditableInputKeyDown(event)
                     if (!event.defaultPrevented) {
                       callHandler(event, uiProps.onKeyDown)
                     }
@@ -758,7 +781,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
             onFocusOwner={focusControl}
             onClick={() => state.setOpen(!state.open(), 'trigger-press')}
           />
-          <state.HiddenInputs />
+          <state.SubmittedValues />
         </div>
         <DefaultSelectContent
           {...props}

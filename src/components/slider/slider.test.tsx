@@ -1334,6 +1334,25 @@ describe('slider', () => {
       })
     })
 
+    it('hands an overlapping thumb key to its neighbor without a second keydown reaching ancestors', async () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+      const onAncestorKeyDown = vi.fn<(...args: Array<any>) => void>()
+      const screen = render(() => (
+        <div onKeyDown={onAncestorKeyDown}>
+          <Slider defaultValue={[50, 50]} onValueChange={onValueChange} />
+        </div>
+      ))
+      const thumbs = getThumbs(screen.container)
+      ;(thumbs[0] as HTMLElement).focus()
+
+      // brace stops arrow keys itself; PageUp and PageDown are the keys it lets bubble.
+      fireEvent.keyDown(thumbs[0] as HTMLElement, { key: 'PageUp' })
+
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange).toHaveBeenLastCalledWith([50, 60])
+      expect(onAncestorKeyDown).toHaveBeenCalledTimes(1)
+    })
+
     it('arrow key at boundary switches focus to adjacent thumb when blocked', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
@@ -1532,8 +1551,7 @@ describe('slider', () => {
       expect(onChange).toHaveBeenLastCalledWith(60)
     })
 
-    // KNOWN REGRESSION: brace picks the last overlapping thumb for a track press, not the last focused one.
-    it.fails('track press reuses the last focused overlapping thumb', async () => {
+    it('a track press focuses the last thumb in a tie and drags it', async () => {
       const screen = render(() => <Slider defaultValue={[20, 20]} />)
       const thumbs = getThumbs(screen.container)
       const track = screen.container.querySelector('[data-slot="slider-track"]') as HTMLElement
@@ -1541,7 +1559,8 @@ describe('slider', () => {
       mockPointerCapture(track)
       mockTrackRect(track)
 
-      fireEvent.focus(thumbs[0] as HTMLElement)
+      thumbs[0]!.focus()
+      expect(document.activeElement).toBe(thumbs[0])
       fireEvent.pointerDown(track, {
         button: 0,
         pointerId: 1,
@@ -1549,7 +1568,10 @@ describe('slider', () => {
         clientY: 0,
       })
 
-      expect(document.activeElement).toBe(thumbs[0])
+      await waitFor(() => expect(document.activeElement).toBe(thumbs[1]))
+      fireEvent.pointerMove(track, { buttons: 1, clientX: 40, pointerId: 1 })
+      fireEvent.pointerUp(track, { clientX: 40, pointerId: 1 })
+      expect(getInputs(screen.container).map((input) => input.value)).toEqual(['20', '40'])
     })
 
     it('pointer cancel commits pending drag values', async () => {
@@ -1882,17 +1904,33 @@ it('draws markers at a numeric interval without changing snapping', () => {
   expect(thumb.getAttribute('aria-valuenow')).toBe('50')
 })
 
-// KNOWN REGRESSION: brace maps the pointer onto the control box (track plus thumbs), so a track border or padding (BoldSlider's inset) is not excluded.
-it.fails('maps pointer positions onto the track padding box', () => {
-  const onValueChange = vi.fn<(...args: Array<any>) => void>()
+it('maps Slider presses to the control even when the track has a decorative border', () => {
   const screen = render(() => (
-    <Slider
-      defaultValue={0}
-      onValueChange={onValueChange}
-      styles={{ track: { 'border-left': '20px solid transparent' } }}
-    />
+    <Slider defaultValue={0} styles={{ track: { 'border-left': '20px solid transparent' } }} />
   ))
-  const track = screen.container.querySelector('[data-slot="slider-track"]') as HTMLElement
+  const track = screen.container.querySelector<HTMLElement>('[data-slot="slider-track"]')!
+  mockPointerCapture(track)
+  mockTrackRect(track)
+  fireEvent.pointerDown(track, { button: 0, clientX: 60, pointerId: 1 })
+  expect(getInputs(screen.container)[0]!.value).toBe('60')
+  fireEvent.pointerUp(track, { clientX: 60, pointerId: 1 })
+})
+
+it('maps createSlider pointer positions onto the track padding box', () => {
+  const onValueChange = vi.fn<(value: number) => void>()
+  const screen = render(() => {
+    const slider = createSlider<number>({ defaultValue: 0 }, { onValueInput: onValueChange })
+    return (
+      <div
+        ref={slider.setTrackRef}
+        style={{ 'border-left': '20px solid transparent' }}
+        onPointerDown={slider.onTrackPointerDown}
+        onPointerMove={slider.onTrackPointerMove}
+        onPointerUp={slider.onTrackPointerUp}
+      />
+    )
+  })
+  const track = screen.container.firstElementChild as HTMLElement
   mockPointerCapture(track)
   Object.defineProperty(track, 'getBoundingClientRect', {
     configurable: true,

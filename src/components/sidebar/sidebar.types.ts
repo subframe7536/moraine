@@ -45,7 +45,7 @@ export namespace SidebarT {
   export interface Base {
     /**
      * Localized labels for this sidebar (`label` for the mobile drawer and `toggle` for the rail
-     * button). Merged per key over the provider messages and English defaults.
+     * and for a `Sidebar.Trigger` without children or label). Merged per key over the provider messages and English defaults.
      * @example
      * ```tsx
      * import { Sidebar } from 'moraine'

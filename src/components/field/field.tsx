@@ -22,7 +22,6 @@ import type { FieldProps } from './field.types'
  * @example
  * ```tsx
  * import { Field, Input } from 'moraine'
-
  *
  * <Field label="Email" description="We never share it." help="Use your work address.">
  *   <Input name="email" type="email" />

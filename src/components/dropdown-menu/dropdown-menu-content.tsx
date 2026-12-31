@@ -4,6 +4,7 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useCn } from '../../provider/cn-context'
+import { useLocale } from '../../provider/locale/locale-context'
 import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { mergeDefinedProps } from '../../shared/utils'
@@ -22,6 +23,7 @@ import type { DropdownMenuT } from './dropdown-menu.types'
  */
 export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Element {
   const cn = useCn()
+  const { dir } = useLocale()
   const rest = omit(
     props,
     ...STYLE_OMIT_KEYS,
@@ -49,6 +51,7 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
     <UiMenu.Portal container={context.mount()}>
       <UiMenu.Positioner
         data-slot="dropdown-menu-positioner"
+        dir={dir()}
         side={context.placement()}
         align={context.align()}
         sideOffset={context.gutter()}
@@ -59,10 +62,12 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
       >
         <UiMenu.Popup
           data-slot="dropdown-menu-content"
+          // User props go to brace-ui, not onto the rendered element, so its composed handlers
+          // (`onKeyDown`, `onPointerEnter`, `onPointerLeave`), `id`, and `ref` merge with them.
+          {...rest}
           render={(popupProps, state) => (
             <div
               {...popupProps}
-              {...rest}
               {...mergeUiSlotProps(popupProps, slots.content, cn, { expanded: () => state.open })}
             >
               <OverlayMenuItems
@@ -70,6 +75,8 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
                 items={merged.items}
                 slotBinding={(slot) => slots[slot]}
                 mount={context.mount()}
+                collisionAvoidance={collisionAvoidance()}
+                collisionPadding={context.overflowPadding()}
                 checkedIcon={merged.checkedIcon}
                 expandIcon={merged.expandIcon}
                 itemRender={merged.itemRender}

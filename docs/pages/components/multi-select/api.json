@@ -134,7 +134,10 @@
           "default": {
             "kind": "literal",
             "value": "contains"
-          }
+          },
+          "examples": [
+            "import { Combobox } from 'moraine'\n\n<Combobox\n  items={[\n    { label: 'Apple', value: 'apple', description: 'Red fruit' },\n    { label: 'Lime', value: 'lime', description: 'Green fruit' },\n  ]}\n  filterMethod={(query, item) =>\n    `${item.value} ${item.description}`.toLowerCase().includes(query.toLowerCase())\n  }\n/>"
+          ]
         },
         {
           "name": "flip",
@@ -190,13 +193,19 @@
           "name": "itemProps",
           "optional": true,
           "type": "(state: SelectItemRenderProps<NormalizedItem<TItem>>) => ElementProps<HTMLDivElement> | undefined",
-          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned."
+          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned.",
+          "examples": [
+            "import { Select } from 'moraine'\n\n<Select\n  items={['Apple', 'Pear']}\n  itemProps={(state) => ({ 'data-testid': `option-${state.item.value}` })}\n/>"
+          ]
         },
         {
           "name": "itemRender",
           "optional": true,
           "type": "Component<SelectItemRenderProps<NormalizedItem<TItem>>>",
-          "description": "Replaces the default content of every item row (icon, label, description, and selected\ncheck). The row element itself (`role=\"option\"`, click and hover handling) stays owned by the\ncomponent. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`\nstring items arrive as `{ value, label }`."
+          "description": "Replaces the default content of every item row (icon, label, description, and selected\ncheck). The row element itself (`role=\"option\"`, click and hover handling) stays owned by the\ncomponent. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`\nstring items arrive as `{ value, label }`. Declare the parameter even when unused: a\nzero-argument function is called as an accessor, not mounted as a component.",
+          "examples": [
+            "import { Select } from 'moraine'\n\n<Select\n  items={[\n    { label: 'Free', value: 'free' },\n    { label: 'Pro', value: 'pro' },\n  ]}\n  itemRender={(state) => (\n    <span>\n      {state.item.label}\n      {state.selected ? ' ✓' : ''}\n    </span>\n  )}\n/>"
+          ]
         },
         {
           "name": "items",
@@ -300,7 +309,7 @@
           "name": "open",
           "optional": true,
           "type": "boolean",
-          "description": "Controlled popup state. `undefined` keeps it uncontrolled. In controlled mode the popup\nopens or closes only when you update this prop in `onOpenChange`. Page scrolling is locked\nwhile the popup is open."
+          "description": "Controlled popup state. `undefined` keeps it uncontrolled. In controlled mode the popup\nopens or closes only when you update this prop in `onOpenChange`. By default page scrolling\nis locked while the popup is open (see `preventScroll`)."
         },
         {
           "name": "openOnControlClick",
@@ -474,10 +483,10 @@
           "name": "tokenSeparators",
           "optional": true,
           "type": "Array<string>",
-          "description": "Strings that commit completed input tokens through `createItem` or an exact source match,\nwhile typing or pasting into the editable input. Duplicate separators are ignored and\noverlapping separators prefer the longest match.",
+          "description": "Strings that commit completed input tokens through `createItem` or an exact source match,\nwhile typing or pasting into the editable input. Duplicate separators are ignored and\noverlapping separators prefer the longest match. Defaults to `[',']` when `createItem` is\nset and to no separators otherwise, so a plain `searchable` list keeps commas in the search\ntext.",
           "default": {
             "kind": "expression",
-            "text": "[',']"
+            "text": "createItem ? [','] : []"
           }
         },
         {
@@ -519,7 +528,10 @@
           "name": "virtualizer",
           "optional": true,
           "type": "SelectVirtualizer<NormalizedItem<TItem>>",
-          "description": "Renders only the visible rows, such as `createListVirtualizer()` from `moraine/virtualizer`\ntyped over `ComboboxT.Row`. Rows include group labels and separators. The listbox is the\nscroll container, items get `aria-posinset` and `aria-setsize`, and keyboard highlight scrolls\nthrough the virtualizer. Not available on `Select`."
+          "description": "Renders only the visible rows, such as `createListVirtualizer()` from `moraine/virtualizer`\ntyped over `ComboboxT.Row`. Rows include group labels and separators. The listbox is the\nscroll container, items get `aria-posinset` and `aria-setsize`, and keyboard highlight scrolls\nthrough the virtualizer. Not available on `Select`.",
+          "examples": [
+            "import { Combobox } from 'moraine'\nimport type { ComboboxT } from 'moraine'\nimport { createListVirtualizer } from 'moraine/virtualizer'\n\nconst items = Array.from({ length: 5000 }, (_, index) => `Item ${index}`)\nconst virtualizer = createListVirtualizer<ComboboxT.Row<string>>({ estimateSize: () => 32 })\n\n<Combobox items={items} virtualizer={virtualizer} />"
+          ]
         }
       ]
     }

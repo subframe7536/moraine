@@ -15,7 +15,6 @@ import type { TreeT } from './tree.types'
  * @example
  * ```tsx
  * import { createTree } from 'moraine'
-
  *
  * const tree = createTree<string>({ items: () => ['Docs', 'Src'], getKey: (name) => name })
  *

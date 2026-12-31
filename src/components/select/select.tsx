@@ -13,7 +13,6 @@ import {
   createSource,
   labelString,
   normalizeSelectEntries,
-  serializeSourceValue,
   singleValueToSelection,
 } from '../shared/form/select/collection'
 import { ClearButton, createSelectClearKeyDownHandler } from '../shared/form/select/control-action'
@@ -31,8 +30,20 @@ import type { SelectProps, SelectT } from './select.types'
 /**
  * Single, non-editable collection selection from a popup list. Items may be strings or
  * `{ value, label }` objects, optionally grouped. Use `Combobox` when users need to type a query
- * or virtualize a large collection, and `MultiSelect` for several values. Wrap it in `Field` for a label, description, and validation
- * message.
+ * or virtualize a large collection, and `MultiSelect` for several values. Wrap it in `Field` for
+ * a label, description, and validation message.
+ *
+ * @example
+ * ```tsx
+ * import { Select } from 'moraine'
+ *
+ * <Select
+ *   name="size"
+ *   items={['Small', 'Medium', 'Large']}
+ *   placeholder="Pick a size"
+ *   onValueChange={(value) => console.log(value)}
+ * />
+ * ```
  */
 export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
   props: SelectProps<T>,
@@ -57,7 +68,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
     slotOwner: 'select',
     multiple: false,
     items: () => source().items,
-    serializeValue: (value) => serializeSourceValue(source(), value),
+    getItemByValue: (value) => source().byValue.get(value),
     value: selection,
     defaultValue: defaultSelection,
     onValueChange: (values) => props.onValueChange?.(values[0] ?? null),
@@ -135,9 +146,15 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
       id={state.id()}
       multiple={false}
       value={state.value()[0] ?? null}
-      onValueChange={(next) => {
-        state.change(next === null ? [] : [next])
+      onValueChange={(next, details) => {
+        if (state.hiddenInput.guardAutofill(next, details)) {
+          state.change(next === null ? [] : [next])
+        }
       }}
+      name={state.hiddenInput.name}
+      autoComplete={typeof props.autoComplete === 'string' ? props.autoComplete : undefined}
+      form={state.hiddenInput.form}
+      inputRef={state.hiddenInput.inputRef}
       open={state.open()}
       onOpenChange={(next, details) => state.handleOpenChange(next, details)}
       onOpenChangeComplete={(isOpen) => {
@@ -227,7 +244,6 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
             onClear={clear}
           />
         </Show>
-        <state.HiddenInputs />
       </div>
       <DefaultSelectContent
         {...props}

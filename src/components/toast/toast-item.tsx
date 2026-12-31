@@ -4,7 +4,7 @@ import type { Component } from 'solid-js'
 import { createEffect, createMemo, createSignal, Show } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { useMessages } from '../../provider/locale/locale-context'
+import { useLocale, useMessages } from '../../provider/locale/locale-context'
 import { renderWithProps } from '../../shared/render-with-props'
 import { Button } from '../button'
 import { Icon } from '../icon'
@@ -14,7 +14,7 @@ import { resolveFeedbackIcon } from '../shared/overlay/feedback/feedback-icons'
 import type { FeedbackAction } from '../shared/overlay/feedback/feedback.types'
 
 import { resolveToastOptions } from './toast-store'
-import type { ToastData, ToastHostDefaults, ToastStore } from './toast-store'
+import type { ToastData, ToastHost, ToastHostDefaults, ToastStore } from './toast-store'
 import { defaultToastMessages } from './toast.messages'
 import { toastRecipe, TOAST_CONTENT_CLASS, TOAST_PROGRESS_CLASS } from './toast.recipe'
 import type { ToastT } from './toast.types'
@@ -26,6 +26,8 @@ export interface ToastItemProps {
   /** Position among the toasts that are not closing; `0` is the front toast. */
   index: number
   host: ToastHostDefaults
+  /** The host that shows this toast, so ids resolve within it. */
+  owner: ToastHost
   store: ToastStore
   itemRender?: Component<ToastT.ItemRenderProps>
 }
@@ -42,13 +44,14 @@ function showsCancel(value: ToastT.Options['cancel']): boolean {
 }
 
 export function ToastItem(props: ToastItemProps): JSX.Element {
+  const { dir } = useLocale()
   const data = () => props.toast.data as ToastData
   const options = createMemo(() => resolveToastOptions(data().options, props.host))
   const toastId = () => data().options.id as ToastT.Id
   const messages = useMessages('toast', defaultToastMessages, () => options().translations)
   const runner = createActionRunner({
     closed: () => props.toast.transitionStatus === 'ending',
-    onFinish: (kind) => props.store.close(toastId(), kind),
+    onFinish: (kind) => props.store.close(toastId(), kind, props.owner),
   })
   const [expanded, setExpanded] = createSignal(false)
   const [swiping, setSwiping] = createSignal(false)
@@ -63,8 +66,8 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     pending: runner.pending,
     action: (event) => runner.run('action', event, options().action?.onClick),
     cancel: (event) => runner.run('cancel', event, cancelAction(options().cancel)?.onClick),
-    close: (reason = 'dismiss') => props.store.close(toastId(), reason),
-    update: (next) => props.store.update(toastId(), next),
+    close: (reason = 'dismiss') => props.store.close(toastId(), reason, props.owner),
+    update: (next) => props.store.update(toastId(), next, props.owner),
     get index() {
       return props.index
     },
@@ -83,11 +86,14 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
     }
     const align = props.host.align ?? 'end'
     const vertical: SwipeDirection = isTop() ? 'up' : 'down'
+    // The edge the toast sits against is the swipe-away direction, and it flips in right-to-left.
+    const start: SwipeDirection = dir() === 'rtl' ? 'right' : 'left'
+    const end: SwipeDirection = dir() === 'rtl' ? 'left' : 'right'
     if (align === 'start') {
-      return ['left', vertical]
+      return [start, vertical]
     }
     if (align === 'end') {
-      return ['right', vertical]
+      return [end, vertical]
     }
     return ['left', 'right', vertical]
   })
@@ -97,7 +103,7 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
   createEffect(
     () => [toastId(), runner.pending() !== undefined] as const,
     ([id, pending]) => {
-      props.store.setTimerPaused(id, pending)
+      props.store.setTimerPaused(id, pending, props.owner)
     },
     { defer: true },
   )
@@ -210,12 +216,12 @@ export function ToastItem(props: ToastItemProps): JSX.Element {
       {...itemSlot}
       onPointerUp={() => {
         if (swiping()) {
-          props.store.markReason(toastId(), 'dismiss')
+          props.store.markReason(toastId(), 'dismiss', props.owner)
         }
       }}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key === 'Escape') {
-          props.store.markReason(toastId(), 'dismiss')
+          props.store.markReason(toastId(), 'dismiss', props.owner)
         }
       }}
     >

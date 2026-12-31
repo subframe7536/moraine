@@ -43,7 +43,7 @@ export const commandPaletteRecipe = /* @__PURE__ */ defineRecipe<
     itemWrapper: 'text-start flex flex-1 flex-col min-w-0',
     itemLabel: 'min-w-0 truncate items-baseline',
     itemDescription: `text-xs ${HIGHLIGHTED_MUTED_TEXT_CLASS} truncate`,
-    itemTrailing: `text-xs ${HIGHLIGHTED_MUTED_TEXT_CLASS} tracking-widest ml-auto flex shrink-0 gap-2 items-center [&_[data-slot=kbd-group]]:text-inherit`,
+    itemTrailing: `text-xs ${HIGHLIGHTED_MUTED_TEXT_CLASS} tracking-widest ms-auto flex shrink-0 gap-2 items-center [&_[data-slot=kbd-group]]:text-inherit`,
     inputLeading:
       'text-muted-foreground opacity-50 shrink-0 pointer-events-none data-loading:animate-spin',
     close: `text-muted-foreground p-1 border border-transparent rounded-md inline-flex shrink-0 size-7 cursor-pointer select-none items-center justify-center active:(text-accent-foreground bg-accent-active) hover:(text-accent-foreground bg-accent-hover) ${FOCUS_VISIBLE_RING_CLASS}`,
