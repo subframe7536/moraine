@@ -3,7 +3,7 @@ import { CSPProvider } from 'brace-ui/csp-provider'
 import { useDirection } from 'brace-ui/direction-provider'
 import { ScrollArea as UiScrollArea } from 'brace-ui/scroll-area'
 import type { Ref } from 'solid-js'
-import { For, Show, omit } from 'solid-js'
+import { For, Show, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
@@ -115,7 +115,7 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
     if (previous && details.hasOverflowX) {
       // On x, start and end follow the text direction; the callbacks name the physical edge.
       const rtl =
-        providerDirection() === 'rtl' ||
+        untrack(providerDirection) === 'rtl' ||
         (viewportElement ? getComputedStyle(viewportElement).direction === 'rtl' : false)
       if (previous.overflowXStart && !details.overflowXStart) {
         ;(rtl ? props.onRightReached : props.onLeftReached)?.()
