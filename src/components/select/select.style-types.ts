@@ -25,10 +25,7 @@ export interface SelectControlStyleSlot<T = unknown> {
   clear?: T
 }
 export interface SelectStyleSlot<T = unknown>
-  extends
-    Omit<SelectBaseStyleSlot<T>, 'empty'>,
-    SelectControlStyleSlot<T>,
-    Omit<SelectItemStyleSlot<T>, 'empty'> {}
+  extends SelectBaseStyleSlot<T>, SelectControlStyleSlot<T>, SelectItemStyleSlot<T> {}
 export type SelectStyleVariants = SelectControlStyleVariants
 
 export type SelectStyleConfig = ComponentStyleConfig<SelectStyleSlot, SelectStyleVariants>
