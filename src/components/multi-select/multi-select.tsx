@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Combobox as UiCombobox } from 'brace-ui/combobox'
 import { Select as UiSelect } from 'brace-ui/select'
-import { createMemo, createSignal, For, omit, Show } from 'solid-js'
+import { createMemo, createSignal, For, omit, onSettled, Show } from 'solid-js'
 
 import { useCn } from '../../provider/cn-context'
 import { useRecipe } from '../../provider/index'
@@ -35,6 +35,7 @@ import {
 } from '../shared/form/select/select-field.recipe'
 import { createSelectState } from '../shared/form/select/select-state'
 import { createTagsField } from '../shared/form/select/tags-field'
+import { createCompositionState } from '../shared/overlay/composition'
 
 import { defaultMultiSelectMessages } from './multi-select.messages'
 import { MULTI_SELECT_PLACEHOLDER_CLASS, multiSelectRecipe } from './multi-select.recipe'
@@ -248,8 +249,12 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     },
   })
 
-  const [composing, setComposing] = createSignal(false)
-  const [draft, setDraft] = createSignal('')
+  // brace-ui's Combobox.Input owns IME composition: it holds the in-progress text, commits it
+  // once on compositionend (and on every input on Android), and drops the Enter that confirms a
+  // candidate. This state only gates the key and paste handlers, which run before brace-ui's, so
+  // the Enter that confirms a candidate does not create or select a tag first.
+  const composition = createCompositionState()
+  onSettled(() => () => composition.dispose())
 
   function truncate(next: string): string {
     return props.searchMaxLength !== undefined && props.searchMaxLength >= 0
@@ -287,8 +292,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     if (state.locked()) {
       return
     }
-    setComposing(false)
-    setDraft('')
     state.change(
       state.value().filter((value) => {
         const item = source().byValue.get(value)
@@ -631,14 +634,10 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
         }}
         form={state.hiddenInput.form}
         inputRef={state.hiddenInput.inputRef}
-        inputValue={composing() ? draft() : search.value()}
+        inputValue={search.value()}
         onInputValueChange={(next, details) => {
           if (details.reason === 'input-change') {
             if (state.locked()) {
-              return
-            }
-            if (composing()) {
-              setDraft(next)
               return
             }
             const tokenized = tags.tokenize(next)
@@ -713,26 +712,22 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                   aria-required={state.required() ? 'true' : undefined}
                   placeholder={tags.tags().length ? '' : placeholder()}
                   ref={[uiProps.ref, state.setFocusOwner, props.inputRef]}
-                  onPaste={(event) => tags.onPaste(event, composing())}
+                  onPaste={(event) => tags.onPaste(event, composition.isComposing())}
                   onCompositionStart={(event) => {
-                    setComposing(true)
-                    setDraft(event.currentTarget.value)
+                    composition.onCompositionStart()
                     callHandler(event, uiProps.onCompositionStart)
                   }}
                   onCompositionEnd={(event) => {
-                    setComposing(false)
-                    const committed = truncate(tags.tokenize(event.currentTarget.value))
-                    setDraft('')
-                    if (!state.locked()) {
-                      search.setValue(committed)
-                      if (!state.open()) {
-                        state.setOpen(true)
-                      }
-                    }
+                    composition.onCompositionEnd()
                     callHandler(event, uiProps.onCompositionEnd)
                   }}
                   onKeyDown={(event) => {
-                    if (composing() || event.isComposing || state.locked()) {
+                    if (composition.isComposing() || event.isComposing || event.keyCode === 229) {
+                      // brace-ui swallows the Enter and Escape that confirm or cancel a candidate.
+                      callHandler(event, uiProps.onKeyDown)
+                      return
+                    }
+                    if (state.locked()) {
                       return
                     }
                     if (tags.onFocusOwnerKeyDown(event, search.value())) {

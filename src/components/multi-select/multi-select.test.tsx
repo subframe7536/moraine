@@ -478,6 +478,82 @@ describe('multiSelect', () => {
     expect((input as HTMLInputElement).value).toBe('完')
   })
 
+  it('ignores the Enter that follows compositionend instead of creating a tag', () => {
+    vi.useFakeTimers()
+    try {
+      const onChange = vi.fn<(...args: Array<any>) => void>()
+      const screen = render(() => (
+        <MultiSelect
+          createItem={(input) => ({ value: input, label: input })}
+          onValueChange={onChange}
+        />
+      ))
+      const input = screen.getByRole('combobox')
+      fireEvent.compositionStart(input)
+      fireEvent.input(input, { target: { value: '未' }, isComposing: true })
+      fireEvent.compositionEnd(input, { data: '未' })
+      const enter = new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Enter',
+        keyCode: 229,
+      })
+      input.dispatchEvent(enter)
+      expect(onChange).not.toHaveBeenCalled()
+      expect((input as HTMLInputElement).value).toBe('未')
+      vi.advanceTimersByTime(150)
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }),
+      )
+      expect(onChange).toHaveBeenLastCalledWith(['未'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not select the highlighted item on the Enter that confirms a candidate', () => {
+    vi.useFakeTimers()
+    try {
+      const onChange = vi.fn<(...args: Array<any>) => void>()
+      const screen = render(() => (
+        <MultiSelect items={ITEMS} searchable defaultOpen onValueChange={onChange} />
+      ))
+      const input = screen.getByRole('combobox')
+      fireEvent.compositionStart(input)
+      fireEvent.input(input, { target: { value: 'a' }, isComposing: true })
+      fireEvent.compositionEnd(input, { data: 'a' })
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }),
+      )
+      expect(onChange).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tokenizes Android composition input as it arrives', () => {
+    const userAgent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36')
+    try {
+      const onChange = vi.fn<(...args: Array<any>) => void>()
+      const screen = render(() => (
+        <MultiSelect
+          createItem={(input) => ({ value: input, label: input })}
+          tokenSeparators={[',']}
+          onValueChange={onChange}
+        />
+      ))
+      const input = screen.getByRole('combobox')
+      fireEvent.compositionStart(input)
+      fireEvent.input(input, { target: { value: 'ab,c' }, isComposing: true })
+      expect(onChange).toHaveBeenLastCalledWith(['ab'])
+      expect((input as HTMLInputElement).value).toBe('c')
+    } finally {
+      userAgent.mockRestore()
+    }
+  })
+
   it('resolves exact existing items before creation and rejects disabled items', () => {
     const createItem = vi.fn<(input: string) => any>((input) => ({
       value: input,

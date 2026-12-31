@@ -643,9 +643,10 @@ it('ignores Enter immediately after compositionend', () => {
     const input = screen.getByRole('combobox')
     fireEvent.compositionStart(input)
     fireEvent.compositionEnd(input)
+    // brace-ui drops the confirming Enter so it cannot submit a form either.
     const enter = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
     input.dispatchEvent(enter)
-    expect(enter.defaultPrevented).toBe(false)
+    expect(enter.defaultPrevented).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
   } finally {
     vi.useRealTimers()

@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Combobox as UiCombobox } from 'brace-ui/combobox'
-import { createMemo, createSignal, omit, Show } from 'solid-js'
+import { createMemo, omit, onSettled, Show } from 'solid-js'
 
 import { useCn } from '../../provider/cn-context'
 import { useRecipe } from '../../provider/index'
@@ -31,6 +31,7 @@ import {
   selectLoadingData,
 } from '../shared/form/select/select-field.recipe'
 import { createSelectState } from '../shared/form/select/select-state'
+import { createCompositionState } from '../shared/overlay/composition'
 
 import { defaultComboboxMessages } from './combobox.messages'
 import { comboboxRecipe } from './combobox.recipe'
@@ -39,11 +40,16 @@ import type { ComboboxProps, ComboboxT } from './combobox.types'
 /**
  * Single collection selection with an editable query input. Items may be strings or
  * `{ value, label }` objects, optionally grouped.
+ *
+ * @example
+ * ```tsx
+ * <Combobox
+ *   items={['Apple', 'Banana', 'Cherry']}
+ *   placeholder="Pick a fruit"
+ *   onValueChange={(value) => console.log(value)}
+ * />
+ * ```
  */
-function isAndroid(): boolean {
-  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
-}
-
 export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.Item>(
   props: ComboboxProps<T>,
 ): JSX.Element {
@@ -125,9 +131,12 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
         : ''
   }
 
-  const [composing, setComposing] = createSignal(false)
-  const [draft, setDraft] = createSignal('')
-  let compositionEndAt = -Infinity
+  // brace-ui's Combobox.Input owns IME composition: it holds the in-progress text, commits it
+  // once on compositionend (and on every input on Android), and drops the Enter that confirms a
+  // candidate. This state only gates the key handler below, which runs before brace-ui's, so the
+  // Enter or Escape that ends a composition does not clear or close first.
+  const composition = createCompositionState()
+  onSettled(() => () => composition.dispose())
   const canClear = () => state.value().length > 0 || Boolean(search.value())
 
   function truncate(next: string): string {
@@ -144,8 +153,6 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
     if (state.locked()) {
       return
     }
-    setComposing(false)
-    setDraft('')
     state.change([])
     search.setValue('')
     props.onClear?.()
@@ -196,9 +203,6 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
   })
 
   const displayValue = () => {
-    if (composing()) {
-      return draft()
-    }
     return state.open() ? search.value() : selectedLabel()
   }
 
@@ -227,18 +231,12 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
       inputValue={displayValue()}
       onInputValueChange={(next, details) => {
         if (details.reason === 'clear-press') {
-          setComposing(false)
-          setDraft('')
           search.setValue('')
           notifyClearPress()
           return
         }
         if (details.reason === 'input-change') {
           if (state.locked()) {
-            return
-          }
-          if (composing()) {
-            setDraft(next)
             return
           }
           const truncated = truncate(next)
@@ -310,45 +308,18 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
               aria-required={state.required() ? 'true' : undefined}
               placeholder={(props.placeholder ?? messages().placeholder) || undefined}
               ref={[uiProps.ref, state.setFocusOwner, props.inputRef]}
-              onInput={(event) => {
-                if (event.isComposing && isAndroid()) {
-                  if (!state.locked()) {
-                    const truncated = truncate(event.currentTarget.value)
-                    event.currentTarget.value = truncated
-                    search.setValue(truncated)
-                    if (!state.open()) {
-                      state.setOpen(true)
-                    }
-                  }
-                  return
-                }
-                callHandler(event, uiProps.onInput)
-              }}
               onCompositionStart={(event) => {
-                if (!isAndroid()) {
-                  setComposing(true)
-                  setDraft(event.currentTarget.value)
-                  callHandler(event, uiProps.onCompositionStart)
-                }
+                composition.onCompositionStart()
+                callHandler(event, uiProps.onCompositionStart)
               }}
               onCompositionEnd={(event) => {
-                setComposing(false)
-                compositionEndAt = Date.now()
-                const committed = truncate(event.currentTarget.value)
-                setDraft('')
-                if (!state.locked()) {
-                  search.setValue(committed)
-                  if (!state.open()) {
-                    state.setOpen(true)
-                  }
-                }
+                composition.onCompositionEnd()
                 callHandler(event, uiProps.onCompositionEnd)
               }}
               onKeyDown={(event) => {
-                if (composing() || event.isComposing) {
-                  return
-                }
-                if (event.key === 'Enter' && Date.now() - compositionEndAt < 50) {
+                if (composition.isComposing() || event.isComposing || event.keyCode === 229) {
+                  // brace-ui swallows the Enter and Escape that confirm or cancel a candidate.
+                  callHandler(event, uiProps.onKeyDown)
                   return
                 }
                 if (event.key === 'Enter' && state.open() && search.view().items.length === 0) {
