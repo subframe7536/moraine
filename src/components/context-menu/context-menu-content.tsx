@@ -4,6 +4,7 @@ import { omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useCn } from '../../provider/cn-context'
+import { useLocale } from '../../provider/locale/locale-context'
 import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { callHandler, mergeDefinedProps } from '../../shared/utils'
@@ -22,6 +23,7 @@ import type { ContextMenuT } from './context-menu.types'
  */
 export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Element {
   const cn = useCn()
+  const { dir } = useLocale()
   const rest = omit(
     props,
     ...STYLE_OMIT_KEYS,
@@ -49,6 +51,7 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
     <UiContextMenu.Portal container={context.mount()}>
       <UiContextMenu.Positioner
         data-slot="context-menu-positioner"
+        dir={dir()}
         side={context.placement()}
         align={context.align()}
         sideOffset={context.gutter()}
@@ -81,6 +84,8 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
                 items={merged.items}
                 slotBinding={(slot) => slots[slot]}
                 mount={context.mount()}
+                collisionAvoidance={collisionAvoidance()}
+                collisionPadding={context.overflowPadding()}
                 checkedIcon={merged.checkedIcon}
                 expandIcon={merged.expandIcon}
                 itemRender={merged.itemRender}

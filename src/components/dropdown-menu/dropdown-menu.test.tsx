@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import type { JSX } from '@solidjs/web'
+import { Menu as UiMenu } from 'brace-ui/menu'
 import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
@@ -1989,6 +1990,40 @@ describe('dropdownMenu', () => {
     fireEvent.click(trigger)
     expect(onOpenChange).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  it('gives submenus the root flip, slide, and overflow padding', async () => {
+    const original = UiMenu.Positioner
+    const seen: Array<Record<string, unknown>> = []
+    const spy = vi.spyOn(UiMenu, 'Positioner').mockImplementation(((
+      positionerProps: Record<string, unknown>,
+    ) => {
+      seen.push(positionerProps)
+      return (original as (p: unknown) => unknown)(positionerProps)
+    }) as unknown as typeof UiMenu.Positioner)
+    try {
+      render(() => (
+        <DropdownMenu defaultOpen flip={false} slide={false} overflowPadding={18}>
+          <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+          <DropdownMenu.Content items={[{ label: 'More', children: [{ label: 'Nested' }] }]} />
+        </DropdownMenu>
+      ))
+      await waitFor(() =>
+        expect(
+          document.body.querySelector('[data-slot="dropdown-menu-positioner"]'),
+        ).not.toBeNull(),
+      )
+      fireEvent.click(document.body.querySelector('[data-slot="dropdown-menu-item"]')!)
+      await waitFor(() => expect(document.body.textContent).toContain('Nested'))
+      const submenu = seen.find(
+        (item) => item['data-slot'] === 'dropdown-menu-positioner' && item.alignOffset === -4,
+      )
+      expect(submenu).toBeDefined()
+      expect(submenu!.collisionPadding).toBe(18)
+      expect(submenu!.collisionAvoidance).toEqual({ side: 'none', align: 'none' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('forwards flip fallback placements with alignment and respects flip=false', async () => {

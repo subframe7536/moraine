@@ -3,6 +3,7 @@ import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { Show, createEffect, createSignal, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { useLocale } from '../../provider/locale/locale-context'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { KbdGroup } from '../kbd-group'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
@@ -46,6 +47,7 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
   const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'kbds', 'ref', 'children')
   const domRest = omit(rest, 'onMouseEnter', 'onMouseLeave')
   const behavior = useTooltipContext()
+  const { dir } = useLocale()
 
   const [positionerElement, setPositionerElement] = createSignal<HTMLDivElement>()
   const [popupElement, setPopupElement] = createSignal<HTMLDivElement>()
@@ -95,6 +97,7 @@ export function TooltipContent(props: TooltipT.ContentProps): JSX.Element {
         <UITooltip.Portal container={mountEl} keepMounted={keepMounted()}>
           <UITooltip.Positioner
             anchor={behavior.triggerElement}
+            dir={dir()}
             side={behavior.options.placement ?? 'top'}
             align={behavior.options.align ?? 'center'}
             sideOffset={behavior.options.gutter ?? 4}
