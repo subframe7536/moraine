@@ -83,7 +83,7 @@ describe('sheet', () => {
     screen.unmount()
   })
 
-  it('inherits BaseDialog trigger dialog semantics through exit presence', async () => {
+  it('inherits dialog shell trigger dialog semantics through exit presence', async () => {
     const [open, setOpen] = createSignal(true)
     const screen = render(() => (
       <Sheet open={open()}>

@@ -28,7 +28,7 @@ function stubPendingExitAnimation(): { finish: () => void; restore: () => void }
   }
 }
 
-// Ported from the pre-brace-ui `base-dialog.test.tsx`. BaseDialog is gone; these behaviors are now
+// Ported from the pre-brace-ui base dialog tests, which are gone; these behaviors are now
 // owned by the shared dialog shell and exercised through `Dialog`.
 describe('dialog shell behavior through Dialog', () => {
   it.each([

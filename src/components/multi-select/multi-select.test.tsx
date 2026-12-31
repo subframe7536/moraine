@@ -18,7 +18,7 @@ const ITEMS: Array<MultiSelectT.Item> = [
 ]
 
 describe('multiSelect', () => {
-  it('uses BaseSelect.Trigger as the non-editable focus owner without a physical input', () => {
+  it('uses Select.Trigger as the non-editable focus owner without a physical input', () => {
     const screen = render(() => <MultiSelect items={ITEMS} defaultValue={['apple']} />)
     const control = screen.container.querySelector('[data-slot="multi-select-control"]')!
     const trigger = screen.getByRole('combobox')

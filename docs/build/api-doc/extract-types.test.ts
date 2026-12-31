@@ -138,7 +138,7 @@ describe('typeExtractor', () => {
     }
   })
 
-  it('extracts Dialog composite parts and inherited BaseDialog props', async () => {
+  it('extracts Dialog composite parts and inherited dialog shell props', async () => {
     const module = await extractor.loadModule('src/components/dialog/dialog.types.ts')
     expect(module).toBeDefined()
 

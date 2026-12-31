@@ -257,7 +257,7 @@ describe('dialog', () => {
     expect(trigger.querySelector('button')).toBeNull()
   })
 
-  it('inherits BaseDialog trigger dialog semantics through exit presence', async () => {
+  it('inherits dialog shell trigger dialog semantics through exit presence', async () => {
     const [open, setOpen] = createSignal(true)
     const screen = render(() => (
       <Dialog open={open()}>

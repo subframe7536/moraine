@@ -57,7 +57,7 @@ export function normalizeSelectEntries<T extends string | SelectBaseItem>(
 
 const warnedDuplicateValues = new Map<string, Set<SelectValue>>()
 
-export function diagnoseDuplicateValue(owner: 'BaseSelect' | 'Select', value: SelectValue): void {
+export function diagnoseDuplicateValue(owner: 'Select' | 'SelectItems', value: SelectValue): void {
   if (!DEV) {
     return
   }
@@ -73,7 +73,7 @@ export function diagnoseDuplicateValue(owner: 'BaseSelect' | 'Select', value: Se
   console.error(
     owner === 'Select'
       ? `[Moraine Select] Item values must be unique. Ignoring duplicate value ${JSON.stringify(value)}; the first occurrence wins.`
-      : `[Moraine BaseSelect] Item values must be unique. Duplicate value ${JSON.stringify(value)} is invalid consumer input.`,
+      : `[Moraine Select] Item values must be unique. Duplicate value ${JSON.stringify(value)} is invalid consumer input.`,
   )
 }
 
@@ -84,7 +84,7 @@ export function diagnoseDuplicateItems(items: ReadonlyArray<SelectBaseItem>): vo
   const values = new Set<SelectValue>()
   for (const item of items) {
     if (values.has(item.value)) {
-      diagnoseDuplicateValue('BaseSelect', item.value)
+      diagnoseDuplicateValue('SelectItems', item.value)
     } else {
       values.add(item.value)
     }
@@ -220,7 +220,7 @@ export function labelString<T extends SelectBaseItem>(
   return typeof label === 'string' ? label : String(item.value)
 }
 
-/** Converts a public scalar selection into BaseSelect's internal selection array. */
+/** Converts a public scalar selection into the internal selection array. */
 export function singleValueToSelection<T extends SelectValue>(
   value: T | null | undefined,
 ): Array<T> | undefined {

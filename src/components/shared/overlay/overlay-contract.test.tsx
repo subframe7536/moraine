@@ -120,7 +120,7 @@ describe('unified overlay contract', () => {
     }
   })
 
-  it('baseSelect and Combobox support preventScroll={false} and onExitComplete', async () => {
+  it('select and Combobox support preventScroll={false} and onExitComplete', async () => {
     const onExitComplete = vi.fn<(...args: Array<any>) => void>()
     const [open, setOpen] = createSignal(true)
     const items = [{ label: 'Apple', value: 'apple' }]

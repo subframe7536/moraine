@@ -931,7 +931,7 @@ describe('select form and keyboard regressions', () => {
   })
 })
 
-describe('select behavior ported from BaseSelect', () => {
+describe('select behavior ported from the pre-brace-ui base select', () => {
   it('validates required and focuses the trigger', () => {
     const screen = render(() => (
       <form>
