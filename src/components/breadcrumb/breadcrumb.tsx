@@ -20,7 +20,6 @@ import type { BreadcrumbProps } from './breadcrumb.types'
  * @example
  * ```tsx
  * import { Breadcrumb } from 'moraine'
-
  *
  * <Breadcrumb
  *   items={[

@@ -57,9 +57,7 @@ interface NormalizedRadioGroupItem {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Field, RadioGroup } from 'moraine'
-
  *
  * const [visibility, setVisibility] = createSignal('public')
  *

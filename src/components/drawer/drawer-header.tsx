@@ -37,7 +37,6 @@ function createDrawerHeader(headerKind: 'explicit' | 'shorthand') {
  * @example
  * ```tsx
  * import { Button, Drawer } from 'moraine'
-
  *
  * <Drawer>
  *   <Drawer.Trigger as={Button}>Open</Drawer.Trigger>

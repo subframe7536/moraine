@@ -22,9 +22,7 @@ import type { CollapsibleProps } from './collapsible.types'
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Collapsible } from 'moraine'
-
  *
  * const [open, setOpen] = createSignal(false)
  *

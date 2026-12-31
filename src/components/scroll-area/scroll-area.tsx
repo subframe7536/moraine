@@ -32,9 +32,7 @@ const AXES = {
  * @example
  * ```tsx
  * import { For } from 'solid-js'
-
  * import { ScrollArea } from 'moraine'
-
  *
  * <ScrollArea class="h-48 w-full" role="region" aria-label="Recent activity">
  *   <For each={Array.from({ length: 12 }, (_, index) => index + 1)}>

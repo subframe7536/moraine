@@ -31,9 +31,7 @@ function countDecimals(value: number): number {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { BoldSlider } from 'moraine'
-
  *
  * const [opacity, setOpacity] = createSignal(80)
  *

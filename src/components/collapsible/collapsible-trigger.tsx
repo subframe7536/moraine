@@ -20,7 +20,6 @@ import type { CollapsibleT } from './collapsible.types'
  * @example
  * ```tsx
  * import { Collapsible } from 'moraine'
-
  *
  * <Collapsible>
  *   <Collapsible.Trigger>Details</Collapsible.Trigger>

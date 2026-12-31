@@ -30,7 +30,6 @@ import type { ButtonProps } from './button.types'
  * @example
  * ```tsx
  * import { Button } from 'moraine'
-
  *
  * <Button
  *   leading="i-lucide:save"

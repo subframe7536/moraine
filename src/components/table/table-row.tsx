@@ -14,7 +14,6 @@ import type { TableT } from './table.types'
  * @example
  * ```tsx
  * import { Table } from 'moraine'
-
  *
  * <Table>
  *   <Table.Body>

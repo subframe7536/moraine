@@ -39,7 +39,6 @@ const UI_STATE_OMIT_KEYS = [
  * @example
  * ```tsx
  * import { Progress } from 'moraine'
-
  *
  * <Progress value={40} max={100} label="Uploading design.fig" valueLabel />
  * ```

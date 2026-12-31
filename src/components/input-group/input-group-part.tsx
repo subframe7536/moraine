@@ -60,7 +60,6 @@ export function createInputGroupPart(part: 'leading' | 'trailing') {
  * @example
  * ```tsx
  * import { Icon, Input, InputGroup } from 'moraine'
-
  *
  * <InputGroup>
  *   <InputGroup.Leading compact>
@@ -83,7 +82,6 @@ export const InputGroupLeading: <T extends ValidComponent = 'div'>(
  * @example
  * ```tsx
  * import { Button, Input, InputGroup } from 'moraine'
-
  *
  * <InputGroup>
  *   <Input aria-label="Website" placeholder="example.com" />

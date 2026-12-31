@@ -50,9 +50,7 @@ function getSize(size: string | null | undefined, text?: string): ButtonProps['s
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Pagination } from 'moraine'
-
  *
  * const [page, setPage] = createSignal(1)
  *

@@ -47,7 +47,6 @@ function shouldCloseOnSelect(
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
-
  *
  * <Sidebar>
  *   <Sidebar.Panel>

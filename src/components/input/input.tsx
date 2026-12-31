@@ -29,9 +29,7 @@ import type { InputProps, InputT } from './input.types'
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Field, Input } from 'moraine'
-
  *
  * const [query, setQuery] = createSignal('')
  *

@@ -33,9 +33,7 @@ interface NormalizedTabItem extends TabsT.Item {
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Tabs } from 'moraine'
-
  *
  * const [tab, setTab] = createSignal('account')
  *

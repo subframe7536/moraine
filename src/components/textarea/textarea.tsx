@@ -29,9 +29,7 @@ import type { TextareaProps, TextareaT } from './textarea.types'
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
-
  * import { Field, Textarea } from 'moraine'
-
  *
  * const [message, setMessage] = createSignal('')
  *

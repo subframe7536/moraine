@@ -91,7 +91,6 @@ function FormRoot<TSchema extends Schema>(props: InternalFormProps<TSchema>): JS
  * @example
  * ```tsx
  * import { Button, createForm, Input } from 'moraine'
-
  * import * as v from 'valibot'
  *
  * const form = createForm({
