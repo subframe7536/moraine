@@ -38,8 +38,8 @@ export interface SelectItemRenderProps<TItem extends SelectBaseItem = SelectBase
 export interface SelectDisclosureProps extends OverlayDisclosureProps {
   /**
    * Controlled popup state. `undefined` keeps it uncontrolled. In controlled mode the popup
-   * opens or closes only when you update this prop in `onOpenChange`. Page scrolling is locked
-   * while the popup is open.
+   * opens or closes only when you update this prop in `onOpenChange`. By default page scrolling
+   * is locked while the popup is open (see `preventScroll`).
    */
   open?: boolean
   /**
@@ -217,6 +217,20 @@ export interface SearchProps<T extends SelectBaseItem> {
    * filter on the server). Groups with no visible items are hidden. In `MultiSelect`, filtering
    * applies only when `searchable` or `createItem` is set.
    * @default 'contains'
+   * @example
+   * ```tsx
+   * import { Combobox } from 'moraine'
+   *
+   * <Combobox
+   *   items={[
+   *     { label: 'Apple', value: 'apple', description: 'Red fruit' },
+   *     { label: 'Lime', value: 'lime', description: 'Green fruit' },
+   *   ]}
+   *   filterMethod={(query, item) =>
+   *     `${item.value} ${item.description}`.toLowerCase().includes(query.toLowerCase())
+   *   }
+   * />
+   * ```
    */
   filterMethod?:
     | false
@@ -231,7 +245,25 @@ export interface ContentProps<T extends SelectBaseItem> extends SelectPopupProps
    * Replaces the default content of every item row (icon, label, description, and selected
    * check). The row element itself (`role="option"`, click and hover handling) stays owned by the
    * component. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`
-   * string items arrive as `{ value, label }`.
+   * string items arrive as `{ value, label }`. Declare the parameter even when unused: a
+   * zero-argument function is called as an accessor, not mounted as a component.
+   * @example
+   * ```tsx
+   * import { Select } from 'moraine'
+   *
+   * <Select
+   *   items={[
+   *     { label: 'Free', value: 'free' },
+   *     { label: 'Pro', value: 'pro' },
+   *   ]}
+   *   itemRender={(state) => (
+   *     <span>
+   *       {state.item.label}
+   *       {state.selected ? ' ✓' : ''}
+   *     </span>
+   *   )}
+   * />
+   * ```
    */
   itemRender?: Component<SelectItemRenderProps<T>>
   /**
@@ -240,6 +272,15 @@ export interface ContentProps<T extends SelectBaseItem> extends SelectPopupProps
    * handlers are merged with the component's own; calling `event.preventDefault()` in `onClick`
    * stops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay
    * component-owned.
+   * @example
+   * ```tsx
+   * import { Select } from 'moraine'
+   *
+   * <Select
+   *   items={['Apple', 'Pear']}
+   *   itemProps={(state) => ({ 'data-testid': `option-${state.item.value}` })}
+   * />
+   * ```
    */
   itemProps?: (state: SelectItemRenderProps<T>) => ElementProps<HTMLDivElement> | undefined
   /**
@@ -253,6 +294,17 @@ export interface ContentProps<T extends SelectBaseItem> extends SelectPopupProps
    * typed over `ComboboxT.Row`. Rows include group labels and separators. The listbox is the
    * scroll container, items get `aria-posinset` and `aria-setsize`, and keyboard highlight scrolls
    * through the virtualizer. Not available on `Select`.
+   * @example
+   * ```tsx
+   * import { Combobox } from 'moraine'
+   * import type { ComboboxT } from 'moraine'
+   * import { createListVirtualizer } from 'moraine/virtualizer'
+   *
+   * const items = Array.from({ length: 5000 }, (_, index) => `Item ${index}`)
+   * const virtualizer = createListVirtualizer<ComboboxT.Row<string>>({ estimateSize: () => 32 })
+   *
+   * <Combobox items={items} virtualizer={virtualizer} />
+   * ```
    */
   virtualizer?: SelectVirtualizer<T>
   /**

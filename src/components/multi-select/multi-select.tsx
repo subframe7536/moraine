@@ -44,6 +44,18 @@ import type { MultiSelectProps, MultiSelectT } from './multi-select.types'
 /**
  * Collection-backed multiple selection that shows the selected items as tags, with optional
  * search and creation of free-form tags.
+ *
+ * @example
+ * ```tsx
+ * import { MultiSelect } from 'moraine'
+ *
+ * <MultiSelect
+ *   items={['Apple', 'Banana', 'Cherry']}
+ *   searchable
+ *   createItem={(input) => ({ value: input, label: input })}
+ *   onValueChange={(values) => console.log(values)}
+ * />
+ * ```
  */
 export function MultiSelect<T extends string | MultiSelectT.Item = string | MultiSelectT.Item>(
   props: MultiSelectProps<T>,

@@ -31,8 +31,20 @@ import type { SelectProps, SelectT } from './select.types'
 /**
  * Single, non-editable collection selection from a popup list. Items may be strings or
  * `{ value, label }` objects, optionally grouped. Use `Combobox` when users need to type a query
- * or virtualize a large collection, and `MultiSelect` for several values. Wrap it in `Field` for a label, description, and validation
- * message.
+ * or virtualize a large collection, and `MultiSelect` for several values. Wrap it in `Field` for
+ * a label, description, and validation message.
+ *
+ * @example
+ * ```tsx
+ * import { Select } from 'moraine'
+ *
+ * <Select
+ *   name="size"
+ *   items={['Small', 'Medium', 'Large']}
+ *   placeholder="Pick a size"
+ *   onValueChange={(value) => console.log(value)}
+ * />
+ * ```
  */
 export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
   props: SelectProps<T>,

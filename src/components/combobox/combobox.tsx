@@ -43,6 +43,8 @@ import type { ComboboxProps, ComboboxT } from './combobox.types'
  *
  * @example
  * ```tsx
+ * import { Combobox } from 'moraine'
+ *
  * <Combobox
  *   items={['Apple', 'Banana', 'Cherry']}
  *   placeholder="Pick a fruit"

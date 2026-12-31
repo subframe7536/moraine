@@ -31,6 +31,15 @@
           }
         },
         {
+          "name": "autoComplete",
+          "optional": true,
+          "type": "JSX.InputHTMLAttributes<HTMLInputElement>['autocomplete']",
+          "description": "Native `autocomplete` token of the hidden form control that browsers fill, such as\n`'country'` or `'address-level1'`. Autofill selects the enabled item whose value or label matches.\nThe visible trigger is unaffected.",
+          "examples": [
+            "import { Select } from 'moraine'\n\n<Select name=\"country\" autoComplete=\"country-name\" items={['France', 'Japan']} />"
+          ]
+        },
+        {
           "name": "class",
           "optional": true,
           "type": "SlotClassValue",
@@ -155,13 +164,19 @@
           "name": "itemProps",
           "optional": true,
           "type": "(state: SelectItemRenderProps<NormalizedItem<TItem>>) => ElementProps<HTMLDivElement> | undefined",
-          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned."
+          "description": "Returns extra attributes spread on each item row, computed per item from the same state as\n`itemRender`. `class`, `style`, `ref`, and the `onClick`, `onPointerMove`, and `onPointerDown`\nhandlers are merged with the component's own; calling `event.preventDefault()` in `onClick`\nstops the selection. `id`, `tabindex`, `aria-selected`, and `aria-disabled` stay\ncomponent-owned.",
+          "examples": [
+            "import { Select } from 'moraine'\n\n<Select\n  items={['Apple', 'Pear']}\n  itemProps={(state) => ({ 'data-testid': `option-${state.item.value}` })}\n/>"
+          ]
         },
         {
           "name": "itemRender",
           "optional": true,
           "type": "Component<SelectItemRenderProps<NormalizedItem<TItem>>>",
-          "description": "Replaces the default content of every item row (icon, label, description, and selected\ncheck). The row element itself (`role=\"option\"`, click and hover handling) stays owned by the\ncomponent. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`\nstring items arrive as `{ value, label }`."
+          "description": "Replaces the default content of every item row (icon, label, description, and selected\ncheck). The row element itself (`role=\"option\"`, click and hover handling) stays owned by the\ncomponent. Receives `{ item, selected, highlighted, disabled }`; for `Select` and `Combobox`\nstring items arrive as `{ value, label }`. Declare the parameter even when unused: a\nzero-argument function is called as an accessor, not mounted as a component.",
+          "examples": [
+            "import { Select } from 'moraine'\n\n<Select\n  items={[\n    { label: 'Free', value: 'free' },\n    { label: 'Pro', value: 'pro' },\n  ]}\n  itemRender={(state) => (\n    <span>\n      {state.item.label}\n      {state.selected ? ' ✓' : ''}\n    </span>\n  )}\n/>"
+          ]
         },
         {
           "name": "items",
@@ -247,7 +262,7 @@
           "name": "open",
           "optional": true,
           "type": "boolean",
-          "description": "Controlled popup state. `undefined` keeps it uncontrolled. In controlled mode the popup\nopens or closes only when you update this prop in `onOpenChange`. Page scrolling is locked\nwhile the popup is open."
+          "description": "Controlled popup state. `undefined` keeps it uncontrolled. In controlled mode the popup\nopens or closes only when you update this prop in `onOpenChange`. By default page scrolling\nis locked while the popup is open (see `preventScroll`)."
         },
         {
           "name": "overflowPadding",

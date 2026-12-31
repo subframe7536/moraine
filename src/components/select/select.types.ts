@@ -180,7 +180,7 @@ export namespace SelectT {
     clearIcon?: IconT.Name
     /**
      * Native `autocomplete` token of the hidden form control that browsers fill, such as
-     * `'country'` or `'address-level1'`. Autofill selects the item whose value or label matches.
+     * `'country'` or `'address-level1'`. Autofill selects the enabled item whose value or label matches.
      * The visible trigger is unaffected.
      * @example
      * ```tsx
