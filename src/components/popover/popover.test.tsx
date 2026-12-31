@@ -1443,7 +1443,7 @@ describe('popover', () => {
     }
   })
 
-  it('keeps defaultOpen content hidden while disabled and closes when disabled while open', async () => {
+  it('keeps defaultOpen content hidden while disabled and reports a disabled close', async () => {
     const screen = render(() => (
       <Popover defaultOpen disabled>
         <Popover.Trigger>Open</Popover.Trigger>
@@ -1471,6 +1471,13 @@ describe('popover', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
-    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      false,
+      expect.objectContaining({ reason: 'disabled' }),
+    )
+    // Uncontrolled state closed, so re-enabling does not reopen the content.
+    flush(() => setDisabled(false))
+    await Promise.resolve()
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
   })
 })

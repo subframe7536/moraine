@@ -1,6 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { Tooltip as UITooltip } from 'brace-ui/tooltip'
-import { createEffect, createMemo, createSignal, flush } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
+
+import { createDisabledClose } from '../shared/overlay/disabled-close'
 
 import { TooltipContent } from './tooltip-content'
 import type { useTooltipContext } from './tooltip-context'
@@ -30,9 +32,19 @@ import type { TooltipProps } from './tooltip.types'
  */
 export function Tooltip(props: TooltipProps): JSX.Element {
   const disabled = () => Boolean(props.disabled)
-  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
-  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
-  const open = createMemo(() => (props.open ?? uncontrolledOpen()) && !disabled())
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => Boolean(props.defaultOpen) && !disabled()),
+  )
+  const requestedOpen = () => props.open ?? uncontrolledOpen()
+  // `disabled` hides the content even when `open` asks for it.
+  const open = createMemo(() => requestedOpen() && !disabled())
+  createDisabledClose({
+    disabled,
+    requestedOpen,
+    onOpenChange: () => props.onOpenChange,
+    closeUncontrolled: () => setUncontrolledOpen(false),
+    isControlled: () => props.open !== undefined,
+  })
 
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement>()
   const [contentElement, setContentElement] = createSignal<HTMLElement>()

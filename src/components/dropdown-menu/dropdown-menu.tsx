@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { Menu as UiMenu } from 'brace-ui/menu'
-import { createEffect, createSignal, untrack } from 'solid-js'
+import { createSignal, untrack } from 'solid-js'
 
-import { programmaticOpenChange } from '../shared/overlay/programmatic-open-change'
+import { createDisabledClose } from '../shared/overlay/disabled-close'
 
 import { DropdownMenuContent } from './dropdown-menu-content'
 import { DropdownMenuProvider, createDropdownMenu } from './dropdown-menu-context'
@@ -24,27 +24,27 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
     untrack(() => Boolean(props.defaultOpen) && !context.disabled()),
   )
 
-  createEffect(
-    () => context.disabled(),
-    (isDisabled) => {
-      if (!isDisabled) {
-        return
-      }
-      if (isControlled()) {
-        if (props.open) {
-          props.onOpenChange?.(false, programmaticOpenChange('disabled'))
-        }
-        return
-      }
-      if (untrack(uncontrolledOpen)) {
+  // brace-ui's close reports its own reason; the disabled close already reported `disabled`.
+  let closingForDisabled = false
+  createDisabledClose({
+    disabled: context.disabled,
+    requestedOpen: () => props.open ?? uncontrolledOpen(),
+    onOpenChange: () => props.onOpenChange,
+    isControlled,
+    closeUncontrolled: () => {
+      closingForDisabled = true
+      try {
         menuActions?.close()
+      } finally {
+        closingForDisabled = false
       }
     },
-  )
+  })
 
   return (
     <UiMenu.Root
-      open={props.open}
+      // `disabled` hides a controlled open menu too.
+      open={isControlled() ? Boolean(props.open) && !context.disabled() : undefined}
       defaultOpen={context.disabled() ? false : props.defaultOpen}
       disabled={context.disabled()}
       // Non-modal: no internal backdrop swallows the first outside press, matching ContextMenu.
@@ -54,7 +54,9 @@ export function DropdownMenu(props: DropdownMenuProps): JSX.Element {
         menuActions = actions
       }}
       onOpenChange={(nextOpen, eventDetails) => {
-        props.onOpenChange?.(nextOpen, eventDetails)
+        if (!closingForDisabled) {
+          props.onOpenChange?.(nextOpen, eventDetails)
+        }
         if (eventDetails.isCanceled) {
           return
         }

@@ -4,6 +4,7 @@ import { createMemo, createSignal, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../shared/controllable-value'
 import { createId } from '../../shared/utils'
+import { createDisabledClose } from '../shared/overlay/disabled-close'
 
 import { HoverCardContent } from './hover-card-content'
 import type { HoverCardContextValue } from './hover-card-context'
@@ -34,10 +35,17 @@ export function HoverCard(props: HoverCardProps): JSX.Element {
   const disabled = () => Boolean(props.disabled)
   const [requestedOpen, setOpen] = createControllableValue<boolean>({
     value: () => props.open,
-    defaultValue: () => props.defaultOpen ?? false,
+    defaultValue: () => Boolean(props.defaultOpen) && !disabled(),
   })
-  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
+  // `disabled` hides the content even when `open` asks for it.
   const open = createMemo(() => requestedOpen() && !disabled())
+  createDisabledClose({
+    disabled,
+    requestedOpen,
+    onOpenChange: () => props.onOpenChange,
+    closeUncontrolled: () => setOpen(false),
+    isControlled: () => props.open !== undefined,
+  })
   const [instantMotion, setInstantMotion] = createSignal(false)
 
   const handleOpenChange: PreviewCard.Root.Props<string>['onOpenChange'] = (

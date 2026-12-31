@@ -863,7 +863,10 @@ describe('dropdownMenu', () => {
       expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
     })
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'disabled' }),
+    )
   })
 
   it('reports one controlled close attempt when an open menu becomes disabled', async () => {
@@ -883,11 +886,15 @@ describe('dropdownMenu', () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledTimes(1)
     })
-    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'disabled' }),
+    )
+    // `disabled` hides the menu even though the app keeps `open`.
     await waitFor(() => {
       expect(
         document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
-      ).not.toBeNull()
+      ).toBeNull()
     })
 
     await Promise.resolve()
