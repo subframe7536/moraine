@@ -84,7 +84,8 @@ active one is marked completed, based on item order.
 - `item.icon`: replaces the step number inside the indicator.
 - `item.content`: static JSX or a component receiving `{ value, index }`. Only the active step's
   panel renders, and a step without `content` has no panel. Prefer a component, so inactive panels
-  are never built.
+  are never built. The mounted panel always carries `data-selected`, including while it exits; use
+  `data-ending-style` to style an exit animation.
 
 ### Controlled value
 

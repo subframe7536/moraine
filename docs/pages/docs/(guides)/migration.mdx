@@ -17,6 +17,26 @@ transitively.
 This page lists what changed so you can update your code. Removed items are shown under their old
 names.
 
+## Breaking and behavior changes at a glance
+
+Each row links to the section with details and replacements.
+
+| Area                   | Change                                                                                                                                                  | What to do                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Removed API            | `BaseDialog`, `BaseSelect`, `createBaseSelectSearchInput`, and their theme keys                                                                         | See [Removed components and utilities](#removed-components-and-utilities).                 |
+| Dismissing overlays    | `closeOnEscape`, `closeOnOutsideClick`, `onClosePrevented`, and the popper options are gone                                                             | Use `onOpenChange` with `details.reason`. See [Dismissing overlays](#dismissing-overlays). |
+| Trigger cancellation   | `event.preventBaseUIHandler()` cancels every overlay trigger, `preventDefault()` cancels none (Popover changed)                                         | See [Trigger cancellation](#trigger-cancellation).                                         |
+| Disabled overlays      | One contract: hidden while disabled, `onOpenChange(false, { reason: 'disabled' })` when disabled while open                                             | See [Disabled overlays](#disabled-overlays).                                               |
+| Props                  | Accordion `loop`, Tooltip `skipDelay` and `id`, Textarea `autoResizeDelay`, Toast `placement`, `align`, `expanded`, and more                            | See [Props removed or changed](#props-removed-or-changed).                                 |
+| Props defaults         | MultiSelect `tokenSeparators`, Tooltip `closeDelay`, Popover hover delays, NumberInput `delay`, `interval`, `pointerType`, ScrollArea `scrollHideDelay` | See [Props removed or changed](#props-removed-or-changed).                                 |
+| Event cancellation     | `preventDefault()` becomes `preventBaseUIHandler()` on FileUpload callbacks and ToggleButton `onClick`                                                  | See [Event cancellation](#event-cancellation).                                             |
+| CSS variables          | `--mo-popper-anchor-width`, `--mo-collapsible-content-height` on Collapsible and Accordion                                                              | See [CSS variables](#css-variables).                                                       |
+| Data attributes        | Tabs triggers no longer set `data-highlighted`                                                                                                          | Replace `hover:data-highlighted:` overrides. See [Data attributes](#data-attributes).      |
+| DOM                    | One brace-ui hidden input per control, FileUpload `div` list, inert page behind modals, logical close buttons                                           | See [DOM and accessibility](#dom-and-accessibility).                                       |
+| Sidebar                | `Rail` is a toggle button, width props and `translations.resize` removed                                                                                | See [Sidebar](#sidebar).                                                                   |
+| Provider and direction | Direction comes from `MoraineProvider` or `<html dir>`; portaled content gets the provider `dir`                                                        | See [Provider](#provider).                                                                 |
+| Keyboard and IME       | Select family PageUp/PageDown, IME Enter, RTL tag navigation, read-only MultiSelect                                                                     | See [Component behavior notes](#component-behavior-notes).                                 |
+
 ## Removed components and utilities
 
 | Removed                       | Replacement                                                                                 |
@@ -138,10 +158,20 @@ callbacks and to ToggleButton `onClick`. `preventDefault()` no longer has any ef
 `--mo-collapsible-content-height` still drives the `animate-accordion-*` keyframes for data table
 expanded rows. Custom CSS or themes that read the removed variables stop working.
 
+## Data attributes
+
+Tabs triggers no longer set `data-highlighted`. The recipe now styles hover with `hover:text-foreground` and
+the remaining state with `data-selected` and `data-disabled`. A theme or `classes` override that used
+`hover:data-highlighted:` or `data-highlighted:` on `tabs-trigger` stops matching. Switch it to
+`hover:`.
+
 ## DOM and accessibility
 
 - FileUpload lists render as `<div role="list">` with `<div role="listitem">` entries instead of
   `<ul>` and `<li>`.
+- Accordion and Collapsible content is no longer clipped at rest. The `animate-accordion-*`
+  keyframes set `overflow: hidden` while they run, so focus rings and shadows of controls inside
+  the content stay visible once it has opened.
 - Closed Collapsible and Accordion content uses `hidden="until-found"` when `forceMount` is on.
 - While a modal Dialog, Sheet, Drawer, or AlertDialog is open, brace-ui marks the rest of the page
   `inert` and `aria-hidden`. Non-modal shells (`modal={false}`), Popover, Tooltip, HoverCard, and the
@@ -178,12 +208,13 @@ resizes the sidebar, so arrow-key resizing on the rail is gone. The sidebar has 
 to attach keyboard support to, so none was added. For a resizable navigation pane, build the layout
 with `Resizable`, which supports arrow keys, `Home`, and `End` on its handles.
 
-| Old                                                      | New                                                           |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| `width`, `defaultWidth`                                  | Kept as a fixed desktop width. Nothing resizes it at runtime. |
-| `onWidthChange`, `onWidthCommit`, `minWidth`, `maxWidth` | Removed.                                                      |
-| `translations.resize`                                    | `translations.toggle`                                         |
-| `Sidebar.Rail` as `role="separator"`                     | `Sidebar.Rail` as a `<button>`                                |
+| Old                                                      | New                                                                                           |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `width`, `defaultWidth`                                  | Kept as a fixed desktop width. Nothing resizes it at runtime.                                 |
+| `onWidthChange`, `onWidthCommit`, `minWidth`, `maxWidth` | Removed.                                                                                      |
+| `translations.resize`                                    | `translations.toggle`                                                                         |
+| `Sidebar.Trigger` without a name                         | Named from `translations.toggle` when it has no children, `aria-label`, or `aria-labelledby`. |
+| `Sidebar.Rail` as `role="separator"`                     | `Sidebar.Rail` as a `<button>`                                                                |
 
 ## Provider
 
@@ -212,6 +243,15 @@ These differences come from brace-ui and are documented on each component page:
 - **Combobox and MultiSelect**: IME composition follows brace-ui's input. The Enter that confirms a
   candidate is consumed (its default is prevented, so it does not submit a form) and does not
   select, create, or clear. On Android, filtering and token splitting run while composing.
+- **MultiSelect**: arrow navigation between tags follows the direction brace-ui uses, so `ArrowRight`
+  moves into the tags in right-to-left layouts. Previously it was always `ArrowLeft`.
+- **Select**: new `autoComplete` prop forwarded to the hidden form input.
+- **Drawer**: like Dialog, a modal Drawer now cancels a close that would come from pressing its own
+  trigger, and reports a cancelable `focus-out` close.
+- **DropdownMenu and ContextMenu**: your `onKeyDown`, `onPointerEnter`, `onPointerLeave`, `id`, and
+  `ref` on the content part, and `onMouseDown`, `onPointerDown`, `onPointerEnter`,
+  `onPointerLeave`, and `onFocus` on `DropdownMenu.Trigger`, now run next to the menu's own
+  handlers instead of replacing them.
 - **MultiSelect**: a read-only searchable control opens with the arrow keys and lets users browse,
   like Combobox and the non-searchable MultiSelect. It used to ignore every key.
 - **PinInput**: the value is a contiguous string, so `Delete` in a middle slot cannot leave an empty
