@@ -109,6 +109,8 @@ it('reports the initial keys from the options before the tree mounts', () => {
   expect(text('checked')).toBe('index')
 })
 
+// Guards hydration of the fallback keys. It also passes on the previous `tree.tsx`; the
+// server-render test above is the one that fails without the fix.
 it('hydrates the initial keys without a mismatch', () => {
   const { container } = hydrateFixture(FIXTURE, 'renderTreeStateFixture', () => (
     <TreeStateFixture />
