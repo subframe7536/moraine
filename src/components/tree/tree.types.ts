@@ -228,7 +228,12 @@ export namespace TreeT {
     onAction?: (item: ItemInstance<T>) => void
   }
 
-  /** Reactive state of a tree. Fields update through the instance methods. */
+  /**
+   * Reactive state of a tree. Fields update through the instance methods. Before the tree
+   * mounts (on the server and during the first client render) the key fields report the keys
+   * passed in the options, `checkedKeys` without cascading, `focusedKey` is `undefined`, and
+   * `flattenedItems` is empty.
+   */
   export interface State {
     /** Keys of expanded branches. */
     readonly expandedKeys: ReadonlyArray<string>

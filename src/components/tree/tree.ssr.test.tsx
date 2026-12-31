@@ -2,10 +2,10 @@ import { fireEvent, render } from '@solidjs/testing-library'
 import { createComponent } from 'solid-js'
 import { expect, it } from 'vitest'
 
-import { hydrateFixture } from '../../test-util/ssr-test'
+import { hydrateFixture, renderSsrFixture } from '../../test-util/ssr-test'
 
 import { createTree } from './tree'
-import { TreeHydrationFixture } from './tree.ssr.fixture'
+import { TreeHydrationFixture, TreeStateFixture } from './tree.ssr.fixture'
 const FIXTURE = '/src/components/tree/tree.ssr.fixture.tsx'
 
 function labels(container: HTMLElement): Array<string> {
@@ -98,4 +98,23 @@ it('reads JSX children getters once in ItemLabel and ItemTrigger', () => {
   expect(triggerReads).toBe(1)
   expect(labelReads).toBe(1)
   view.unmount()
+})
+
+it('reports the initial keys from the options before the tree mounts', () => {
+  const host = document.createElement('div')
+  host.innerHTML = renderSsrFixture(FIXTURE, 'renderTreeStateFixture')
+  const text = (id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent
+  expect(text('expanded')).toBe('src')
+  expect(text('selected')).toBe('readme')
+  expect(text('checked')).toBe('index')
+})
+
+it('hydrates the initial keys without a mismatch', () => {
+  const { container } = hydrateFixture(FIXTURE, 'renderTreeStateFixture', () => (
+    <TreeStateFixture />
+  ))
+  const text = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent
+  expect(text('expanded')).toBe('src')
+  expect(text('selected')).toBe('readme')
+  expect(text('checked')).toBe('index')
 })
