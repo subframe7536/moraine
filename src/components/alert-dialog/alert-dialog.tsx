@@ -9,6 +9,7 @@ import {
   getOwner,
   onCleanup,
   runWithOwner,
+  untrack,
 } from 'solid-js'
 
 import { inertFeedbackHandle } from '../shared/overlay/feedback/handle'
@@ -157,7 +158,8 @@ export function AlertDialog(props: AlertDialogProps): JSX.Element {
   // dialogs belong to this host instance, so only disposing it abandons them.
   createEffect(
     () => props.id,
-    () => registry.register(controller),
+    // The duplicate-id check reads the new id; it does not need to track it here.
+    () => untrack(() => registry.register(controller)),
   )
   onCleanup(() => {
     for (const item of Array.from(activeRecords)) {

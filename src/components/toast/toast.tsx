@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { isServer } from '@solidjs/web'
 import { Toast as UiToast } from 'brace-ui/toast'
 import type { Component } from 'solid-js'
-import { createEffect, createMemo, For, omit, onCleanup } from 'solid-js'
+import { createEffect, createMemo, For, omit, onCleanup, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useLocale, useMessages } from '../../provider/locale/locale-context'
@@ -129,7 +129,8 @@ function ToastRoot(props: ToastProps): JSX.Element {
   // belong to this host (and its manager), so only disposing the host abandons them.
   createEffect(
     () => props.id,
-    () => store.registry.register(controller),
+    // The duplicate-id check reads the new id; it does not need to track it here.
+    () => untrack(() => store.registry.register(controller)),
   )
   onCleanup(() => store.abandonHost(controller))
 
