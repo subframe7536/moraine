@@ -35,6 +35,49 @@ function isIOSPlatform(): boolean {
   )
 }
 
+function hasDigit(text: string): boolean {
+  return /\p{Nd}/u.test(text)
+}
+
+function endsWithDecimalSeparator(
+  text: string,
+  locale: Intl.LocalesArgument,
+  options: Intl.NumberFormatOptions,
+): boolean {
+  const decimal = new Intl.NumberFormat(locale, options)
+    .formatToParts(1.1)
+    .find((part) => part.type === 'decimal')?.value
+  return decimal !== undefined && text.trimEnd().endsWith(decimal)
+}
+
+function isBoundaryKey(details: { reason: string; event: Event }): boolean {
+  const key = (details.event as KeyboardEvent).key
+  return details.reason === 'keyboard' && (key === 'Home' || key === 'End')
+}
+
+function emptyStepDirection(details: { reason: string; event: Event }): 1 | -1 {
+  if (details.reason === 'decrement-press') {
+    return -1
+  }
+  const { event } = details
+  if (details.reason === 'keyboard') {
+    const key = (event as KeyboardEvent).key
+    return key === 'ArrowDown' || key === 'PageDown' ? -1 : 1
+  }
+  if (details.reason === 'wheel') {
+    return (event as WheelEvent).deltaY > 0 ? -1 : 1
+  }
+  return 1
+}
+
+function emptyStepAmount(event: Event, step: number, largeStep: number): number {
+  const { altKey, shiftKey, key } = event as KeyboardEvent
+  if (altKey) {
+    return 0.1
+  }
+  return shiftKey || key === 'PageUp' || key === 'PageDown' ? largeStep : step
+}
+
 function mapStepEmitter(reason: string): NumberInputT.StepDetails['emitter'] | undefined {
   if (reason === 'increment-press' || reason === 'decrement-press') {
     return 'button'
@@ -221,6 +264,61 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   // brace-ui forwards the hidden input through `inputRef`. Handle its native `invalid` event like
   // the other form controls: suppress the browser bubble and move focus to the visible input.
   const [hiddenInput, setHiddenInput] = createSignal<HTMLInputElement>()
+  let hiddenInputEl: HTMLInputElement | undefined
+  // Parsed value of typed text that brace reported while the text ends with a decimal separator
+  // (`12.`). The report is canceled so the callback fires once on blur or Enter instead.
+  let pendingTypedValue: number | null | undefined
+  // The last value this component emitted, to tell a parent echo from an external change.
+  let lastEmitted: { value: number | null } | undefined
+  let syncingText = false
+
+  /**
+   * Pushes a value through brace's hidden `<input>` change path. brace handles that event by
+   * accepting the value and re-formatting the visible text, which is the only public way to
+   * discard dirty typed text (brace keeps it until blur while its `value` prop changes).
+   */
+  const commitThroughHiddenInput = (next: number | null): void => {
+    if (!hiddenInputEl) {
+      return
+    }
+    hiddenInputEl.value = next === null ? '' : String(next)
+    hiddenInputEl.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  const readHiddenValue = (): number | null => {
+    const parsed = hiddenInputEl?.valueAsNumber
+    return parsed === undefined || Number.isNaN(parsed) ? null : parsed
+  }
+
+  // brace keeps dirty typed text when its controlled `value` changes, so an external change
+  // (reset button, server data, Formisch `setInput`) would not reach the visible text.
+  createEffect(
+    () => boundFieldValue(),
+    (value) => {
+      if (value === undefined) {
+        return
+      }
+      const echoed = lastEmitted
+      lastEmitted = undefined
+      if (
+        (echoed && Object.is(echoed.value, value)) ||
+        (pendingTypedValue !== undefined && Object.is(pendingTypedValue, value))
+      ) {
+        return
+      }
+      pendingTypedValue = undefined
+      // brace may clamp the value while re-formatting. Its callback is dropped (not canceled,
+      // which would skip the text update) because this is not a user change.
+      syncingText = true
+      try {
+        commitThroughHiddenInput(value)
+      } finally {
+        syncingText = false
+      }
+    },
+    { defer: true },
+  )
+
   createEffect(hiddenInput, (input) =>
     attachEventListener(input, 'invalid', (event) => {
       event.preventDefault()
@@ -287,6 +385,26 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           .filter(Boolean)
           .join(' ') || undefined
       }
+      onKeyDown={(event) => {
+        callHandler(event, props.onKeyDown)
+        // brace ignores Enter. Commit and re-format the typed text like blur does, keeping focus.
+        if (
+          event.key !== 'Enter' ||
+          event.defaultPrevented ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          field.disabled() ||
+          field.readOnly()
+        ) {
+          return
+        }
+        const pending = pendingTypedValue
+        pendingTypedValue = undefined
+        commitThroughHiddenInput(pending === undefined ? readHiddenValue() : pending)
+        if (pending !== undefined && merged.value !== undefined) {
+          field.emit('change')
+        }
+      }}
       ref={(el: HTMLInputElement) => {
         visibleInputEl = el
         field.setControlRef(el)
@@ -303,6 +421,18 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       }}
       onBlur={(event) => {
         callHandler(event, props.onBlur)
+        // brace keeps text without digits (`-`, `.`) after blur. Restore the last value first.
+        const text = event.currentTarget.value
+        if (
+          !event.defaultPrevented &&
+          text.trim() !== '' &&
+          !hasDigit(text) &&
+          !field.disabled() &&
+          !field.readOnly()
+        ) {
+          pendingTypedValue = undefined
+          commitThroughHiddenInput(readHiddenValue())
+        }
         if (!event.defaultPrevented) {
           field.emit('blur', event)
         }
@@ -325,33 +455,69 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       format={merged.formatOptions ?? DEFAULT_FORMAT_OPTIONS}
       locale={effectiveLocale()}
       repeat={merged.repeat}
-      inputRef={setHiddenInput}
+      inputRef={(el: HTMLInputElement) => {
+        hiddenInputEl = el
+        setHiddenInput(el)
+      }}
       name={field.name()}
       form={merged.form}
       disabled={field.disabled()}
       readOnly={field.readOnly()}
       required={field.required()}
       onValueChange={(nextValue, details) => {
+        if (syncingText) {
+          return
+        }
         if (details.reason === 'none' && details.event.type === 'reset') {
           if (merged.value === undefined && field.bound()) {
             field.setFormValue(nextValue)
           }
           return
         }
+        if (
+          details.reason === 'input-change' &&
+          nextValue !== null &&
+          endsWithDecimalSeparator(
+            (details.event.target as HTMLInputElement | null)?.value ?? '',
+            effectiveLocale(),
+            merged.formatOptions ?? DEFAULT_FORMAT_OPTIONS,
+          )
+        ) {
+          pendingTypedValue = nextValue
+          details.cancel()
+          return
+        }
+        pendingTypedValue = undefined
         const emitter = mapStepEmitter(details.reason)
-        if (emitter && nextValue !== null && props.onStep) {
-          const type = details.direction === -1 ? 'decrement' : 'increment'
+        // brace steps an empty field to 0 (it leaves `details.direction` unset in that case).
+        // Step from 0 instead, so the first increment gives `step`.
+        const fromEmpty =
+          emitter !== undefined &&
+          details.direction === undefined &&
+          nextValue === 0 &&
+          !isBoundaryKey(details)
+        const direction = fromEmpty ? emptyStepDirection(details) : details.direction
+        const stepValue = fromEmpty
+          ? clamp(
+              emptyStepDirection(details) *
+                emptyStepAmount(details.event, merged.step, effectiveLargeStep()),
+              merged.min ?? Number.MIN_SAFE_INTEGER,
+              merged.max ?? Number.MAX_SAFE_INTEGER,
+            )
+          : nextValue
+        if (emitter && stepValue !== null && props.onStep) {
+          const type = direction === -1 ? 'decrement' : 'increment'
           const offset =
-            typeof details.offset === 'number' && Number.isFinite(details.offset)
-              ? Math.abs(details.offset)
-              : merged.step
+            fromEmpty || typeof details.offset !== 'number' || !Number.isFinite(details.offset)
+              ? merged.step
+              : Math.abs(details.offset)
           const stepEvent = details.event
           const wasPrevented = stepEvent.defaultPrevented
           props.onStep({
             type,
             emitter,
             offset,
-            value: nextValue,
+            value: stepValue,
             event: stepEvent,
           })
           if (!wasPrevented && stepEvent.defaultPrevented) {
@@ -359,6 +525,13 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
             return
           }
         }
+        if (fromEmpty && stepValue !== nextValue) {
+          // Re-enter through the hidden input so the normal change path applies the value.
+          details.cancel()
+          commitThroughHiddenInput(stepValue)
+          return
+        }
+        lastEmitted = { value: nextValue }
         if (merged.value === undefined) {
           field.setFormValue(nextValue)
         }

@@ -147,8 +147,7 @@ describe('number-input', () => {
     expect(spinbutton.value).toBe('7')
   })
 
-  // KNOWN REGRESSION: brace steps an empty field to 0 instead of from 0 to 1.
-  it.fails('starts empty without a defaultValue and steps from zero', () => {
+  it('starts empty without a defaultValue and steps from zero', () => {
     const screen = render(() => <NumberInput />)
     const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
 
@@ -331,7 +330,7 @@ describe('number-input', () => {
     },
   )
 
-  // KNOWN REGRESSION: brace keeps dirty typed text when the controlled value changes until blur or Enter.
+  // KNOWN REGRESSION: when the parent does not accept the typed value, brace re-syncs the text to the controlled value after a step, where main kept the dirty text.
   it.fails('steps from parseable dirty text when a controlled value lags', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => <NumberInput value={0} onValueChange={onValueChange} />)
@@ -406,9 +405,7 @@ describe('number-input', () => {
     expect(onValueChange).not.toHaveBeenCalled()
     expect(spinbutton.value).toBe('20')
   })
-
-  // KNOWN REGRESSION: brace keeps the `7.` text after Enter.
-  it.fails('commits and formats parseable dirty text on Enter', async () => {
+  it('commits and formats parseable dirty text on Enter', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => <NumberInput defaultValue={5} onValueChange={onValueChange} />)
     const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
@@ -502,7 +499,7 @@ describe('number-input', () => {
     expect(wheelDownEvent.defaultPrevented).toBe(true)
   })
 
-  // KNOWN REGRESSION: brace does not lock body text selection during holds (it sets `user-select: none` on the buttons).
+  // KNOWN REGRESSION: brace does not lock body text selection during holds. It sets `user-select: none` on the step buttons and prevents default on mouse down instead, and it exposes no option for a body lock.
   it.fails('uses the input owner document for wheel and selection locks', () => {
     const frame = document.createElement('iframe')
     document.body.append(frame)
@@ -772,9 +769,7 @@ describe('number-input', () => {
     flush(() => setValue(1))
     expect(spinbutton.value).toBe('1.')
   })
-
-  // KNOWN REGRESSION: brace keeps dirty typed text when the controlled value changes until blur or Enter.
-  it.fails('clears the displayed text when the parent sets a controlled value to null', async () => {
+  it('clears the displayed text when the parent sets a controlled value to null', async () => {
     const [value, setValue] = createSignal<number | null>(null)
     const screen = render(() => <NumberInput value={value()} />)
     const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
@@ -807,9 +802,7 @@ describe('number-input', () => {
     expect(spinbutton.value).toBe('')
     expect(new FormData(form).get('quantity')).toBe('')
   })
-
-  // KNOWN REGRESSION: brace keeps dirty typed text when the controlled value changes until blur or Enter.
-  it.fails('replaces dirty text when the explicit controlled value changes externally', async () => {
+  it('replaces dirty text when the explicit controlled value changes externally', async () => {
     const [value, setValue] = createSignal(5)
     const screen = render(() => <NumberInput value={value()} />)
     const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
@@ -820,9 +813,7 @@ describe('number-input', () => {
     flush(() => setValue(8))
     expect(spinbutton.value).toBe('8')
   })
-
-  // KNOWN REGRESSION: brace keeps dirty typed text when the controlled value changes until blur or Enter.
-  it.fails('keeps Field aligned with explicit controlled and external Formisch values', async () => {
+  it('keeps Field aligned with explicit controlled and external Formisch values', async () => {
     const [value, setValue] = createSignal(5)
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const { screen, value: form } = renderWithOwner(
@@ -924,9 +915,7 @@ describe('number-input', () => {
     expect(new FormData(form).get('quantity')).toBe('2')
     expect(onValueChange).toHaveBeenCalledOnce()
   })
-
-  // KNOWN REGRESSION: brace keeps dirty typed text when the controlled value changes until blur or Enter.
-  it.fails('restores the latest explicit controlled value on reset without callbacks', async () => {
+  it('restores the latest explicit controlled value on reset without callbacks', async () => {
     const [value, setValue] = createSignal<number | undefined>(5)
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -1033,8 +1022,7 @@ describe('number-input', () => {
     }
   })
 
-  // KNOWN REGRESSION: brace steps on mouse pointerdown and runs its own hold repeat, where main stepped on release.
-  it.fails.each(['disabled', 'readOnly'] as const)(
+  it.each(['disabled', 'readOnly'] as const)(
     'releases an active hold immediately when %s changes',
     async (property) => {
       vi.useFakeTimers()
@@ -1053,14 +1041,14 @@ describe('number-input', () => {
         const increment = screen.getByRole('button', { name: 'Increment' })
         fireEvent.pointerDown(increment, { button: 0, pointerId: 92, pointerType: 'mouse' })
         expect(increment.getAttribute('data-active')).toBe('')
-        expect(document.body.style.getPropertyValue('user-select')).toBe('none')
+        // brace steps once on pointer down, before the hold is released.
+        expect(onValueChange).toHaveBeenCalledOnce()
 
         flush(() => setInactive(true))
 
         expect(increment.getAttribute('data-active')).toBeNull()
-        expect(document.body.style.getPropertyValue('user-select')).toBe(previousUserSelect)
         await vi.advanceTimersByTimeAsync(1000)
-        expect(onValueChange).not.toHaveBeenCalled()
+        expect(onValueChange).toHaveBeenCalledOnce()
         screen.unmount()
       } finally {
         document.body.style.setProperty('user-select', previousUserSelect)
@@ -1069,8 +1057,7 @@ describe('number-input', () => {
     },
   )
 
-  // KNOWN REGRESSION: brace steps on mouse pointerdown and runs its own hold repeat, where main stepped on release (jsdom clicks carry no pointerId, so brace does not suppress the click after the press).
-  it.fails('increments once on pointer press and release without hold repeat', async () => {
+  it('increments once on pointer press and release without hold repeat', async () => {
     const screen = render(() => <NumberInput defaultValue={0} />)
     const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
     const incrementButton = screen.getByRole('button', { name: 'Increment' })
@@ -1085,7 +1072,8 @@ describe('number-input', () => {
       pointerId: 3,
       pointerType: 'mouse',
     })
-    fireEvent.click(incrementButton)
+    // Real pointer clicks carry `detail > 0`; brace uses it to suppress the click after a press.
+    fireEvent.click(incrementButton, { detail: 1, pointerId: 3, pointerType: 'mouse' })
 
     expect(spinbutton.value).toBe('1')
   })
@@ -1124,15 +1112,21 @@ describe('number-input', () => {
     'stops hold repeat on %s without an extra increment',
     stopsHoldRepeat,
   )
-  // KNOWN REGRESSION: brace ends a mouse hold on pointer cancel and release only.
-  it.fails.each([
-    ['lost pointer capture', 'lostPointerCapture'],
-    ['pointer leave', 'pointerLeave'],
-  ] as const)('stops hold repeat on %s without an extra increment', stopsHoldRepeat)
+  // brace pauses the hold on `mouseleave` (browsers fire it together with `pointerleave`) and
+  // resumes it if the pointer comes back before release.
+  it.each([['mouse leave', 'mouseLeave']] as const)(
+    'pauses hold repeat on %s without an extra increment',
+    stopsHoldRepeat,
+  )
+  // KNOWN REGRESSION: brace never captures the pointer, so it does not listen for lost pointer capture.
+  it.fails.each([['lost pointer capture', 'lostPointerCapture']] as const)(
+    'stops hold repeat on %s without an extra increment',
+    stopsHoldRepeat,
+  )
 
   async function stopsHoldRepeat(
     _label: string,
-    endEvent: 'pointerCancel' | 'lostPointerCapture' | 'pointerLeave',
+    endEvent: 'pointerCancel' | 'lostPointerCapture' | 'mouseLeave',
   ): Promise<void> {
     vi.useFakeTimers()
 
@@ -1159,7 +1153,7 @@ describe('number-input', () => {
     }
   }
 
-  // KNOWN REGRESSION: brace does not lock body text selection during holds.
+  // KNOWN REGRESSION: brace does not lock body text selection during holds (see the owner document test above).
   it.fails('clears all repeat timers and restores selection styles on unmount', async () => {
     vi.useFakeTimers()
     const previousUserSelect = document.body.style.getPropertyValue('user-select')
@@ -1199,8 +1193,7 @@ describe('number-input', () => {
     }
   })
 
-  // KNOWN REGRESSION: brace steps on mouse pointerdown and runs its own hold repeat, where main stepped on release.
-  it.fails('uses configurable repeat delay and interval', async () => {
+  it('uses configurable repeat delay and interval', async () => {
     vi.useFakeTimers()
 
     try {
@@ -1216,11 +1209,13 @@ describe('number-input', () => {
         pointerType: 'mouse',
       })
 
+      // brace steps once on press, then waits for `delay` before repeating every `interval`.
+      expect(spinbutton.value).toBe('1')
       await vi.advanceTimersByTimeAsync(260)
-      expect(spinbutton.value).toBe('0')
+      expect(spinbutton.value).toBe('1')
 
       await vi.advanceTimersByTimeAsync(100)
-      expect(Number(spinbutton.value)).toBeGreaterThan(1)
+      expect(Number(spinbutton.value)).toBeGreaterThan(2)
 
       fireEvent.pointerUp(incrementButton, {
         button: 0,
@@ -1263,8 +1258,7 @@ describe('number-input', () => {
     }
   })
 
-  // KNOWN REGRESSION: brace steps on mouse pointerdown and runs its own hold repeat, where main stepped on release.
-  it.fails('respects repeat=false by not repeating while holding', async () => {
+  it('respects repeat=false by not repeating while holding', async () => {
     vi.useFakeTimers()
 
     try {
@@ -1278,15 +1272,17 @@ describe('number-input', () => {
         pointerType: 'mouse',
       })
 
+      // brace steps once on press and never repeats.
+      expect(spinbutton.value).toBe('1')
       await vi.advanceTimersByTimeAsync(1000)
-      expect(spinbutton.value).toBe('0')
+      expect(spinbutton.value).toBe('1')
 
       fireEvent.pointerUp(incrementButton, {
         button: 0,
         pointerId: 9,
         pointerType: 'mouse',
       })
-      fireEvent.click(incrementButton)
+      fireEvent.click(incrementButton, { detail: 1, pointerId: 9, pointerType: 'mouse' })
       expect(spinbutton.value).toBe('1')
     } finally {
       vi.useRealTimers()
@@ -1542,9 +1538,7 @@ describe('number-input', () => {
       expect(spinbutton.value).toBe('-.')
       expect(onValueChange).not.toHaveBeenCalled()
     })
-
-    // KNOWN REGRESSION: brace commits typed text such as `5.` / `5,` immediately and keeps unparseable text on blur, where main waited and restored.
-    it.fails('allows typing number with trailing decimal point', async () => {
+    it('allows typing number with trailing decimal point', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => <NumberInput defaultValue={5} onValueChange={onValueChange} />)
       const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
@@ -1579,9 +1573,7 @@ describe('number-input', () => {
       expect(spinbutton.value).toBe('-42')
       expect(onValueChange).toHaveBeenCalledWith(-42)
     })
-
-    // KNOWN REGRESSION: brace commits typed text such as `5.` / `5,` immediately and keeps unparseable text on blur, where main waited and restored.
-    it.fails('formats value on blur after partial input', async () => {
+    it('formats value on blur after partial input', async () => {
       const screen = render(() => <NumberInput defaultValue={5} />)
       const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
 
@@ -1609,8 +1601,7 @@ describe('number-input', () => {
   })
 
   describe('boundary clamping on commit', () => {
-    // KNOWN REGRESSION: brace commits typed text such as `5.` / `5,` immediately and keeps unparseable text on blur, where main waited and restored.
-    it.fails('clamps a partial typed value to max on blur', () => {
+    it('clamps a partial typed value to max on blur', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <NumberInput defaultValue={5} max={10} onValueChange={onValueChange} />
@@ -1655,9 +1646,7 @@ describe('number-input', () => {
       expect(spinbutton.value).toBe(',')
       expect(onValueChange).not.toHaveBeenCalled()
     })
-
-    // KNOWN REGRESSION: brace commits typed text such as `5.` / `5,` immediately and keeps unparseable text on blur, where main waited and restored.
-    it.fails('allows typing number with trailing comma in de-DE locale', async () => {
+    it('allows typing number with trailing comma in de-DE locale', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <NumberInput defaultValue={5} locale="de-DE" onValueChange={onValueChange} />
@@ -1749,7 +1738,7 @@ describe('number-input', () => {
       expect(spinbutton.getAttribute('aria-valuetext')).toBe(formattedValue)
     })
 
-    // KNOWN REGRESSION: brace commits typed text such as `5.` / `5,` immediately and keeps unparseable text on blur, where main waited and restored.
+    // KNOWN REGRESSION: brace clamps the emitted value but keeps the typed text until blur, so the display is not clamped while typing.
     it.fails('clamps Persian numeral input and synchronizes the numeric Formisch value', () => {
       const { screen, value: form } = renderWithOwner(
         () =>

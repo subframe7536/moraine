@@ -9,7 +9,7 @@ describe('numberInput press focus behavior', () => {
     ['decrement', 'Decrement', 'touch', -1],
   ] as const)('does not focus the input while long-pressing %s with %s (%s)', longPress)
 
-  // KNOWN REGRESSION: brace focuses the input when a mouse press starts on a step button.
+  // KNOWN REGRESSION: brace deliberately focuses the input when a non-touch press starts on a step button (and exposes no option to disable it).
   it.fails.each([
     ['increment', 'Increment', 'mouse', 1],
     ['decrement', 'Decrement', 'mouse', -1],
