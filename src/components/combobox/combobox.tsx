@@ -55,6 +55,7 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
 ): JSX.Element {
   type Item = ComboboxT.NormalizedItem<T>
   type Value = Item['value']
+  type UiItem = { value: Value; label: string; disabled: boolean }
   const rootProps = omit(
     props,
     ...COMBOBOX_LOCAL_PROP_KEYS,
@@ -206,13 +207,24 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
     return state.open() ? search.value() : selectedLabel()
   }
 
-  const uiItemValues = createMemo(() => search.view().items.map((item) => item.value))
-  // brace-ui's hidden input matches browser autofill against `items`, so that is the full
-  // collection and `filteredItems` is the search view.
-  const uiAllItemValues = createMemo(() => source().items.map((item) => item.value))
+  // Objects carry `disabled`, which brace-ui reads from `items` to skip disabled rows that a
+  // virtualizer has not mounted. brace-ui's hidden input matches browser autofill against `items`,
+  // so that is the full collection and `filteredItems` is the search view.
+  const toUiItem = (item: Item): UiItem => ({
+    value: item.value,
+    label: labelString(item, props.getItemLabel),
+    disabled: state.itemDisabled(item),
+  })
+  const uiItems = createMemo(() =>
+    UiCombobox.createItems(source().items.map(toUiItem), {
+      getValue: (item) => item.value,
+      getLabel: (item) => item.label,
+    }),
+  )
+  const uiFilteredItems = createMemo(() => search.view().items.map(toUiItem))
 
   return (
-    <UiCombobox.Root<Value>
+    <UiCombobox.Root<Value, false, UiItem>
       id={state.id()}
       multiple={false}
       value={state.value()[0] ?? null}
@@ -259,9 +271,10 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
         }
       }}
       onItemHighlighted={(val) => state.setHighlightedValue(val)}
-      items={uiAllItemValues()}
-      filteredItems={uiItemValues()}
+      items={uiItems()}
+      filteredItems={uiFilteredItems()}
       filter={null}
+      virtualized={props.virtualizer !== undefined}
       openOnInputClick={props.openOnControlClick ?? false}
       modal={false}
       preventScroll={props.preventScroll ?? true}
