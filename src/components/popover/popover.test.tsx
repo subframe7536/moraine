@@ -125,6 +125,30 @@ describe('popover', () => {
     }
   })
 
+  it('does not toggle when a click removes the trigger before the trigger handler runs', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Popover onOpenChange={onOpenChange}>
+        <Popover.Trigger as="div">
+          <span
+            data-testid="remove"
+            onClick={(event) =>
+              event.currentTarget.closest('[data-slot="popover-trigger"]')?.remove()
+            }
+          >
+            Remove
+          </span>
+        </Popover.Trigger>
+        <Popover.Content>Content</Popover.Content>
+      </Popover>
+    ))
+
+    fireEvent.click(screen.getByTestId('remove'))
+    await Promise.resolve()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+  })
+
   it('honors a custom trigger that does not forward the click', async () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const CancelingButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (

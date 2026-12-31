@@ -7,7 +7,7 @@ import { createEffect, merge, omit } from 'solid-js'
 import { useRecipe } from '../../provider'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../shared/types'
-import { invokeRef } from '../../shared/utils'
+import { callHandler, invokeRef } from '../../shared/utils'
 
 import { usePopoverContext } from './popover-context'
 import { popoverRecipe } from './popover.recipe'
@@ -72,7 +72,15 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
       nativeButton={tag() === 'button'}
       // brace-ui composes these with its own handlers: the user handler runs first, and
       // `event.preventBaseUIHandler()` skips the toggle, as on the other overlay triggers.
-      onClick={userHandlers.onClick}
+      onClick={(event) => {
+        callHandler(event, userHandlers.onClick)
+        // A handler between the click target and the trigger can remove the trigger from the
+        // document mid-dispatch. The click still reaches it, but it must not toggle the popover.
+        const el = root.element()
+        if (el && !el.isConnected) {
+          event.preventBaseUIHandler?.()
+        }
+      }}
       onKeyDown={userHandlers.onKeyDown}
       onMouseEnter={userHandlers.onMouseEnter}
       onMouseLeave={userHandlers.onMouseLeave}
