@@ -6,13 +6,47 @@ import type {
   RequiredPath,
 } from '@formisch/solid/v2'
 import { useField } from '@formisch/solid/v2'
-import { INTERNAL, getFieldStore } from '@formisch/solid/v2/internals'
+import * as formischInternals from '@formisch/solid/v2/internals'
 import type { InternalFieldStore } from '@formisch/solid/v2/internals'
 import type { Accessor } from 'solid-js'
-import { untrack } from 'solid-js'
+import { DEV, untrack } from 'solid-js'
 
 import type { FieldBinding } from '../field/field-context'
 type LooseUseField = (form: FormStore, config: () => { path: RequiredPath }) => FieldStore
+
+let warnedInternals = false
+
+/**
+ * Looks up the internal store a control was registered into. Formisch exposes no public way to
+ * unregister an element, so this reaches into `@formisch/solid/v2/internals`. The shape is
+ * feature-detected: when an upstream change breaks it, the lookup returns `undefined` (a field
+ * whose path changes then keeps its old focus registration) and logs one development error.
+ */
+export function resolveRegisteredStore(
+  form: FormStore,
+  path: RequiredPath,
+): InternalFieldStore | undefined {
+  const { INTERNAL, getFieldStore } = formischInternals as Partial<typeof formischInternals>
+  let store: InternalFieldStore | undefined
+  try {
+    store =
+      typeof getFieldStore === 'function' && INTERNAL !== undefined
+        ? getFieldStore(form[INTERNAL], path)
+        : undefined
+  } catch {
+    store = undefined
+  }
+  if (store && Array.isArray(store.elements) && Array.isArray(store.initialElements)) {
+    return store
+  }
+  if (DEV && !warnedInternals) {
+    warnedInternals = true
+    console.error(
+      '[Moraine Form] @formisch/solid/v2/internals no longer matches the shape Moraine relies on (getFieldStore, INTERNAL, field store elements and initialElements). Focus registration cannot follow path changes until Moraine supports this @formisch/solid version.',
+    )
+  }
+  return undefined
+}
 
 /**
  * Adapts a Formisch field to the Field binding contract. Native events go through
@@ -70,7 +104,7 @@ export function useFormischFieldBinding<TSchema extends FormSchema>(
         // Formisch only types native controls, but its registry focuses any HTMLElement.
         field.props.ref(element as FieldElement)
         registeredElement = element as FieldElement
-        registeredStore = getFieldStore(form[INTERNAL], untrack(path))
+        registeredStore = resolveRegisteredStore(form, untrack(path))
       }
     },
     setValue(value) {
