@@ -14,6 +14,7 @@ import {
 import { callHandler, clamp, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
 import { useFieldContext, useFormField } from '../field/field-context'
 import { Icon } from '../icon'
+import { useFormReset } from '../shared/form/use-form-reset'
 
 import { defaultNumberInputMessages } from './number-input.messages'
 import { numberInputRecipe } from './number-input.recipe'
@@ -271,6 +272,16 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   // The last value this component emitted, to tell a parent echo from an external change.
   let lastEmitted: { value: number | null } | undefined
   let syncingText = false
+  // A controlled change reported to the field whose `change` is still owed. An uncontrolled
+  // control emits `change` with every value (so `validate: 'change'` follows typing); a controlled
+  // one waits for the commit (blur, Enter, step, wheel). Either way a commit adds no second `change`.
+  let uncommittedChange = false
+  const commitFieldChange = (): void => {
+    if (uncommittedChange) {
+      uncommittedChange = false
+      field.emit('change')
+    }
+  }
 
   /**
    * Pushes a value through brace's hidden `<input>` change path. brace handles that event by
@@ -290,6 +301,32 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     return parsed === undefined || Number.isNaN(parsed) ? null : parsed
   }
 
+  // brace may clamp the value while re-formatting. Its callback is dropped (not canceled, which
+  // would skip the text update) because this is not a user change. A clamped external value is
+  // therefore not reported back: the parent owns its value, and emitting here would make a
+  // programmatic set look like user input (and could loop with a parent that re-sets it).
+  const syncTextTo = (value: number | null): void => {
+    syncingText = true
+    try {
+      commitThroughHiddenInput(value)
+    } finally {
+      syncingText = false
+    }
+  }
+
+  // A native reset leaves brace's controlled text as typed (it restores the dirty text, not the
+  // value), so show the controlled value again once the reset settles.
+  useFormReset(
+    () => visibleInputEl?.form,
+    () => {
+      const value = boundFieldValue()
+      if (value !== undefined) {
+        pendingTypedValue = undefined
+        syncTextTo(value)
+      }
+    },
+  )
+
   // brace keeps dirty typed text when its controlled `value` changes, so an external change
   // (reset button, server data, Formisch `setInput`) would not reach the visible text.
   createEffect(
@@ -307,16 +344,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         return
       }
       pendingTypedValue = undefined
-      // brace may clamp the value while re-formatting. Its callback is dropped (not canceled,
-      // which would skip the text update) because this is not a user change. A clamped external
-      // value is therefore not reported back: the parent owns its value, and emitting here would
-      // make a programmatic set look like user input (and could loop with a parent that re-sets it).
-      syncingText = true
-      try {
-        commitThroughHiddenInput(value)
-      } finally {
-        syncingText = false
-      }
+      syncTextTo(value)
     },
     { defer: true },
   )
@@ -387,6 +415,11 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           .filter(Boolean)
           .join(' ') || undefined
       }
+      // Runs before brace parses the text. brace stays silent for text it cannot parse, so a value
+      // held for an earlier `12.` must not outlive the text it came from.
+      onInput={() => {
+        pendingTypedValue = undefined
+      }}
       onKeyDown={(event) => {
         callHandler(event, props.onKeyDown)
         // brace ignores Enter. Commit and re-format the typed text like blur does, keeping focus.
@@ -403,9 +436,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         const pending = pendingTypedValue
         pendingTypedValue = undefined
         commitThroughHiddenInput(pending === undefined ? readHiddenValue() : pending)
-        if (pending !== undefined && merged.value !== undefined) {
-          field.emit('change')
-        }
+        commitFieldChange()
       }}
       ref={(el: HTMLInputElement) => {
         visibleInputEl = el
@@ -549,11 +580,11 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         field.emit('input')
         if (merged.value === undefined) {
           field.emit('change')
+        } else {
+          uncommittedChange = true
         }
       }}
-      onValueCommitted={() => {
-        field.emit('change')
-      }}
+      onValueCommitted={commitFieldChange}
       data-slot="number-input"
       {...rootSlot}
       {...rest}

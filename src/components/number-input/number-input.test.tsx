@@ -417,6 +417,20 @@ describe('number-input', () => {
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(7)
   })
 
+  it('does not commit the stale trailing-decimal value on Enter after the text became unparseable', async () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => <NumberInput defaultValue={5} onValueChange={onValueChange} />)
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+
+    fireEvent.input(spinbutton, { target: { value: '12.' } })
+    // brace reports nothing for text without digits, so the held `12` would otherwise survive.
+    fireEvent.input(spinbutton, { target: { value: '-' } })
+    fireEvent.keyDown(spinbutton, { key: 'Enter' })
+
+    expect(spinbutton.value).toBe('5')
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
+
   it.each(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Enter'])(
     'does not handle %s while an IME composition is active',
     (key) => {
@@ -937,6 +951,28 @@ describe('number-input', () => {
     await Promise.resolve()
 
     expect(spinbutton.value).toBe('6')
+    expect(onValueChange).toHaveBeenCalledTimes(callCount)
+  })
+
+  it('shows the controlled value after a native reset discards dirty text', async () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <form>
+        <NumberInput name="quantity" value={5} onValueChange={onValueChange} />
+      </form>
+    ))
+    const form = screen.container.querySelector('form') as HTMLFormElement
+    const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
+
+    // The parent keeps 5, so the typed 7 stays dirty text that brace does not replace.
+    fireEvent.input(spinbutton, { target: { value: '7' } })
+    expect(spinbutton.value).toBe('7')
+    const callCount = onValueChange.mock.calls.length
+
+    form.reset()
+    await Promise.resolve()
+
+    expect(spinbutton.value).toBe('5')
     expect(onValueChange).toHaveBeenCalledTimes(callCount)
   })
 
