@@ -58,7 +58,11 @@ export const SELECT_LOCAL_PROP_KEYS = [
 ] as const
 
 /** Local props intercepted by Select only. */
-export const SINGLE_SELECT_LOCAL_PROP_KEYS = [...SELECT_LOCAL_PROP_KEYS, 'triggerRef'] as const
+export const SINGLE_SELECT_LOCAL_PROP_KEYS = [
+  ...SELECT_LOCAL_PROP_KEYS,
+  'triggerRef',
+  'autoComplete',
+] as const
 
 /** Local props intercepted by Combobox. */
 export const COMBOBOX_LOCAL_PROP_KEYS = [

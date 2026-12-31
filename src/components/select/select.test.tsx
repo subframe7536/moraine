@@ -747,6 +747,20 @@ describe('select form and keyboard regressions', () => {
     expect(inputs.every((input) => input.tabIndex === -1)).toBe(true)
   })
 
+  it('forwards autoComplete to the hidden form input', () => {
+    const screen = render(() => (
+      <form>
+        <Select name="country" autoComplete="country-name" items={ITEMS} />
+      </form>
+    ))
+    const input = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    expect(input.getAttribute('autocomplete')).toBe('country-name')
+    expect(screen.container.querySelector('[data-slot="select-control"]')).not.toHaveProperty(
+      'autoComplete',
+      'country-name',
+    )
+  })
+
   it('matches a hidden form input change to the corresponding item and ignores typed text', () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -1095,5 +1109,30 @@ describe('select behavior ported from the pre-brace-ui base select', () => {
     expect(
       document.body.querySelector('[data-slot="select-item"][data-highlighted]')?.textContent,
     ).toBe('Carrot')
+  })
+})
+
+describe('select right-to-left', () => {
+  const highlighted = () =>
+    document.body.querySelector('[data-slot="select-item"][data-highlighted]')?.textContent
+
+  it('keeps vertical navigation and ignores horizontal arrows in the list', async () => {
+    const screen = render(() => (
+      <MoraineProvider dir="rtl">
+        <Select items={ITEMS} />
+      </MoraineProvider>
+    ))
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
+    const listbox = within(document.body).getByRole('listbox', { hidden: true })
+    await waitFor(() => expect(highlighted()).toBe('Apple'))
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' })
+    await waitFor(() => expect(highlighted()).toBe('Banana'))
+    fireEvent.keyDown(listbox, { key: 'ArrowRight' })
+    fireEvent.keyDown(listbox, { key: 'ArrowLeft' })
+    flush()
+    expect(highlighted()).toBe('Banana')
   })
 })

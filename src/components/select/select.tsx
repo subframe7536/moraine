@@ -141,6 +141,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
         }
       }}
       name={state.hiddenInput.name}
+      autoComplete={typeof props.autoComplete === 'string' ? props.autoComplete : undefined}
       form={state.hiddenInput.form}
       inputRef={state.hiddenInput.inputRef}
       open={state.open()}
