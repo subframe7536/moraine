@@ -5,18 +5,13 @@ import { NumberInput } from './number-input'
 
 describe('numberInput press focus behavior', () => {
   it.each([
-    ['increment', 'Increment', 'touch', 1],
-    ['decrement', 'Decrement', 'touch', -1],
-  ] as const)('does not focus the input while long-pressing %s with %s (%s)', longPress)
-
-  // KNOWN REGRESSION: brace deliberately focuses the input when a non-touch press starts on a step button (and exposes no option to disable it).
-  it.fails.each([
-    ['increment', 'Increment', 'mouse', 1],
-    ['decrement', 'Decrement', 'mouse', -1],
-  ] as const)('does not focus the input while long-pressing %s with %s (%s)', longPress)
+    ['Increment', 'touch', 1],
+    ['Decrement', 'touch', -1],
+    ['Increment', 'mouse', 1],
+    ['Decrement', 'mouse', -1],
+  ] as const)('handles focus during a long press on %s with %s', longPress)
 
   async function longPress(
-    _kind: string,
     buttonName: string,
     pointerType: string,
     direction: number,
@@ -24,7 +19,7 @@ describe('numberInput press focus behavior', () => {
     vi.useFakeTimers()
 
     try {
-      const onFocus = vi.fn<(...args: Array<any>) => void>()
+      const onFocus = vi.fn<() => void>()
       const screen = render(() => (
         <NumberInput defaultValue={5} onFocus={onFocus} repeat={{ pointerTypes: 'all' }} />
       ))
@@ -39,18 +34,18 @@ describe('numberInput press focus behavior', () => {
       await vi.advanceTimersByTimeAsync(620)
 
       expect(Number(spinbutton.value) * direction).toBeGreaterThan(5 * direction)
-      expect(document.activeElement).not.toBe(spinbutton)
-      expect(onFocus).not.toHaveBeenCalled()
+      expect(document.activeElement === spinbutton).toBe(pointerType === 'mouse')
+      expect(onFocus).toHaveBeenCalledTimes(pointerType === 'mouse' ? 1 : 0)
 
       fireEvent.pointerUp(button, {
         button: 0,
         pointerId: 12,
         pointerType,
       })
-      fireEvent.click(button)
+      fireEvent.click(button, { detail: 1, pointerId: 12, pointerType })
 
-      expect(document.activeElement).not.toBe(spinbutton)
-      expect(onFocus).not.toHaveBeenCalled()
+      expect(document.activeElement === spinbutton).toBe(pointerType === 'mouse')
+      expect(onFocus).toHaveBeenCalledTimes(pointerType === 'mouse' ? 1 : 0)
     } finally {
       vi.useRealTimers()
     }

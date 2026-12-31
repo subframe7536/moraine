@@ -233,14 +233,6 @@ export function singleValueToSelection<T extends SelectValue>(
   return [value]
 }
 
-/** Serializes against the canonical source rather than a filtered navigation view. */
-export function serializeSourceValue<T extends SelectBaseItem>(
-  source: { byValue: ReadonlyMap<T['value'], T> },
-  value: T['value'],
-): string | undefined {
-  return source.byValue.get(value)?.disabled ? undefined : String(value)
-}
-
 /** JavaScript Map/Set equality for raw selection values. */
 export function sameValue(a: SelectValue | undefined, b: SelectValue | undefined): boolean {
   return a === b || Object.is(a, b)

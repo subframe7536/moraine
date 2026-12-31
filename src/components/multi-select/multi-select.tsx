@@ -20,7 +20,6 @@ import {
   labelString,
   normalizeSelectEntries,
   sameValue,
-  serializeSourceValue,
 } from '../shared/form/select/collection'
 import { ClearButton, ToggleTrigger, useControlPress } from '../shared/form/select/control-action'
 import { DefaultSelectContent } from '../shared/form/select/default-content'
@@ -86,7 +85,6 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     multiple: true,
     items: () => search.view().items,
     getItemByValue: (value) => source().byValue.get(value),
-    serializeValue: (value) => serializeSourceValue(source(), value),
     value: () => props.value,
     defaultValue: () => props.defaultValue,
     onValueChange: (values) => {

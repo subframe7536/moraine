@@ -57,8 +57,7 @@ interface CreateSelectStateOptions<T extends SelectBaseItem> {
   slotOwner: string
   multiple: boolean
   items: Accessor<ReadonlyArray<T>>
-  getItemByValue?: (value: T['value']) => T | undefined
-  serializeValue: (value: T['value']) => string | undefined
+  getItemByValue: (value: T['value']) => T | undefined
   value: Accessor<ReadonlyArray<T['value']> | undefined>
   defaultValue: () => ReadonlyArray<T['value']> | undefined
   onValueChange?: (values: Array<T['value']>) => void
@@ -149,23 +148,8 @@ export function createSelectState<T extends SelectBaseItem>(
   onSettled(() => {
     setMounted(true)
   })
-  const itemByValue = createMemo(() => {
-    const byValue = new Map<T['value'], T>()
-    for (const item of options.items()) {
-      if (!byValue.has(item.value)) {
-        byValue.set(item.value, item)
-      }
-    }
-    return byValue
-  })
   createEffect(options.items, diagnoseDuplicateItems)
-
-  function getCanonicalItem(value: T['value']): T | undefined {
-    if (options.getItemByValue) {
-      return options.getItemByValue(value)
-    }
-    return itemByValue().get(value)
-  }
+  const getCanonicalItem = options.getItemByValue
 
   const [selection, setSelection] = createControllableValue<Value>({
     value: () => {
@@ -314,8 +298,8 @@ export function createSelectState<T extends SelectBaseItem>(
       field.setFormValue(toFormValue(after, multiple))
     }
     options.onValueChange?.(after)
-    field.emit('change')
     field.emit('input')
+    field.emit('change')
   }
 
   // Sync controlled value changes into form field binding
@@ -342,9 +326,13 @@ export function createSelectState<T extends SelectBaseItem>(
 
   const collisionAvoidance = createMemo(() => resolveCollisionAvoidance(props))
 
-  /** Form strings of the selection; disabled items serialize to `undefined` and are omitted. */
+  /** Omit disabled selections using the same rules as the unfiltered collection. */
   const serialized = createMemo(
-    () => value().flatMap((selected) => options.serializeValue(selected) ?? []),
+    () =>
+      value().flatMap((selected) => {
+        const item = getCanonicalItem(selected)
+        return item && itemDisabled(item) ? [] : String(selected)
+      }),
     { equals: selectionEqual },
   )
 

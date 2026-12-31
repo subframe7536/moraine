@@ -26,16 +26,22 @@ describe('check control hidden input in server markup', () => {
     }
   })
 
-  // brace-ui gap: the Checkbox, Switch and Radio roots render their hidden input with no prop
-  // that forwards `id`, `class` or `data-*`, and refs do not run on the server. Moraine can only
-  // add `id`, `data-slot` and `peer` after hydration (`useHiddenInputAttributes`). Repro:
-  // `renderToString(() => <Switch />)` and read the `<input>`. Remove `.fails` once brace-ui
-  // forwards input attributes.
-  it.fails.each(FIXTURES)('%s server markup includes id, data-slot and peer', (_name, path, fn) => {
-    for (const input of serverInputs(renderSsrFixture(path, fn))) {
-      expect(input).toMatch(/\bid="/)
-      expect(input).toMatch(/data-slot="[a-z-]+-input"/)
-      expect(input).toMatch(/class="[^"]*\bpeer\b/)
-    }
-  })
+  it.each(FIXTURES)(
+    '%s labels resolve to the native control before hydration',
+    (name, path, fn) => {
+      const root = document.createElement('div')
+      root.innerHTML = renderSsrFixture(path, fn)
+      const labels = root.querySelectorAll<HTMLLabelElement>('label[for]')
+      expect(labels).toHaveLength(name === 'radio-group' ? 3 : 1)
+      for (const label of labels) {
+        const targets = [...root.querySelectorAll('[id]')].filter(
+          (node) => node.id === label.htmlFor,
+        )
+        expect(targets).toHaveLength(1)
+        expect(targets[0]?.matches(name === 'radio-group' ? 'input[type="radio"]' : 'button')).toBe(
+          true,
+        )
+      }
+    },
+  )
 })

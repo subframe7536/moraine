@@ -255,6 +255,11 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   })
 
   const effectiveLocale = createMemo(() => merged.locale ?? providerLocale())
+  // aria-valuetext describes aria-valuenow. The editable draft may still be outside
+  // the range until blur, even though brace has already clamped the numeric value.
+  const valueFormatter = createMemo(
+    () => new Intl.NumberFormat(effectiveLocale(), merged.formatOptions ?? DEFAULT_FORMAT_OPTIONS),
+  )
   const effectiveLargeStep = createMemo(() => merged.largeStep ?? merged.step * 10)
   const effectiveIncrementIcon = createMemo(
     () => merged.incrementIcon ?? (isVertical() ? 'icon-chevron-up' : 'icon-plus'),
@@ -401,6 +406,12 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     <UiNumberField.Input
       data-slot="number-input-input"
       role="spinbutton"
+      render={(inputProps, state) => (
+        <input
+          {...inputProps}
+          aria-valuetext={state.value === null ? undefined : valueFormatter().format(state.value)}
+        />
+      )}
       {...inputSlot}
       id={field.id()}
       form={merged.form}

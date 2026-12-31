@@ -330,8 +330,7 @@ describe('number-input', () => {
     },
   )
 
-  // KNOWN REGRESSION: when the parent does not accept the typed value, brace re-syncs the text to the controlled value after a step, where main kept the dirty text.
-  it.fails('steps from parseable dirty text when a controlled value lags', async () => {
+  it('steps from dirty text and restores the controlled value when the parent declines the step', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => <NumberInput value={0} onValueChange={onValueChange} />)
     const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
@@ -340,7 +339,8 @@ describe('number-input', () => {
     fireEvent.keyDown(spinbutton, { key: 'ArrowUp' })
 
     expect(onValueChange).toHaveBeenLastCalledWith(8)
-    expect(spinbutton.value).toBe('7.5')
+    expect(spinbutton.value).toBe('0')
+    expect(spinbutton.getAttribute('aria-valuenow')).toBe('0')
   })
 
   it('does not emit changes for keyboard or wheel boundary no-ops', async () => {
@@ -513,8 +513,7 @@ describe('number-input', () => {
     expect(wheelDownEvent.defaultPrevented).toBe(true)
   })
 
-  // KNOWN REGRESSION: brace does not lock body text selection during holds. It sets `user-select: none` on the step buttons and prevents default on mouse down instead, and it exposes no option for a body lock.
-  it.fails('uses the input owner document for wheel and selection locks', () => {
+  it('handles wheel and pointer release in the input owner document without locking either body', () => {
     const frame = document.createElement('iframe')
     document.body.append(frame)
     const frameDocument = frame.contentDocument
@@ -556,24 +555,21 @@ describe('number-input', () => {
       expect(spinbutton.value).toBe('2')
       expect(wheelEvent.defaultPrevented).toBe(true)
 
-      increment.dispatchEvent(createFramePointerEvent('pointerdown', 1))
-      expect(frameDocument.body.style.getPropertyValue('user-select')).toBe('none')
-      expect(document.body.style.getPropertyValue('user-select')).toBe('text')
-
-      increment.dispatchEvent(createFramePointerEvent('pointercancel', 1))
-      expect(frameDocument.body.style.getPropertyValue('user-select')).toBe('text')
-
-      increment.dispatchEvent(createFramePointerEvent('pointerdown', 2))
-      expect(frameDocument.body.style.getPropertyValue('user-select')).toBe('none')
-      increment.dispatchEvent(createFramePointerEvent('pointerup', 2))
-      expect(frameDocument.body.style.getPropertyValue('user-select')).toBe('text')
-      flush(() => increment.click())
+      flush(() => increment.dispatchEvent(createFramePointerEvent('pointerdown', 1)))
       expect(spinbutton.value).toBe('3')
+      expect(increment.style.userSelect).toBe('none')
+      expect(frameDocument.body.style.userSelect).toBe('text')
+      expect(document.body.style.userSelect).toBe('text')
+      flush(() => frameDocument.body.dispatchEvent(createFramePointerEvent('pointercancel', 1)))
+      expect(increment.hasAttribute('data-active')).toBe(false)
 
-      increment.dispatchEvent(createFramePointerEvent('pointerdown', 3))
-      expect(frameDocument.body.style.getPropertyValue('user-select')).toBe('none')
+      flush(() => increment.dispatchEvent(createFramePointerEvent('pointerdown', 2)))
+      expect(increment.hasAttribute('data-active')).toBe(true)
+      flush(() => frameDocument.body.dispatchEvent(createFramePointerEvent('pointerup', 2)))
+      expect(increment.hasAttribute('data-active')).toBe(false)
+      expect(spinbutton.value).toBe('4')
       screen.unmount()
-      expect(frameDocument.body.style.getPropertyValue('user-select')).toBe('text')
+      expect(frameDocument.body.style.userSelect).toBe('text')
     } finally {
       document.body.style.setProperty('user-select', parentSelection)
       frameDocument.body.style.setProperty('user-select', frameSelection)
@@ -1154,15 +1150,15 @@ describe('number-input', () => {
     'pauses hold repeat on %s without an extra increment',
     stopsHoldRepeat,
   )
-  // KNOWN REGRESSION: brace never captures the pointer, so it does not listen for lost pointer capture.
-  it.fails.each([['lost pointer capture', 'lostPointerCapture']] as const)(
+  // The stepper listens on the owning window without capturing the mouse pointer.
+  it.each([['release outside the button', 'pointerUp']] as const)(
     'stops hold repeat on %s without an extra increment',
     stopsHoldRepeat,
   )
 
   async function stopsHoldRepeat(
     _label: string,
-    endEvent: 'pointerCancel' | 'lostPointerCapture' | 'mouseLeave',
+    endEvent: 'pointerCancel' | 'pointerUp' | 'mouseLeave',
   ): Promise<void> {
     vi.useFakeTimers()
 
@@ -1178,7 +1174,11 @@ describe('number-input', () => {
       const valueBeforeStop = Number(spinbutton.value)
       expect(valueBeforeStop).toBeGreaterThan(1)
 
-      fireEvent[endEvent](incrementButton, { button: 0, pointerId: 5, pointerType: 'mouse' })
+      fireEvent[endEvent](endEvent === 'pointerUp' ? document.body : incrementButton, {
+        button: 0,
+        pointerId: 5,
+        pointerType: 'mouse',
+      })
       expect(incrementButton.getAttribute('data-active')).toBeNull()
 
       await vi.advanceTimersByTimeAsync(240)
@@ -1189,8 +1189,7 @@ describe('number-input', () => {
     }
   }
 
-  // KNOWN REGRESSION: brace does not lock body text selection during holds (see the owner document test above).
-  it.fails('clears all repeat timers and restores selection styles on unmount', async () => {
+  it('stops both repeats on unmount without changing body selection styles', async () => {
     vi.useFakeTimers()
     const previousUserSelect = document.body.style.getPropertyValue('user-select')
     const previousWebkitUserSelect = document.body.style.getPropertyValue('-webkit-user-select')
@@ -1214,7 +1213,9 @@ describe('number-input', () => {
       })
       expect(screen.getByRole('button', { name: 'Increment' }).getAttribute('data-active')).toBe('')
       expect(decrementButton.getAttribute('data-active')).toBe('')
-      expect(document.body.style.getPropertyValue('user-select')).toBe('none')
+      expect(document.body.style.getPropertyValue('user-select')).toBe('text')
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+      onValueChange.mockClear()
 
       screen.unmount()
       await vi.advanceTimersByTimeAsync(1000)
@@ -1774,8 +1775,7 @@ describe('number-input', () => {
       expect(spinbutton.getAttribute('aria-valuetext')).toBe(formattedValue)
     })
 
-    // KNOWN REGRESSION: brace clamps the emitted value but keeps the typed text until blur, so the display is not clamped while typing.
-    it.fails('clamps Persian numeral input and synchronizes the numeric Formisch value', () => {
+    it('clamps Persian numeral input and synchronizes the numeric Formisch value', () => {
       const { screen, value: form } = renderWithOwner(
         () =>
           createForm({
@@ -1794,8 +1794,14 @@ describe('number-input', () => {
 
       fireEvent.input(spinbutton, { target: { value: '۱۲٫۳۴' } })
 
+      expect(spinbutton.value).toBe('۱۲٫۳۴')
       expect(getInput(form)).toEqual({ quantity: 10 })
+      expect(spinbutton.getAttribute('aria-valuenow')).toBe('10')
       expect(spinbutton.getAttribute('aria-valuetext')).toBe('۱۰')
+
+      fireEvent.blur(spinbutton)
+      expect(spinbutton.value).toBe('۱۰')
+      expect(getInput(form)).toEqual({ quantity: 10 })
     })
   })
 

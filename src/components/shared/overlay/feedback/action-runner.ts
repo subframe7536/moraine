@@ -42,11 +42,11 @@ export function createActionRunner(options: {
       console.error(error)
       return Promise.resolve()
     }
-    if (event?.defaultPrevented) {
-      return Promise.resolve()
-    }
+    // preventDefault vetoes closing. A returned promise still needs a rejection handler.
     if (!isPromiseLike(outcome)) {
-      options.onFinish(kind)
+      if (!event?.defaultPrevented) {
+        options.onFinish(kind)
+      }
       return Promise.resolve()
     }
     setPending(kind)

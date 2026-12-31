@@ -32,7 +32,7 @@ Each row links to the section with details and replacements.
 | Event cancellation     | `preventDefault()` becomes `preventBaseUIHandler()` on FileUpload callbacks and ToggleButton `onClick`                                                  | See [Event cancellation](#event-cancellation).                                             |
 | CSS variables          | `--mo-popper-anchor-width`, `--mo-collapsible-content-height` on Collapsible and Accordion                                                              | See [CSS variables](#css-variables).                                                       |
 | Data attributes        | Tabs triggers no longer set `data-highlighted`                                                                                                          | Replace `hover:data-highlighted:` overrides. See [Data attributes](#data-attributes).      |
-| DOM                    | One brace-ui hidden input per control, FileUpload `div` list, inert page behind modals, logical close buttons                                           | See [DOM and accessibility](#dom-and-accessibility).                                       |
+| DOM                    | Shared validation and submission inputs, FileUpload `div` list, inert page behind modals, logical close buttons                                         | See [DOM and accessibility](#dom-and-accessibility).                                       |
 | Sidebar                | `Rail` is a toggle button, width props and `translations.resize` removed                                                                                | See [Sidebar](#sidebar).                                                                   |
 | Provider and direction | Direction comes from `MoraineProvider` or `<html dir>`; portaled content gets the provider `dir`                                                        | See [Provider](#provider).                                                                 |
 | Keyboard and IME       | Select family PageUp/PageDown, IME Enter, RTL tag navigation, read-only MultiSelect                                                                     | See [Component behavior notes](#component-behavior-notes).                                 |
@@ -186,9 +186,9 @@ the remaining state with `data-selected` and `data-disabled`. A theme or `classe
   element the attribute is kept.
 - A custom component passed to Button `as` that renders a `<button>` gets `role="button"` and
   keyboard handling from brace-ui, and no default `type`. Pass `type="button"` inside forms.
-- Each form control renders exactly one hidden form input, and it is brace-ui's own. Select,
-  Combobox, and MultiSelect no longer add a second `aria-hidden` text input beside it, so tests or
-  styles that expected two inputs, or selected one by `[data-slot]`, need updating. Behavior changes:
+- Select, Combobox, and MultiSelect use a single `aria-hidden` text input from brace-ui for
+  validation. Update tests and styles that looked for a second text input or used `[data-slot]` to
+  find it.
   - The input sits after the control instead of inside it, and has no `name` while nothing is
     submittable (an empty selection, or a selected disabled item).
   - A required empty control now shows the browser's validation bubble, and focus moves to the
@@ -198,8 +198,9 @@ the remaining state with `data-selected` and `data-disabled`. A theme or `classe
     `aria-hidden` input carries no `name`.
 - PinInput wraps its root and brace-ui's hidden input in a `display: contents` element so it can
   observe the native `invalid` event without depending on brace-ui's sibling layout.
-- The `id`, `data-slot`, and `peer` class that Checkbox, Switch, and RadioGroup put on their hidden
-  input are added after hydration, because brace-ui does not forward attributes to that input.
+- Checkbox and Switch labels target the visible button on the server. RadioGroup labels target
+  native radio inputs that already have IDs. Hydration adds the checkbox and switch input IDs
+  and applies `data-slot` and the `peer` class to all three controls' inputs.
 
 ## Sidebar
 
@@ -228,15 +229,17 @@ These differences come from brace-ui and are documented on each component page:
 
 - **NumberInput**: repeat and press behavior follows brace-ui. A mouse press steps on pointer
   down and focuses the input. There is no body text-selection lock and no pointer capture. A
-  controlled value that lags a step is re-synced to the controlled value. Typed text is clamped on
-  blur, not while typing.
+  step proposes a new value and restores the controlled value if the parent declines it. While
+  editing, the numeric value and its ARIA text respect the bounds. The visible text keeps the
+  draft until blur or Enter.
   Enter commits typed text and emits one Formisch `change` per commit (blur, Enter, or step), after
   the `input` events. A native form reset shows a controlled value again instead of keeping dirty
   text. `useFormValue` based controls (CheckboxGroup, RadioGroup, FileUpload) now emit `input`
-  before `change`, the same order as NumberInput, Slider, and PinInput.
-- **Slider and BoldSlider**: a track press picks the closest thumb, not the last focused one, when
-  thumbs overlap. Pointer positions map to the control's own padding box, so a BoldSlider inset can
-  offset the pointer from the value.
+  before `change`. Select, Combobox and MultiSelect follow that order as well. These three controls
+  omit selected items disabled by `isItemDisabled` from native form submission.
+- **Slider and BoldSlider**: a track press picks the closest thumb. The last thumb wins a tie.
+  Pointer positions map to the control's content box. BoldSlider uses that same span for the fill
+  and markers.
 - **Select, Combobox, and MultiSelect**: PageUp and PageDown no longer move the highlight by a
   page. brace-ui does not handle them, and the tests assert that the highlight stays put. Use the
   arrow keys or type to jump to an option.
@@ -246,8 +249,8 @@ These differences come from brace-ui and are documented on each component page:
 - **MultiSelect**: arrow navigation between tags follows the direction brace-ui uses, so `ArrowRight`
   moves into the tags in right-to-left layouts. Previously it was always `ArrowLeft`.
 - **Select**: new `autoComplete` prop forwarded to the hidden form input.
-- **Drawer**: like Dialog, a modal Drawer now cancels a close that would come from pressing its own
-  trigger, and reports a cancelable `focus-out` close.
+- **Drawer**: like Dialog, a modal Drawer now ignores a close requested by its own trigger.
+  Both components still cancel `focus-out` closes before calling `onOpenChange`.
 - **DropdownMenu and ContextMenu**: your `onKeyDown`, `onPointerEnter`, `onPointerLeave`, `id`, and
   `ref` on the content part, and `onMouseDown`, `onPointerDown`, `onPointerEnter`,
   `onPointerLeave`, and `onFocus` on `DropdownMenu.Trigger`, now run next to the menu's own

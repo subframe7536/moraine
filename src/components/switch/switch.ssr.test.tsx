@@ -30,6 +30,12 @@ describe('switch SSR Hydration', () => {
     const serverTrack = container.querySelector('[data-slot="switch-track"]') as HTMLElement
     const serverInput = container.querySelector('[data-slot="switch-input"]') as HTMLInputElement
 
+    const hydrated = container.querySelectorAll<HTMLInputElement>('[data-slot="switch-input"]')
+    expect(hydrated).toHaveLength(1)
+    for (const input of hydrated) {
+      expect(input.id).toMatch(/-input$/)
+      expect(input.classList.contains('peer')).toBe(true)
+    }
     expect(serverRoot).not.toBeNull()
     expect(serverTrack).not.toBeNull()
     expect(serverInput).not.toBeNull()

@@ -30,7 +30,7 @@ export const boldSliderRecipe = /* @__PURE__ */ defineRecipe<
 >('boldSlider', {
   base: {
     '--bs-indicator-width': '5px',
-    // Minimum fill: room for the indicator and its gap on both sides.
+    // Minimum indicator offset: room for the indicator and its gap on both sides.
     '--bs-inset': 'calc(var(--bs-indicator-gap) * 2 + var(--bs-indicator-width))',
     root: '',
     track: 'peer rounded-[inherit] bg-muted cursor-pointer overflow-visible',

@@ -16,7 +16,6 @@ import {
   createSource,
   labelString,
   normalizeSelectEntries,
-  serializeSourceValue,
   singleValueToSelection,
 } from '../shared/form/select/collection'
 import { useControlPress } from '../shared/form/select/control-action'
@@ -83,7 +82,6 @@ export function Combobox<T extends string | ComboboxT.Item = string | ComboboxT.
     multiple: false,
     items: () => search.view().items,
     getItemByValue: (value) => source().byValue.get(value),
-    serializeValue: (value) => serializeSourceValue(source(), value),
     value: selection,
     defaultValue: defaultSelection,
     onValueChange: (values) => props.onValueChange?.(values[0] ?? null),

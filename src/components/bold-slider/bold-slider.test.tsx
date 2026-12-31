@@ -127,7 +127,21 @@ describe('boldSlider', () => {
 
     expect(range.style.display).not.toBe('none')
     expect(range.hasAttribute('data-empty')).toBe(false)
-    expect(fill.getAttribute('style')).toContain('* 0.5')
+    expect(fill.style.clipPath).toContain('50%')
+  })
+
+  it('aligns the fill and text clipping with a pointer press across the full control', () => {
+    const screen = render(() => <BoldSlider defaultValue={0} />)
+    const track = query(screen.container, '[data-slot="slider-track"]')
+    const control = track.parentElement!
+    vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 36))
+    expect(track.style.borderInlineStart).toBe('')
+    fireEvent.pointerDown(track, { button: 0, clientX: 50, pointerId: 1 })
+    expect(query(screen.container, '[data-slot="slider-range"]').style.width).toBe('25%')
+    expect(query(screen.container, '[data-slot="bold-slider-fill"]').style.clipPath).toContain(
+      '75%',
+    )
+    fireEvent.pointerUp(track, { clientX: 50, pointerId: 1 })
   })
 
   it('formats the value from step decimals or a custom formatter', () => {

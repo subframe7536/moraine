@@ -25,6 +25,12 @@ describe('checkbox SSR Hydration', () => {
     const root = container.querySelector('[data-slot="checkbox"]')!
     const control = container.querySelector('[data-slot="checkbox-control"]')!
 
+    const hydrated = container.querySelectorAll<HTMLInputElement>('[data-slot="checkbox-input"]')
+    expect(hydrated).toHaveLength(1)
+    for (const input of hydrated) {
+      expect(input.id).toMatch(/-input$/)
+      expect(input.classList.contains('peer')).toBe(true)
+    }
     expect(root).not.toBeNull()
     expect(control.getAttribute('aria-checked')).toBe('mixed')
     expect(container.querySelector('[data-testid="mixed-icon"]')?.textContent).toBe('Mixed')

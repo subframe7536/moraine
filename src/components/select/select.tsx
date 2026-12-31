@@ -13,7 +13,6 @@ import {
   createSource,
   labelString,
   normalizeSelectEntries,
-  serializeSourceValue,
   singleValueToSelection,
 } from '../shared/form/select/collection'
 import { ClearButton, createSelectClearKeyDownHandler } from '../shared/form/select/control-action'
@@ -69,7 +68,7 @@ export function Select<T extends string | SelectT.Item = string | SelectT.Item>(
     slotOwner: 'select',
     multiple: false,
     items: () => source().items,
-    serializeValue: (value) => serializeSourceValue(source(), value),
+    getItemByValue: (value) => source().byValue.get(value),
     value: selection,
     defaultValue: defaultSelection,
     onValueChange: (values) => props.onValueChange?.(values[0] ?? null),

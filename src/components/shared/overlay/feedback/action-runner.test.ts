@@ -4,14 +4,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { createActionRunner } from './action-runner'
 
 describe('createActionRunner', () => {
-  it('reports a rejected action once and resolves the returned promise', async () => {
+  it.each([false, true])('reports a rejection once with preventDefault=%s', async (prevent) => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const onFinish = vi.fn<() => void>()
     const runner = createRoot(() => createActionRunner({ closed: () => false, onFinish }))
     const failure = new Error('nope')
 
+    const click = new MouseEvent('click', { cancelable: true })
     await expect(
-      runner.run('action', undefined, () => Promise.reject(failure)),
+      runner.run('action', click, (event) => {
+        if (prevent) {
+          event?.preventDefault()
+        }
+        return Promise.reject(failure)
+      }),
     ).resolves.toBeUndefined()
 
     expect(error).toHaveBeenCalledTimes(1)

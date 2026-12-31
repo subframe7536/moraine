@@ -122,10 +122,98 @@ export function DefaultSelectContent<T extends SelectItem>(
     () => new Map(props.view.items.map((item, index) => [item.value, index + 1])),
   )
 
+  // brace-ui Select navigates registered DOM nodes. A virtual list may have no
+  // enabled neighbor mounted, so resolve the destination in the full collection
+  // and hand focus back to Select.Item as soon as that row is available.
+  const [pendingFocus, setPendingFocus] = createSignal<T['value']>()
+  createEffect(
+    () => {
+      const value = pendingFocus()
+      if (value === undefined) {
+        return
+      }
+      const item = props.view.byValue?.get(value)
+      return {
+        list:
+          props.state.open() && props.virtualizer && item && !props.state.itemDisabled(item)
+            ? listbox()
+            : undefined,
+        id: props.state.itemId(value),
+      }
+    },
+    (target) => {
+      if (!target) {
+        return
+      }
+      const { list, id } = target
+      if (!list) {
+        setPendingFocus(undefined)
+        return
+      }
+      const focus = () => {
+        const option = list.ownerDocument.getElementById(id)
+        if (!option || !list.contains(option)) {
+          return false
+        }
+        setPendingFocus(undefined)
+        option.focus({ preventScroll: true })
+        return true
+      }
+      if (focus()) {
+        return
+      }
+      const observer = new MutationObserver(() => {
+        if (focus()) {
+          observer.disconnect()
+        }
+      })
+      observer.observe(list, { childList: true, subtree: true })
+      return () => observer.disconnect()
+    },
+  )
+
+  function navigateVirtualSelect(event: KeyboardEvent & { preventBaseUIHandler: () => void }) {
+    if (!props.virtualizer || event.defaultPrevented || event.isComposing) {
+      return
+    }
+    const { key } = event
+    const pending = pendingFocus()
+    if (pending !== undefined && (key === 'Enter' || key === ' ')) {
+      // The mounted highlight still belongs to the previous row.
+      event.preventDefault()
+      event.preventBaseUIHandler()
+      return
+    }
+    if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') {
+      return
+    }
+    event.preventDefault()
+    event.preventBaseUIHandler()
+    const items = props.view.items
+    const direction = key === 'ArrowUp' || key === 'End' ? -1 : 1
+    const current = pending ?? props.state.highlightedValue()
+    const position = current === undefined ? undefined : positions().get(current)
+    let index =
+      key === 'Home' || key === 'End' || position === undefined
+        ? direction === 1
+          ? -1
+          : items.length
+        : position - 1
+    for (let count = 0; count < items.length; count++) {
+      index = (index + direction + items.length) % items.length
+      const item = items[index]
+      if (!item || props.state.itemDisabled(item)) {
+        continue
+      }
+      setPendingFocus(item.value)
+      return
+    }
+  }
+
   createEffect(
     () =>
       [
-        props.state.highlightedValue() ?? props.state.value()[0],
+        pendingFocus() ?? props.state.highlightedValue() ?? props.state.value()[0],
         props.state.open(),
         listbox(),
         props.view.rows,
@@ -518,6 +606,7 @@ export function DefaultSelectContent<T extends SelectItem>(
             data-slot={props.state.slotName('positioner')}
           >
             <UiSelect.Popup
+              onKeyDown={navigateVirtualSelect}
               render={(popupProps, popupState) => (
                 <div
                   {...popupProps}

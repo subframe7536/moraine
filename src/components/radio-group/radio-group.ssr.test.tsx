@@ -45,6 +45,12 @@ describe('radioGroup SSR Hydration', () => {
       container.querySelectorAll<HTMLInputElement>('[data-slot="radio-group-input"]'),
     )
 
+    const hydrated = container.querySelectorAll<HTMLInputElement>('[data-slot="radio-group-input"]')
+    expect(hydrated).toHaveLength(3)
+    for (const input of hydrated) {
+      expect(input.id).toMatch(/-input$/)
+      expect(input.classList.contains('peer')).toBe(true)
+    }
     expect(root).not.toBeNull()
     expect(items.length).toBe(3)
     expect(radios.map(isChecked)).toEqual([false, true, false])

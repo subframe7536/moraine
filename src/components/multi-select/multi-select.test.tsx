@@ -6,7 +6,7 @@ import { describe, expect, onTestFinished, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider/index'
 import { renderWithOwner } from '../../test-util/owner-render'
-import { scrollViewport } from '../../test-util/virtualizer-layout'
+import { measuredRows, scrollViewport } from '../../test-util/virtualizer-layout'
 import { createListVirtualizer } from '../../virtualizer'
 import { Field } from '../field/field'
 import { createForm } from '../index'
@@ -1275,6 +1275,7 @@ describe('multiSelect form and keyboard regressions', () => {
       const virtualizer = createListVirtualizer<MultiSelectT.Row<MultiSelectT.Item<string>>>({
         estimateSize: () => 32,
         ...scrollViewport(200, 160),
+        ...measuredRows(32),
       })
       const screen = render(() => (
         <MultiSelect items={items} searchable={searchable} defaultOpen virtualizer={virtualizer} />
@@ -1287,7 +1288,12 @@ describe('multiSelect form and keyboard regressions', () => {
         fireEvent.keyDown(target, { key })
         flush()
       }
-      return { press, scrollTo, rowTop: (index: number) => index * 32 + 32 - 160 }
+      function finishScroll(top: number) {
+        target.scrollTop = top
+        fireEvent.scroll(target)
+        flush()
+      }
+      return { press, scrollTo, finishScroll, rowTop: (index: number) => index * 32 + 32 - 160 }
     }
 
     it('moves past a disabled run that is not mounted in the searchable input', async () => {
@@ -1298,15 +1304,38 @@ describe('multiSelect form and keyboard regressions', () => {
       expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(121) }))
     })
 
-    // brace-ui 0.6.6 Select has no `virtualized` mode: its list navigation walks only the mounted
-    // items (SelectRoot registers rows on mount), so ArrowDown from row 0 cannot reach row 121.
-    // Remove `.fails` once brace-ui Select can navigate an unmounted logical collection.
-    it.fails('moves past a disabled run that is not mounted in the non-editable list', async () => {
-      const { press, scrollTo, rowTop } = setup(false)
+    it('focuses and selects the next enabled virtual option in the non-editable list', async () => {
+      const { press, scrollTo, finishScroll, rowTop } = setup(false)
       await Promise.resolve()
-      press('ArrowDown')
+      expect(document.activeElement?.textContent).toBe('Item 0')
       press('ArrowDown')
       expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(121) }))
+      finishScroll(rowTop(121))
+      await Promise.resolve()
+      expect(document.activeElement?.textContent).toBe('Item 121')
+      press('Enter')
+      expect(document.activeElement?.getAttribute('aria-selected')).toBe('true')
+      press('ArrowUp')
+      finishScroll(0)
+      await Promise.resolve()
+      expect(document.activeElement?.textContent).toBe('Item 0')
+    })
+
+    it('wraps and navigates to virtual list boundaries', async () => {
+      const { press, finishScroll, rowTop } = setup(false)
+      await Promise.resolve()
+      press('ArrowUp')
+      finishScroll(rowTop(299))
+      await Promise.resolve()
+      expect(document.activeElement?.textContent).toBe('Item 299')
+      press('Home')
+      finishScroll(0)
+      await Promise.resolve()
+      expect(document.activeElement?.textContent).toBe('Item 0')
+      press('End')
+      finishScroll(rowTop(299))
+      await Promise.resolve()
+      expect(document.activeElement?.textContent).toBe('Item 299')
     })
   })
 })
