@@ -669,6 +669,43 @@ describe('alertDialog', () => {
     warn.mockRestore()
   })
 
+  it('does not warn about a missing name for a custom render labelled by titleId', async () => {
+    flush(() => setup())
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const custom = AlertDialog.custom((props) => <h2 id={props.titleId}>Labelled by id</h2>)
+    await waitFor(() => {
+      expect(document.body.querySelector('h2')?.textContent).toBe('Labelled by id')
+    })
+    await Promise.resolve()
+    expect(warn).not.toHaveBeenCalledWith(
+      '[moraine] AlertDialog has no accessible name. Pass title or ariaLabel.',
+    )
+    custom.close()
+    warn.mockRestore()
+  })
+
+  it('keeps open dialogs when the host id changes and abandons them on unmount', async () => {
+    const [id, setId] = createSignal('first-id')
+    const [mounted, setMounted] = createSignal(true)
+    render(() => (
+      <Show when={mounted()}>
+        <AlertDialog id={id()} />
+      </Show>
+    ))
+    const handle = AlertDialog.confirm({ title: 'Renamed host', hostId: 'first-id' })
+    await waitForTitle('Renamed host')
+    const settled = vi.fn<() => void>()
+    void handle.result().then(settled)
+
+    flush(() => setId('second-id'))
+    await Promise.resolve()
+    expect(settled).not.toHaveBeenCalled()
+    expect(dialogs()).toHaveLength(1)
+
+    flush(() => setMounted(false))
+    await expect(handle.result()).resolves.toBe('api')
+  })
+
   it('warns in development when a duplicate host id is mounted', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     render(() => (

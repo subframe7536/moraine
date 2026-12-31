@@ -57,8 +57,9 @@ export function createActionRunner(options: {
         }
       },
       (error: unknown) => {
+        // Reported once here. Returning normally keeps the click handler's promise from becoming
+        // an unhandled rejection on top of the log.
         console.error(error)
-        throw error
       },
     )
     const tracked = task.finally(() => {
