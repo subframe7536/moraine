@@ -121,7 +121,8 @@ callbacks, not to the shadow mask.
 `onTopReached` and `onBottomReached` fire once each time scrolling reaches the top or bottom edge
 (within `scrollThreshold`) of an overflowing vertical axis. They do not fire for the initial
 position; combine `onBottomReached` with `scrollThreshold` to load more content before the end.
-There are no horizontal reached callbacks; use `onOverflowChange` for the horizontal edges.
+`onLeftReached` and `onRightReached` do the same for the physical left and right edges of an
+overflowing horizontal axis, whatever the text direction.
 
 To scroll programmatically, take the viewport from `viewportRef` and call `scrollTo` on it.
 

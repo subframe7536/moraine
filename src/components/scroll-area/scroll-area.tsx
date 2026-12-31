@@ -59,6 +59,8 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
     'onOverflowChange',
     'onTopReached',
     'onBottomReached',
+    'onLeftReached',
+    'onRightReached',
     'onScroll',
     'onPointerEnter',
     'onPointerLeave',
@@ -96,8 +98,9 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
   const scrollbarMode = (): ScrollbarMode => variants.scrollbarMode ?? 'hover'
   const customScrollbar = () => scrollbarMode() !== 'native' && scrollbarMode() !== 'hidden'
 
-  // brace-ui reports edge changes only; the vertical reached callbacks derive from them.
+  // brace-ui reports edge changes only; the reached callbacks derive from them.
   let previous: ScrollAreaT.OverflowDetails | undefined
+  let viewportElement: HTMLDivElement | undefined
   function handleOverflowChange(details: ScrollAreaT.OverflowDetails): void {
     props.onOverflowChange?.(details)
     if (previous && details.hasOverflowY) {
@@ -106,6 +109,16 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
       }
       if (previous.overflowYEnd && !details.overflowYEnd) {
         props.onBottomReached?.()
+      }
+    }
+    if (previous && details.hasOverflowX) {
+      // On x, start and end follow the text direction; the callbacks name the physical edge.
+      const rtl = viewportElement ? getComputedStyle(viewportElement).direction === 'rtl' : false
+      if (previous.overflowXStart && !details.overflowXStart) {
+        ;(rtl ? props.onRightReached : props.onLeftReached)?.()
+      }
+      if (previous.overflowXEnd && !details.overflowXEnd) {
+        ;(rtl ? props.onLeftReached : props.onRightReached)?.()
       }
     }
     previous = details
@@ -147,7 +160,13 @@ export function ScrollArea(props: ScrollAreaProps): JSX.Element {
                       {...viewportSlot}
                       {...uiViewportRest}
                       tabindex={props.tabindex ?? uiViewportProps.tabindex}
-                      ref={[uiViewportProps.ref as Ref<HTMLDivElement>, props.viewportRef]}
+                      ref={[
+                        uiViewportProps.ref as Ref<HTMLDivElement>,
+                        (element) => {
+                          viewportElement = element
+                        },
+                        props.viewportRef,
+                      ]}
                     >
                       <UiScrollArea.Content
                         render={(uiContentProps) => {

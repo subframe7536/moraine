@@ -60,10 +60,22 @@
           "description": "Called once each time scrolling reaches the bottom edge (within `scrollThreshold`) of an overflowing vertical axis, such as to load more items."
         },
         {
+          "name": "onLeftReached",
+          "optional": true,
+          "type": "() => void",
+          "description": "Called once each time scrolling reaches the physical left edge (within `scrollThreshold`) of an overflowing horizontal axis, regardless of text direction; not called for the initial position."
+        },
+        {
           "name": "onOverflowChange",
           "optional": true,
           "type": "(details: OverflowDetails) => void",
           "description": "Called with the new overflow details whenever content starts or stops extending beyond an edge, for example while scrolling or after a resize."
+        },
+        {
+          "name": "onRightReached",
+          "optional": true,
+          "type": "() => void",
+          "description": "Called once each time scrolling reaches the physical right edge (within `scrollThreshold`) of an overflowing horizontal axis, regardless of text direction; not called for the initial position."
         },
         {
           "name": "onTopReached",

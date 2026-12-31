@@ -201,6 +201,44 @@ describe('scrollArea', () => {
     )
   })
 
+  it('reports physical left and right reached edges in LTR and RTL content', async () => {
+    for (const direction of ['ltr', 'rtl'] as const) {
+      const onLeftReached = vi.fn<(...args: Array<any>) => void>()
+      const onRightReached = vi.fn<(...args: Array<any>) => void>()
+      const screen = render(() => (
+        <ScrollArea
+          orientation="horizontal"
+          styles={{ viewport: { direction } }}
+          onLeftReached={onLeftReached}
+          onRightReached={onRightReached}
+        />
+      ))
+      const { root, viewport } = parts(screen.container)
+      flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
+      expect(onLeftReached).not.toHaveBeenCalled()
+      expect(onRightReached).not.toHaveBeenCalled()
+
+      viewport.scrollLeft = direction === 'rtl' ? -100 : 100
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([true, true]))
+
+      viewport.scrollLeft = direction === 'rtl' ? -200 : 200
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([true, false]))
+      // The end edge is the right edge in LTR and the left edge in RTL.
+      expect(direction === 'rtl' ? onLeftReached : onRightReached).toHaveBeenCalledTimes(1)
+      expect(direction === 'rtl' ? onRightReached : onLeftReached).not.toHaveBeenCalled()
+
+      viewport.scrollLeft = 0
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
+      expect(direction === 'rtl' ? onRightReached : onLeftReached).toHaveBeenCalledTimes(1)
+      screen.unmount()
+    }
+  })
+
   it('renders two scrollbars and a corner while both axes overflow', async () => {
     const screen = render(() => <ScrollArea orientation="both" scrollbarMode="always" />)
     const { root, viewport, scrollbar } = parts(screen.container)

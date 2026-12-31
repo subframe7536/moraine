@@ -39,6 +39,10 @@ export namespace ScrollAreaT {
     onTopReached?: () => void
     /** Called once each time scrolling reaches the bottom edge (within `scrollThreshold`) of an overflowing vertical axis, such as to load more items. */
     onBottomReached?: () => void
+    /** Called once each time scrolling reaches the physical left edge (within `scrollThreshold`) of an overflowing horizontal axis, regardless of text direction; not called for the initial position. */
+    onLeftReached?: () => void
+    /** Called once each time scrolling reaches the physical right edge (within `scrollThreshold`) of an overflowing horizontal axis, regardless of text direction; not called for the initial position. */
+    onRightReached?: () => void
   }
 
   /** Props for the ScrollArea component. */
