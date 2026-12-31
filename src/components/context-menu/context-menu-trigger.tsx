@@ -43,6 +43,12 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
   const context = useContextMenuContext()
   const disabled = () => context.disabled()
   const isNativeButton = () => (local.as as ValidComponent | undefined) === 'button'
+  // `aria-expanded` is not allowed on a generic element, so the default `div` (or `span`) carries
+  // the state only through `data-expanded`. Other hosts (links, buttons, components) keep it.
+  const isGeneric = () => {
+    const tag = local.as as ValidComponent | undefined
+    return tag === undefined || tag === 'div' || tag === 'span'
+  }
 
   const {
     slots: { trigger: triggerSlot },
@@ -72,7 +78,7 @@ export function ContextMenuTrigger<T extends ValidComponent = 'div'>(
             data-slot="context-menu-trigger"
             {...uiRest}
             id={context.id()}
-            aria-expanded={state.open ? 'true' : 'false'}
+            aria-expanded={isGeneric() ? undefined : state.open ? 'true' : 'false'}
             aria-disabled={!isNativeButton() && disabled() ? 'true' : undefined}
             tabindex={!isNativeButton() ? (disabled() ? -1 : 0) : undefined}
             {...rest}

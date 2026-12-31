@@ -6,7 +6,7 @@ import { useRecipe } from '../../provider'
 import { useCn } from '../../provider/cn-context'
 import { mergeUiSlotProps } from '../../shared/merge-ui-slot-props'
 import { STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { mergeDefinedProps } from '../../shared/utils'
+import { callHandler, mergeDefinedProps } from '../../shared/utils'
 import { OverlayMenuItems } from '../shared/overlay/menu'
 import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
@@ -59,9 +59,13 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
       >
         <UiContextMenu.Popup
           data-slot="context-menu-content"
+          // User props go to brace-ui, not onto the rendered element, so its composed handlers
+          // (`onKeyDown`, `onPointerEnter`, `onPointerLeave`), `id`, and `ref` merge with them.
+          {...rest}
           // A 1-argument getter: `undefined` skips focus restoration.
           finalFocus={(_closeType: unknown) => context.finalFocus()}
           onContextMenu={(event: MouseEvent) => {
+            callHandler(event, props.onContextMenu)
             // A secondary press on the open menu dismisses it instead of opening the native menu.
             event.preventDefault()
             event.stopPropagation()
@@ -70,7 +74,6 @@ export function ContextMenuContent(props: ContextMenuT.ContentProps): JSX.Elemen
           render={(popupProps, state) => (
             <div
               {...popupProps}
-              {...rest}
               {...mergeUiSlotProps(popupProps, slots.content, cn, { expanded: () => state.open })}
             >
               <OverlayMenuItems

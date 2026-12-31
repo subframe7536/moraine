@@ -59,10 +59,12 @@ export function DropdownMenuContent(props: DropdownMenuT.ContentProps): JSX.Elem
       >
         <UiMenu.Popup
           data-slot="dropdown-menu-content"
+          // User props go to brace-ui, not onto the rendered element, so its composed handlers
+          // (`onKeyDown`, `onPointerEnter`, `onPointerLeave`), `id`, and `ref` merge with them.
+          {...rest}
           render={(popupProps, state) => (
             <div
               {...popupProps}
-              {...rest}
               {...mergeUiSlotProps(popupProps, slots.content, cn, { expanded: () => state.open })}
             >
               <OverlayMenuItems

@@ -1340,6 +1340,69 @@ describe('dropdownMenu', () => {
     expect(content?.style.width).toBe('200px')
   })
 
+  it('keeps brace-ui menu keyboard handling when content gets a user onKeyDown', async () => {
+    const onKeyDown = vi.fn<(event: KeyboardEvent) => void>()
+    const onPointerEnter = vi.fn<(event: PointerEvent) => void>()
+    render(() => (
+      <DropdownMenu defaultOpen>
+        <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+        <DropdownMenu.Content
+          id="menu-content"
+          onKeyDown={onKeyDown}
+          onPointerEnter={onPointerEnter}
+          items={[{ label: 'First' }, { label: 'Second' }]}
+        />
+      </DropdownMenu>
+    ))
+    const menu = await waitFor(() => {
+      const element = document.body.querySelector<HTMLElement>('[role="menu"]')
+      expect(element).not.toBeNull()
+      return element!
+    })
+    expect(menu.id).toBe('menu-content')
+    const highlighted = () =>
+      document.body.querySelector('[data-slot="dropdown-menu-item"][data-highlighted]')?.textContent
+    const items = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    items[0]!.focus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(highlighted()).toBe('First'))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    await waitFor(() => expect(highlighted()).toBe('Second'))
+    fireEvent.pointerEnter(menu)
+    expect(onPointerEnter).toHaveBeenCalled()
+  })
+
+  it('runs user pointer, mouse, and focus handlers on the trigger and still opens', async () => {
+    const onMouseDown = vi.fn<(event: MouseEvent) => void>()
+    const onPointerDown = vi.fn<(event: PointerEvent) => void>()
+    const onFocus = vi.fn<(event: FocusEvent) => void>()
+    const onPointerEnter = vi.fn<(event: PointerEvent) => void>()
+    const screen = render(() => (
+      <DropdownMenu>
+        <DropdownMenu.Trigger
+          onMouseDown={onMouseDown}
+          onPointerDown={onPointerDown}
+          onFocus={onFocus}
+          onPointerEnter={onPointerEnter}
+        >
+          Actions
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content items={[{ label: 'Only' }]} />
+      </DropdownMenu>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    fireEvent.pointerEnter(trigger)
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseDown(trigger, { button: 0 })
+    trigger.focus()
+    expect(onPointerEnter).toHaveBeenCalledTimes(1)
+    expect(onPointerDown).toHaveBeenCalledTimes(1)
+    expect(onMouseDown).toHaveBeenCalledTimes(1)
+    expect(onFocus).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
+  })
+
   it('forwards content props and applies item class and style directly', async () => {
     const contentRef = vi.fn<(...args: Array<any>) => void>()
     render(() => (
