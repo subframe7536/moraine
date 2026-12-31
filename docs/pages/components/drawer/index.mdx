@@ -72,7 +72,6 @@ resting at snap points.
 
 - Use [Sheet](/components/sheet) for an edge panel without gestures.
 - Use [Dialog](/components/dialog) for a centered labeled task.
-- Use [BaseDialog](/components/base-dialog) to compose backdrop and content yourself.
 
 Drawer shares modal dismissal and focus behavior with Dialog. The default `side` is `bottom`. For a
 persistent panel that coexists with the page, combine `modal={false}` with `overlay={false}`
@@ -157,7 +156,9 @@ explicit height (for example `class="h-[calc(100dvh-0.5rem)]"`) when using fract
 points.
 
 `snapPoint`, `defaultSnapPoint`, and `onSnapPointChange` control the resting point. It defaults to
-the first snap point, and `null` means fully open.
+the first snap point, and `null` means fully open. After a close the drawer requested itself, brace-ui
+reports a reset to the default through `onSnapPointChange`; a parent that sets `open` to `false`
+keeps the current point.
 
 Releasing a swipe settles on the closest point (projected by the swipe velocity), and dragging past
 the lowest point closes the drawer. With `snapToSequentialPoints`, a flick advances at most one
@@ -191,14 +192,14 @@ Content declares these variables. Override them with `styles.content`, or read t
 
 ### Keyboard interaction
 
-| Key                    | Description                                             |
-| ---------------------- | ------------------------------------------------------- |
-| <kbd>Escape</kbd>      | Dismisses the drawer unless `closeOnEscape` is `false`. |
-| <kbd>Tab</kbd>         | Moves focus forward; modal drawers contain focus.       |
-| <kbd>Shift + Tab</kbd> | Moves focus backward; modal drawers contain focus.      |
+| Key                    | Description                                        |
+| ---------------------- | -------------------------------------------------- |
+| <kbd>Escape</kbd>      | Dismisses the drawer with reason `escape-key`.     |
+| <kbd>Tab</kbd>         | Moves focus forward; modal drawers contain focus.  |
+| <kbd>Shift + Tab</kbd> | Moves focus backward; modal drawers contain focus. |
 
 On Android, the system back gesture closes the drawer in browsers that support `CloseWatcher`. It
-follows `closeOnEscape` and reports blocked requests through `onClosePrevented`.
+reports reason `close-watcher` through `onOpenChange`. Call `details.cancel()` there to keep the drawer open for a single attempt; use the same for `escape-key`.
 
 ## Examples
 

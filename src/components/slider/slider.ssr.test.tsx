@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { hydrateFixture } from '../../test-util/ssr-test'
 
 import { Slider } from './slider'
-function getThumbs(root: Element): Array<HTMLElement> {
-  return Array.from(root.querySelectorAll<HTMLElement>('[data-slot="slider-thumb"]'))
+function getInputs(root: Element): Array<HTMLInputElement> {
+  return Array.from(root.querySelectorAll<HTMLInputElement>('input[type="range"]'))
 }
 
 describe('slider SSR Hydration', () => {
@@ -26,12 +26,12 @@ describe('slider SSR Hydration', () => {
     expect(serverScalarRoot).not.toBeNull()
     expect(serverRangeRoot).not.toBeNull()
 
-    const scalarThumbs = getThumbs(serverScalarRoot)
-    const rangeThumbs = getThumbs(serverRangeRoot)
+    const scalarInputs = getInputs(serverScalarRoot)
+    const rangeInputs = getInputs(serverRangeRoot)
 
-    expect(scalarThumbs[0]?.getAttribute('aria-valuenow')).toBe('25')
-    expect(serverScalarRoot.querySelectorAll('input[type="range"]')).toHaveLength(1)
-    expect(rangeThumbs.map((thumb) => thumb.getAttribute('aria-valuenow'))).toEqual(['25', '75'])
-    expect(serverRangeRoot.querySelectorAll('input[type="range"]')).toHaveLength(2)
+    expect(scalarInputs).toHaveLength(1)
+    expect(scalarInputs[0]?.getAttribute('aria-valuenow')).toBe('25')
+    expect(rangeInputs).toHaveLength(2)
+    expect(rangeInputs.map((input) => input.getAttribute('aria-valuenow'))).toEqual(['25', '75'])
   })
 })

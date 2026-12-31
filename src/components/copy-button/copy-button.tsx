@@ -1,6 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Show, createMemo, omit } from 'solid-js'
+import { Button as UiButton } from 'brace-ui/button'
+import type { ComponentProps } from 'solid-js'
+import { Show, createMemo, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -10,9 +12,9 @@ import {
   POLYMORPHIC_ROOT_CONTENT_OMIT_KEYS,
   VARIANT_SIZE_TONE_OMIT_KEYS,
 } from '../../shared/omit-keys'
+import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import { renderWithProps } from '../../shared/render-with-props'
 import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { useButtonGroupContext } from '../button-group/button-group-context'
 import { Icon } from '../icon'
@@ -175,18 +177,11 @@ export function CopyButton<T extends ValidComponent = 'button'>(
     return result
   }
 
-  const interactionProps = useButtonInteraction(
-    {
-      disabled: () => Boolean(local.disabled),
-      disabledForComponent: true,
-      element: root.element,
-      onClickOverride: handleClick,
-      tag,
-    },
-    rest,
-  )
-
-  const binding = root.bind(interactionProps)
+  const binding = root.bind(
+    merge(rest, {
+      onClick: handleClick,
+    }),
+  ) as unknown as ComponentProps<typeof UiButton>
 
   function Indicator(): JSX.Element {
     const icon = createMemo(() =>
@@ -200,11 +195,22 @@ export function CopyButton<T extends ValidComponent = 'button'>(
     return <Icon name={icon()} data-slot="copy-button-icon" {...iconSlot} />
   }
 
+  const isNativeButton = () => tag() === 'button'
   const Root = dynamic(tag)
 
   return (
-    <Root
+    <UiButton
       data-slot="copy-button"
+      disabled={Boolean(local.disabled)}
+      nativeButton={isNativeButton()}
+      render={
+        isNativeButton()
+          ? undefined
+          : (renderProps) => {
+              const rootProps = omitUndefinedType(renderProps)
+              return <Root {...rootProps} />
+            }
+      }
       {...rootSlot}
       {...binding}
       aria-invalid={clipboard.isError() ? 'true' : undefined}
@@ -226,6 +232,6 @@ export function CopyButton<T extends ValidComponent = 'button'>(
       <Show when={hasIcon() && local.iconPosition === 'trailing'}>
         <Indicator />
       </Show>
-    </Root>
+    </UiButton>
   )
 }

@@ -1,14 +1,18 @@
+import type { Accessor } from 'solid-js'
+
 import { createContextProvider } from '../../shared/create-context-provider'
-import type { createPopper } from '../shared/overlay/popper'
 
 import type { PopoverProps, PopoverT } from './popover.types'
+
 export interface PopoverContextValue {
   options: PopoverProps
-  popper: ReturnType<typeof createPopper>
-  scheduleOpen: () => void
-  scheduleClose: () => void
-  clearCloseTimer: () => void
-  invalidateHoverTimers: () => void
+  open: Accessor<boolean>
+  triggerElement: Accessor<HTMLElement | undefined>
+  setTriggerElement: (el: HTMLElement | undefined) => void
+  contentElement: Accessor<HTMLElement | undefined>
+  setContentElement: (el: HTMLElement | undefined) => void
+  ownerDocument: Accessor<Document | undefined>
+  shouldRestoreFocus: () => boolean
   slotOverrides: { classes?: PopoverT.Classes; styles?: PopoverT.Styles }
 }
 

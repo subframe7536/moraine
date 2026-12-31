@@ -2,7 +2,7 @@ import { Button, ScrollArea } from '@src'
 import type { ScrollAreaT } from '@src'
 import { For, Show, createSignal } from 'solid-js'
 export function Overflow() {
-  const [overflow, setOverflow] = createSignal<ScrollAreaT.Overflow>()
+  const [overflow, setOverflow] = createSignal<ScrollAreaT.OverflowDetails>()
   let viewport: HTMLDivElement | undefined
   const scrollTo = (top: number) => viewport?.scrollTo({ top, behavior: 'smooth' })
 
@@ -25,11 +25,11 @@ export function Overflow() {
       </ScrollArea>
       <div class="flex gap-2 items-center justify-between">
         <p class="text-sm text-muted-foreground">
-          More above: <output>{overflow()?.y.start ? 'yes' : 'no'}</output>, more below:{' '}
-          <output>{overflow()?.y.end ? 'yes' : 'no'}</output>
+          More above: <output>{overflow()?.overflowYStart ? 'yes' : 'no'}</output>, more below:{' '}
+          <output>{overflow()?.overflowYEnd ? 'yes' : 'no'}</output>
         </p>
         <Show
-          when={overflow()?.y.end}
+          when={overflow()?.overflowYEnd}
           fallback={
             <Button size="sm" variant="outline" onClick={() => scrollTo(0)}>
               Back to top

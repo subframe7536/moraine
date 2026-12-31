@@ -1,3 +1,4 @@
+import { fireEvent, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
@@ -19,19 +20,20 @@ describe('scrollArea SSR hydration', () => {
     )
     const root = container.querySelector<HTMLElement>('[data-slot="scroll-area"]')!
     const viewport = root.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!
-    const scrollbars = root.querySelectorAll('[data-slot="scroll-area-scrollbar"]')
     const child = root.querySelector('span')!
-    expect(scrollbars).toHaveLength(2)
-    expect(root.querySelector('[data-slot="scroll-area-corner"]')).not.toBeNull()
-    expect(viewport.tabIndex).toBe(0)
+    // brace-ui renders scrollbars only while an axis overflows, so none exist before measuring.
+    expect(root.querySelector('[data-slot="scroll-area-scrollbar"]')).toBeNull()
+    expect(viewport.tabIndex).toBe(-1)
     expect(child.textContent).toBe('Server content')
 
     Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 100 })
     Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 300 })
-    await Promise.resolve()
-    flush(() => {})
-    expect(root.hasAttribute('data-overflow-y-end')).toBe(true)
-    expect(scrollbars[0]!.hasAttribute('data-visible')).toBe(true)
+    fireEvent.scroll(viewport)
+    await waitFor(() => expect(root.hasAttribute('data-overflow-y-end')).toBe(true))
+    expect(viewport.tabIndex).toBe(0)
+    expect(
+      root.querySelector('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]'),
+    ).not.toBeNull()
 
     flush(() => setText('Updated content'))
     flush(() => setFade(false))

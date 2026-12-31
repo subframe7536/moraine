@@ -1,22 +1,22 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, onFlush, untrack, omit } from 'solid-js'
+import { Checkbox as UiCheckbox } from 'brace-ui/checkbox'
+import type { Ref } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onFlush, untrack, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
-import { HiddenInput } from '../../shared/hidden-input'
-import { createKeyDownHandler, createKeyUpHandler } from '../../shared/keyboard'
 import {
   FOCUS_EVENT_OMIT_KEYS,
   FORM_CONTROL_OMIT_KEYS,
   ROOT_STYLE_OMIT_KEYS,
   VARIANT_SIZE_OMIT_KEYS,
 } from '../../shared/omit-keys'
-import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
-import { PEER_CLASS, VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
+import { callHandler, createId, invokeRef, mergeDefinedProps } from '../../shared/utils'
+import { VISUALLY_HIDDEN_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
 import { Icon } from '../icon'
+import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
 import { isInteractiveTarget } from '../shared/form/is-interactive-target'
-import { submitFormDefault } from '../shared/form/submit-form-default'
 import { useFormReset } from '../shared/form/use-form-reset'
 
 import { CHECKBOX_ICON_CLASS, checkboxRecipe } from './checkbox.recipe'
@@ -180,6 +180,11 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
   const initialDefaultChecked = untrack(defaultCheckedState)
 
   let inputEl: HTMLInputElement | undefined
+  const [inputElement, setInputElement] = createSignal<HTMLInputElement>()
+  useHiddenInputAttributes(inputElement, () => ({
+    id: `${field.id()}-input`,
+    slot: 'checkbox-input',
+  }))
 
   function toCheckedState(value: unknown): boolean | 'indeterminate' {
     if (value === 'indeterminate') {
@@ -324,29 +329,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
     handleCheckedChange(!resolvedChecked())
   }
 
-  let enterPressed = false
-
-  const onControlKeyDown = createKeyDownHandler<HTMLButtonElement>({
-    keys: {
-      Enter: (event) => {
-        enterPressed = true
-        submitFormDefault(event.currentTarget, inputEl)
-      },
-    },
-  })
-
-  const onControlKeyUp = createKeyUpHandler<HTMLButtonElement>({
-    keys: {
-      Enter: { handle: () => (enterPressed = false), preventDefault: false },
-    },
-  })
-
-  function onControlClick(event: MouseEvent): void {
-    if (enterPressed) {
-      event.preventDefault()
-    }
-  }
-
   function onControlFocus(event: FocusEvent): void {
     callHandler(event, props.onFocus)
     if (props.bound) {
@@ -355,7 +337,6 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
   }
 
   function onControlBlur(event: FocusEvent): void {
-    enterPressed = false
     callHandler(event, props.onBlur)
     if (props.bound) {
       field.emit('blur', event)
@@ -398,41 +379,34 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
   return (
     <div data-slot="checkbox" {...rootSlot} {...rest} onClick={onRootClick}>
       <div data-slot="checkbox-container" {...containerSlot}>
-        <HiddenInput
-          ref={[
-            (element) => {
-              inputEl = element
-            },
-            (element) => {
-              const ref = untrack(() => props.inputRef)
-              if (typeof ref === 'function') {
-                ref(element)
-              }
-            },
-          ]}
-          id={`${field.id()}-input`}
-          type="checkbox"
+        <UiCheckbox.Root
+          id={field.id()}
           name={field.name()}
           form={merged.form}
           value={nativeValue()}
           checked={resolvedChecked()}
+          indeterminate={indeterminate()}
           required={field.required()}
           disabled={field.disabled()}
-          readonly={field.readOnly()}
-          tabindex={-1}
-          aria-hidden="true"
-          class={PEER_CLASS}
-          data-slot="checkbox-input"
-          onChange={(event) => {
-            event.stopPropagation()
-
+          readOnly={field.readOnly()}
+          nativeButton
+          inputRef={[
+            (element: HTMLInputElement) => {
+              inputEl = element
+              setInputElement(element)
+            },
+            (element: HTMLInputElement) => {
+              invokeRef(
+                untrack(() => props.inputRef),
+                element,
+              )
+            },
+          ]}
+          onCheckedChange={(nextChecked) => {
             if (field.disabled() || field.readOnly()) {
-              event.currentTarget.checked = resolvedChecked()
-              event.currentTarget.indeterminate = indeterminate()
               return
             }
-
-            handleCheckedChange(event.currentTarget.checked)
+            handleCheckedChange(nextChecked)
             onFlush(() => {
               if (inputEl) {
                 inputEl.checked = resolvedChecked()
@@ -440,36 +414,95 @@ export function CheckboxCore<TTrue = boolean, TFalse = boolean>(
               }
             })
           }}
+          render={(uiRootProps) => {
+            const uiRootRest = omit(
+              uiRootProps,
+              'children',
+              'class',
+              'style',
+              'ref',
+              'id',
+              'type',
+              'role',
+              'tabindex',
+              'disabled',
+              'aria-disabled',
+              'aria-invalid',
+              'aria-describedby',
+              'aria-labelledby',
+              'data-checked',
+              'data-unchecked',
+              'data-indeterminate',
+              'data-disabled',
+              'data-readonly',
+              'data-required',
+              'data-valid',
+              'data-invalid',
+              'data-touched',
+              'data-dirty',
+              'data-filled',
+              'data-focused',
+              'onClick',
+              'onFocus',
+              'onBlur',
+            )
+            return (
+              <button
+                data-slot="checkbox-control"
+                type="button"
+                role="checkbox"
+                {...checkboxAriaAttrs()}
+                {...controlSlot}
+                {...uiRootRest}
+                ref={field.setControlRef}
+                id={field.id()}
+                tabindex={props.tabindex}
+                disabled={field.disabled()}
+                onPointerDown={onPointerDown}
+                onFocus={onControlFocus}
+                onBlur={onControlBlur}
+              >
+                <UiCheckbox.Indicator
+                  render={(uiIndicatorProps) => {
+                    const uiIndicatorRest = omit(
+                      uiIndicatorProps,
+                      'children',
+                      'class',
+                      'style',
+                      'ref',
+                      'data-checked',
+                      'data-unchecked',
+                      'data-indeterminate',
+                      'data-disabled',
+                      'data-readonly',
+                      'data-required',
+                      'data-valid',
+                      'data-invalid',
+                      'data-touched',
+                      'data-dirty',
+                      'data-filled',
+                      'data-focused',
+                    )
+                    return (
+                      <span
+                        data-slot="checkbox-indicator"
+                        {...indicatorSlot}
+                        {...uiIndicatorRest}
+                        ref={uiIndicatorProps.ref as Ref<HTMLSpanElement>}
+                      >
+                        <Icon
+                          name={indeterminate() ? merged.indeterminateIcon : merged.checkedIcon}
+                          data-slot="checkbox-icon"
+                          class={CHECKBOX_ICON_CLASS}
+                        />
+                      </span>
+                    )
+                  }}
+                />
+              </button>
+            )
+          }}
         />
-
-        <button
-          data-slot="checkbox-control"
-          type="button"
-          role="checkbox"
-          {...checkboxAriaAttrs()}
-          {...controlSlot}
-          ref={field.setControlRef}
-          id={field.id()}
-          tabindex={props.tabindex}
-          disabled={field.disabled()}
-          aria-checked={indeterminate() ? 'mixed' : resolvedChecked() ? 'true' : 'false'}
-          onPointerDown={onPointerDown}
-          onClick={onControlClick}
-          onKeyDown={onControlKeyDown}
-          onKeyUp={onControlKeyUp}
-          onFocus={onControlFocus}
-          onBlur={onControlBlur}
-        >
-          <Show when={resolvedChecked() || indeterminate()}>
-            <span data-slot="checkbox-indicator" {...indicatorSlot}>
-              <Icon
-                name={indeterminate() ? merged.indeterminateIcon : merged.checkedIcon}
-                data-slot="checkbox-icon"
-                class={CHECKBOX_ICON_CLASS}
-              />
-            </span>
-          </Show>
-        </button>
       </div>
 
       <Show when={label() || description()}>

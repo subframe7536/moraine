@@ -47,8 +47,9 @@ export function Example() {
 
 - **Value representation**: `value`, `defaultValue`, and `onValueChange` use `number | null`, where `null` represents an empty input. `value={undefined}` keeps the input uncontrolled, while `value={null}` keeps it controlled and empty.
 - **Formatting**: display text is formatted with `locale` (default: provider locale, then `'en-US'`) and `formatOptions`, while the committed value stays a plain number.
-- **Commit timing**: clearing the input emits `null`. Typing commits as soon as the text is a complete number; partial text such as `-` waits for blur or Enter. `onValueChange` does not fire when the numeric value is unchanged.
-- **Clamping and precision**: committed, stepped, and controlled values are clamped to `min` and `max`. Decimal steps avoid typical floating-point display noise.
+- **Commit timing**: clearing the input emits `null`. Typing commits as soon as the text is a complete number. Text that ends with the locale's decimal separator (`12.`, or `12,` in `de-DE`) waits for blur or Enter, which then format it. Text without digits, such as `-` or `.`, is replaced by the last value on blur. `onValueChange` does not fire when the numeric value is unchanged.
+- **External updates**: a new controlled `value` (including `null`), an external Formisch `setInput`, or a form reset replaces any typed text that has not been committed yet.
+- **Clamping and precision**: committed, stepped, and controlled values are clamped to `min` and `max` in the display. A controlled value outside the range shows the clamped text, but `onValueChange` is not called for it, so the parent keeps its own value until the user changes the field. While typing, the reported value is clamped but the typed text stays as entered until blur or Enter. Decimal steps avoid typical floating-point display noise.
 
 ```tsx
 <NumberInput value={value()} onValueChange={setValue} min={0} max={10} locale="de-DE" />
@@ -63,7 +64,8 @@ Set `name` to submit the plain number through a hidden input, and `form` to asso
 - **Visibility and alignment**: `increment={false}` or `decrement={false}` hides a button. `incrementDisabled` or `decrementDisabled` disables a button (as do `max` and `min`) without blocking keyboard or wheel stepping. Without `textAlign`, text is centered, except in a horizontal input with `decrement={false}`, where it is start-aligned.
 - **`onStep`**: runs on each step from buttons, keyboard, or wheel with `{ type, emitter, offset, value, event }`. For a button click, it fires before the step so `event.preventDefault()` can cancel it; repeated, keyboard, and wheel steps cannot be cancelled. Use `onValueChange` to observe every value change.
 - **Step sizes and snapping**: `step` (default `1`) sets the increment for buttons, ArrowUp/ArrowDown, and the mouse wheel. `largeStep` (default `step * 10`) applies to PageUp/PageDown and Shift+wheel. By default, stepping snaps to the step grid anchored at `min` (or `0` without `min`), so `step={5}` from `7` steps to `10`. Set `stepSnapping={false}` to step from the exact current value. Typed values are clamped, never snapped.
-- **Wheel and hold-to-repeat**: the mouse wheel steps only when `wheel` is set and the input is focused. Hold-to-repeat on buttons is enabled by default; tune it with `repeat={{ delay, interval, throttle, pointerTypes }}` (defaults `500`, `80` with a `16` ms floor, `0`, and `'all'`) or disable it with `repeat={false}`.
+- **Empty field**: stepping an empty field starts from `0`, so the first increment gives `step` (clamped to `min` and `max`).
+- **Wheel and hold-to-repeat**: the mouse wheel steps only when `wheel` is set and the input is focused. A mouse press on a button steps once immediately on `pointerdown` and moves focus to the input. Holding the button repeats after `delay`; moving the pointer off the button pauses the repeat until it returns, and releasing ends it. Hold-to-repeat on buttons is enabled by default; tune it with `repeat={{ delay, interval, throttle, pointerTypes }}` (defaults `400`, `60`, `0`, and mouse only; touch and pen steps once per tap unless `pointerTypes` allows them) or disable it with `repeat={false}` to step only once per press.
 
 ```tsx
 <NumberInput defaultValue={100} step={5} largeStep={25} />
@@ -82,7 +84,7 @@ Keys have no effect while the control is disabled or read-only.
 | <kbd>PageDown</kbd>  | Decrements by `largeStep` (defaults to `step * 10`). |
 | <kbd>Home</kbd>      | Sets the value to `min` when `min` is set.           |
 | <kbd>End</kbd>       | Sets the value to `max` when `max` is set.           |
-| <kbd>Enter</kbd>     | Commits the typed text as a number.                  |
+| <kbd>Enter</kbd>     | Commits and formats the typed text, keeping focus.   |
 
 ## Examples
 
@@ -101,8 +103,9 @@ Use `step` for the arrow keys and `largeStep` for PageUp and PageDown. Home and 
 
 ### Hold to repeat
 
-Hold-to-repeat is on by default. Tune it with `repeat={{ delay, interval, throttle, pointerTypes }}`
-or pass `repeat={false}` to step once per click.
+Hold-to-repeat is on by default. Each press steps once immediately, then repeats after `delay`.
+Tune it with `repeat={{ delay, interval, throttle, pointerTypes }}` or pass `repeat={false}` to
+step once per press.
 
 <Preview path="./long-press" />
 

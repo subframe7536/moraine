@@ -2,8 +2,6 @@ import { render, within } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
-import { BaseDialog } from '../components/base-dialog'
-import { BaseSelect } from '../components/base-select'
 import { Collapsible } from '../components/collapsible'
 import { ContextMenu } from '../components/context-menu'
 import { Dialog } from '../components/dialog'
@@ -96,15 +94,10 @@ describe('composite family presentation', () => {
   it('propagates headless-root family defaults to detached parts', () => {
     render(() => (
       <>
-        <BaseDialog
-          open
-          classes={{ overlay: 'base-dialog-overlay', content: 'base-dialog-content' }}
-        >
-          <BaseDialog.Portal>
-            <BaseDialog.Overlay data-testid="base-dialog-overlay" />
-            <BaseDialog.Content data-testid="base-dialog-content">Modal</BaseDialog.Content>
-          </BaseDialog.Portal>
-        </BaseDialog>
+        <Dialog open classes={{ trigger: 'dialog-trigger', content: 'dialog-content' }}>
+          <Dialog.Trigger data-testid="dialog-trigger">Open dialog</Dialog.Trigger>
+          <Dialog.Content data-testid="dialog-content">Modal</Dialog.Content>
+        </Dialog>
         <Sheet open classes={{ trigger: 'sheet-trigger', content: 'sheet-content' }}>
           <Sheet.Trigger data-testid="sheet-trigger">Open sheet</Sheet.Trigger>
           <Sheet.Content data-testid="sheet-content">
@@ -137,8 +130,8 @@ describe('composite family presentation', () => {
     ))
 
     for (const id of [
-      'base-dialog-overlay',
-      'base-dialog-content',
+      'dialog-trigger',
+      'dialog-content',
       'sheet-trigger',
       'sheet-content',
       'popover-trigger',
@@ -194,24 +187,10 @@ describe('composite family presentation', () => {
             </Sidebar>
           </Sidebar.Inset>
         </Sidebar>
-        <BaseSelect classes={{ trigger: 'select-outer' }}>
-          <BaseSelect.Trigger data-testid="select-outer">Outer</BaseSelect.Trigger>
-          <BaseSelect classes={{ trigger: 'select-inner' }}>
-            <BaseSelect.Trigger data-testid="select-inner">Inner</BaseSelect.Trigger>
-          </BaseSelect>
-        </BaseSelect>
       </>
     ))
 
-    for (const family of [
-      'popover',
-      'tooltip',
-      'menu',
-      'context',
-      'collapsible',
-      'sidebar',
-      'select',
-    ]) {
+    for (const family of ['popover', 'tooltip', 'menu', 'context', 'collapsible', 'sidebar']) {
       expect(within(document.body).getByTestId(`${family}-outer`).className).toContain(
         `${family}-outer`,
       )
@@ -224,14 +203,12 @@ describe('composite family presentation', () => {
     }
   })
 
-  it('sidebar and BaseSelect parts resolve nested Provider themes locally', () => {
+  it('sidebar parts resolve nested Provider themes locally', () => {
     const outer = defineTheme({
       sidebar: { base: { inset: 'sidebar-theme-outer' } },
-      baseSelect: { base: { trigger: 'select-theme-outer' } },
     })
     const inner = defineTheme({
       sidebar: { base: { inset: 'sidebar-theme-inner' } },
-      baseSelect: { base: { trigger: 'select-theme-inner' } },
     })
     render(() => (
       <MoraineProvider theme={outer}>
@@ -240,11 +217,6 @@ describe('composite family presentation', () => {
             <Sidebar.Inset data-testid="scoped-sidebar" />
           </MoraineProvider>
         </Sidebar>
-        <BaseSelect classes={{ trigger: 'select-instance' }}>
-          <MoraineProvider theme={inner}>
-            <BaseSelect.Trigger data-testid="scoped-select">Select</BaseSelect.Trigger>
-          </MoraineProvider>
-        </BaseSelect>
       </MoraineProvider>
     ))
 
@@ -256,15 +228,6 @@ describe('composite family presentation', () => {
     )
     expect(within(document.body).getByTestId('scoped-sidebar').className).not.toContain(
       'sidebar-theme-outer',
-    )
-    expect(within(document.body).getByTestId('scoped-select').className).toContain(
-      'select-theme-inner',
-    )
-    expect(within(document.body).getByTestId('scoped-select').className).toContain(
-      'select-instance',
-    )
-    expect(within(document.body).getByTestId('scoped-select').className).not.toContain(
-      'select-theme-outer',
     )
   })
 

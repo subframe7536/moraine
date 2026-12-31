@@ -138,7 +138,7 @@ describe('pagination', () => {
     expect(current?.textContent).toBe('2')
   })
 
-  it('does not change pages when a caller cancels the click during capture', async () => {
+  it('changes pages even when a caller default-prevents the click during capture', async () => {
     const onPageChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Pagination
@@ -155,8 +155,8 @@ describe('pagination', () => {
 
     fireEvent.click(screen.getByText('3'))
 
-    expect(onPageChange).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Page 2 of 5, current page')).not.toBeNull()
+    expect(onPageChange).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Page 3 of 5, current page')).not.toBeNull()
   })
 
   it('toggles controls visibility', () => {
@@ -438,6 +438,22 @@ describe('pagination', () => {
     )
 
     expect(ellipsisNodes.length).toBe(2)
+  })
+
+  it('keeps the slot count constant so an ellipsis never stands for a single page', () => {
+    const [page, setPage] = createSignal(4)
+    const screen = render(() => (
+      <Pagination page={page()} total={200} pageSize={10} siblingCount={1} controls={false} />
+    ))
+    const entries = () =>
+      Array.from(
+        screen.container.querySelectorAll('li[data-slot="pagination-list-item"]'),
+        (node) => (node.hasAttribute('aria-hidden') ? '…' : node.textContent),
+      ).join(',')
+
+    expect(entries()).toBe('1,2,3,4,5,…,20')
+    flush(() => setPage(10))
+    expect(entries()).toBe('1,…,9,10,11,…,20')
   })
 
   it('announces current page via a polite live region', async () => {

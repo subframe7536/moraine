@@ -44,13 +44,13 @@ export namespace SidebarT {
 
   export interface Base {
     /**
-     * Localized labels for this sidebar (`label` for the mobile drawer and `resize` for the rail
-     * separator). Merged per key over the provider messages and English defaults.
+     * Localized labels for this sidebar (`label` for the mobile drawer and `toggle` for the rail
+     * button). Merged per key over the provider messages and English defaults.
      * @example
      * ```tsx
      * import { Sidebar } from 'moraine'
      *
-     * <Sidebar translations={{ label: 'Navegación', resize: 'Cambiar tamaño' }}>
+     * <Sidebar translations={{ label: 'Navegación', toggle: 'Alternar barra lateral' }}>
      *   <Sidebar.Panel />
      *   <Sidebar.Rail />
      * </Sidebar>
@@ -69,7 +69,7 @@ export namespace SidebarT {
     defaultOpen?: boolean
     /**
      * Called with the next desktop open state when the user toggles the panel with
-     * `Sidebar.Trigger` or `Sidebar.Rail` (click, `Enter`, or a drag that closes or reopens it).
+     * `Sidebar.Trigger` or `Sidebar.Rail` (click or keyboard activation).
      * Not called on mobile or when the layout switches.
      */
     onOpenChange?: (open: boolean) => void
@@ -95,31 +95,15 @@ export namespace SidebarT {
      */
     mobile?: boolean
     /**
-     * Controlled desktop panel width in pixels. When `undefined` the
+     * Desktop panel width in pixels. When `undefined` the
      * `--mo-sidebar-width` custom property is left unset and the recipe
      * default (`var(--sidebar-width, clamp(14rem, 25%, 20rem))`) applies.
      */
     width?: number
     /**
-     * Initial desktop panel width in pixels for uncontrolled usage. Ignored while `width` is
-     * controlled. When omitted, the recipe default width applies until the rail is resized.
+     * Fallback desktop panel width in pixels when `width` is not set.
      */
     defaultWidth?: number
-    /**
-     * Called with the new pixel width on every width change, including each step of a
-     * `Sidebar.Rail` drag; use `onWidthCommit` to persist only the final value.
-     */
-    onWidthChange?: (width: number) => void
-    /**
-     * Called once per completed interaction with the final pixel width:
-     * at the end of a `Sidebar.Rail` drag that changed the width, and on
-     * each keyboard width change.
-     */
-    onWidthCommit?: (width: number) => void
-    /** Minimum desktop panel width in pixels for `Sidebar.Rail` resizing. @default 224 */
-    minWidth?: number
-    /** Maximum desktop panel width in pixels for `Sidebar.Rail` resizing. @default 480 */
-    maxWidth?: number
     /**
      * Max viewport width in pixels that counts as mobile.
      * Used as `(max-width: ${breakpoint}px)` when `mobile` is omitted.
@@ -141,8 +125,8 @@ export namespace SidebarT {
      */
     as?: T
     /**
-     * Disables dragging, keyboard resizing, and toggling the sidebar with a click or `Enter`, and
-     * removes the rail from the tab order.
+     * Disables toggling the sidebar with a click or keyboard activation, and removes the rail from
+     * the tab order.
      * @default false
      */
     disabled?: boolean

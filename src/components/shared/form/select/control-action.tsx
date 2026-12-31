@@ -35,6 +35,10 @@ export function useControlPress<TElement extends HTMLElement = HTMLDivElement>(
     },
     onClick: (event: MouseEvent & { currentTarget: TElement }) => {
       callHandler(event, options.onClick)
+      const targetButton = event.target instanceof Element ? event.target.closest('button') : null
+      if (targetButton && targetButton !== options.focusOwner()) {
+        return
+      }
       if (
         !event.defaultPrevented &&
         !options.disabled?.() &&

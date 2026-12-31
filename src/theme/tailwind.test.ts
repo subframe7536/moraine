@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest'
 import { boldSliderRecipe } from '../components/bold-slider/bold-slider.recipe'
 import { COLLAPSIBLE_CONTENT_WRAPPER_CLASS } from '../components/collapsible/collapsible.recipe'
 import { iconRecipe } from '../components/icon/icon.recipe'
-import { TOOLTIP_INSTANT_POSITIONER_CLASS } from '../components/tooltip/tooltip.recipe'
 
 import { cn } from './cn'
 import { moraineTailwind } from './tailwind'
@@ -267,10 +266,27 @@ describe('animations', () => {
     expect(css).toMatch(/\[data-(?:transition\]\[data-closed|closed\]\[data-transition)\]/)
     expect(css).toContain('@keyframes accordion-down')
     expect(css).toContain('@keyframes accordion-up')
+    expect(css).toContain('--mo-collapsible-content-height')
+    expect(css).toContain('var(--collapsible-panel-height)')
     expect(css).toMatch(/\.peer\)?\[data-focus-visible\] ?~/)
     expect(css).toMatch(/\.peer\)?:hover ?~/)
     expect(css).toMatch(/\.peer\)?\[data-dragging\] ?~/)
     expect(css).not.toContain(':has(')
+  })
+
+  it('compiles data-starting-style and data-ending-style variants used by Tree and Toast', async () => {
+    const css = await compileCSS([
+      ...'data-ending-style:h-0 data-starting-style:h-0 data-transition:h-(--tree-group-height)'.split(
+        ' ',
+      ),
+      'data-[swipe-direction=down]:data-ending-style:translate-y-1',
+    ])
+    expect(css).toMatch(/\[data-starting-style\]/)
+    expect(css).toMatch(/\[data-ending-style\]/)
+    expect(css).toContain('var(--tree-group-height)')
+    expect(css).toMatch(
+      /\[data-(?:transition\]\[data-starting-style|starting-style\]\[data-transition)\]|\[data-transition\]/,
+    )
   })
 
   it('compound data states compile for disclosure and instant motion', async () => {
@@ -284,12 +300,6 @@ describe('animations', () => {
     expect(css).toContain('[data-instant-motion][data-closed]')
     expect(css).toContain('animation: none')
     expect(css).toContain('@keyframes accordion-down')
-  })
-
-  it('the instant tooltip positioner compiles without :has', async () => {
-    const css = await compileCSS(TOOLTIP_INSTANT_POSITIONER_CLASS.split(' '))
-    expect(css).toContain('[data-positioned]')
-    expect(css).not.toContain(':has(')
   })
 
   it('enter and exit animations read shared duration, easing, and keyframe variables', async () => {

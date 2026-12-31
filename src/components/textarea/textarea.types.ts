@@ -65,20 +65,16 @@ export namespace TextareaT {
     maxLength?: number | string
 
     /**
-     * Whether the height grows with the content. The textarea shows at least `rows` rows and, when
-     * `maxRows` is set, at most `maxRows` rows before it scrolls. Overflow is hidden while it fits.
+     * Whether the height grows with the content, in pixels (CSS `field-sizing: content` when the
+     * browser supports it, otherwise measured from `scrollHeight`). With `maxRows` the textarea
+     * scrolls past that many lines. `field-sizing: content` does not keep `rows` as a minimum, so
+     * set a CSS `min-height` for one.
      * @default false
      */
     autoResize?: boolean
 
     /**
-     * Delay in milliseconds before the first autoresize after mount. Later resizes run without it. Only used with `autoResize`.
-     * @default 0
-     */
-    autoResizeDelay?: number
-
-    /**
-     * Number of visible text rows. With `autoResize` it is the minimum height in rows.
+     * Number of visible text rows (native `rows`).
      * @default 3
      */
     rows?: number

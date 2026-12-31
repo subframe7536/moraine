@@ -4,7 +4,7 @@ import { Show, createSignal, flush } from 'solid-js'
 import { afterAll, beforeAll, describe, expect, vi, it } from 'vitest'
 
 import { Resizable } from './resizable'
-import type { ResizableT } from './resizable.types'
+import type { ResizableProps, ResizableT } from './resizable.types'
 function createRect(input: { top: number; right: number; bottom: number; left: number }): DOMRect {
   const { top, right, bottom, left } = input
 
@@ -140,13 +140,13 @@ function innerHandleOf(container: HTMLElement): HTMLElement {
 }
 
 /** Two nested groups whose outer vertical bar and inner horizontal bar cross at (100, 80). */
-async function renderNestedGroups() {
+async function renderNestedGroups(innerProps: Partial<ResizableProps> = {}) {
   const screen = render(() => (
     <Resizable>
       <Resizable.Panel id="outer-a">Outer Left</Resizable.Panel>
       <Resizable.Handle intersection />
       <Resizable.Panel id="outer-b">
-        <Resizable orientation="vertical">
+        <Resizable orientation="vertical" {...innerProps}>
           <Resizable.Panel id="inner-a">Inner Top</Resizable.Panel>
           <Resizable.Handle intersection />
           <Resizable.Panel id="inner-b">Inner Bottom</Resizable.Panel>
@@ -174,8 +174,7 @@ async function renderNestedGroups() {
     createRect({ top: 81, right: 900, bottom: 600, left: 100 }),
   )
 
-  const { refreshSplitterIntersections } = await import('../shared/splitter/manager')
-  refreshSplitterIntersections()
+  window.dispatchEvent(new Event('resize'))
   await Promise.resolve()
   return screen
 }
@@ -322,7 +321,7 @@ describe('resizable', () => {
     expectPanelBasis(b, 50)
   })
 
-  it('collapses a panel live once the drag passes the midpoint and expands past it again', () => {
+  it('collapses a panel live once the drag passes the midpoint and expands past it again', async () => {
     const onCollapse = vi.fn<(...args: Array<any>) => void>()
     const onExpand = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -346,7 +345,13 @@ describe('resizable', () => {
     expect(onCollapse).not.toHaveBeenCalled()
 
     // -430px => candidate a=7 < 10 -> collapses to 0
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
     fireEvent.pointerMove(handle!, { pointerId: 1, clientX: 70, clientY: 0 })
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
     expectPanelBasis(a, 0)
     expectPanelBasis(b, 100)
     expect(a!.hasAttribute('data-collapsed')).toBe(true)
@@ -354,6 +359,9 @@ describe('resizable', () => {
 
     // back to -380px => candidate a=12 > 10 -> expands to min
     fireEvent.pointerMove(handle!, { pointerId: 1, clientX: 120, clientY: 0 })
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
     expectPanelBasis(a, 20)
     expect(onExpand).toHaveBeenCalledTimes(1)
 
@@ -414,9 +422,7 @@ describe('resizable', () => {
       return null
     }
 
-    expect(() => render(() => <Outside />)).toThrow(
-      'useResizablePanelContext must be used within <ResizablePanelProvider />',
-    )
+    expect(() => render(() => <Outside />)).toThrow('brace-ui: Resizable.PanelContext is missing')
   })
 
   it('rtl reverses arrow keys and drag direction', () => {
@@ -538,6 +544,26 @@ describe('resizable', () => {
     expect(panelBasis(screen.container.querySelector<HTMLElement>('#inner-a'))).toBeGreaterThan(50)
   })
 
+  it('applies the intersection slot classes, styles, and data-slot to the cross targets', async () => {
+    const screen = await renderNestedGroups({
+      classes: { intersection: 'custom-intersection' },
+      styles: { intersection: { outline: '1px solid red' } },
+    })
+    const targets = innerHandleOf(screen.container).querySelectorAll<HTMLElement>(
+      '[data-resizable-start-target], [data-resizable-end-target]',
+    )
+
+    expect(targets.length).toBeGreaterThan(0)
+    for (const target of targets) {
+      expect(target.getAttribute('data-slot')).toBe('resizable-intersection')
+      expect(target.classList.contains('custom-intersection')).toBe(true)
+      expect(target.classList.contains('cursor-move')).toBe(true)
+      expect(target.style.outline).toBe('1px solid red')
+      // brace's positioning stays in place.
+      expect(target.style.position).toBe('absolute')
+    }
+  })
+
   it('pressing the handle body near a crossed edge drags both axes', async () => {
     const screen = await renderNestedGroups()
 
@@ -575,13 +601,14 @@ describe('resizable', () => {
     flush(() => setRect(leftHandle!, createRect({ top: 0, right: 101, bottom: 200, left: 100 })))
     flush(() => setRect(rightHandle!, createRect({ top: 80, right: 220, bottom: 81, left: 101 })))
 
-    const { refreshSplitterIntersections } = await import('../shared/splitter/manager')
-    refreshSplitterIntersections()
+    window.dispatchEvent(new Event('resize'))
     await Promise.resolve()
 
-    expect(screen.container.querySelectorAll('[data-slot="resizable-intersection"]')).toHaveLength(
-      0,
-    )
+    expect(
+      screen.container.querySelectorAll(
+        '[data-resizable-start-target], [data-resizable-end-target]',
+      ),
+    ).toHaveLength(0)
 
     fireEvent.pointerDown(rightHandle!, { pointerId: 1, button: 0, clientX: 150, clientY: 81 })
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 150, clientY: 101 })

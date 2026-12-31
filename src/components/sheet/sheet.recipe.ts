@@ -1,18 +1,19 @@
 import { defineRecipe } from '../../theme/recipe'
 import { OVERLAY_CLOSE_BUTTON_CLASS } from '../../theme/recipe-common.recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import { BASE_DIALOG_OVERLAY_CLASS } from '../base-dialog/base-dialog.recipe'
-import type { BaseDialogDataAttributes } from '../base-dialog/base-dialog.recipe'
+import { DIALOG_OVERLAY_CLASS } from '../shared/overlay/dialog-shell.recipe'
+import type { DialogShellDataAttributes } from '../shared/overlay/dialog-shell.recipe'
 import { OVERLAY_TRIGGER_CLASS } from '../shared/overlay/trigger.recipe'
 import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.recipe'
 
 import type { SheetStyleSlot, SheetStyleVariants } from './sheet.style-types'
+
 export type SheetDataAttributes = DefineDataAttributes<
   keyof SheetStyleSlot,
   {
     trigger: OverlayTriggerDataAttributes
-    overlay: BaseDialogDataAttributes['overlay']
-    content: BaseDialogDataAttributes['content']
+    overlay: DialogShellDataAttributes['overlay']
+    content: DialogShellDataAttributes['content']
     body: 'header'
   }
 >
@@ -27,7 +28,7 @@ export const sheetRecipe = /* @__PURE__ */ defineRecipe<
     '--sheet-keyboard-inset': '0px',
     content:
       'text-sm text-popover-foreground pb-(--sheet-keyboard-inset) outline-none bg-popover flex flex-col gap-4 max-h-full min-h-0 min-w-0 shadow-overlay fixed z-floating bg-clip-padding data-transition:data-closed:(animate-mo-exit exit-opacity-0) data-transition:data-expanded:(animate-mo-enter enter-opacity-0) data-transition:motion-reduce:animate-none',
-    overlay: BASE_DIALOG_OVERLAY_CLASS,
+    overlay: DIALOG_OVERLAY_CLASS,
     header: 'p-4 gap-0.5 grid auto-rows-min min-w-0',
     title: 'text-foreground font-medium',
     description: 'text-sm text-muted-foreground',

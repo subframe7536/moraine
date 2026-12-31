@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo } from 'solid-js'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Tooltip as UITooltip } from 'brace-ui/tooltip'
+import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'
 import { cn as defaultCn, createCn } from '../theme/cn'
@@ -47,7 +49,7 @@ export interface MoraineProviderProps {
   /**
    * Text direction for direction-sensitive behavior of Moraine components, such as keyboard navigation, popup placement, and slider or tab arrow keys.
    * `undefined` inherits the parent direction, `null` clears it back to detection from the document (`<html dir>`), and `'ltr'` or `'rtl'` replaces it.
-   * It does not set a `dir` attribute on descendants; set `dir` on `<html>` for layout.
+   * It does not set a `dir` attribute on descendants; set `dir` on `<html>` for layout. Only `<html dir>` is detected, so a subtree with its own `dir` attribute also needs this prop.
    */
   dir?: 'ltr' | 'rtl' | null
   /**
@@ -63,8 +65,34 @@ export interface MoraineProviderProps {
    * ```
    */
   messages?: MoraineMessagesInput
-  /** Components that receive the theme, class merging, and locale rules. Rendered without adding any DOM element. */
+  /** Components that receive the theme, class merging, and locale rules. The outermost provider also wraps them in brace-ui's tooltip group, so tooltips open instantly while another one is open or just closed. Rendered without adding any DOM element. */
   children?: JSX.Element
+}
+
+function createDocumentDirection(): () => 'ltr' | 'rtl' {
+  // Starts as `ltr` (what the server renders) and reads the document inside the effect, so an RTL
+  // document never hydrates with a different direction than the server markup.
+  const [direction, setDirection] = createSignal<'ltr' | 'rtl'>('ltr')
+  createEffect(
+    () => {},
+    () => {
+      if (typeof MutationObserver === 'undefined') {
+        return
+      }
+      setDirection(readDocumentDirection())
+      const observer = new MutationObserver(() => setDirection(readDocumentDirection()))
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] })
+      return () => observer.disconnect()
+    },
+  )
+  return direction
+}
+
+function readDocumentDirection(): 'ltr' | 'rtl' {
+  if (typeof document === 'undefined') {
+    return 'ltr'
+  }
+  return (document.dir || document.documentElement.getAttribute('dir')) === 'rtl' ? 'rtl' : 'ltr'
 }
 
 /** Provides theme overrides and class merging rules to descendant components. */
@@ -96,6 +124,19 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
     })
   })
 
+  // brace-ui treats any `DirectionProvider` as an explicit direction that wins over `<html dir>`,
+  // so the provider is always rendered (children keep one stable position and never remount when
+  // `dir` toggles) and falls back to the tracked document direction when no `dir` is set.
+  // Only `<html dir>` is tracked: a provider renders no element, so it has no host to look up the
+  // nearest `[dir]` ancestor from. A subtree that differs from the document needs `dir` on the
+  // provider (the old per-component `closest("[dir]")` fallback no longer applies under it).
+  const documentDirection = createDocumentDirection()
+  const direction = (): 'ltr' | 'rtl' => locale().dir ?? documentDirection()
+
+  const content = () => (
+    <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
+  )
+
   return (
     <MoraineContextProvider
       value={{
@@ -116,7 +157,9 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
         },
       }}
     >
-      {props.children}
+      <Show when={parent} fallback={<UITooltip.Provider>{content()}</UITooltip.Provider>}>
+        {content()}
+      </Show>
     </MoraineContextProvider>
   )
 }

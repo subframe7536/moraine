@@ -35,7 +35,8 @@ export interface DialogStyleVariants {
    */
   fullscreen?: boolean
   /**
-   * Whether a panel taller than the viewport scrolls as a whole inside the backdrop. When
+   * Whether a panel taller than the viewport scrolls as a whole inside brace-ui's dialog
+   * viewport, which its scroll lock leaves scrollable. When
    * `false`, the panel is capped to the viewport height and centered. Has no effect with
    * `fullscreen` or when `overlay` is `false`.
    * @default false

@@ -1,12 +1,14 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
+import { Button as UiButton } from 'brace-ui/button'
+import type { ComponentProps } from 'solid-js'
 import { createMemo, merge, Show, omit } from 'solid-js'
 
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { hasContent } from '../../shared/jsx-content'
 import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
+import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import type { ValidComponent } from '../../shared/types'
-import { useButtonInteraction } from '../../shared/use-button-interaction'
 import { callHandler, resolvePropsChildren } from '../../shared/utils'
 import { Icon } from '../icon'
 
@@ -131,22 +133,9 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
     },
   })
 
-  const interactionProps = useButtonInteraction(
-    {
-      disabled,
-      disabledForComponent: true,
-      element: root.element,
-      tag: resolvedTag,
-    },
-    interactionRest,
-  )
-
-  const elementProps = merge(interactionProps, {
+  const elementProps = merge(interactionRest, {
     get href() {
       return resolvedTag() === 'a' && disabled() ? null : local.href
-    },
-    get title() {
-      return (rest as { title?: string }).title
     },
     get 'aria-current'() {
       if ((resolvedTag() === 'a' || local.href !== undefined) && local.active) {
@@ -156,12 +145,34 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
     },
   })
 
-  const binding = root.bind(elementProps)
+  const binding = root.bind(elementProps) as unknown as ComponentProps<typeof UiButton>
   const children = resolvePropsChildren(local)
   const hasChildren = () => hasContent(children())
+  const isNativeButton = () => resolvedTag() === 'button'
+  const isLink = () => !isNativeButton() && local.href !== undefined
   const Root = dynamic(resolvedTag)
   return (
-    <Root data-slot="sidebar-menu-button" {...menuButtonSlot} {...binding}>
+    <UiButton
+      data-slot="sidebar-menu-button"
+      disabled={disabled()}
+      nativeButton={isNativeButton()}
+      render={
+        isNativeButton()
+          ? undefined
+          : (renderProps) => {
+              const rootProps = omitUndefinedType(renderProps)
+              return <Root {...rootProps} />
+            }
+      }
+      {...menuButtonSlot}
+      {...binding}
+      // brace-ui gives every non-native root role="button"; a link keeps its own role.
+      {...(isLink()
+        ? {
+            role: (rest as { role?: JSX.HTMLAttributes<HTMLElement>['role'] }).role,
+          }
+        : undefined)}
+    >
       <Show when={local.leading}>
         {(iconName) => (
           <Icon
@@ -187,6 +198,6 @@ export function SidebarMenuButton<T extends ValidComponent = 'button'>(
           />
         )}
       </Show>
-    </Root>
+    </UiButton>
   )
 }

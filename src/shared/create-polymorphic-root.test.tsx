@@ -1,15 +1,17 @@
 import { fireEvent, render } from '@solidjs/testing-library'
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Show, createSignal, flush, omit, untrack } from 'solid-js'
+import { Button as UiButton } from 'brace-ui/button'
+import type { ComponentProps } from 'solid-js'
+import { Show, createSignal, flush, merge, omit, untrack } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
 import { Button } from '../components/button'
 import type { ButtonProps } from '../components/button'
 
 import { createPolymorphicRoot } from './create-polymorphic-root'
+import { omitUndefinedType } from './omit-undefined-type'
 import type { ValidComponent } from './types'
-import { useButtonInteraction } from './use-button-interaction'
 import { callHandler } from './utils'
 const NativeButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} />
 const NativeLink = (props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} />
@@ -52,19 +54,36 @@ function Root(
     ref: () => props.ref,
   })
   const binding = root.bind(
-    useButtonInteraction(
-      {
-        tag,
-        element: root.element,
-        disabled: () => Boolean(props.disabled),
-        focusableWhenDisabled: () => Boolean(props.focusableWhenDisabled),
-        onPress: () => props.onPress?.(),
+    merge(rest, {
+      onClick: (event: MouseEvent) => {
+        const { defaultPrevented } = callHandler<MouseEvent>(
+          event,
+          (rest as { onClick?: JSX.EventHandlerUnion<HTMLElement, MouseEvent> }).onClick,
+        )
+        if (!defaultPrevented) {
+          props.onPress?.()
+        }
       },
-      rest,
-    ),
-  )
+    }),
+  ) as unknown as ComponentProps<typeof UiButton>
+  const isNative = () => tag() === 'button'
   const RootEl = dynamic(tag)
-  return <RootEl {...binding} />
+  return (
+    <UiButton
+      disabled={Boolean(props.disabled)}
+      focusableWhenDisabled={Boolean(props.focusableWhenDisabled)}
+      nativeButton={isNative()}
+      render={
+        isNative()
+          ? undefined
+          : (renderProps) => {
+              const rootProps = omitUndefinedType(renderProps)
+              return <RootEl {...rootProps} />
+            }
+      }
+      {...binding}
+    />
+  )
 }
 
 describe('polymorphic root', () => {
@@ -76,7 +95,7 @@ describe('polymorphic root', () => {
     [NativeButton, 'BUTTON', undefined],
     [NativeLink, 'A', '/docs'],
     [Button, 'BUTTON', undefined],
-  ] as const)('resolves %s semantics from its DOM root and clicks once', (as, name, href) => {
+  ] as const)('applies brace-ui button semantics to %s roots and clicks once', (as, name, href) => {
     const press = vi.fn<(...args: Array<any>) => void>()
     const click = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -86,8 +105,9 @@ describe('polymorphic root', () => {
     ))
     const element = screen.container.firstElementChild as HTMLElement
     expect(element.tagName).toBe(name)
-    expect(element.getAttribute('role')).toBe(name === 'DIV' || name === 'SPAN' ? 'button' : null)
-    expect(element.getAttribute('type')).toBe(name === 'BUTTON' ? 'button' : null)
+    // brace-ui treats every root except the string tag `button` as non-native (role="button").
+    expect(element.getAttribute('role')).toBe(as === 'button' ? null : 'button')
+    expect(element.getAttribute('type')).toBe(as === 'button' || as === Button ? 'button' : null)
     fireEvent.click(element)
     expect(click).toHaveBeenCalledOnce()
     expect(press).toHaveBeenCalledOnce()
@@ -110,7 +130,7 @@ describe('polymorphic root', () => {
     expect(ref).toHaveBeenCalledTimes(2)
   })
 
-  it('updates native disabled semantics after a custom root resolves', () => {
+  it('disables a custom component root with aria-disabled because it is non-native', () => {
     const [disabled, setDisabled] = createSignal(true)
     const screen = render(() => (
       <Root as={NativeButton} disabled={disabled()}>
@@ -118,10 +138,10 @@ describe('polymorphic root', () => {
       </Root>
     ))
     const element = screen.getByRole<HTMLButtonElement>('button')
-    expect(element.disabled).toBe(true)
-    expect(element.hasAttribute('role')).toBe(false)
-    flush(() => setDisabled(false))
     expect(element.disabled).toBe(false)
+    expect(element.getAttribute('aria-disabled')).toBe('true')
+    flush(() => setDisabled(false))
+    expect(element.hasAttribute('aria-disabled')).toBe(false)
     expect(screen.getByRole('button')).toBe(element)
   })
 

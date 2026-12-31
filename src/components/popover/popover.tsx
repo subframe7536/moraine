@@ -1,15 +1,15 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, merge } from 'solid-js'
-
-import { createHoverDelay } from '../shared/overlay/hover-delay'
-import { createPopper } from '../shared/overlay/popper'
+import { Popover as UIPopover } from 'brace-ui/popover'
+import type { PopoverRootChangeEventDetails } from 'brace-ui/popover'
+import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
 import { PopoverClose } from './popover-close'
 import { PopoverContent } from './popover-content'
-import type { usePopoverContext } from './popover-context'
+import type { PopoverContextValue } from './popover-context'
 import { PopoverProvider } from './popover-context'
 import { PopoverTrigger } from './popover-trigger'
 import type { PopoverProps } from './popover.types'
+
 /**
  * Floating panel of interactive content anchored to a trigger. Use it for anchored content that
  * does not need a labeled modal surface; use `Tooltip` for a brief non-interactive hint,
@@ -29,45 +29,99 @@ import type { PopoverProps } from './popover.types'
  * ```
  */
 export function Popover(props: PopoverProps): JSX.Element {
-  const popper = createPopper(
-    merge(props, {
-      get gutter() {
-        return props.gutter ?? 4
-      },
-      get overflowPadding() {
-        return props.overflowPadding ?? 4
-      },
-    }),
-    'popover',
-  )
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(Boolean(props.defaultOpen))
+  const requestedOpen = () => props.open ?? uncontrolledOpen()
+  // Commits an accepted change: brace-ui is always given the resolved `open`, so moraine mirrors
+  // uncontrolled state itself.
+  function commitOpen(next: boolean): void {
+    if (props.open === undefined) {
+      setUncontrolledOpen(next)
+    }
+  }
+  // `disabled` hides the content even when `open` or `defaultOpen` asks for it.
+  const open = createMemo(() => requestedOpen() && !props.disabled)
 
-  const hoverDelay = createHoverDelay({
-    openDelay: () => props.openDelay ?? 100,
-    closeDelay: () => props.closeDelay ?? 100,
-    enabled: () => Boolean(props.openOnHover) && !props.disabled,
-    setOpen: (open) => popper.setOpen(open),
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
+  const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
+  const [ownerDocument, setOwnerDocument] = createSignal<Document | undefined>()
+
+  createEffect(triggerElement, (el) => {
+    setOwnerDocument(el?.ownerDocument)
   })
 
-  createEffect(
-    () => (props.openOnHover ? 1 : 0) | (props.disabled ? 2 : 0),
-    () => {
-      hoverDelay.invalidate()
-    },
-    { defer: true },
-  )
+  let lastCloseReason: string | undefined
 
-  const behavior: ReturnType<typeof usePopoverContext> = {
+  function handleOpenChange(nextOpen: boolean, details: PopoverRootChangeEventDetails) {
+    if (nextOpen) {
+      if (props.disabled) {
+        details.cancel()
+        return
+      }
+      lastCloseReason = undefined
+      props.onOpenChange?.(true, details)
+      if (!details.isCanceled) {
+        commitOpen(true)
+      }
+      return
+    }
+
+    lastCloseReason = details.reason
+    props.onOpenChange?.(false, details)
+    if (!details.isCanceled) {
+      flush(() => commitOpen(false))
+    }
+  }
+
+  function shouldRestoreFocus(): boolean {
+    if (lastCloseReason === 'outside-press' || lastCloseReason === 'focus-out') {
+      return false
+    }
+    const content = untrack(contentElement)
+    const trigger = untrack(triggerElement)
+    const doc = (content ?? trigger)?.ownerDocument
+    const active = doc?.activeElement
+    if (
+      active &&
+      active !== doc.body &&
+      active !== doc.documentElement &&
+      content &&
+      !content.contains(active) &&
+      trigger !== active
+    ) {
+      return false
+    }
+    return true
+  }
+
+  const behavior: PopoverContextValue = {
     options: props,
-    popper,
-    scheduleOpen: hoverDelay.scheduleOpen,
-    scheduleClose: hoverDelay.scheduleClose,
-    clearCloseTimer: hoverDelay.cancelClose,
-    invalidateHoverTimers: hoverDelay.invalidate,
+    open,
+    triggerElement,
+    setTriggerElement,
+    contentElement,
+    setContentElement,
+    ownerDocument,
+    shouldRestoreFocus,
     get slotOverrides() {
       return { classes: props.classes, styles: props.styles }
     },
   }
-  return <PopoverProvider value={behavior}>{props.children}</PopoverProvider>
+
+  return (
+    <UIPopover.Root
+      open={open()}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) {
+          props.onExitComplete?.()
+        }
+      }}
+      modal={false}
+      preventScroll={props.preventScroll}
+    >
+      {() => untrack(() => <PopoverProvider value={behavior}>{props.children}</PopoverProvider>)}
+    </UIPopover.Root>
+  )
 }
 
 Popover.Trigger = PopoverTrigger

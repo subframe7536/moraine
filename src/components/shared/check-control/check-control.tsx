@@ -1,14 +1,12 @@
 import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
-import { createKeyDownHandler } from '../../../shared/keyboard'
 import { STYLE_OMIT_KEYS } from '../../../shared/omit-keys'
 import { callHandler } from '../../../shared/utils'
 import { toDataAttributes } from '../../../theme/style-contract'
 import { CHECKBOX_ICON_CLASS } from '../../checkbox/checkbox.recipe'
 import { Icon } from '../../icon'
 import type { IconT } from '../../icon'
-import { submitFormDefault } from '../form/submit-form-default'
 
 import type { CheckControlDataAttributes } from './check-control.recipe'
 export interface CheckControlProps extends Omit<
@@ -46,14 +44,7 @@ export function CheckControl(props: CheckControlProps): JSX.Element {
     'indeterminateIcon',
     'onCheckedChange',
     'onClick',
-    'onKeyDown',
   )
-  // Checkboxes toggle with Space only; Enter implicitly submits the form instead of
-  // activating the button, matching a native checkbox.
-  const onKeyDown = createKeyDownHandler<HTMLButtonElement>({
-    onKeyDown: () => props.onKeyDown,
-    keys: { Enter: (event) => submitFormDefault(event.currentTarget) },
-  })
   const checked = () => props.checked === true
   const indeterminate = () => props.checked === 'indeterminate'
   const unchecked = () => props.checked === false
@@ -82,7 +73,6 @@ export function CheckControl(props: CheckControlProps): JSX.Element {
         }
         props.onCheckedChange(!checked())
       }}
-      onKeyDown={onKeyDown}
     >
       <Show when={!unchecked()}>
         <Icon

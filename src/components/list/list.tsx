@@ -1,15 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import {
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  dynamicComponent,
-  omit,
-  untrack,
-} from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, dynamicComponent, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
@@ -104,15 +95,7 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
       data-slot="list"
       {...rootSlot}
       {...(rest as Record<string, unknown>)}
-      ref={[
-        (element: HTMLElement) => setScrollElement(() => element),
-        (element: HTMLElement) => {
-          const ref = untrack(() => local.ref)
-          if (typeof ref === 'function') {
-            ref(element)
-          }
-        },
-      ]}
+      ref={[(element: HTMLElement) => setScrollElement(() => element), local.ref]}
     >
       <Show
         when={'emptyRender' in props && !local.items?.length}

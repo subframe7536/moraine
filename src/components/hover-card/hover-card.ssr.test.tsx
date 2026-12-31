@@ -28,7 +28,7 @@ describe('hoverCard SSR Hydration', () => {
       expect(trigger).not.toBeNull()
       expect(document.body.querySelector('[data-slot="hover-card-content"]')).toBeNull()
 
-      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+      fireEvent.mouseEnter(trigger)
       await vi.advanceTimersByTimeAsync(50)
       expect(
         document.body.querySelector('[data-slot="hover-card-content"]')?.textContent,

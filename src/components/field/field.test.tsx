@@ -250,12 +250,12 @@ describe('field', () => {
     const radio = screen.getByRole('radio', { name: 'B' })
     expect(radio.getAttribute('aria-readonly')).toBe('true')
     fireEvent.click(radio)
-    expect((radio as HTMLInputElement).checked).toBe(false)
+    expect(radio.getAttribute('aria-checked')).toBe('false')
 
-    const thumb = screen.container.querySelector<HTMLElement>('[data-slot="slider-thumb"]')!
-    expect(thumb.getAttribute('aria-readonly')).toBe('true')
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' })
-    expect(thumb.getAttribute('aria-valuenow')).toBe('40')
+    const sliderInput = screen.getByRole('slider')
+    expect(sliderInput.getAttribute('aria-readonly')).toBe('true')
+    fireEvent.keyDown(sliderInput, { key: 'ArrowRight' })
+    expect(sliderInput.getAttribute('aria-valuenow')).toBe('40')
 
     const group = screen.container.querySelector('[data-slot="checkbox-group"]')!
     expect(group.hasAttribute('data-readonly')).toBe(true)
@@ -297,11 +297,11 @@ describe('field', () => {
 
     const radio = screen.getByRole('radio', { name: 'B' })
     fireEvent.click(radio)
-    expect((radio as HTMLInputElement).checked).toBe(true)
+    expect(radio.getAttribute('aria-checked')).toBe('true')
 
-    const thumb = screen.container.querySelector<HTMLElement>('[data-slot="slider-thumb"]')!
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' })
-    expect(thumb.getAttribute('aria-valuenow')).toBe('41')
+    const sliderInput = screen.getByRole('slider')
+    fireEvent.keyDown(sliderInput, { key: 'ArrowRight' })
+    expect(sliderInput.getAttribute('aria-valuenow')).toBe('41')
 
     const item = screen.container.querySelectorAll<HTMLElement>(
       '[data-slot="checkbox-group"] [data-slot="checkbox-control"]',

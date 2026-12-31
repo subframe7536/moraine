@@ -51,20 +51,10 @@
           "name": "autoResize",
           "optional": true,
           "type": "boolean",
-          "description": "Whether the height grows with the content. The textarea shows at least `rows` rows and, when\n`maxRows` is set, at most `maxRows` rows before it scrolls. Overflow is hidden while it fits.",
+          "description": "Whether the height grows with the content, in pixels (CSS `field-sizing: content` when the\nbrowser supports it, otherwise measured from `scrollHeight`). With `maxRows` the textarea\nscrolls past that many lines. `field-sizing: content` does not keep `rows` as a minimum, so\nset a CSS `min-height` for one.",
           "default": {
             "kind": "literal",
             "value": false
-          }
-        },
-        {
-          "name": "autoResizeDelay",
-          "optional": true,
-          "type": "number",
-          "description": "Delay in milliseconds before the first autoresize after mount. Later resizes run without it. Only used with `autoResize`.",
-          "default": {
-            "kind": "literal",
-            "value": 0
           }
         },
         {
@@ -198,7 +188,7 @@
           "name": "rows",
           "optional": true,
           "type": "number",
-          "description": "Number of visible text rows. With `autoResize` it is the minimum height in rows.",
+          "description": "Number of visible text rows (native `rows`).",
           "default": {
             "kind": "literal",
             "value": 3

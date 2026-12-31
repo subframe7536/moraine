@@ -4,8 +4,6 @@ import type { AlertStyleConfig } from '../components/alert/alert.style-types'
 import type { AvatarGroupStyleConfig } from '../components/avatar-group/avatar-group.style-types'
 import type { AvatarStyleConfig } from '../components/avatar/avatar.style-types'
 import type { BadgeStyleConfig } from '../components/badge/badge.style-types'
-import type { BaseDialogStyleConfig } from '../components/base-dialog/base-dialog.style-types'
-import type { BaseSelectStyleConfig } from '../components/base-select/base-select.style-types'
 import type { BoldSliderStyleConfig } from '../components/bold-slider/bold-slider.style-types'
 import type { BreadcrumbStyleConfig } from '../components/breadcrumb/breadcrumb.style-types'
 import type { ButtonGroupStyleConfig } from '../components/button-group/button-group.style-types'
@@ -88,7 +86,6 @@ export interface MoraineStyleSchema {
   separator: SeparatorStyleConfig
   skeleton: SkeletonStyleConfig
   toggleButton: ToggleButtonStyleConfig
-  baseSelect: BaseSelectStyleConfig
   checkbox: CheckboxStyleConfig
   checkboxGroup: CheckboxGroupStyleConfig
   combobox: ComboboxStyleConfig
@@ -119,7 +116,6 @@ export interface MoraineStyleSchema {
   contextMenu: ContextMenuStyleConfig
   dialog: DialogStyleConfig
   dropdownMenu: DropdownMenuStyleConfig
-  baseDialog: BaseDialogStyleConfig
   popover: PopoverStyleConfig
   hoverCard: HoverCardStyleConfig
   sheet: SheetStyleConfig

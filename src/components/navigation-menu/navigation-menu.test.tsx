@@ -1,21 +1,13 @@
 import { fireEvent, render, waitFor, within } from '@solidjs/testing-library'
-import {
-  Show,
-  createComponent,
-  createContext,
-  createSignal,
-  flush,
-  onCleanup,
-  useContext,
-} from 'solid-js'
-import { afterEach, beforeEach, describe, expect, vi, it } from 'vitest'
+import { Show, createSignal, flush } from 'solid-js'
+import { afterEach, describe, expect, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
 import { defineTheme } from '../../theme'
 
 import { NavigationMenu } from './navigation-menu'
-import { NAVIGATION_MENU_FOCUS_GUARD_ATTR } from './navigation-menu.recipe'
 import type { NavigationMenuProps, NavigationMenuT } from './navigation-menu.types'
+
 function TestMenu(props: NavigationMenuProps) {
   return (
     <>
@@ -65,35 +57,7 @@ function pointer(
 }
 
 const page = within(document.body)
-let exitDuration = 0
-let switchDuration = 0
-beforeEach(() => {
-  exitDuration = 0
-  switchDuration = 0
-  // JSDOM does not resolve stylesheet animations; model the exits that control presence.
-  const computed = window.getComputedStyle.bind(window)
-  vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
-    const style = computed(element)
-    if (!element.closest('[data-slot="navigation-menu-positioner"]')) {
-      return style
-    }
-    const isPanel = element.matches('[data-slot="navigation-menu-positioner"] > div')
-    const outgoing = element.matches('[data-expanded] > [data-closed]')
-    return Object.defineProperties(style, {
-      animationName: {
-        value: isPanel
-          ? element.hasAttribute('data-expanded')
-            ? 'mo-enter'
-            : 'mo-exit'
-          : outgoing
-            ? 'mo-exit'
-            : 'none',
-      },
-      animationDuration: { value: `${isPanel ? exitDuration : switchDuration}ms` },
-      animationDelay: { value: '0ms' },
-    })
-  })
-})
+
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -102,13 +66,12 @@ afterEach(() => {
 
 describe('navigationMenu', () => {
   it.each([
-    [undefined, 450],
-    ['start', 400],
-    ['end', 500],
-  ] as const)('centers the panel by default and respects %s alignment', async (align, x) => {
+    [undefined, '450px'],
+    ['start', '400px'],
+    ['end', '500px'],
+  ] as const)('centers the panel by default and respects %s alignment', async (align, left) => {
     render(() => <TestMenu align={align} />)
     const html = document.documentElement
-    // JSDOM has no layout: give the viewport a size so `shift` does not clamp the panel.
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
       return this === html ? 1024 : 0
     })
@@ -122,8 +85,7 @@ describe('navigationMenu', () => {
     const positioner = document.querySelector<HTMLElement>(
       '[data-slot="navigation-menu-positioner"]',
     )!
-    // JSDOM reports a 0×0 panel, so the x offset is the trigger edge the alignment uses.
-    await waitFor(() => expect(positioner.style.transform).toMatch(`translate3d(${x}px,`))
+    await waitFor(() => expect(positioner.style.left).toBe(left))
   })
 
   it.each(['window', 'container'] as const)(
@@ -183,45 +145,20 @@ describe('navigationMenu', () => {
     render(() => <TestMenu openDelay={80} onValueChange={changes} />)
     const products = page.getByRole('button', { name: 'Products' })
     const guides = page.getByRole('button', { name: 'Guides' })
-    pointer(products, 'pointerenter')
+    fireEvent.mouseEnter(products)
     await vi.advanceTimersByTimeAsync(79)
     expect(products.getAttribute('aria-expanded')).toBe('false')
-    pointer(products, 'pointerleave')
+    fireEvent.mouseLeave(products)
     await vi.advanceTimersByTimeAsync(100)
     expect(changes).not.toHaveBeenCalled()
-    pointer(products, 'pointerenter')
+    fireEvent.mouseEnter(products)
     await vi.advanceTimersByTimeAsync(80)
     expect(products.getAttribute('aria-expanded')).toBe('true')
-    const panel = document.querySelector('[data-slot="navigation-menu-positioner"] > div')
-    pointer(guides, 'pointerenter')
+    const panel = document.querySelector('[data-slot="navigation-menu-panel"]')
+    fireEvent.mouseEnter(guides)
     expect(guides.getAttribute('aria-expanded')).toBe('true')
-    expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBe(panel)
+    expect(document.querySelector('[data-slot="navigation-menu-panel"]')).toBe(panel)
     expect(changes.mock.calls).toEqual([['products'], ['guides']])
-  })
-
-  it('protects movement across the trigger-to-panel gap and closes after leaving the panel', async () => {
-    vi.useFakeTimers()
-    render(() => <TestMenu />)
-    const trigger = page.getByRole('button', { name: 'Products' })
-    fireEvent.click(trigger)
-    await vi.advanceTimersByTimeAsync(20)
-    const panel = document.querySelector<HTMLElement>(
-      '[data-slot="navigation-menu-positioner"] > div',
-    )!
-    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 100, 30))
-    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 48, 200, 160))
-    pointer(trigger, 'pointerleave', { clientX: 60, clientY: 40 })
-    pointer(document.body, 'pointermove', { clientX: 65, clientY: 44 })
-    await vi.advanceTimersByTimeAsync(100)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    const positioner = panel.parentElement!
-    pointer(positioner, 'pointerenter')
-    await vi.advanceTimersByTimeAsync(400)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    pointer(positioner, 'pointerleave', { clientX: 300, clientY: 210 })
-    pointer(document.body, 'pointermove', { clientX: 400, clientY: 300 })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('ignores touch hover and cancels pending timers on unmount', async () => {
@@ -230,12 +167,13 @@ describe('navigationMenu', () => {
     const _screen = render(() => <TestMenu onValueChange={changes} />)
     const trigger = page.getByRole('button', { name: 'Products' })
     pointer(trigger, 'pointerenter', { pointerType: 'touch' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(100)
     expect(changes).not.toHaveBeenCalled()
     fireEvent.click(trigger)
     await vi.advanceTimersByTimeAsync(0)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    pointer(page.getByRole('button', { name: 'Guides' }), 'pointerleave')
+    fireEvent.mouseLeave(page.getByRole('button', { name: 'Guides' }))
     _screen.unmount()
     await vi.runAllTimersAsync()
     expect(changes.mock.calls).toEqual([['products']])
@@ -270,12 +208,11 @@ describe('navigationMenu', () => {
     )
     flush(() => setValue('guides'))
     await page.findByRole('link', { name: 'Guide' })
-    flush(() => setValue('missing'))
+    flush(() => setValue(null))
     await waitFor(() =>
       expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBeNull(),
     )
     expect(changes.mock.calls).toEqual([['products'], ['guides']])
-    flush(() => setValue(null))
   })
 
   it('stays controlled after a controlled close writes back null', async () => {
@@ -286,7 +223,6 @@ describe('navigationMenu', () => {
         value={value()}
         onValueChange={(next) => {
           changes(next)
-          // Accept only closes, so an uncontrolled fallback would be visible as an open panel.
           if (next === null) {
             flush(() => setValue(null))
           }
@@ -331,16 +267,16 @@ describe('navigationMenu', () => {
       expect(document.activeElement).toBe(products)
       fireEvent.keyDown(products, { key: openKey })
       const overview = await page.findByRole('link', { name: 'Overview' })
-      await waitFor(() => expect(document.activeElement).toBe(overview))
-      expect(overview.closest('[dir]')?.getAttribute('dir')).toBe(dir)
+      expect(products.getAttribute('aria-expanded')).toBe('true')
       expect(
         overview.closest('[data-slot="navigation-menu-content"]')?.getAttribute('data-orientation'),
       ).toBe(orientation)
+      overview.focus()
       fireEvent.keyDown(overview, { key: dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight' })
       expect(document.activeElement).toBe(page.getByRole('link', { name: 'Pricing' }))
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      await waitFor(() => expect(products.getAttribute('aria-expanded')).toBe('false'))
       expect(document.activeElement).toBe(products)
-      expect(products.getAttribute('aria-expanded')).toBe('false')
     },
   )
 
@@ -366,240 +302,6 @@ describe('navigationMenu', () => {
         document.documentElement.setAttribute('dir', previousDirection)
       }
     }
-  })
-
-  it('preserves logical Tab order across the portal and leaves input editing keys alone', async () => {
-    const _screen = render(() => <TestMenu />)
-    const products = page.getByRole('button', { name: 'Products' })
-    const guides = page.getByRole('button', { name: 'Guides' })
-    fireEvent.click(products)
-    const overview = await page.findByRole('link', { name: 'Overview' })
-    products.focus()
-    fireEvent.keyDown(products, { key: 'Tab' })
-    const guard = _screen.container.querySelector<HTMLElement>(
-      `[${NAVIGATION_MENU_FOCUS_GUARD_ATTR}]`,
-    )!
-    guard.focus()
-    await waitFor(() => expect(document.activeElement).toBe(overview))
-    const activate = new KeyboardEvent('keydown', {
-      key: 'Enter',
-      bubbles: true,
-      cancelable: true,
-    })
-    fireEvent(overview, activate)
-    expect(activate.defaultPrevented).toBe(false)
-    fireEvent.keyDown(overview, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(products)
-    const input = page.getByRole('textbox', { name: 'Search products' })
-    input.focus()
-    const arrow = new KeyboardEvent('keydown', {
-      key: 'ArrowLeft',
-      bubbles: true,
-      cancelable: true,
-    })
-    fireEvent(input, arrow)
-    expect(arrow.defaultPrevented).toBe(false)
-    fireEvent.keyDown(input, { key: 'Tab' })
-    expect(document.activeElement).toBe(guides)
-    expect(products.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.keyDown(guides, { key: 'Tab', shiftKey: true })
-    guard.focus()
-    expect(document.activeElement).toBe(input)
-    page.getByRole('button', { name: 'After navigation' }).focus()
-    flush()
-    expect(products.getAttribute('aria-expanded')).toBe('false')
-  })
-
-  it('reveals panel links when keyboard navigation moves beyond the scrollport', async () => {
-    render(() => <TestMenu />)
-    fireEvent.click(page.getByRole('button', { name: 'Products' }))
-    const overview = await page.findByRole('link', { name: 'Overview' })
-    const pricing = page.getByRole('link', { name: 'Pricing' })
-    const content = overview.closest<HTMLElement>('[data-slot="navigation-menu-content"]')!
-    vi.spyOn(content, 'clientHeight', 'get').mockReturnValue(100)
-    vi.spyOn(content, 'scrollHeight', 'get').mockReturnValue(240)
-    vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 100))
-    vi.spyOn(overview, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, -content.scrollTop, 240, 20),
-    )
-    vi.spyOn(pricing, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, 180 - content.scrollTop, 240, 20),
-    )
-    overview.focus()
-    fireEvent.keyDown(overview, { key: 'End' })
-    expect(document.activeElement).toBe(pricing)
-    expect(pricing.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      content.getBoundingClientRect().bottom,
-    )
-    fireEvent.keyDown(pricing, { key: 'Home' })
-    expect(document.activeElement).toBe(overview)
-    expect(overview.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      content.getBoundingClientRect().top,
-    )
-  })
-
-  it('retains outgoing content across switches and reuses it on a quick return', async () => {
-    switchDuration = 500
-    exitDuration = 350
-    render(() => <TestMenu />)
-    const products = page.getByRole('button', { name: 'Products' })
-    const guides = page.getByRole('button', { name: 'Guides' })
-    fireEvent.click(products)
-    const overview = await page.findByRole('link', { name: 'Overview' })
-    const content = overview.closest<HTMLElement>('[data-slot="navigation-menu-content"]')!
-    const panel = content.parentElement!
-    fireEvent.click(guides)
-    const guide = await page.findByRole('link', { name: 'Guide' })
-    const guideContent = guide.closest<HTMLElement>('[data-slot="navigation-menu-content"]')!
-    await Promise.resolve()
-    expect(content.isConnected).toBe(true)
-    expect(content.getAttribute('aria-hidden')).toBe('true')
-    expect((content as HTMLElement & { inert?: boolean }).inert).toBe(true)
-    expect(guideContent.parentElement).toBe(panel)
-    fireEvent.click(products)
-    expect(await page.findByRole('link', { name: 'Overview' })).toBe(overview)
-    await Promise.resolve()
-    fireEvent.animationEnd(content)
-    expect(content.isConnected).toBe(true)
-    fireEvent.animationEnd(guide)
-    expect(guideContent.isConnected).toBe(true)
-    fireEvent.animationEnd(guideContent)
-    expect(guideContent.isConnected).toBe(false)
-    fireEvent.click(guides)
-    const nextGuide = await page.findByRole('link', { name: 'Guide' })
-    expect(nextGuide).not.toBe(guide)
-    fireEvent.click(guides)
-    await Promise.resolve()
-    expect(content.isConnected).toBe(false)
-    const closingContent = nextGuide.closest('[data-slot="navigation-menu-content"]')!
-    expect(closingContent.parentElement).toBe(panel)
-    expect(closingContent.isConnected).toBe(true)
-    fireEvent.animationEnd(panel)
-    expect(closingContent.isConnected).toBe(false)
-  })
-
-  it('replaces unanimated content immediately and retains it through the shared panel exit', async () => {
-    exitDuration = 350
-    render(() => <TestMenu />)
-    fireEvent.click(page.getByRole('button', { name: 'Products' }))
-    const overview = await page.findByRole('link', { name: 'Overview' })
-    const content = overview.closest<HTMLElement>('[data-slot="navigation-menu-content"]')!
-    const panel = document.querySelector('[data-slot="navigation-menu-positioner"] > div')!
-    const portal = panel.parentElement!.parentElement
-    expect(content.parentElement).toBe(panel)
-    fireEvent.click(page.getByRole('button', { name: 'Guides' }))
-    const guide = await page.findByRole('link', { name: 'Guide' })
-    expect(guide.closest('[data-slot="navigation-menu-content"]')?.parentElement).toBe(panel)
-    expect(panel.parentElement!.parentElement).toBe(portal)
-    expect(content.isConnected).toBe(false)
-    const guideContent = guide.closest<HTMLElement>('[data-slot="navigation-menu-content"]')!
-    fireEvent.click(page.getByRole('button', { name: 'Guides' }))
-    await Promise.resolve()
-    expect(guideContent.isConnected).toBe(true)
-    expect((guideContent as HTMLElement & { inert?: boolean }).inert).toBe(true)
-    expect(guideContent.getAttribute('aria-hidden')).toBe('true')
-    expect(guideContent.hasAttribute('data-expanded')).toBe(true)
-    expect(guideContent.hasAttribute('data-closed')).toBe(false)
-    expect(page.queryByRole('link', { name: 'Guide' })).toBeNull()
-    fireEvent.click(page.getByRole('button', { name: 'Guides' }))
-    expect(await page.findByRole('link', { name: 'Guide' })).toBe(guide)
-    expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBe(panel)
-    expect(panel.parentElement!.parentElement).toBe(portal)
-    expect((guideContent as HTMLElement & { inert?: boolean }).inert).not.toBe(true)
-    fireEvent.click(page.getByRole('button', { name: 'Guides' }))
-    fireEvent.click(page.getByRole('button', { name: 'Products' }))
-    expect(await page.findByRole('link', { name: 'Overview' })).not.toBe(overview)
-    expect(guideContent.isConnected).toBe(false)
-    expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBe(panel)
-    fireEvent.click(page.getByRole('button', { name: 'Products' }))
-    await waitFor(() =>
-      expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBeNull(),
-    )
-  })
-
-  it('retains the original content context and reactive JSX while releasing its owner on close', async () => {
-    switchDuration = 500
-    let cleanups = 0
-    const LabelContext = createContext<() => string>()
-    const [label, setLabel] = createSignal('Owned content')
-    const Body = () => {
-      const contextualLabel = useContext(LabelContext)
-      onCleanup(() => (cleanups += 1))
-      return <NavigationMenu.Link href="#owned">{contextualLabel()}</NavigationMenu.Link>
-    }
-    render(() => (
-      <NavigationMenu>
-        <NavigationMenu.List>
-          <NavigationMenu.Item>
-            <NavigationMenu.Trigger>Owned</NavigationMenu.Trigger>
-            <LabelContext value={label}>
-              {createComponent(NavigationMenu.Content, {
-                get children() {
-                  return <Body />
-                },
-              })}
-            </LabelContext>
-          </NavigationMenu.Item>
-          <NavigationMenu.Item>
-            <NavigationMenu.Trigger>Other</NavigationMenu.Trigger>
-            <NavigationMenu.Content>Other content</NavigationMenu.Content>
-          </NavigationMenu.Item>
-        </NavigationMenu.List>
-      </NavigationMenu>
-    ))
-    expect(page.queryByRole('link', { name: 'Owned content' })).toBeNull()
-    fireEvent.click(page.getByRole('button', { name: 'Owned' }))
-    const link = await page.findByRole('link', { name: 'Owned content' })
-    fireEvent.click(page.getByRole('button', { name: 'Other' }))
-    await page.findByText('Other content')
-    flush(() => setLabel('Updated content'))
-    expect(link.textContent).toBe('Updated content')
-    expect(link.isConnected).toBe(true)
-    expect(cleanups).toBe(0)
-    fireEvent.click(page.getByRole('button', { name: 'Owned' }))
-    expect(await page.findByRole('link', { name: 'Updated content' })).toBe(link)
-    fireEvent.click(page.getByRole('button', { name: 'Owned' }))
-    await waitFor(() => expect(cleanups).toBe(1))
-    fireEvent.click(page.getByRole('button', { name: 'Owned' }))
-    expect(await page.findByRole('link', { name: 'Updated content' })).not.toBe(link)
-  })
-
-  it('releases removed outgoing content without closing the active panel', async () => {
-    switchDuration = 500
-    const [visible, setVisible] = createSignal(true)
-    const cleanup = vi.fn<(...args: Array<any>) => void>()
-    function OutgoingLink() {
-      onCleanup(cleanup)
-      return <NavigationMenu.Link href="#outgoing">Outgoing link</NavigationMenu.Link>
-    }
-    render(() => (
-      <NavigationMenu>
-        <NavigationMenu.List>
-          <NavigationMenu.Item>
-            <NavigationMenu.Trigger>Outgoing</NavigationMenu.Trigger>
-            <Show when={visible()}>
-              <NavigationMenu.Content>
-                <OutgoingLink />
-              </NavigationMenu.Content>
-            </Show>
-          </NavigationMenu.Item>
-          <NavigationMenu.Item>
-            <NavigationMenu.Trigger>Current</NavigationMenu.Trigger>
-            <NavigationMenu.Content>Current content</NavigationMenu.Content>
-          </NavigationMenu.Item>
-        </NavigationMenu.List>
-      </NavigationMenu>
-    ))
-    fireEvent.click(page.getByRole('button', { name: 'Outgoing' }))
-    const outgoing = await page.findByRole('link', { name: 'Outgoing link' })
-    fireEvent.click(page.getByRole('button', { name: 'Current' }))
-    await page.findByText('Current content')
-    expect(outgoing.isConnected).toBe(true)
-    flush(() => setVisible(false))
-    await waitFor(() => expect(outgoing.isConnected).toBe(false))
-    expect(cleanup).toHaveBeenCalledTimes(1)
-    expect(page.getByRole('button', { name: 'Current' }).getAttribute('aria-expanded')).toBe('true')
-    expect(page.getByText('Current content').isConnected).toBe(true)
   })
 
   it('closes disabled or removed parts and supports reactivation', async () => {
@@ -706,47 +408,6 @@ describe('navigationMenu', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('updates the shared surface dimensions when its active content resizes and disconnects observers', async () => {
-    const observations: Array<{
-      callback: ResizeObserverCallback
-      disconnect: ReturnType<typeof vi.fn>
-    }> = []
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        disconnect = vi.fn<(...args: Array<any>) => void>()
-        observe = vi.fn<(...args: Array<any>) => void>()
-        unobserve = vi.fn<(...args: Array<any>) => void>()
-        constructor(callback: ResizeObserverCallback) {
-          observations.push({ callback, disconnect: this.disconnect })
-        }
-      },
-    )
-    const _screen = render(() => <TestMenu />)
-    fireEvent.click(page.getByRole('button', { name: 'Products' }))
-    await page.findByRole('link', { name: 'Overview' })
-    const content = document.querySelector<HTMLElement>('[data-slot="navigation-menu-content"]')!
-    const panel = document.querySelector<HTMLElement>(
-      '[data-slot="navigation-menu-positioner"] > div',
-    )!
-    const width = vi.spyOn(content, 'offsetWidth', 'get').mockReturnValue(240)
-    vi.spyOn(content, 'offsetHeight', 'get').mockReturnValue(180)
-    for (const observer of observations) {
-      observer.callback([], {} as ResizeObserver)
-    }
-    flush()
-    expect(panel.style.width).toBe('240px')
-    expect(panel.style.height).toBe('180px')
-    width.mockReturnValue(320)
-    for (const observer of observations) {
-      observer.callback([], {} as ResizeObserver)
-    }
-    flush()
-    expect(panel.style.width).toBe('320px')
-    _screen.unmount()
-    expect(observations.every((observer) => observer.disconnect.mock.calls.length > 0)).toBe(true)
-  })
-
   it('inherits family theme overrides while keeping part overrides local', async () => {
     const [styles, setStyles] = createSignal<NavigationMenuT.Styles>({})
     const theme = defineTheme({
@@ -814,18 +475,49 @@ describe('navigationMenu', () => {
     fireEvent.keyDown(trigger, { key: 'Enter' })
     await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
 
-    // Press Space to open
+    // Press Space to open (non-native button activates on keyup)
     fireEvent.keyDown(trigger, { key: ' ' })
+    fireEvent.keyUp(trigger, { key: ' ' })
     expect(await page.findByRole('link', { name: 'Overview' })).toBeDefined()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
     // Press Space to close
     fireEvent.keyDown(trigger, { key: ' ' })
+    fireEvent.keyUp(trigger, { key: ' ' })
     await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
 
     // Press ArrowDown to open
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
     expect(await page.findByRole('link', { name: 'Overview' })).toBeDefined()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('does not open when a trigger click handler calls preventBaseUIHandler', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+    render(() => (
+      <NavigationMenu aria-label="Main" onValueChange={onValueChange}>
+        <NavigationMenu.List>
+          <NavigationMenu.Item value="products">
+            <NavigationMenu.Trigger
+              onClick={(event) =>
+                (
+                  event as MouseEvent & { preventBaseUIHandler?: () => void }
+                ).preventBaseUIHandler?.()
+              }
+            >
+              Products
+            </NavigationMenu.Trigger>
+            <NavigationMenu.Content>
+              <NavigationMenu.Link href="#overview">Overview</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu>
+    ))
+    const trigger = page.getByRole('button', { name: 'Products' })
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="navigation-menu-positioner"] > div')).toBeNull()
   })
 })

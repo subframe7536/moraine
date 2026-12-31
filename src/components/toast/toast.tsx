@@ -1,21 +1,22 @@
 import type { JSX } from '@solidjs/web'
-import { Portal, isServer } from '@solidjs/web'
+import { isServer } from '@solidjs/web'
+import { Toast as UiToast } from 'brace-ui/toast'
 import type { Component } from 'solid-js'
-import { createEffect, createMemo, createSignal, For, omit, createStore } from 'solid-js'
+import { createEffect, createMemo, For, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
-import { attachEventListener, attachEventListenerMap } from '../../shared/event-listener'
 import { ROOT_STYLE_OMIT_KEYS, VARIANT_SIZE_OMIT_KEYS } from '../../shared/omit-keys'
 import { inertFeedbackHandle } from '../shared/overlay/feedback/handle'
 
-import { ToastList } from './toast-list'
-import { getDefaultToastStore, resolveToastOptions } from './toast-store'
-import type { ToastHost, ToastHostDefaults } from './toast-store'
+import { ToastItem } from './toast-item'
+import { getDefaultToastStore } from './toast-store'
+import type { ToastData, ToastHost, ToastHostDefaults, ToastStore } from './toast-store'
 import { defaultToastMessages } from './toast.messages'
 import { toastRecipe } from './toast.recipe'
-import { DEFAULT_TOAST_GAP } from './toast.types'
+import { DEFAULT_TOAST_DURATION, DEFAULT_TOAST_GAP } from './toast.types'
 import type { ToastProps, ToastT } from './toast.types'
+
 function showToast(
   options: ToastT.Options,
   render?: JSX.Element | Component<ToastT.ItemRenderProps>,
@@ -28,6 +29,34 @@ function showToast(
 
 function withType(type: ToastT.Variants['type'], options: ToastT.Options): ToastT.Options {
   return { ...options, type }
+}
+
+function RenderViewport(vpProps: JSX.HTMLAttributes<HTMLElement>): JSX.Element {
+  return <section {...vpProps} />
+}
+
+function ToastStack(stackProps: {
+  host: ToastHostDefaults
+  store: ToastStore
+  itemRender?: Component<ToastT.ItemRenderProps>
+}): JSX.Element {
+  const toastManager = UiToast.useToastManager<ToastData>()
+  const activeToasts = createMemo(() =>
+    toastManager.toasts.filter((toast) => toast.transitionStatus !== 'ending'),
+  )
+  return (
+    <For each={toastManager.toasts}>
+      {(toast) => (
+        <ToastItem
+          toast={toast}
+          index={activeToasts().indexOf(toast)}
+          host={stackProps.host}
+          store={stackProps.store}
+          itemRender={stackProps.itemRender}
+        />
+      )}
+    </For>
+  )
 }
 
 /**
@@ -48,17 +77,15 @@ function ToastRoot(props: ToastProps): JSX.Element {
     'duration',
     'closable',
     'progress',
-    'expanded',
     'preventDuplicate',
     'gap',
     'aria-label',
     'translations',
+    'ref',
   )
   const messages = useMessages('toast', defaultToastMessages, () => props.translations)
   const store = getDefaultToastStore()
-  const [isWindowFocused, setIsWindowFocused] = createSignal(true)
-  const [isDocumentHidden, setIsDocumentHidden] = createSignal(false)
-  const [heights, setHeights] = createStore<Record<string | number, number>>({})
+  const toastManager = UiToast.createToastManager<ToastData>()
 
   const hostDefaults = createMemo<ToastHostDefaults>(() => ({
     type: props.type,
@@ -79,11 +106,21 @@ function ToastRoot(props: ToastProps): JSX.Element {
     get defaults() {
       return hostDefaults()
     },
+    manager: toastManager,
   }
 
   const {
     slots: { root: rootSlot },
-  } = useRecipe(toastRecipe, props)
+  } = useRecipe(toastRecipe, props, {
+    own: {
+      root: () => ({
+        style: {
+          '--toast-gap': `${props.gap ?? DEFAULT_TOAST_GAP}px`,
+          '--toast-lift': props.placement === 'top' ? 1 : -1,
+        },
+      }),
+    },
+  })
 
   createEffect(
     () => props.id,
@@ -96,93 +133,25 @@ function ToastRoot(props: ToastProps): JSX.Element {
     },
   )
 
-  const filteredToasts = createMemo(() => store.toasts.filter((toast) => toast.hostId === props.id))
-  const hasToasts = createMemo(() => filteredToasts().some((toast) => !toast.closed))
-
-  createEffect(hasToasts, (active) => {
-    if (!active) {
-      return
-    }
-    setIsWindowFocused(document.hasFocus())
-    setIsDocumentHidden(document.hidden)
-    const detachWindow = attachEventListenerMap(window, {
-      focus: () => setIsWindowFocused(true),
-      blur: () => setIsWindowFocused(false),
-    })
-    const detachVisibility = attachEventListener(document, 'visibilitychange', () =>
-      setIsDocumentHidden(document.hidden),
-    )
-    return () => {
-      setIsWindowFocused(true)
-      setIsDocumentHidden(false)
-      detachWindow()
-      detachVisibility()
-    }
-  })
-
-  const possiblePositions = createMemo(
-    () => {
-      const defaultKey = `${props.placement ?? 'bottom'}-${props.align ?? 'end'}`
-      const activePositions = filteredToasts().map((toast) => {
-        const options = resolveToastOptions(toast.options, hostDefaults())
-        return `${options.placement}-${options.align}`
-      })
-      return Array.from(new Set([defaultKey, ...activePositions]))
-    },
-    {
-      equals: (prev, next) =>
-        prev.length === next.length && prev.every((value, index) => value === next[index]),
-    },
-  )
-
-  const updateHeight = (id: string | number, height: number) => {
-    if (height <= 0) {
-      if (heights[id] !== undefined) {
-        setHeights((draft) => {
-          delete draft[id]
-        })
-      }
-      return
-    }
-    if (heights[id] !== height) {
-      setHeights((draft) => {
-        draft[id] = height
-      })
-    }
-  }
-
   return (
-    <Portal>
-      <section
-        data-slot="toast"
-        role="region"
-        tabindex={-1}
-        {...rootSlot}
-        {...rest}
-        aria-live="polite"
-        aria-relevant="additions text"
-        aria-atomic="false"
-        aria-label={props['aria-label'] ?? messages().label}
-      >
-        <For each={possiblePositions()}>
-          {(positionKey) => (
-            <ToastList
-              positionKey={positionKey}
-              filteredToasts={filteredToasts()}
-              host={hostDefaults()}
-              store={store}
-              expanded={props.expanded}
-              hostPaused={isDocumentHidden() || !isWindowFocused()}
-              heights={heights}
-              gap={props.gap ?? DEFAULT_TOAST_GAP}
-              maxVisible={props.maxVisible ?? 3}
-              itemRender={props.itemRender}
-              onHeight={updateHeight}
-            />
-          )}
-        </For>
-      </section>
-    </Portal>
+    <UiToast.Provider
+      timeout={props.duration ?? DEFAULT_TOAST_DURATION}
+      limit={props.maxVisible ?? 3}
+      toastManager={toastManager}
+    >
+      <UiToast.Portal>
+        <UiToast.Viewport
+          render={RenderViewport}
+          ref={props.ref as JSX.Ref<HTMLDivElement>}
+          data-slot="toast"
+          {...rootSlot}
+          {...rest}
+          aria-label={props['aria-label'] ?? messages().label}
+        >
+          <ToastStack host={hostDefaults()} store={store} itemRender={props.itemRender} />
+        </UiToast.Viewport>
+      </UiToast.Portal>
+    </UiToast.Provider>
   )
 }
 

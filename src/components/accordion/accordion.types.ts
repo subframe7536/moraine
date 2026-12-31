@@ -44,8 +44,7 @@ export namespace AccordionT {
     value: string
 
     /**
-     * Whether this item's trigger is disabled. A disabled item cannot be toggled and is skipped by
-     * arrow-key, `Home` and `End` navigation.
+     * Whether this item's trigger is disabled. A disabled item cannot be toggled.
      * @default false
      */
     disabled?: boolean
@@ -126,13 +125,6 @@ export namespace AccordionT {
     onValueChange?: (value: Array<string>) => void
 
     /**
-     * Whether `ArrowDown` and `ArrowUp` focus wraps from the last enabled trigger to the first and
-     * vice versa. `Home` and `End` always jump to the first and last enabled trigger.
-     * @default true
-     */
-    loop?: boolean
-
-    /**
      * Items to render, in order. Each item needs a unique `value`; `label`, `icon`, `content`,
      * `disabled`, `ariaLabel` and `class` are optional.
      * @example
@@ -159,16 +151,17 @@ export namespace AccordionT {
     disabled?: boolean
 
     /**
-     * Whether to animate the content height when items expand or collapse. Respects
-     * `prefers-reduced-motion`.
+     * Whether to animate the content height when items expand or collapse, through a CSS keyframe
+     * animation on brace-ui's `--accordion-panel-height` variable. The height is `auto` at rest,
+     * so content that grows while open is not clipped. Respects `prefers-reduced-motion`.
      * @default true
      */
     transition?: boolean
     /**
-     * Whether closed content stays mounted. When `false`, an item's content mounts each time it
+     * Whether closed content stays mounted. When `false`, an item's panel mounts each time it
      * opens and unmounts once it has closed (after the exit transition); when `true`, it mounts
-     * before the first open and stays mounted while hidden. The content panel element itself is
-     * always rendered.
+     * before the first open and stays `hidden="until-found"` while closed, so browser in-page
+     * search can open it.
      * @default false
      */
     forceMount?: boolean

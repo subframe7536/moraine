@@ -1,0 +1,154 @@
+---
+title: Migrating to brace-ui
+description: Breaking changes from the move to brace-ui primitives, with replacements for removed props, CSS variables, DOM structure, and event handling.
+sidebar:
+  order: 9
+search:
+  tags: [migration, breaking, upgrade, brace-ui, changelog, onClosePrevented, closeOnEscape]
+---
+
+Interactive Moraine components now build on the unstyled primitives of
+[brace-ui](https://github.com/subframe7536/brace-ui) (`^0.6.6`, a runtime dependency). Positioning, focus
+management, scroll locking, outside-press handling, typeahead, and splitter logic moved into
+brace-ui, so Moraine no longer ships its own copies. Styling (`data-slot` names and recipes) is
+mostly unchanged. `@floating-ui/dom` is no longer a direct dependency, but brace-ui still installs it
+transitively.
+
+This page lists what changed so you can update your code. Removed items are shown under their old
+names.
+
+## Removed components and utilities
+
+| Removed                       | Replacement                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `BaseDialog`, `BaseDialogT`   | Use `Dialog`, `Sheet`, or `Drawer`. The `baseDialog` theme key is gone.                     |
+| `BaseSelect`, `BaseSelectT`   | Use `Select`, `MultiSelect`, or `Combobox`. The `baseSelect` theme key is gone.             |
+| `createBaseSelectSearchInput` | Removed from `moraine/utils`. Filter the options with your own signal and the `items` prop. |
+| Sidebar width props           | See [Sidebar](#sidebar).                                                                    |
+
+## Dismissing overlays
+
+`closeOnEscape` and `onClosePrevented` no longer exist on Popover, Dialog, Sheet, Drawer,
+DropdownMenu, ContextMenu, Select, MultiSelect, and Combobox. `closeOnOutsideClick` is removed from
+Popover, DropdownMenu, ContextMenu, Select, MultiSelect, and Combobox. On Dialog, Sheet, and Drawer it
+remains. The AlertDialog command API keeps its own `closeOnEscape` and `closeOnOutsideClick`
+options.
+
+`onOpenChange` now receives a second argument, `details`, with a `reason`, the originating `event`,
+and a `cancel()` function. Call `details.cancel()` to keep the overlay as it is.
+
+```tsx
+// Before
+<Popover closeOnEscape={false} closeOnOutsideClick={false} onClosePrevented={() => warn()} />
+
+// After
+<Popover
+  onOpenChange={(open, details) => {
+    if (!open && (details.reason === 'escape-key' || details.reason === 'outside-press')) {
+      details.cancel()
+      warn()
+    }
+  }}
+/>
+```
+
+`details.reason` includes `trigger-press`, `trigger-hover`, `outside-press`, `escape-key`,
+`focus-out`, `item-press`, `close-press`, `input-change`, and others. When `open` is controlled, update
+it from the handler. `onOpenChange` is not called when `open` is changed from outside.
+
+Other overlay options that were removed with the shared popper layer: `closeOnOutsideFocus`,
+`hideWhenDetached`, `fitViewport`, `detachedPadding`, `onEscapeKeyDown`, `onInteractOutside`, and
+`onPointerDownOutside`. Use `onOpenChange` with `details.reason` instead.
+
+## Props removed or changed
+
+| Component   | Old                                                       | New                                                                                                                                                                                                                                                   |
+| ----------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accordion   | `loop`                                                    | Removed. brace-ui's accordion does not move focus with arrow keys, `Home`, or `End`, so triggers follow the page tab order.                                                                                                                           |
+| Tooltip     | `skipDelay`                                               | Removed. Tooltips under one `MoraineProvider` skip the open delay while another is open or just closed (about 400 ms). `closeDelay` now defaults to `0` (was `200`).                                                                                  |
+| Tooltip     | `id`                                                      | Removed. brace-ui generates the ids.                                                                                                                                                                                                                  |
+| Textarea    | `autoResizeDelay`                                         | Removed. `autoResize` uses CSS `field-sizing: content` where supported. It no longer keeps `rows` as a minimum height; set a CSS `min-height`.                                                                                                        |
+| ScrollArea  | `onOverflowChange(overflow)` with `{ x, y }` edge objects | Receives `{ hasOverflowX, hasOverflowY, overflowXStart, overflowXEnd, overflowYStart, overflowYEnd }`. The `ScrollAreaT.Axis`, `AxisOverflow`, and `Overflow` types are replaced by `OverflowDetails`. `onLeftReached` and `onRightReached` are kept. |
+| ScrollArea  | `scrollHideDelay` default `600`                           | Default is now `500`, counted from the end of scrolling.                                                                                                                                                                                              |
+| FileUpload  | `itemRender` entries inside `<ul>`, returning `<li>`      | The list is `<div role="list">`. Return an element with `role="listitem"`. `previewUrl` is still passed to `itemRender`.                                                                                                                              |
+| Toast       | per-toast `placement` and `align`                         | Removed from toast options. Use one `Toast` host per placement and give each a unique `id`, then target it with `hostId`.                                                                                                                             |
+| Toast       | host `expanded` prop                                      | Removed. The stack expands while the pointer or focus is inside it.                                                                                                                                                                                   |
+| Toast       | style slot `list`                                         | Removed. The `toast.styles` and theme overrides for `list` give a type error; move them to `root` or `item`.                                                                                                                                          |
+| Popover     | `openOnHover` also opened on keyboard focus               | Hover only. Defaults are `openDelay` 300 and `closeDelay` 0 (were 100 and 100). Keyboard focus does not open the popover.                                                                                                                             |
+| NumberInput | `delay` 500, `interval` 80, `pointerType` `'all'`         | Defaults are 400, 60, and `'mouse'`. The first step happens on pointer down, then repeats after `delay`. Touch and pen holds do not repeat unless you opt in.                                                                                         |
+| Pagination  | ellipsis for a single hidden page near the edges          | The slot count is constant, so near the edges one more page shows instead of an ellipsis.                                                                                                                                                             |
+| Resizable   | `ResizableOrientation` type in the resizable hook         | Removed with the internal hook. Use `'horizontal' \| 'vertical'`.                                                                                                                                                                                     |
+
+## Event cancellation
+
+Callbacks that used `event.preventDefault()` to skip Moraine's own handling now use brace-ui's
+`event.preventBaseUIHandler()`. This applies to the FileUpload trigger, dropzone, drag, and drop
+callbacks and to ToggleButton `onClick`. `preventDefault()` no longer has any effect on them.
+
+```tsx
+// Before
+<ToggleButton onClick={(event) => event.preventDefault()} />
+
+// After
+<ToggleButton onClick={(event) => event.preventBaseUIHandler()} />
+```
+
+## CSS variables
+
+| Old                                              | New                                                                                                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--mo-popper-anchor-width`                       | `--anchor-width`, set by brace-ui on the popup. Also available: `--available-width`, `--available-height`, `--transform-origin`. |
+| `--mo-collapsible-content-height` on Collapsible | `--collapsible-panel-height` on the content wrapper. The height is `auto` at rest.                                               |
+| `--mo-collapsible-content-height` on Accordion   | `--accordion-panel-height` on the panel. The height is `auto` at rest.                                                           |
+
+`--mo-collapsible-content-height` still drives the `animate-accordion-*` keyframes for data table
+expanded rows. Custom CSS or themes that read the removed variables stop working.
+
+## DOM and accessibility
+
+- FileUpload lists render as `<div role="list">` with `<div role="listitem">` entries instead of
+  `<ul>` and `<li>`.
+- Closed Collapsible and Accordion content uses `hidden="until-found"` when `forceMount` is on.
+- While an overlay is open, brace-ui marks the rest of the page `inert` and `aria-hidden`. Tests that
+  query the page behind an open overlay need `getByRole(..., { hidden: true })`.
+- A custom component passed to Button `as` that renders a `<button>` gets `role="button"` and
+  keyboard handling from brace-ui, and no default `type`. Pass `type="button"` inside forms.
+
+## Sidebar
+
+`Sidebar.Rail` is now a toggle button with `aria-expanded` and `aria-controls`. It no longer
+resizes the sidebar, so arrow-key resizing on the rail is gone. The sidebar has no resize behavior
+to attach keyboard support to, so none was added. For a resizable navigation pane, build the layout
+with `Resizable`, which supports arrow keys, `Home`, and `End` on its handles.
+
+| Old                                                      | New                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| `width`, `defaultWidth`                                  | Kept as a fixed desktop width. Nothing resizes it at runtime. |
+| `onWidthChange`, `onWidthCommit`, `minWidth`, `maxWidth` | Removed.                                                      |
+| `translations.resize`                                    | `translations.toggle`                                         |
+| `Sidebar.Rail` as `role="separator"`                     | `Sidebar.Rail` as a `<button>`                                |
+
+## Provider
+
+`MoraineProvider` always supplies brace-ui's direction context, using `dir` when set and the
+`<html dir>` value otherwise, and wraps its children in brace-ui's tooltip provider. Tooltip delay
+grouping applies only under a `MoraineProvider`. Only `<html dir>` is detected: a subtree with its own `dir` attribute needs `dir` on a nested `MoraineProvider`, because brace-ui's per-component `[dir]` ancestor lookup no longer applies under the provider.
+
+## Component behavior notes
+
+These differences come from brace-ui and are documented on each component page:
+
+- **NumberInput**: repeat and press behavior follows brace-ui. A mouse press steps on pointer
+  down and focuses the input. There is no body text-selection lock and no pointer capture. A
+  controlled value that lags a step is re-synced to the controlled value. Typed text is clamped on
+  blur, not while typing.
+- **Slider and BoldSlider**: a track press picks the closest thumb, not the last focused one, when
+  thumbs overlap. Pointer positions map to the control's own padding box, so a BoldSlider inset can
+  offset the pointer from the value.
+- **PinInput**: the value is a contiguous string, so `Delete` in a middle slot cannot leave an empty
+  slot between filled ones.
+
+## Dependencies
+
+`brace-ui` is a runtime dependency (`^0.6.6`). It declares `solid-js` and `@solidjs/web` as peer
+dependencies, which Moraine already requires. In a 0.x range, `^0.6.6` accepts patch releases only.

@@ -6,7 +6,6 @@ import type { OverlayTriggerDataAttributes } from '../shared/overlay/trigger.rec
 
 import type { ContextMenuStyleSlot, ContextMenuStyleVariants } from './context-menu.style-types'
 export const CONTEXT_MENU_TRIGGER_CLASS = '[-webkit-touch-callout:none]'
-
 export type ContextMenuDataAttributes = DefineDataAttributes<
   keyof ContextMenuStyleSlot,
   {

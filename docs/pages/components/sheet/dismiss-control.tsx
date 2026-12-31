@@ -8,10 +8,15 @@ export function DismissControl() {
     <div class="flex flex-wrap gap-3 items-center">
       <Sheet
         open={open()}
-        onOpenChange={setOpen}
         closeOnOutsideClick={false}
-        closeOnEscape={false}
-        onClosePrevented={() => setPreventedCloseCount((value) => value + 1)}
+        onOpenChange={(next, details) => {
+          if (!next && details.reason === 'escape-key') {
+            details.cancel()
+            setPreventedCloseCount((value) => value + 1)
+            return
+          }
+          setOpen(next)
+        }}
       >
         <Sheet.Trigger as={Button} variant="outline">
           Open persistent sheet

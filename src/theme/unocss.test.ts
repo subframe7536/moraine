@@ -5,7 +5,6 @@ import { createGenerator, presetWind3, presetWind4 } from '@subf/unocss'
 import type { PresetWind3Theme } from '@subf/unocss'
 import { describe, expect, it } from 'vitest'
 
-import { baseSelectRecipe } from '../components/base-select/base-select.recipe'
 import { boldSliderRecipe } from '../components/bold-slider/bold-slider.recipe'
 import { COLLAPSIBLE_CONTENT_WRAPPER_CLASS } from '../components/collapsible/collapsible.recipe'
 import { commandPaletteRecipe } from '../components/command-palette/command-palette.recipe'
@@ -102,10 +101,29 @@ describe('presetMoraine', () => {
       expect(css).toMatch(/\[data-(?:transition\]\[data-closed|closed\]\[data-transition)\]/)
       expect(css).toContain('@keyframes accordion-down')
       expect(css).toContain('@keyframes accordion-up')
+      expect(css).toContain('--mo-collapsible-content-height')
+      expect(css).toContain('var(--collapsible-panel-height)')
       expect(css).toMatch(/\.peer\)?\[data-focus-visible\] ?~/)
       expect(css).toMatch(/\.peer\)?:hover ?~/)
       expect(css).toMatch(/\.peer\)?\[data-dragging\] ?~/)
       expect(css).not.toContain(':has(')
+    },
+  )
+
+  it.each(WIND_VERSIONS)(
+    'compiles data-starting-style and data-ending-style variants with %s',
+    async (_name, wind) => {
+      const css = await generate(
+        [
+          'data-ending-style:h-0',
+          'data-starting-style:h-0',
+          'data-[swipe-direction=down]:data-ending-style:translate-y-1',
+        ],
+        false,
+        wind,
+      )
+      expect(css).toContain('[data-starting-style]')
+      expect(css).toContain('[data-ending-style]')
     },
   )
 
@@ -139,7 +157,7 @@ describe('presetMoraine', () => {
         commandPaletteRecipe.config.base.itemLeading,
         commandPaletteRecipe.config.base.itemDescription,
         commandPaletteRecipe.config.base.itemTrailing,
-        baseSelectRecipe.config.base.item,
+        SELECT_FAMILY_SLOTS.item,
         SELECT_FAMILY_SLOTS.itemDescription,
         overlayMenuRecipeOptions.base.item,
       ]

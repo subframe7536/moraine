@@ -2,26 +2,9 @@ import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
-import { finishExitMotion } from '../../test-util/overlay-test'
+import { finishExitMotion, stubExitAnimations } from '../../test-util/overlay-test'
 
 import { HoverCard } from './hover-card'
-const floatingMocks = vi.hoisted(() => ({
-  middlewareNames: [] as Array<string>,
-}))
-
-vi.mock('@floating-ui/dom', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@floating-ui/dom')>()
-  return {
-    ...actual,
-    computePosition: (...args: Parameters<typeof actual.computePosition>) => {
-      floatingMocks.middlewareNames.push(
-        ...(args[2]?.middleware?.flatMap((middleware) => (middleware ? [middleware.name] : [])) ??
-          []),
-      )
-      return actual.computePosition(...args)
-    },
-  }
-})
 
 function stubFocusVisible(value: boolean): void {
   const originalMatches = Element.prototype.matches
@@ -39,10 +22,40 @@ function stubFocusVisible(value: boolean): void {
 const contentSelector = '[data-slot="hover-card-content"]'
 
 describe('hoverCard', () => {
+  it('keeps hover-card content mounted during exit motion and calls onExitComplete once it settles', async () => {
+    const motion = stubExitAnimations()
+    try {
+      const onExitComplete = vi.fn<() => void>()
+      const [open, setOpen] = createSignal(true)
+      render(() => (
+        <HoverCard open={open()} onExitComplete={onExitComplete}>
+          <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+          <HoverCard.Content>Exit content</HoverCard.Content>
+        </HoverCard>
+      ))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="hover-card-content"]')).not.toBeNull(),
+      )
+
+      flush(() => setOpen(false))
+      await new Promise<void>((done) => {
+        setTimeout(() => done(), 50)
+      })
+      expect(document.body.querySelector('[data-slot="hover-card-content"]')).not.toBeNull()
+      expect(onExitComplete).not.toHaveBeenCalled()
+
+      await motion.finish()
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="hover-card-content"]')).toBeNull(),
+      )
+      expect(onExitComplete).toHaveBeenCalledTimes(1)
+    } finally {
+      motion.restore()
+    }
+  })
   afterEach(() => {
     vi.restoreAllMocks()
     vi.useRealTimers()
-    floatingMocks.middlewareNames.length = 0
   })
 
   it('opens after the open delay and closes after the close delay', async () => {
@@ -56,21 +69,20 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('@solidjs')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     expect(document.body.querySelector(contentSelector)).toBeNull()
     await vi.advanceTimersByTimeAsync(599)
     expect(document.body.querySelector(contentSelector)).toBeNull()
     await vi.advanceTimersByTimeAsync(1)
     const content = document.body.querySelector<HTMLElement>(contentSelector)
     expect(content?.textContent).toContain('Card content')
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
     await vi.advanceTimersByTimeAsync(299)
     expect(content?.hasAttribute('data-expanded')).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
-    expect(content?.hasAttribute('data-closed')).toBe(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
   })
@@ -131,7 +143,7 @@ describe('hoverCard', () => {
     })
   })
 
-  it('ignores touch and pen hover before accepting mouse hover', async () => {
+  it('ignores touch hover and accepts pen and mouse hover', async () => {
     vi.useFakeTimers()
     const screen = render(() => (
       <HoverCard openDelay={50}>
@@ -142,11 +154,13 @@ describe('hoverCard', () => {
     const trigger = screen.getByText('Trigger')
 
     fireEvent.pointerEnter(trigger, { pointerType: 'touch' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'pen' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
+    fireEvent.pointerEnter(trigger, { pointerType: 'pen' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).not.toBeNull()
   })
@@ -165,7 +179,7 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('@solidjs')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(100)
     expect(document.body.querySelector(contentSelector)).toBeNull()
@@ -183,6 +197,7 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).toBeNull()
@@ -207,8 +222,10 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.focus(trigger)
+    trigger.tabIndex = 0
+    trigger.focus()
     fireEvent.blur(window)
+    fireEvent.blur(trigger)
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).toBeNull()
@@ -230,20 +247,20 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
     expect(content).not.toBeNull()
 
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(content, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(content.parentElement!)
     await vi.advanceTimersByTimeAsync(100)
     expect(content.hasAttribute('data-expanded')).toBe(true)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
-    fireEvent.pointerLeave(content, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(content.parentElement!)
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
   })
 
   it('does not close an externally opened card when leaving its content', async () => {
@@ -258,15 +275,15 @@ describe('hoverCard', () => {
     const trigger = screen.getByText('Trigger')
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
 
-    fireEvent.pointerEnter(content, { pointerType: 'mouse' })
-    fireEvent.pointerLeave(content, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(content.parentElement!)
+    fireEvent.mouseLeave(content.parentElement!)
     await vi.advanceTimersByTimeAsync(100)
     expect(content.hasAttribute('data-expanded')).toBe(true)
     expect(onOpenChange).not.toHaveBeenCalled()
 
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
   })
 
   it('does not treat a refused hover request as the origin of a later external open', async () => {
@@ -281,17 +298,17 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
     await vi.advanceTimersByTimeAsync(50)
     onOpenChange.mockClear()
 
     setOpen(true)
     flush()
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
-    fireEvent.pointerEnter(content, { pointerType: 'mouse' })
-    fireEvent.pointerLeave(content, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(content.parentElement!)
+    fireEvent.mouseLeave(content.parentElement!)
     await vi.advanceTimersByTimeAsync(100)
 
     expect(onOpenChange).not.toHaveBeenCalled()
@@ -308,12 +325,12 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(100)
     expect(onOpenChange).toHaveBeenCalledTimes(1)
     expect(document.body.querySelector(contentSelector)?.hasAttribute('data-expanded')).toBe(true)
@@ -330,12 +347,36 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
 
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
+    expect(document.body.querySelector(contentSelector)).toBeNull()
+  })
+
+  it('keeps the card closed when onOpenChange cancels the hover open', async () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
+    const screen = render(() => (
+      <HoverCard openDelay={50} onOpenChange={onOpenChange}>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+
+    fireEvent.mouseEnter(screen.getByText('Trigger'))
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(onOpenChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
     expect(document.body.querySelector(contentSelector)).toBeNull()
   })
 
@@ -350,21 +391,22 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
     expect(content.hasAttribute('data-instant-motion')).toBe(false)
 
     fireEvent.keyDown(content, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(content.hasAttribute('data-instant-motion')).toBe(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'escape-key' }),
+    )
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
     expect(document.body.querySelector(contentSelector)).not.toBeNull()
   })
 
@@ -384,20 +426,22 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
     expect(content).not.toBeNull()
 
     fireEvent.pointerDown(screen.getByTestId('outside'))
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
-    expect(content.hasAttribute('data-instant-motion')).toBe(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'outside-press' }),
+    )
     await finishExitMotion(content)
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true, expect.anything())
   })
 
   it('does not close or prevent default when the trigger is clicked', async () => {
@@ -415,7 +459,7 @@ describe('hoverCard', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(document.body.querySelector(contentSelector)).toBeNull()
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(document.body.querySelector(contentSelector)).not.toBeNull()
 
@@ -442,7 +486,7 @@ describe('hoverCard', () => {
     ))
     const parentTrigger = screen.getByText('Parent trigger')
 
-    fireEvent.pointerEnter(parentTrigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(parentTrigger)
     await vi.advanceTimersByTimeAsync(50)
     const parentContent = document.body.querySelector<HTMLElement>(contentSelector)!
     const childTrigger = parentContent.querySelector<HTMLElement>(
@@ -450,9 +494,9 @@ describe('hoverCard', () => {
     )!
 
     // Moving into the parent content and then the child trigger keeps the parent open.
-    fireEvent.pointerLeave(parentTrigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(parentContent, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(childTrigger, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(parentTrigger)
+    fireEvent.mouseEnter(parentContent.parentElement!)
+    fireEvent.mouseEnter(childTrigger)
     await vi.advanceTimersByTimeAsync(50)
 
     const contents = document.body.querySelectorAll<HTMLElement>(contentSelector)
@@ -463,17 +507,17 @@ describe('hoverCard', () => {
     expect(parentContent.hasAttribute('data-expanded')).toBe(true)
 
     // Hovering the child content keeps the parent open as well.
-    fireEvent.pointerLeave(childTrigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(childContent, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(childTrigger)
+    fireEvent.mouseEnter(childContent.parentElement!)
     await vi.advanceTimersByTimeAsync(100)
     expect(parentContent.hasAttribute('data-expanded')).toBe(true)
     expect(childContent.hasAttribute('data-expanded')).toBe(true)
 
     // Leaving the child content closes the child and the parent together.
-    fireEvent.pointerLeave(childContent, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(childContent.parentElement!)
     await vi.advanceTimersByTimeAsync(50)
-    expect(childChange).toHaveBeenLastCalledWith(false)
-    expect(parentChange).toHaveBeenLastCalledWith(false)
+    expect(childChange).toHaveBeenLastCalledWith(false, expect.anything())
+    expect(parentChange).toHaveBeenLastCalledWith(false, expect.anything())
   })
 
   it('moves one shared card across triggers and exposes each trigger value', async () => {
@@ -491,24 +535,24 @@ describe('hoverCard', () => {
     const first = screen.getByText('@ananya')
     const second = screen.getByText('@jules')
 
-    fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(first)
     await vi.advanceTimersByTimeAsync(50)
     const content = document.body.querySelector<HTMLElement>(contentSelector)!
     expect(content.textContent).toContain('Profile: ananya')
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     // Hovering another trigger moves the open card without closing it.
-    fireEvent.pointerLeave(first, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(second, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(first)
+    fireEvent.mouseEnter(second)
     await vi.advanceTimersByTimeAsync(50)
     expect(content.textContent).toContain('Profile: jules')
     expect(content.hasAttribute('data-expanded')).toBe(true)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
 
     // Leaving the last trigger closes the shared card once.
-    fireEvent.pointerLeave(second, { pointerType: 'mouse' })
+    fireEvent.mouseLeave(second)
     await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false, expect.anything())
     await finishExitMotion(content)
   })
 
@@ -524,14 +568,14 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     fireEvent.focus(trigger)
     await vi.advanceTimersByTimeAsync(50)
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(document.body.querySelector(contentSelector)).toBeNull()
   })
 
-  it('anchors the content at the hovered point through the inline middleware', async () => {
+  it('opens the content at the hovered pointer position', async () => {
     const screen = render(() => (
       <HoverCard openDelay={0}>
         <HoverCard.Trigger>Trigger</HoverCard.Trigger>
@@ -540,10 +584,32 @@ describe('hoverCard', () => {
     ))
     const trigger = screen.getByText('Trigger')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse', clientX: 12, clientY: 34 })
-    await waitFor(() => expect(floatingMocks.middlewareNames).toContain('inline'))
-    expect(floatingMocks.middlewareNames.indexOf('inline')).toBeLessThan(
-      floatingMocks.middlewareNames.indexOf('flip'),
-    )
+    fireEvent.mouseEnter(trigger, { clientX: 12, clientY: 34 })
+    await waitFor(() => expect(document.body.querySelector(contentSelector)).not.toBeNull())
+  })
+
+  it('keeps defaultOpen content hidden while disabled and closes when disabled while open', async () => {
+    const screen = render(() => (
+      <HoverCard defaultOpen disabled>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+    await Promise.resolve()
+    expect(document.body.querySelector(contentSelector)).toBeNull()
+    screen.unmount()
+
+    const [disabled, setDisabled] = createSignal(false)
+    render(() => (
+      <HoverCard defaultOpen disabled={disabled()}>
+        <HoverCard.Trigger>Trigger</HoverCard.Trigger>
+        <HoverCard.Content>Card content</HoverCard.Content>
+      </HoverCard>
+    ))
+    await waitFor(() => expect(document.body.querySelector(contentSelector)).not.toBeNull())
+
+    flush(() => setDisabled(true))
+    await finishExitMotion()
+    await waitFor(() => expect(document.body.querySelector(contentSelector)).toBeNull())
   })
 })

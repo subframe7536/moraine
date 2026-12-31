@@ -17,8 +17,6 @@ export type {
   CreateTransitionPresenceOptions,
   TransitionPresenceState,
 } from './shared/transition-presence'
-export { createBaseSelectSearchInput } from './components/base-select/base-select-search-input'
-export type { BaseSelectSearchInputOptions } from './components/base-select/base-select-search-input'
 export { createSlider } from './components/slider/hook/slider'
 export type {
   CreateSliderProps,

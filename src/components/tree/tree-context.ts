@@ -1,19 +1,22 @@
-import type { Component } from 'solid-js'
+import type { TreeItemInstance as UiTreeItemInstance, TreeRoot as UiTreeRoot } from 'brace-ui/tree'
+import type { Accessor, Component } from 'solid-js'
 
 import { createContextProvider } from '../../shared/create-context-provider'
 import type { SlotOverrides } from '../../theme/use-recipe'
 import type { ListT } from '../list/list.types'
 
-import type { TreeState } from './tree-state'
 import type { TreeStyleSlot } from './tree.style-types'
 import type { TreeT } from './tree.types'
+
 export interface TreeContext {
-  readonly state: TreeState<unknown>
+  readonly actions: Accessor<UiTreeRoot.Actions | undefined>
   readonly options: TreeT.Options<unknown>
   readonly props: TreeT.Base
   readonly variants: Pick<TreeT.Variants, 'size' | 'variant' | 'indentGuide' | 'transition'>
   readonly slotOverrides: SlotOverrides<keyof TreeStyleSlot>
   readonly RenderItem: Component<TreeItemContext>
+  readonly adaptItem: <T>(uiItem: UiTreeItemInstance<T>) => TreeT.ItemInstance<T>
+  readonly getUiItem: <T>(item: TreeT.ItemInstance<T>) => UiTreeItemInstance<T> | undefined
 }
 
 export interface TreeItemContext {

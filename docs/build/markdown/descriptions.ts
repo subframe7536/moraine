@@ -39,7 +39,6 @@ export const DATA_ATTRIBUTE_DESCRIPTIONS: Record<string, string> = {
   'data-no-footer': 'Present when footer content is absent.',
   'data-open': 'Present when the disclosure, popover, or overlay is open.',
   'data-orientation': 'Stores the rendered orientation (horizontal or vertical).',
-  'data-overlay-scroll': 'Present when scrolling is owned by the overlay.',
   'data-placeholder': 'Present while placeholder content is displayed.',
   'data-pinned': 'Present when the item or column is pinned.',
   'data-pressed': 'Present while the button or toggle is pressed.',

@@ -85,7 +85,6 @@ Use MultiSelect for selecting several collection items shown as tags, or for cre
 
 - [Select](/components/select): single non-editable choice.
 - [Combobox](/components/combobox): editable single selection.
-- [BaseSelect](/components/base-select): headless primitive to compose the listbox yourself.
 
 ```tsx
 import { Field, MultiSelect } from 'moraine'
@@ -109,7 +108,7 @@ export function Example() {
 
 - `value`: array of selected item values in selection order. An empty array (`[]`) means no selection, and an empty string (`''`) is a valid item value.
 - `onValueChange` and `defaultValue`: pair `value` with `onValueChange` for controlled selection, or use `defaultValue` for an initial uncontrolled selection. `onValueChange` receives the full next array and clears the search text afterward.
-- `searchable`: lets users type in the field to filter options. Without `searchable`, printable keys trigger collection typeahead.
+- `searchable`: lets users type in the field to filter options. Without `searchable`, printable keys move the highlight by typeahead while the popup is open. On the closed trigger they do nothing: unlike Select, MultiSelect does not change the selection until the popup is open.
 
 ```tsx
 <MultiSelect

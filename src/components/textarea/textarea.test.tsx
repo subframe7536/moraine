@@ -135,13 +135,48 @@ describe('textarea', () => {
     expect(textarea.value).toBe('value')
   })
 
-  it('autoresizes rows and respects maxrows', async () => {
+  it('autoresizes with CSS field-sizing and caps the height at maxRows when supported', () => {
+    vi.spyOn(CSS, 'supports').mockReturnValue(true)
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      boxSizing: 'border-box',
+      lineHeight: '16px',
+      fontSize: '14px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
+    } as CSSStyleDeclaration)
+    const screen = render(() => (
+      <>
+        <Textarea autoResize rows={2} />
+        <Textarea autoResize rows={2} maxRows={3} />
+        <Textarea rows={2} />
+      </>
+    ))
+    const [resizable, maxLimited, fixed] = screen.getAllByRole('textbox') as [
+      HTMLTextAreaElement,
+      HTMLTextAreaElement,
+      HTMLTextAreaElement,
+    ]
+    expect(resizable.style.getPropertyValue('field-sizing')).toBe('content')
+    expect(resizable.style.maxHeight).toBe('')
+    expect(maxLimited.style.maxHeight).toBe('48px')
+    expect(fixed.style.getPropertyValue('field-sizing')).toBe('')
+    expect(fixed.rows).toBe(2)
+  })
+
+  it('autoresizes to the content height in pixels and caps it at maxRows without field-sizing', async () => {
+    vi.spyOn(CSS, 'supports').mockReturnValue(false)
     vi.spyOn(window, 'getComputedStyle').mockImplementation(
       () =>
         ({
-          paddingTop: '4',
-          paddingBottom: '4',
-          lineHeight: '16',
+          boxSizing: 'border-box',
+          lineHeight: '16px',
+          fontSize: '14px',
+          paddingTop: '0px',
+          paddingBottom: '0px',
+          borderTopWidth: '0px',
+          borderBottomWidth: '0px',
         }) as CSSStyleDeclaration,
     )
 
@@ -165,7 +200,7 @@ describe('textarea', () => {
       target: { value: 'a' },
       currentTarget: { value: 'a' },
     })
-    expect(resizable.rows).toBeGreaterThan(2)
+    expect(resizable.style.height).toBe('120px')
 
     Object.defineProperty(maxLimited, 'scrollHeight', {
       configurable: true,
@@ -175,11 +210,13 @@ describe('textarea', () => {
       target: { value: 'b' },
       currentTarget: { value: 'b' },
     })
-    expect(maxLimited.rows).toBe(3)
+    expect(maxLimited.style.height).toBe('48px')
+    expect(maxLimited.style.maxHeight).toBe('48px')
+    expect(maxLimited.style.overflowY).toBe('auto')
   })
 
   it('measures autoresize with the owner window of an iframe-hosted textarea', () => {
-    vi.useFakeTimers()
+    vi.spyOn(CSS, 'supports').mockReturnValue(false)
     const iframe = document.createElement('iframe')
     document.body.append(iframe)
     const ownerDocument = iframe.contentDocument!
@@ -187,9 +224,13 @@ describe('textarea', () => {
     const container = ownerDocument.createElement('div')
     ownerDocument.body.append(container)
     vi.spyOn(ownerWindow, 'getComputedStyle').mockReturnValue({
-      paddingTop: '4px',
-      paddingBottom: '4px',
+      boxSizing: 'border-box',
       lineHeight: '16px',
+      fontSize: '14px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
     } as CSSStyleDeclaration)
 
     const screen = render(() => <Textarea autoResize rows={2} maxRows={4} />, {
@@ -200,8 +241,8 @@ describe('textarea', () => {
     Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 72 })
 
     expect(textarea.ownerDocument).toBe(ownerDocument)
-    vi.runAllTimers()
-    expect(textarea.rows).toBe(4)
+    fireEvent.input(textarea, { target: { value: 'a' }, currentTarget: { value: 'a' } })
+    expect(textarea.style.height).toBe('64px')
 
     screen.unmount()
     iframe.remove()
@@ -356,13 +397,17 @@ describe('textarea', () => {
   })
 
   it('resizes for external Formisch values and reactive row constraints', () => {
-    vi.useFakeTimers()
+    vi.spyOn(CSS, 'supports').mockReturnValue(false)
     vi.spyOn(window, 'getComputedStyle').mockImplementation(
       () =>
         ({
-          paddingTop: '4',
-          paddingBottom: '4',
-          lineHeight: '16',
+          boxSizing: 'border-box',
+          lineHeight: '16px',
+          fontSize: '14px',
+          paddingTop: '0px',
+          paddingBottom: '0px',
+          borderTopWidth: '0px',
+          borderBottomWidth: '0px',
         }) as CSSStyleDeclaration,
     )
     const [rows, setRows] = createSignal(2)
@@ -389,46 +434,36 @@ describe('textarea', () => {
       get: () => scrollHeight,
     })
 
-    vi.runAllTimers()
-    expect(textarea.rows).toBe(3)
-    expect(textarea.style.overflow).toBe('auto')
+    fireEvent.input(textarea, { target: { value: 'Initial!' } })
+    expect(textarea.style.height).toBe('48px')
+    expect(textarea.style.overflowY).toBe('auto')
 
+    // External values are written to the DOM by moraine, so brace-ui refits on the next input.
     scrollHeight = 40
     flush(() => setInput(form, { path: ['value'], input: 'External' }))
-    vi.runAllTimers()
-    expect(textarea.rows).toBe(2)
-    expect(textarea.style.overflow).toBe('hidden')
+    expect(textarea.value).toBe('External')
+    fireEvent.input(textarea, { target: { value: 'External!' } })
+    expect(textarea.style.height).toBe('40px')
 
     scrollHeight = 120
     flush(() => setMaxRows(5))
-    vi.runAllTimers()
-    expect(textarea.rows).toBe(5)
+    expect(textarea.style.height).toBe('80px')
 
     flush(() => setRows(4))
     flush(() => setAutoResize(false))
-    vi.runAllTimers()
     expect(textarea.rows).toBe(4)
-    expect(textarea.style.overflow).toBe('')
+    expect(textarea.style.height).toBe('')
   })
 
-  it('does not focus or resize after unmount while timers are pending', () => {
+  it('does not focus after unmount while the autofocus timer is pending', () => {
     vi.useFakeTimers()
-    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-      paddingTop: '4',
-      paddingBottom: '4',
-      lineHeight: '16',
-    } as CSSStyleDeclaration)
-    const screen = render(() => (
-      <Textarea autoFocus autoFocusDelay={100} autoResize autoResizeDelay={100} rows={2} />
-    ))
+    const screen = render(() => <Textarea autoFocus autoFocusDelay={100} autoResize rows={2} />)
     const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
     const focus = vi.spyOn(textarea, 'focus')
-    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 200 })
 
     screen.unmount()
     vi.runAllTimers()
 
     expect(focus).not.toHaveBeenCalled()
-    expect(textarea.rows).toBe(2)
   })
 })

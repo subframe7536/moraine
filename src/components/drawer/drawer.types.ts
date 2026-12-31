@@ -4,14 +4,24 @@ import type { Component } from 'solid-js'
 import type { ComponentMessages } from '../../provider/locale/messages.types'
 import type { BaseProps, ValidComponent } from '../../shared/types'
 import type { SlotClassValue, SlotStyleValue } from '../../theme/style-types'
-import type { BaseDialogT } from '../base-dialog/base-dialog.types'
 import type { IconT } from '../icon/icon.types'
+import type {
+  DialogShellBase,
+  DialogShellCloseBase,
+  DialogShellCloseProps,
+  DialogShellContentRenderProps,
+} from '../shared/overlay/dialog-types'
 import type { OverlayTriggerBase, OverlayTriggerComponentProps } from '../shared/overlay/trigger'
+import type { OverlayOpenChangeDetails } from '../shared/overlay/types'
 
 import type { defaultDrawerMessages } from './drawer.messages'
 import type { DrawerStyleSlot, DrawerStyleVariants } from './drawer.style-types'
+
 export namespace DrawerT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DrawerStyleSlot<T>
 
@@ -31,7 +41,7 @@ export namespace DrawerT {
   /**
    * Base props for the Drawer component.
    */
-  export interface Base extends BaseDialogT.Base {
+  export interface Base extends DialogShellBase {
     /**
      * Overrides for the built-in strings of this drawer, merged over the `MoraineProvider` locale.
      * Only `close` is used here: the accessible label of the corner close button.
@@ -100,15 +110,16 @@ export namespace DrawerT {
     snapPoint?: SnapPoint | null
 
     /**
-     * Snap point the drawer opens at when `snapPoint` is not set; `null` opens it fully. The drawer
-     * returns to it after each close.
+     * Snap point the drawer opens at when `snapPoint` is not set; `null` opens it fully. brace-ui
+     * returns to it after a close the drawer requested itself (swipe, Escape, outside press, close
+     * part); a parent setting `open` to `false` keeps the current point.
      * @default snapPoints[0] ?? null
      */
     defaultSnapPoint?: SnapPoint | null
 
     /**
      * Called with the new active snap point when a swipe settles on a different one, and with the
-     * default point after the drawer has finished closing, if the active point differed. `null`
+     * default point after a drawer-requested close has finished, even when the point did not move. `null`
      * means fully open.
      * @example
      * ```tsx
@@ -138,7 +149,7 @@ export namespace DrawerT {
   export type TriggerBase<T extends ValidComponent = 'button'> = OverlayTriggerBase<T>
   export type TriggerProps<T extends ValidComponent = 'button'> = OverlayTriggerComponentProps<T>
 
-  export type ContentRenderProps = BaseDialogT.ContentRenderProps
+  export type ContentRenderProps = DialogShellContentRenderProps
 
   export interface ContentBase<T extends ValidComponent = 'div'> {
     as?: T
@@ -238,8 +249,8 @@ export namespace DrawerT {
     'div'
   >
 
-  export type CloseBase<T extends ValidComponent = 'button'> = BaseDialogT.CloseBase<T>
-  export type CloseProps<T extends ValidComponent = 'button'> = BaseDialogT.CloseProps<T>
+  export type CloseBase<T extends ValidComponent = 'button'> = DialogShellCloseBase<T>
+  export type CloseProps<T extends ValidComponent = 'button'> = DialogShellCloseProps<T>
 }
 
 /**

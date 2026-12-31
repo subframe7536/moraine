@@ -1,4 +1,4 @@
-import { fireEvent } from '@solidjs/testing-library'
+import { fireEvent, waitFor } from '@solidjs/testing-library'
 import { describe, expect, it } from 'vitest'
 
 import { hydrateFixture, renderSsrFixture } from '../../test-util/ssr-test'
@@ -33,16 +33,12 @@ describe('collapsible SSR Hydration', () => {
     expect(content.hasAttribute('data-expanded')).toBe(false)
     expect(content.hasAttribute('data-closed')).toBe(true)
     expect(wrapper.hasAttribute('data-closed')).toBe(true)
-    expect(wrapper.hidden).toBe(false)
-    await Promise.resolve()
-    fireEvent.animationEnd(wrapper, { animationName: 'accordion-up' })
-    await Promise.resolve()
-    expect(wrapper.hidden).toBe(true)
+    await waitFor(() => expect(wrapper.getAttribute('hidden')).toBe('until-found'))
     fireEvent.click(trigger)
     expect(container.querySelector('[data-slot="collapsible-content"]')).toBe(content)
     expect(content.hasAttribute('data-expanded')).toBe(true)
     expect(content.hasAttribute('data-closed')).toBe(false)
-    expect(wrapper.hidden).toBe(false)
+    expect(wrapper.hasAttribute('hidden')).toBe(false)
   })
 
   it('hydrates closed composable markup without content and supports open, close, and reopen', async () => {
@@ -68,22 +64,18 @@ describe('collapsible SSR Hydration', () => {
     const trigger = container.querySelector('[data-slot="collapsible-trigger"]')!
     expect(trigger).not.toBeNull()
     expect(contentMounts).toBe(0)
-    const stableWrapper = container.querySelector('[data-slot="collapsible-content-wrapper"]')!
-    expect(stableWrapper).not.toBeNull()
-    expect(stableWrapper.hasAttribute('inert')).toBe(true)
+    expect(container.querySelector('[data-slot="collapsible-content-wrapper"]')).toBeNull()
 
     fireEvent.click(trigger)
     const wrapper = container.querySelector('[data-slot="collapsible-content-wrapper"]')!
     expect(contentMounts).toBe(1)
-    expect(wrapper.hasAttribute('inert')).toBe(false)
     expect(trigger.getAttribute('aria-controls')).toBe(wrapper.id)
     expect(wrapper.getAttribute('aria-labelledby')).toBe(trigger.id)
 
     fireEvent.click(trigger)
-    await Promise.resolve()
-    fireEvent.animationEnd(stableWrapper, { animationName: 'accordion-up' })
-    await Promise.resolve()
-    expect(container.querySelector('[data-slot="collapsible-content-wrapper"]')).toBe(stableWrapper)
+    await waitFor(() =>
+      expect(container.querySelector('[data-slot="collapsible-content-wrapper"]')).toBeNull(),
+    )
     fireEvent.click(trigger)
     expect(contentMounts).toBe(2)
   })

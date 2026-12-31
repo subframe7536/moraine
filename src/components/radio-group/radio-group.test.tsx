@@ -11,6 +11,15 @@ import type { FieldBinding } from '../field/field-context'
 import { createForm } from '../form'
 
 import { RadioGroup } from './radio-group'
+function isChecked(radio: Element): boolean {
+  return radio.getAttribute('aria-checked') === 'true'
+}
+
+/** The hidden native input brace-ui renders right after a radio control. */
+function hiddenInputOf(radio: Element): HTMLInputElement {
+  return radio.nextElementSibling as HTMLInputElement
+}
+
 describe('radioGroup', () => {
   it('forwards root ref', () => {
     let rootEl: HTMLDivElement | undefined
@@ -29,8 +38,8 @@ describe('radioGroup', () => {
     const group = screen.getByRole('radiogroup', { name: 'Plan' })
     const description = screen.getByText('Select one plan')
 
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Basic' })).not.toBeNull()
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Pro' })).not.toBeNull()
+    expect(screen.getByRole('radio', { name: 'Basic' })).not.toBeNull()
+    expect(screen.getByRole('radio', { name: 'Pro' })).not.toBeNull()
     expect(group.getAttribute('aria-describedby')).toContain(description.id)
   })
 
@@ -66,7 +75,7 @@ describe('radioGroup', () => {
   it('exposes required, disabled and readonly state through aria and data attributes', () => {
     const disabledScreen = render(() => <RadioGroup required disabled items={['Basic', 'Pro']} />)
     const disabledGroup = disabledScreen.getByRole('radiogroup')
-    const disabledRadio = disabledScreen.getByRole<HTMLInputElement>('radio', { name: 'Basic' })
+    const disabledRadio = disabledScreen.getByRole('radio', { name: 'Basic' })
     const disabledControl = disabledScreen.container.querySelector(
       '[data-slot="radio-group-control"]',
     )
@@ -76,8 +85,8 @@ describe('radioGroup', () => {
     expect(disabledGroup.getAttribute('aria-disabled')).toBe('true')
     expect(disabledGroup.getAttribute('data-required')).toBe('')
     expect(disabledGroup.getAttribute('data-disabled')).toBe('')
-    expect(disabledRadio.required).toBe(true)
-    expect(disabledRadio.disabled).toBe(true)
+    expect(hiddenInputOf(disabledRadio).required).toBe(true)
+    expect(hiddenInputOf(disabledRadio).disabled).toBe(true)
     expect(disabledRadio.getAttribute('aria-required')).toBe('true')
     expect(disabledRadio.getAttribute('aria-disabled')).toBe('true')
     expect(disabledControl?.getAttribute('data-required')).toBe('')
@@ -88,11 +97,11 @@ describe('radioGroup', () => {
 
     const readOnlyScreen = render(() => <RadioGroup readOnly items={['Basic']} />)
     const readOnlyGroup = readOnlyScreen.getByRole('radiogroup')
-    const readOnlyRadio = readOnlyScreen.getByRole<HTMLInputElement>('radio', { name: 'Basic' })
+    const readOnlyRadio = readOnlyScreen.getByRole('radio', { name: 'Basic' })
 
     expect(readOnlyGroup.getAttribute('aria-readonly')).toBe('true')
     expect(readOnlyGroup.getAttribute('data-readonly')).toBe('')
-    expect(readOnlyRadio.readOnly).toBe(true)
+    expect(hiddenInputOf(readOnlyRadio).readOnly).toBe(true)
     expect(readOnlyRadio.getAttribute('aria-readonly')).toBe('true')
   })
 
@@ -133,8 +142,8 @@ describe('radioGroup', () => {
       </>
     ))
     const externalForm = screen.container.querySelector<HTMLFormElement>('#external-form')!
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     fireEvent.click(radioB)
     expect(new FormData(externalForm).getAll('plan')).toEqual(['B'])
@@ -142,8 +151,8 @@ describe('radioGroup', () => {
     externalForm.reset()
     await Promise.resolve()
 
-    expect(radioA.checked).toBe(true)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioA)).toBe(true)
+    expect(isChecked(radioB)).toBe(false)
     expect(new FormData(externalForm).getAll('plan')).toEqual(['A'])
   })
 
@@ -153,17 +162,17 @@ describe('radioGroup', () => {
       <RadioGroup items={['A', 'B']} defaultValue="A" onValueChange={onChange} />
     ))
 
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
-    expect(radioA.checked).toBe(true)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioA)).toBe(true)
+    expect(isChecked(radioB)).toBe(false)
 
     fireEvent.click(radioB)
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith('B')
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
   })
 
   it('changes selection with arrow keys', async () => {
@@ -172,53 +181,45 @@ describe('radioGroup', () => {
       <RadioGroup items={['A', 'B', 'C']} defaultValue="A" onValueChange={onChange} />
     ))
 
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
-    const radioC = screen.getByRole<HTMLInputElement>('radio', { name: 'C' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
+    const radioC = screen.getByRole('radio', { name: 'C' })
 
     radioA.focus()
 
     fireEvent.keyDown(radioA, { key: 'ArrowDown' })
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
 
     fireEvent.keyDown(radioB, { key: 'ArrowDown' })
-    expect(radioC.checked).toBe(true)
+    expect(isChecked(radioC)).toBe(true)
 
     fireEvent.keyDown(radioC, { key: 'ArrowUp' })
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
     expect(onChange).toHaveBeenCalledWith('B')
     expect(onChange).toHaveBeenCalledWith('C')
   })
 
-  it('moves focus without selecting on Shift+Arrow and Home/End', async () => {
+  it('treats Shift+Arrow like Arrow and ignores Home/End (brace-ui)', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <RadioGroup items={['A', 'B', 'C']} defaultValue="A" onValueChange={onChange} />
     ))
 
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
-    const radioC = screen.getByRole<HTMLInputElement>('radio', { name: 'C' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioA.focus()
 
     fireEvent.keyDown(radioA, { key: 'ArrowDown', shiftKey: true })
     expect(document.activeElement).toBe(radioB)
-    expect(radioA.checked).toBe(true)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioB)).toBe(true)
+    expect(onChange).toHaveBeenCalledWith('B')
 
     fireEvent.keyDown(radioB, { key: 'End' })
-    expect(document.activeElement).toBe(radioC)
-    expect(radioC.checked).toBe(false)
-
-    fireEvent.keyDown(radioC, { key: 'Home' })
-    expect(document.activeElement).toBe(radioA)
-    expect(radioA.checked).toBe(true)
-    expect(onChange).not.toHaveBeenCalled()
-
-    fireEvent.keyDown(radioA, { key: 'ArrowDown' })
-    expect(radioB.checked).toBe(true)
-    expect(onChange).toHaveBeenCalledWith('B')
+    fireEvent.keyDown(radioB, { key: 'Home' })
+    expect(document.activeElement).toBe(radioB)
+    expect(isChecked(radioB)).toBe(true)
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('does not wrap selection when loop is false', () => {
@@ -226,27 +227,27 @@ describe('radioGroup', () => {
     const screen = render(() => (
       <RadioGroup items={['A', 'B']} defaultValue="A" loop={false} onValueChange={onChange} />
     ))
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioA.focus()
     fireEvent.keyDown(radioA, { key: 'ArrowUp' })
-    expect(radioA.checked).toBe(true)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioA)).toBe(true)
+    expect(isChecked(radioB)).toBe(false)
     expect(onChange).not.toHaveBeenCalled()
 
     fireEvent.keyDown(radioA, { key: 'ArrowDown' })
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
     expect(onChange).toHaveBeenCalledWith('B')
 
     fireEvent.keyDown(radioB, { key: 'ArrowDown' })
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
   })
 
   it('selects with Space on keyup and ignores Enter', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => <RadioGroup items={['A', 'B']} onValueChange={onChange} />)
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
 
     radioA.focus()
     const spaceDown = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: ' ' })
@@ -254,7 +255,7 @@ describe('radioGroup', () => {
 
     expect(spaceDown.defaultPrevented).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
-    expect(radioA.checked).toBe(false)
+    expect(isChecked(radioA)).toBe(false)
 
     const spaceUp = new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: ' ' })
     radioA.dispatchEvent(spaceUp)
@@ -263,14 +264,75 @@ describe('radioGroup', () => {
     expect(spaceUp.defaultPrevented).toBe(true)
     expect(onChange).toHaveBeenCalledOnce()
     expect(onChange).toHaveBeenCalledWith('A')
-    expect(radioA.checked).toBe(true)
+    expect(isChecked(radioA)).toBe(true)
 
     onChange.mockClear()
+    const radioB = screen.getByRole('radio', { name: 'B' })
     const enter = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
-    screen.getByRole<HTMLInputElement>('radio', { name: 'B' }).dispatchEvent(enter)
+    radioB.dispatchEvent(enter)
 
-    expect(enter.defaultPrevented).toBe(false)
+    expect(isChecked(radioB)).toBe(false)
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('renders each radio as a span with role radio beside a hidden native input', () => {
+    const screen = render(() => <RadioGroup name="plan" items={['A', 'B']} defaultValue="B" />)
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
+
+    expect(radioA.tagName).toBe('SPAN')
+    expect(radioA.getAttribute('data-slot')).toBe('radio-group-control')
+    expect(radioB.getAttribute('data-checked')).toBe('')
+    expect(radioB.querySelector('[data-slot="radio-group-indicator"]')).not.toBeNull()
+    expect(radioA.querySelector('[data-slot="radio-group-indicator"]')).toBeNull()
+
+    const inputA = hiddenInputOf(radioA)
+    const inputB = hiddenInputOf(radioB)
+    expect(inputA.type).toBe('radio')
+    expect(inputA.getAttribute('data-slot')).toBe('radio-group-input')
+    expect(inputA.name).toBe('plan')
+    expect(inputA.value).toBe('A')
+    expect(inputA.checked).toBe(false)
+    expect(inputB.checked).toBe(true)
+    expect(inputA.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('prevents Enter without submitting or changing the selection (brace-ui)', async () => {
+    const onSubmit = vi.fn<(...args: Array<any>) => void>((event: SubmitEvent) =>
+      event.preventDefault(),
+    )
+    const screen = render(() => (
+      <form onSubmit={onSubmit}>
+        <RadioGroup items={['A', 'B']} defaultValue="A" />
+        <button type="submit">Send</button>
+      </form>
+    ))
+    const radioA = screen.getByRole('radio', { name: 'A' })
+
+    radioA.focus()
+    const enter = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
+    radioA.dispatchEvent(enter)
+    await Promise.resolve()
+
+    expect(enter.defaultPrevented).toBe(true)
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(isChecked(radioA)).toBe(true)
+  })
+
+  it('selects an item from its list label and marks the invalid state on the control', async () => {
+    const screen = render(() => (
+      <Field label="Plan" error="Pick a plan">
+        <RadioGroup items={['A', 'B']} />
+      </Field>
+    ))
+    const radioB = screen.getByRole('radio', { name: 'B' })
+
+    expect(radioB.getAttribute('aria-invalid')).toBe('true')
+    expect(radioB.getAttribute('data-invalid')).toBe('')
+
+    fireEvent.click(screen.getByText('B'))
+
+    await waitFor(() => expect(isChecked(radioB)).toBe(true))
   })
 
   it('forwards Field focus boundaries only when focus enters or leaves the group', () => {
@@ -287,8 +349,8 @@ describe('radioGroup', () => {
         <button type="button">Outside</button>
       </>
     ))
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioA.focus()
     expect(emit).toHaveBeenNthCalledWith(1, 'focus', expect.any(FocusEvent))
@@ -309,8 +371,8 @@ describe('radioGroup', () => {
         <button type="button">Outside</button>
       </>
     ))
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioA.focus()
     expect(onFocus).toHaveBeenCalledTimes(1)
@@ -332,8 +394,8 @@ describe('radioGroup', () => {
         <button type="button">Outside</button>
       </>
     ))
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioA.focus()
     expect(onFocusIn).toHaveBeenCalledTimes(1)
@@ -366,8 +428,8 @@ describe('radioGroup', () => {
         </form.Form>
       ),
     )
-    const basic = screen.getByRole<HTMLInputElement>('radio', { name: 'basic' })
-    const pro = screen.getByRole<HTMLInputElement>('radio', { name: 'pro' })
+    const basic = screen.getByRole('radio', { name: 'basic' })
+    const pro = screen.getByRole('radio', { name: 'pro' })
 
     basic.focus()
     flush()
@@ -382,18 +444,19 @@ describe('radioGroup', () => {
     expect(screen.getByRole('radiogroup').getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('allows Shift+Arrow navigation and ignores Alt/Ctrl/Meta navigation', async () => {
+  it('moves with Shift+Arrow and ignores Alt/Ctrl/Meta navigation', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <RadioGroup items={['A', 'B', 'C']} defaultValue="A" onValueChange={onChange} />
     ))
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioA.focus()
     fireEvent.keyDown(radioA, { key: 'ArrowDown', shiftKey: true })
     expect(document.activeElement).toBe(radioB)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioB)).toBe(true)
+    onChange.mockClear()
 
     for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) {
       const event = new KeyboardEvent('keydown', {
@@ -418,14 +481,14 @@ describe('radioGroup', () => {
         items={['A', { value: 'B', label: 'B', disabled: true }, 'C']}
       />
     ))
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioC = screen.getByRole<HTMLInputElement>('radio', { name: 'C' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioC = screen.getByRole('radio', { name: 'C' })
 
     radioA.focus()
     fireEvent.keyDown(radioA, { key: 'ArrowLeft' })
 
     expect(document.activeElement).toBe(radioC)
-    expect(radioC.checked).toBe(true)
+    expect(isChecked(radioC)).toBe(true)
   })
 
   it('assigns one roving tab stop for empty, stale, and all-disabled groups', () => {
@@ -453,8 +516,8 @@ describe('radioGroup', () => {
       <RadioGroup items={['A', 'B']} value="A" onValueChange={onChange} />
     ))
 
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     fireEvent.click(radioB)
 
@@ -462,8 +525,8 @@ describe('radioGroup', () => {
     expect(onChange).toHaveBeenLastCalledWith('B')
 
     await waitFor(() => {
-      expect(radioA.checked).toBe(true)
-      expect(radioB.checked).toBe(false)
+      expect(isChecked(radioA)).toBe(true)
+      expect(isChecked(radioB)).toBe(false)
     })
   })
 
@@ -484,21 +547,21 @@ describe('radioGroup', () => {
         </form.Form>
       ),
     )
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     fireEvent.click(radioB)
     expect(onChange).toHaveBeenCalledWith('B')
-    expect(radioA.checked).toBe(true)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioA)).toBe(true)
+    expect(isChecked(radioB)).toBe(false)
     expect(getInput(form)).toEqual({ plan: 'A' })
 
     flush(() => setValue('B'))
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
     expect(getInput(form)).toEqual({ plan: 'B' })
 
     flush(() => setInput(form, { path: ['plan'], input: 'A' }))
-    expect(radioB.checked).toBe(true)
+    expect(isChecked(radioB)).toBe(true)
     expect(getInput(form)).toEqual({ plan: 'B' })
   })
 
@@ -521,11 +584,11 @@ describe('radioGroup', () => {
 
     flush(() => setInput(form, { path: ['plan'], input: 'B' }))
 
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'B' }).checked).toBe(true)
+    expect(screen.getByRole('radio', { name: 'B' }).getAttribute('aria-checked')).toBe('true')
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('uses unique item identity and canonicalizes duplicate values to the first item', async () => {
+  it('keeps unique item identity for duplicate values and submits the shared value once', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <form>
@@ -541,17 +604,16 @@ describe('radioGroup', () => {
       </form>
     ))
     const form = screen.container.querySelector('form') as HTMLFormElement
-    const radios = screen.getAllByRole<HTMLInputElement>('radio')
+    const radios = screen.getAllByRole('radio')
 
     expect(new Set(radios.map((radio) => radio.id)).size).toBe(2)
-    expect(radios.map((radio) => radio.checked)).toEqual([true, false])
     expect(new FormData(form).getAll('plan')).toEqual(['same'])
 
     radios[0]?.focus()
     fireEvent.keyDown(radios[0]!, { key: 'ArrowDown' })
 
     expect(document.activeElement).toBe(radios[1])
-    expect(radios.map((radio) => radio.checked)).toEqual([true, false])
+    expect(new FormData(form).getAll('plan')).toEqual(['same'])
     expect(onChange).not.toHaveBeenCalled()
   })
 
@@ -574,7 +636,7 @@ describe('radioGroup', () => {
     expect(group.getAttribute('aria-describedby')).toContain(groupDescription.id)
 
     for (const name of ['Basic', 'Pro']) {
-      const radio = screen.getByRole<HTMLInputElement>('radio', { name })
+      const radio = screen.getByRole('radio', { name })
       const itemDescription = screen.getByText(`${name} description`)
       expect(radio.getAttribute('aria-labelledby')).toBe(screen.getByText(name).id)
       expect(radio.getAttribute('aria-describedby')).toContain(itemDescription.id)
@@ -582,76 +644,23 @@ describe('radioGroup', () => {
     }
   })
 
-  it('moves focus to the next tab stop when a focused item is removed', async () => {
+  it('moves the tab stop but not focus when a focused item is removed', async () => {
     const [items, setItems] = createSignal<Array<string | { value: string; label: string }>>([
       'A',
       'B',
       'C',
     ])
     const screen = render(() => <RadioGroup value="B" items={items()} />)
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     radioB.focus()
     flush(() => setItems((current) => current.filter((item) => item !== 'B')))
     await Promise.resolve()
 
-    expect(document.activeElement).toBe(screen.getByRole<HTMLInputElement>('radio', { name: 'A' }))
-  })
-
-  it('restores focus after removing a focused item inside an open shadow root', async () => {
-    const host = document.createElement('div')
-    const shadow = host.attachShadow({ mode: 'open' })
-    document.body.append(host)
-    try {
-      const [items, setItems] = createSignal<Array<string | { value: string; label: string }>>([
-        'A',
-        'B',
-      ])
-      const screen = render(() => <RadioGroup value="B" items={items()} />, {
-        container: shadow as unknown as HTMLElement,
-      })
-      const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
-
-      radioB.focus()
-      flush(() => setItems((current) => current.filter((item) => item !== 'B')))
-      await Promise.resolve()
-
-      expect(shadow.activeElement).toBe(screen.getByRole<HTMLInputElement>('radio', { name: 'A' }))
-      screen.unmount()
-    } finally {
-      host.remove()
-    }
-  })
-
-  it('restores focus after removing a focused item in its owner document', async () => {
-    const frame = document.createElement('iframe')
-    document.body.append(frame)
-    const frameDocument = frame.contentDocument
-    if (!frameDocument) {
-      throw new TypeError('Expected iframe owner document')
-    }
-
-    try {
-      const [items, setItems] = createSignal<Array<string | { value: string; label: string }>>([
-        'A',
-        'B',
-      ])
-      const screen = render(() => <RadioGroup value="B" items={items()} />, {
-        container: frameDocument.body,
-      })
-      const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
-
-      radioB.focus()
-      flush(() => setItems((current) => current.filter((item) => item !== 'B')))
-      await Promise.resolve()
-
-      expect(frameDocument.activeElement).toBe(
-        screen.getByRole<HTMLInputElement>('radio', { name: 'A' }),
-      )
-      screen.unmount()
-    } finally {
-      frame.remove()
-    }
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    // brace-ui does not move focus when the focused radio is removed.
+    expect(document.activeElement).not.toBe(radioA)
+    expect(radioA.getAttribute('tabindex')).toBe('0')
   })
 
   it('reports the orientation to assistive technology', () => {
@@ -730,8 +739,8 @@ describe('radioGroup', () => {
       </form>
     ))
     const form = screen.container.querySelector('form') as HTMLFormElement
-    const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-    const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
 
     expect(form.checkValidity()).toBe(true)
     expect(new FormData(form).getAll('plan')).toEqual(['A'])
@@ -742,8 +751,8 @@ describe('radioGroup', () => {
     form.reset()
     await Promise.resolve()
 
-    expect(radioA.checked).toBe(true)
-    expect(radioB.checked).toBe(false)
+    expect(isChecked(radioA)).toBe(true)
+    expect(isChecked(radioB)).toBe(false)
     expect(new FormData(form).getAll('plan')).toEqual(['A'])
     expect(onChange).toHaveBeenCalledTimes(1)
 
@@ -776,15 +785,15 @@ describe('radioGroup', () => {
         <RadioGroup items={['A', 'B']} variant={variant} defaultValue="A" />
       ))
 
-      const radioA = screen.getByRole<HTMLInputElement>('radio', { name: 'A' })
-      const radioB = screen.getByRole<HTMLInputElement>('radio', { name: 'B' })
+      const radioA = screen.getByRole('radio', { name: 'A' })
+      const radioB = screen.getByRole('radio', { name: 'B' })
       const items = screen.container.querySelectorAll('[data-slot="radio-group-item"]')
 
       fireEvent.click(items[1] as HTMLElement)
 
       await waitFor(() => {
-        expect(radioA.checked).toBe(!selects)
-        expect(radioB.checked).toBe(selects)
+        expect(isChecked(radioA)).toBe(!selects)
+        expect(isChecked(radioB)).toBe(selects)
       })
     },
   )
@@ -796,14 +805,14 @@ describe('radioGroup', () => {
     ))
 
     const group = screen.getByRole('radiogroup')
-    const dragons = screen.getByRole<HTMLInputElement>('radio', { name: 'Dragons' })
+    const dragons = screen.getByRole('radio', { name: 'Dragons' })
 
     expect(group.getAttribute('aria-readonly')).toBe('true')
-    expect(dragons.checked).toBe(false)
+    expect(isChecked(dragons)).toBe(false)
 
     fireEvent.click(dragons)
 
-    expect(dragons.checked).toBe(false)
+    expect(isChecked(dragons)).toBe(false)
     expect(onChange).not.toHaveBeenCalled()
   })
 

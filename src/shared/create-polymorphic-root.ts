@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSignal, merge, omit, untrack } from 'so
 
 import { attachEventListener } from './event-listener'
 import type { ValidComponent } from './types'
-import { callHandler, publishElement } from './utils'
+import { callHandler, invokeRef, publishElement } from './utils'
 const DELEGATED_EVENTS = [
   'click',
   'keydown',
@@ -171,16 +171,7 @@ export function createPolymorphicRoot(options: {
       ref(next: HTMLElement) {
         setElement(next)
         untrack(() => {
-          const ref = options.ref?.()
-          if (Array.isArray(ref)) {
-            for (const entry of ref.flat(Infinity)) {
-              if (typeof entry === 'function') {
-                entry(next)
-              }
-            }
-          } else if (typeof ref === 'function') {
-            ref(next)
-          }
+          invokeRef(options.ref?.(), next)
         })
       },
     }) as Omit<T, 'ref'> & { ref: (element: HTMLElement) => void }

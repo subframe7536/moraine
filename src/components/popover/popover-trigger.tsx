@@ -1,17 +1,18 @@
 import type { JSX } from '@solidjs/web'
-import { merge } from 'solid-js'
+import { dynamic } from '@solidjs/web'
+import { Popover as UIPopover } from 'brace-ui/popover'
+import type { Accessor } from 'solid-js'
+import { createEffect, merge, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { createKeyDownHandler } from '../../shared/keyboard'
+import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import type { ValidComponent } from '../../shared/types'
-import { focusContent, getFocusableElements } from '../shared/overlay/focus'
-import { PopperTrigger, mergePopperElementProps } from '../shared/overlay/popper'
-import type { createPopper } from '../shared/overlay/popper'
-import type { PopperTriggerProps } from '../shared/overlay/popper.types'
+import { callHandler, invokeRef } from '../../shared/utils'
 
 import { usePopoverContext } from './popover-context'
 import { popoverRecipe } from './popover.recipe'
 import type { PopoverT } from './popover.types'
+
 /**
  * Element that toggles the surrounding `Popover` and anchors its content. It must be placed
  * inside `Popover`. Renders a `button`; pass `as` to render another component such as `Button`.
@@ -30,71 +31,93 @@ export function PopoverTrigger<T extends ValidComponent = 'button'>(
   props: PopoverT.TriggerProps<T>,
 ): JSX.Element {
   const context = usePopoverContext()
-  const { slots } = useRecipe(popoverRecipe, props, {
+  const refKey = 'ref' as keyof PopoverT.TriggerProps<T>
+  const rest = omit(props, 'as', 'disabled', refKey)
+  const tag: Accessor<ValidComponent> = () => props.as ?? 'button'
+  const disabled = () => Boolean(props.disabled || context.options.disabled)
+
+  const { slotWith } = useRecipe(popoverRecipe, props, {
     slot: 'trigger',
     context: () => context.slotOverrides,
   })
-  const popper = context.popper
-  // Hover and focus open the popover outside the button interaction, so they check `disabled` here.
-  const disabled = () => Boolean(props.disabled)
-  const triggerProps = merge(
-    mergePopperElementProps<HTMLElement>(
-      {
-        onClick: () => {
-          if (context.options.openOnHover) {
-            context.invalidateHoverTimers()
-            if (!popper.isOpen()) {
-              popper.setOpen(true)
-            }
-          }
-        },
-        onFocus: () => {
-          if (!disabled()) {
-            context.scheduleOpen()
-          }
-        },
-        onBlur: context.scheduleClose,
-        onKeyDown: createKeyDownHandler({
-          keys: {
-            Tab: {
-              when: (event) => {
-                if (!context.options.openOnHover || event.shiftKey || !popper.isOpen()) {
-                  return false
-                }
-                const content = popper.contentElement()
-                return Boolean(content && getFocusableElements(content).length > 0)
-              },
-              handle: () => {
-                const content = popper.contentElement()
-                if (content) {
-                  focusContent(content)
-                  context.clearCloseTimer()
-                }
-              },
-            },
-          },
-        }),
-        onPointerEnter: (event) => {
-          if (event.pointerType === 'mouse' && !disabled()) {
-            context.scheduleOpen()
-          }
-        },
-        onPointerLeave: (event) => {
-          if (event.pointerType === 'mouse') {
-            context.scheduleClose()
-          }
-        },
-      },
-      props,
-      { 'aria-haspopup': 'dialog' as const },
-    ),
-    slots.trigger,
-    {
-      context: popper,
-      get toggleOnClick() {
-        return !context.options.openOnHover
-      },
+
+  let uiRefTarget: unknown
+
+  const root = createPolymorphicRoot({
+    tag,
+    ref: () => (el: HTMLElement) => {
+      invokeRef(uiRefTarget, el)
+      invokeRef((props as { ref?: (node: HTMLElement) => void }).ref, el)
     },
-  ) as PopperTriggerProps<T> & { context: ReturnType<typeof createPopper> }
-  return <PopperTrigger<T> {...triggerProps} />
+  })
+
+  createEffect(root.element, (el) => {
+    context.setTriggerElement(el)
+    if (el) {
+      invokeRef(uiRefTarget, el)
+    }
+  })
+
+  const Root = dynamic(tag)
+
+  return (
+    <UIPopover.Trigger
+      disabled={disabled()}
+      openOnHover={context.options.openOnHover}
+      delay={context.options.openDelay}
+      closeDelay={context.options.closeDelay}
+      nativeButton={tag() === 'button'}
+      render={(uiProps) => {
+        uiRefTarget = uiProps.ref
+        const uiRest = omit(
+          uiProps,
+          'ref',
+          'onClick',
+          'onKeyDown',
+          'onMouseEnter',
+          'onMouseLeave',
+          'data-popup-open',
+          'data-pressed',
+          'data-disabled',
+        )
+        const triggerSlot = slotWith('trigger', {
+          data: {
+            expanded: context.open,
+            closed: () => !context.open(),
+            disabled,
+          },
+        })
+        const merged = merge(uiRest, triggerSlot, rest, {
+          onClick: (event: MouseEvent) => {
+            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onClick)
+            if (event.defaultPrevented || disabled()) {
+              return
+            }
+            const el = root.element()
+            if (el && !el.isConnected) {
+              return
+            }
+            callHandler(event, uiProps.onClick)
+          },
+          onKeyDown: (event: KeyboardEvent) => {
+            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onKeyDown)
+            if (event.defaultPrevented || disabled()) {
+              return
+            }
+            callHandler(event, uiProps.onKeyDown)
+          },
+          onMouseEnter: (event: MouseEvent) => {
+            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onMouseEnter)
+            callHandler(event, uiProps.onMouseEnter)
+          },
+          onMouseLeave: (event: MouseEvent) => {
+            callHandler(event, (rest as JSX.HTMLAttributes<HTMLElement>).onMouseLeave)
+            callHandler(event, uiProps.onMouseLeave)
+          },
+        })
+        const binding = root.bind(merged)
+        return <Root data-slot="popover-trigger" {...binding} />
+      }}
+    />
+  )
 }

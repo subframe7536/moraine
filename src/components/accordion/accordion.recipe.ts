@@ -24,7 +24,6 @@ export const accordionRecipe = /* @__PURE__ */ defineRecipe<
   AccordionDataAttributes
 >('accordion', {
   base: {
-    '--mo-collapsible-content-height': '0px',
     root: `flex flex-col w-full divide-border divide-y ${DATA_DISABLED_CLASS}`,
     item: DATA_DISABLED_CLASS,
     header: 'flex',
@@ -34,7 +33,7 @@ export const accordionRecipe = /* @__PURE__ */ defineRecipe<
     trailing:
       'text-muted-foreground ml-auto shrink-0 size-4 pointer-events-none transition-transform data-expanded:rotate-180',
     content:
-      'text-sm h-(--mo-collapsible-content-height) overflow-hidden data-closed:(h-0 animate-accordion-up) data-expanded:animate-accordion-down motion-reduce:animate-none',
+      'text-sm [--mo-collapsible-content-height:var(--accordion-panel-height)] overflow-hidden data-closed:h-0 data-closed:animate-accordion-up data-expanded:animate-accordion-down motion-reduce:animate-none',
     body: 'pb-4 pt-0',
   },
 })

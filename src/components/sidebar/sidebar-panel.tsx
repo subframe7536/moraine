@@ -1,11 +1,11 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit } from 'solid-js'
+import { Show, createEffect, omit } from 'solid-js'
 
 import { useMessages } from '../../provider/locale/locale-context'
 import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
-import { resolvePropsChildren, publishElement } from '../../shared/utils'
+import { resolvePropsChildren } from '../../shared/utils'
 import { Drawer } from '../drawer'
 
 import { useSidebarContext, useSidebarStyles } from './sidebar-context'
@@ -19,7 +19,6 @@ import type { SidebarT } from './sidebar.types'
  * @example
  * ```tsx
  * import { Sidebar } from 'moraine'
-
  *
  * <Sidebar>
  *   <Sidebar.Panel aria-label="Main navigation">
@@ -61,21 +60,11 @@ export function SidebarPanel<T extends ValidComponent = 'aside'>(
   // The mobile Drawer owns presence, so only the inline desktop panel reflects the closed state.
   const PanelContent = (contentProps: { mobile: boolean }) => {
     const closed = () => !contentProps.mobile && !context.open()
-    const [element, setElement] = createSignal<HTMLElement>()
-    // Publish only the inline panel so `Rail` can measure it, even while closed.
-    const publishedElement = () => (contentProps.mobile ? undefined : element())
-    createEffect(publishedElement, (node) => {
-      if (!node) {
-        return
-      }
-      return publishElement(context.panelElement, context.setPanelElement)(node)
-    })
     const panelSlot = slotWith('panel', {
       data: {
         closed,
         expanded: () => !closed(),
         mobile: () => contentProps.mobile,
-        resizing: context.resizing,
         side: () => context.side,
         variant: () => context.variant,
       },
@@ -84,7 +73,7 @@ export function SidebarPanel<T extends ValidComponent = 'aside'>(
       <Root
         data-slot="sidebar-panel"
         {...panelSlot}
-        ref={[setElement, local.ref]}
+        ref={local.ref}
         aria-hidden={closed() ? 'true' : undefined}
         inert={closed() ? true : undefined}
         aria-label={local['aria-label']}

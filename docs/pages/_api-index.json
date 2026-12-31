@@ -31,16 +31,6 @@
       "category": "display"
     },
     {
-      "key": "base-dialog",
-      "name": "BaseDialog",
-      "category": "overlay"
-    },
-    {
-      "key": "base-select",
-      "name": "BaseSelect",
-      "category": "select"
-    },
-    {
       "key": "bold-slider",
       "name": "BoldSlider",
       "category": "form"

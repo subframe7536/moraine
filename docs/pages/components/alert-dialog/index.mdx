@@ -214,7 +214,9 @@ AlertDialog.confirm({
 ### Dismissal
 
 A pointer press on the overlay dismisses the dialog when `closeOnOutsideClick` is `true` (default
-`false`). Escape dismisses it unless `closeOnEscape` is `false` (default `true`). The corner close
+`false`). Escape dismisses it unless `closeOnEscape` is `false` (default `true`). These two options are
+specific to the command API: the Dialog family dropped them in favor of `details.cancel()` in
+`onOpenChange`, but the command API has no `onOpenChange` to cancel from. The corner close
 button appears when `closable` is `true`. Escape closes only the topmost dialog. All three settle
 with `'dismiss'`.
 

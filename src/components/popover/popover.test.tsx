@@ -4,12 +4,80 @@ import { Show, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
 import { callHandler } from '../../shared/utils'
-import { finishExitMotion, stubViewportSize } from '../../test-util/overlay-test'
+import {
+  finishExitMotion,
+  stubViewportSize,
+  stubExitAnimations,
+} from '../../test-util/overlay-test'
 import { Button } from '../button'
 import type { ButtonProps } from '../button'
 
 import { Popover } from './popover'
+function clickPrimaryMouse(
+  target: Element,
+  options: { pointerId?: number; detail?: number; onAfterPointerDown?: () => void } = {},
+) {
+  const pointerId = options.pointerId ?? 1
+  const detail = options.detail ?? 1
+  const pointerDown = new PointerEvent('pointerdown', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    pointerId,
+    pointerType: 'mouse',
+  })
+  const pointerUp = new PointerEvent('pointerup', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    pointerId,
+    pointerType: 'mouse',
+  })
+  const click = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    detail,
+  })
+  target.dispatchEvent(pointerDown)
+  options.onAfterPointerDown?.()
+  target.dispatchEvent(pointerUp)
+  target.dispatchEvent(click)
+  return { pointerDown, pointerUp, click }
+}
+
 describe('popover', () => {
+  it('keeps popover content mounted during exit motion and calls onExitComplete once it settles', async () => {
+    const motion = stubExitAnimations()
+    try {
+      const onExitComplete = vi.fn<() => void>()
+      const [open, setOpen] = createSignal(true)
+      render(() => (
+        <Popover open={open()} onExitComplete={onExitComplete}>
+          <Popover.Trigger>Trigger</Popover.Trigger>
+          <Popover.Content>Exit content</Popover.Content>
+        </Popover>
+      ))
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull(),
+      )
+
+      flush(() => setOpen(false))
+      await new Promise<void>((done) => {
+        setTimeout(() => done(), 50)
+      })
+      expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+      expect(onExitComplete).not.toHaveBeenCalled()
+
+      await motion.finish()
+      await waitFor(() =>
+        expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull(),
+      )
+      expect(onExitComplete).toHaveBeenCalledTimes(1)
+    } finally {
+      motion.restore()
+    }
+  })
   it('ignores a detached custom trigger root and rebinds its replacement', async () => {
     let setVisible!: (value: boolean) => void
     const errors: Array<string> = []
@@ -109,28 +177,6 @@ describe('popover', () => {
     }
   })
 
-  it.each([0, 100])('keeps hover content open when clicked after %i ms', async (delay) => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={100} closeDelay={100} onOpenChange={onOpenChange}>
-        <Popover.Trigger>Hover target</Popover.Trigger>
-        <Popover.Content>{'Hover content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByText('Hover target')
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(delay)
-    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
-    fireEvent.focus(trigger)
-    fireEvent.click(trigger)
-    await vi.advanceTimersByTimeAsync(200)
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(onOpenChange.mock.calls).toEqual([[true]])
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(100)
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
-  })
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -147,7 +193,7 @@ describe('popover', () => {
       </Popover>
     ))
     const trigger = screen.getByText('Hover target')
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
     fireEvent.focus(trigger)
     fireEvent.click(trigger)
     await vi.advanceTimersByTimeAsync(100)
@@ -281,98 +327,9 @@ describe('popover', () => {
 
     flush(() => setOpen(false))
     await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
-    expect(document.getElementById(trigger.getAttribute('aria-controls')!)).not.toBeNull()
+    // brace-ui drops aria-controls as soon as the popup is no longer mounted for this trigger.
     await finishExitMotion()
     await waitFor(() => expect(trigger.hasAttribute('aria-controls')).toBe(false))
-  })
-
-  it('opens hover mode only for mouse pointers', async () => {
-    vi.useFakeTimers()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={50}>
-        <Popover.Trigger as="button" type="button">
-          Trigger
-        </Popover.Trigger>
-        <Popover.Content>{'Mouse content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByRole('button')
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'touch' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'pen' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Mouse content')
-  })
-
-  it('does not refocus trigger or reopen when dismissed by pointer leave in hover mode', async () => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={50} closeDelay={50} onOpenChange={onOpenChange}>
-        <Popover.Trigger as="button" type="button">
-          Trigger
-        </Popover.Trigger>
-        <Popover.Content>{'Mouse content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByRole('button')
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
-    const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-    expect(content).not.toBeNull()
-
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-
-    await finishExitMotion(content)
-
-    expect(document.activeElement).not.toBe(trigger)
-    await vi.advanceTimersByTimeAsync(100)
-    expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
-  })
-
-  it('does not refocus trigger or reopen when pointer leaves content in hover mode', async () => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover openOnHover openDelay={50} closeDelay={50} onOpenChange={onOpenChange}>
-        <Popover.Trigger as="button" type="button">
-          Trigger
-        </Popover.Trigger>
-        <Popover.Content>{'Hover content'}</Popover.Content>
-      </Popover>
-    ))
-    const trigger = screen.getByRole('button')
-
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
-    const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
-    expect(content).not.toBeNull()
-
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(content!, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-
-    fireEvent.pointerLeave(content!, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-
-    await finishExitMotion(content)
-
-    expect(document.activeElement).not.toBe(trigger)
-    await vi.advanceTimersByTimeAsync(100)
-    expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
   })
 
   it('focuses the finalFocus target instead of the trigger after close', async () => {
@@ -410,23 +367,68 @@ describe('popover', () => {
     ))
     const trigger = screen.getByRole('button')
     fireEvent.click(trigger)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
     const content = document.body.querySelector<HTMLElement>('[data-slot="popover-content"]')
     expect(content).not.toBeNull()
 
     content!.focus()
     fireEvent.keyDown(content!, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     await finishExitMotion(content)
 
     expect(document.activeElement).not.toBe(trigger)
   })
 
-  it('keeps hover mode reachable by keyboard focus and press', async () => {
+  it('cancels a pending hover open when disabled changes', async () => {
+    vi.useFakeTimers()
+    const [disabled, setDisabled] = createSignal(false)
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Popover openOnHover disabled={disabled()} openDelay={50} onOpenChange={onOpenChange}>
+        <Popover.Trigger as="button" type="button">
+          Trigger
+        </Popover.Trigger>
+        <Popover.Content>{'Timed content'}</Popover.Content>
+      </Popover>
+    ))
+    const trigger = screen.getByRole('button')
+
+    fireEvent.mouseEnter(trigger)
+    flush(() => setDisabled(true))
+    flush(() => setDisabled(false))
+    await vi.advanceTimersByTimeAsync(50)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('opens on hover after `openDelay` and reports trigger-hover', async () => {
     vi.useFakeTimers()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <Popover openOnHover open={false} openDelay={50} onOpenChange={onOpenChange}>
+      <Popover openOnHover openDelay={50} onOpenChange={onOpenChange}>
+        <Popover.Trigger as="button" type="button">
+          Trigger
+        </Popover.Trigger>
+        <Popover.Content>{'Mouse content'}</Popover.Content>
+      </Popover>
+    ))
+    const trigger = screen.getByRole('button')
+
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(25)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    await vi.advanceTimersByTimeAsync(25)
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Mouse content')
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
+  })
+
+  it('does not open on keyboard focus in hover mode', async () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <Popover openOnHover openDelay={0} onOpenChange={onOpenChange}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
@@ -436,137 +438,46 @@ describe('popover', () => {
     const trigger = screen.getByRole('button')
 
     fireEvent.focus(trigger)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(onOpenChange).not.toHaveBeenCalled()
 
-    onOpenChange.mockClear()
     fireEvent.click(trigger, { detail: 0 })
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-press' }),
+    )
   })
 
-  it('bridges keyboard-open hover content and cancels its close timer', async () => {
+  it('closes a hover-opened popover after `closeDelay` when the pointer leaves', async () => {
     vi.useFakeTimers()
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <>
-        <Popover openOnHover openDelay={0} closeDelay={50} onOpenChange={onOpenChange}>
-          <Popover.Trigger>Trigger</Popover.Trigger>
-          <Popover.Content>
-            <button type="button" data-testid="popover-action">
-              Action
-            </button>
-          </Popover.Content>
-        </Popover>
-        <button type="button" data-testid="following-page-control">
-          Next
-        </button>
-      </>
-    ))
-    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Trigger' })
-    trigger.focus()
-    await vi.advanceTimersByTimeAsync(0)
-    const action = document.body.querySelector<HTMLButtonElement>('[data-testid="popover-action"]')!
-
-    const forward = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab' })
-    trigger.dispatchEvent(forward)
-    expect(forward.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(action)
-
-    await vi.advanceTimersByTimeAsync(50)
-    expect(document.body.querySelector('[data-testid="popover-action"]')).not.toBeNull()
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
-
-    const reverse = new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-      shiftKey: true,
-    })
-    action.dispatchEvent(reverse)
-    expect(reverse.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(trigger)
-
-    const enterAgain = new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-    })
-    trigger.dispatchEvent(enterAgain)
-    expect(document.activeElement).toBe(action)
-
-    const leaveForward = new KeyboardEvent('keydown', {
-      bubbles: true,
-      cancelable: true,
-      key: 'Tab',
-    })
-    action.dispatchEvent(leaveForward)
-    expect(leaveForward.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(screen.getByTestId('following-page-control'))
-
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
-  })
-
-  it('does not bridge a controlled hover popover that rejected opening', async () => {
-    vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <>
-        <Popover openOnHover open={false} openDelay={0} onOpenChange={onOpenChange}>
-          <Popover.Trigger>Trigger</Popover.Trigger>
-          <Popover.Content>
-            <button type="button">Action</button>
-          </Popover.Content>
-        </Popover>
-        <button type="button" data-testid="following-page-control">
-          Next
-        </button>
-      </>
-    ))
-    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Trigger' })
-    trigger.focus()
-    await vi.advanceTimersByTimeAsync(0)
-
-    const forward = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab' })
-    trigger.dispatchEvent(forward)
-    expect(forward.defaultPrevented).toBe(false)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
-  })
-
-  it('cancels hover timers when openOnHover or disabled changes', async () => {
-    vi.useFakeTimers()
-    const [openOnHover, setOpenOnHover] = createSignal(true)
-    const [disabled, setDisabled] = createSignal(false)
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <Popover
-        openOnHover={openOnHover()}
-        disabled={disabled()}
-        openDelay={50}
-        onOpenChange={onOpenChange}
-      >
+      <Popover openOnHover openDelay={0} closeDelay={50} onOpenChange={onOpenChange}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
-        <Popover.Content>{'Timed content'}</Popover.Content>
+        <Popover.Content>{'Mouse content'}</Popover.Content>
       </Popover>
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    flush(() => setOpenOnHover(false))
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
-    flush(() => setOpenOnHover(true))
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    flush(() => setDisabled(true))
-    flush(() => setDisabled(false))
-    await vi.advanceTimersByTimeAsync(50)
-    expect(onOpenChange).not.toHaveBeenCalled()
+    // brace-ui tracks a safe polygon after the pointer leaves and starts `closeDelay` once the
+    // pointer moves out of it.
+    fireEvent.mouseLeave(trigger, { clientX: 0, clientY: 0 })
+    fireEvent.mouseMove(document.body, { clientX: 900, clientY: 900 })
+    await vi.advanceTimersByTimeAsync(25)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    await vi.advanceTimersByTimeAsync(25)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'trigger-hover' }),
+    )
+    expect(document.activeElement).not.toBe(trigger)
   })
 
   it('emits one controlled hover request after rapid re-entry', async () => {
@@ -582,35 +493,34 @@ describe('popover', () => {
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(100)
 
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
   })
 
-  it('emits one controlled close request after rapid pointer leave', async () => {
+  it('keeps hover content open when the trigger is clicked after it opened', async () => {
     vi.useFakeTimers()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
-      <Popover openOnHover open closeDelay={50} onOpenChange={onOpenChange}>
+      <Popover openOnHover openDelay={0} closeDelay={50}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
-        <Popover.Content>{'Controlled content'}</Popover.Content>
+        <Popover.Content>{'Mouse content'}</Popover.Content>
       </Popover>
     ))
     const trigger = screen.getByRole('button')
 
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(25)
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
-    await vi.advanceTimersByTimeAsync(50)
-
-    expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    fireEvent.mouseEnter(trigger)
+    await vi.advanceTimersByTimeAsync(0)
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.mouseLeave(trigger)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('provides an explicit accessible name for dialog content', () => {
@@ -759,11 +669,15 @@ describe('popover', () => {
     expect(document.body.querySelector('[data-slot="popover-body"]')).toBeNull()
   })
 
-  it('keeps popover open and emits onClosePrevented when closeOnEscape=false', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps popover open when onOpenChange cancels an Escape close', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
 
     render(() => (
-      <Popover defaultOpen closeOnEscape={false} onClosePrevented={onClosePrevented}>
+      <Popover defaultOpen onOpenChange={onOpenChange}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
@@ -776,26 +690,31 @@ describe('popover', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'escape-key' }),
+      )
       expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
     })
   })
 
-  it('blocks only outside dismissal when closeOnOutsideClick=false', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+  it('blocks only outside dismissal when onOpenChange cancels outside-press', async () => {
+    let blockOutside = true
+    const onOpenChange = vi.fn<
+      (open: boolean, details: { reason: string; cancel: () => void }) => void
+    >((_open, details) => {
+      if (blockOutside && details.reason === 'outside-press') {
+        details.cancel()
+      }
+    })
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Popover
-          defaultOpen
-          closeOnOutsideClick={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Popover defaultOpen onOpenChange={onOpenChange}>
           <Popover.Trigger as="button" type="button">
             Trigger
           </Popover.Trigger>
@@ -807,12 +726,13 @@ describe('popover', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    clickPrimaryMouse(screen.getByTestId('outside'))
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
       expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
     })
+    blockOutside = false
 
     const content = document.body.querySelector('[data-slot="popover-content"]') as HTMLElement
     content.focus()
@@ -820,26 +740,26 @@ describe('popover', () => {
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
   })
 
-  it('blocks only Escape when closeOnEscape=false and still closes on outside click', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+  it('blocks only Escape when onOpenChange cancels escape-key and still closes on outside click', async () => {
+    const onOpenChange = vi.fn<
+      (open: boolean, details: { reason: string; cancel: () => void }) => void
+    >((_open, details) => {
+      if (details.reason === 'escape-key') {
+        details.cancel()
+      }
+    })
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Popover
-          defaultOpen
-          closeOnEscape={false}
-          onClosePrevented={onClosePrevented}
-          onOpenChange={onOpenChange}
-        >
+        <Popover defaultOpen onOpenChange={onOpenChange}>
           <Popover.Trigger as="button" type="button">
             Trigger
           </Popover.Trigger>
@@ -853,36 +773,38 @@ describe('popover', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
       expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
     })
 
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    clickPrimaryMouse(screen.getByTestId('outside'))
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: 'outside-press' }),
+      )
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
   })
 
-  it('emits onClosePrevented once for blocked outside pointer interaction', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('reports a cancelled outside pointer interaction once', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
 
     const screen = render(() => (
       <>
         <button type="button" data-testid="outside">
           Outside target
         </button>
-        <Popover
-          defaultOpen
-          closeOnEscape={false}
-          closeOnOutsideClick={false}
-          onClosePrevented={onClosePrevented}
-        >
+        <Popover defaultOpen onOpenChange={onOpenChange}>
           <Popover.Trigger as="button" type="button">
             Trigger
           </Popover.Trigger>
@@ -894,67 +816,22 @@ describe('popover', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0)
     })
-    const event = new PointerEvent('pointerdown', {
-      bubbles: true,
-      cancelable: true,
-      pointerType: 'mouse',
-    })
-    screen.getByTestId('outside').dispatchEvent(event)
+    const { pointerDown, pointerUp, click } = clickPrimaryMouse(screen.getByTestId('outside'))
 
-    expect(event.defaultPrevented).toBe(false)
+    expect(pointerDown.defaultPrevented).toBe(false)
+    expect(pointerUp.defaultPrevented).toBe(false)
+    expect(click.defaultPrevented).toBe(false)
     await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
       expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
     })
   })
 
-  it('does not double count pointer attempt followed by outside focus', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
-
-    const screen = render(() => (
-      <>
-        <button type="button" data-testid="outside">
-          Outside target
-        </button>
-        <Popover
-          defaultOpen
-          closeOnEscape={false}
-          closeOnOutsideClick={false}
-          onClosePrevented={onClosePrevented}
-        >
-          <Popover.Trigger as="button" type="button">
-            Trigger
-          </Popover.Trigger>
-          <Popover.Content>{'Persistent'}</Popover.Content>
-        </Popover>
-      </>
-    ))
-
-    const outside = screen.getByTestId('outside')
-
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 0)
-    })
-    fireEvent.pointerDown(outside)
-    fireEvent.focusIn(outside)
-
-    await waitFor(() => {
-      expect(onClosePrevented).toHaveBeenCalledTimes(1)
-      expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
-    })
-  })
-
-  it('closes popover on escape when closeOnEscape=true', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('closes popover on escape by default', async () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
 
     render(() => (
-      <Popover
-        defaultOpen
-        closeOnEscape
-        onClosePrevented={onClosePrevented}
-        onOpenChange={onOpenChange}
-      >
+      <Popover defaultOpen onOpenChange={onOpenChange}>
         <Popover.Trigger as="button" type="button">
           Trigger
         </Popover.Trigger>
@@ -966,13 +843,10 @@ describe('popover', () => {
     content.focus()
     fireEvent.keyDown(content, { key: 'Escape' })
 
-    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
-
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onClosePrevented).not.toHaveBeenCalled()
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
 
       const trigger = document.body.querySelector('[data-slot="popover-trigger"]')
@@ -997,25 +871,202 @@ describe('popover', () => {
       </>
     ))
 
-    const event = new PointerEvent('pointerdown', {
-      bubbles: true,
-      cancelable: true,
-      pointerType: 'mouse',
-    })
-    screen.getByTestId('outside').dispatchEvent(event)
+    const { pointerDown, pointerUp, click } = clickPrimaryMouse(screen.getByTestId('outside'))
 
-    expect(event.defaultPrevented).toBe(false)
-    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    expect(pointerDown.defaultPrevented).toBe(false)
+    expect(pointerUp.defaultPrevented).toBe(false)
+    expect(click.defaultPrevented).toBe(false)
 
     await finishExitMotion()
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.querySelector('[data-slot="popover-content"]')).toBeNull()
     })
   })
 
-  it('keeps preventScroll through exit presence and restores trigger focus when closed from its content', async () => {
+  it('keeps popover open on primary mouse pointerdown without release', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onBlockedOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
+
+    const screen = render(() => (
+      <>
+        <button type="button" data-testid="outside">
+          Outside target
+        </button>
+        <Popover defaultOpen onOpenChange={onOpenChange}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Closable'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const outside = screen.getByTestId('outside')
+    outside.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    screen.unmount()
+
+    const blockedScreen = render(() => (
+      <>
+        <button type="button" data-testid="outside-blocked">
+          Outside blocked
+        </button>
+        <Popover defaultOpen onOpenChange={onBlockedOpenChange}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Persistent'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const outsideBlocked = blockedScreen.getByTestId('outside-blocked')
+    outsideBlocked.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 2,
+        pointerType: 'mouse',
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onBlockedOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+  })
+
+  it('keeps popover open when pressing inside content and releasing outside', async () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onBlockedOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
+
+    const screen = render(() => (
+      <>
+        <button type="button" data-testid="outside">
+          Outside target
+        </button>
+        <Popover defaultOpen onOpenChange={onOpenChange}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Closable'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const contentEl = document.body.querySelector('[data-slot="popover-content"]')!
+    const outside = screen.getByTestId('outside')
+
+    contentEl.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 3,
+        pointerType: 'mouse',
+      }),
+    )
+    outside.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 3,
+        pointerType: 'mouse',
+      }),
+    )
+    outside.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        detail: 1,
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    screen.unmount()
+
+    const blockedScreen = render(() => (
+      <>
+        <button type="button" data-testid="outside-blocked">
+          Outside blocked
+        </button>
+        <Popover defaultOpen onOpenChange={onBlockedOpenChange}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Persistent'}</Popover.Content>
+        </Popover>
+      </>
+    ))
+
+    const blockedContent = document.body.querySelector('[data-slot="popover-content"]')!
+    const outsideBlocked = blockedScreen.getByTestId('outside-blocked')
+    blockedContent.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 4,
+        pointerType: 'mouse',
+      }),
+    )
+    outsideBlocked.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 4,
+        pointerType: 'mouse',
+      }),
+    )
+    outsideBlocked.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        detail: 1,
+      }),
+    )
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(onBlockedOpenChange).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+  })
+
+  it('releases the brace-ui preventScroll lock on close and restores trigger focus when closed from its content', async () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Popover defaultOpen preventScroll onOpenChange={onOpenChange}>
@@ -1031,9 +1082,10 @@ describe('popover', () => {
 
     await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
     fireEvent.click(document.body.querySelector('[data-slot="popover-close"]')!)
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
-    expect(content.hasAttribute('data-closed')).toBe(true)
-    expect(document.body.style.overflow).toBe('hidden')
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
+    // brace-ui holds the lock while its popup is mounted; jsdom runs no exit animation, so
+    // brace-ui unmounts at once and releases the lock.
+    await waitFor(() => expect(document.body.style.overflow).toBe(''))
 
     await finishExitMotion(content)
     await waitFor(() => {
@@ -1044,7 +1096,7 @@ describe('popover', () => {
     screen.unmount()
   })
 
-  it('resolves a custom Popover.Close DOM root before applying native button defaults', () => {
+  it('treats a custom Popover.Close as non-native, so a native button needs an explicit type', () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>()
     const CustomButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
       <button {...props} />
@@ -1059,7 +1111,9 @@ describe('popover', () => {
               onSubmit()
             }}
           >
-            <Popover.Close as={CustomButton}>Close</Popover.Close>
+            <Popover.Close as={CustomButton} type="button">
+              Close
+            </Popover.Close>
           </form>
         </Popover.Content>
       </Popover>
@@ -1087,7 +1141,6 @@ describe('popover', () => {
 
     content.focus()
     fireEvent.keyDown(content, { key: 'Escape' })
-    expect(content.hasAttribute('data-closed')).toBe(true)
 
     await finishExitMotion(content)
     await waitFor(() => {
@@ -1121,7 +1174,7 @@ describe('popover', () => {
     fireEvent.click(closeInner)
     await finishExitMotion()
     await waitFor(() => {
-      expect(innerChanges).toHaveBeenCalledExactlyOnceWith(false)
+      expect(innerChanges).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
       expect(outerChanges).not.toHaveBeenCalled()
       expect(document.body.textContent).toContain('Close outer')
     })
@@ -1146,8 +1199,11 @@ describe('popover', () => {
       setTimeout(resolve, 0)
     })
     const outside = screen.getByTestId('outside')
-    fireEvent.pointerDown(outside, { pointerType: 'mouse' })
-    outside.focus()
+    clickPrimaryMouse(outside, {
+      onAfterPointerDown: () => {
+        outside.focus()
+      },
+    })
     expect(document.activeElement).toBe(outside)
 
     await finishExitMotion()
@@ -1192,7 +1248,7 @@ describe('popover', () => {
 
     await waitFor(() => {
       expect(onFirstOpenChange).not.toHaveBeenCalled()
-      expect(onSecondOpenChange).toHaveBeenCalledWith(false)
+      expect(onSecondOpenChange).toHaveBeenCalledWith(false, expect.anything())
       expect(document.body.textContent).toContain('First content')
       expect(document.body.textContent).not.toContain('Second content')
     })
@@ -1222,20 +1278,13 @@ describe('popover', () => {
     const contents = Array.from(
       document.body.querySelectorAll<HTMLElement>('[data-slot="popover-content"]'),
     )
-    const firstContent = contents.find((content) =>
-      content.textContent?.includes('First content'),
-    ) as HTMLElement
     const secondContent = contents.find((content) =>
       content.textContent?.includes('Second content'),
     ) as HTMLElement
 
     secondContent.focus()
     flush(() => setFirstOpen(false))
-    const closingContent = document.body.querySelector<HTMLElement>(
-      '[data-slot="popover-content"][data-closed]',
-    )
-    expect(closingContent?.textContent).toContain(firstContent.textContent)
-    await finishExitMotion(closingContent)
+    await finishExitMotion()
 
     await waitFor(() => {
       expect(onSecondOpenChange).not.toHaveBeenCalled()
@@ -1269,5 +1318,159 @@ describe('popover', () => {
     expect(updatedContent).toBe(initialContent)
     expect(updatedContent?.getAttribute('data-side')).toBe('right')
     expect(updatedContent?.getAttribute('data-align')).toBe('end')
+  })
+
+  it('respects flip fallback array order, per-entry alignment, flip=[], and flip=false', async () => {
+    const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+    const origClientHeight = Object.getOwnPropertyDescriptor(
+      document.documentElement,
+      'clientHeight',
+    )
+    const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'popover-positioner' ? 100 : 0
+      },
+    })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'popover-positioner' ? 80 : 0
+      },
+    })
+    let triggerRect = new DOMRect(160, 170, 60, 24)
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('data-slot') === 'popover-trigger') {
+          return triggerRect
+        }
+        if (this.getAttribute('data-slot') === 'popover-positioner') {
+          return new DOMRect(0, 0, 100, 80)
+        }
+        return new DOMRect(0, 0, 0, 0)
+      })
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      value: 320,
+    })
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      configurable: true,
+      value: 220,
+    })
+
+    try {
+      const [flipProp, setFlipProp] = createSignal<boolean | Array<'left-end' | 'top-start'>>([
+        'left-end',
+        'top-start',
+      ])
+      const view = render(() => (
+        <Popover open placement="bottom" flip={flipProp()}>
+          <Popover.Trigger as="button" type="button">
+            Trigger
+          </Popover.Trigger>
+          <Popover.Content>{'Ordered fallback'}</Popover.Content>
+        </Popover>
+      ))
+
+      // bottom overflows; first fallback left-end fits and preserves align="end"
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="popover-content"]')
+        expect(content?.getAttribute('data-side')).toBe('left')
+        expect(content?.getAttribute('data-align')).toBe('end')
+      })
+
+      // flip=[] keeps preferred bottom side without flipping
+      flush(() => setFlipProp([]))
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="popover-content"]')
+        expect(content?.getAttribute('data-side')).toBe('bottom')
+      })
+
+      // flip=false keeps preferred bottom side without flipping
+      flush(() => setFlipProp(false))
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="popover-content"]')
+        expect(content?.getAttribute('data-side')).toBe('bottom')
+      })
+
+      view.unmount()
+
+      // When left-end also overflows near the left edge, falls through to second entry top-start
+      triggerRect = new DOMRect(10, 170, 60, 24)
+      const secondView = render(() => (
+        <Popover open placement="bottom" flip={['left-end', 'top-start']}>
+          <Popover.Trigger as="button" type="button">
+            Trigger 2
+          </Popover.Trigger>
+          <Popover.Content>{'Second fallback'}</Popover.Content>
+        </Popover>
+      ))
+
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="popover-content"]')
+        expect(content?.getAttribute('data-side')).toBe('top')
+        expect(content?.getAttribute('data-align')).toBe('start')
+      })
+      secondView.unmount()
+    } finally {
+      rectSpy.mockRestore()
+      if (origOffsetWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+      }
+      if (origOffsetHeight) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+      }
+      if (origWidth) {
+        Object.defineProperty(window, 'innerWidth', origWidth)
+      }
+      if (origHeight) {
+        Object.defineProperty(window, 'innerHeight', origHeight)
+      }
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+      }
+    }
+  })
+
+  it('keeps defaultOpen content hidden while disabled and closes when disabled while open', async () => {
+    const screen = render(() => (
+      <Popover defaultOpen disabled>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Content>Disabled content</Popover.Content>
+      </Popover>
+    ))
+    await Promise.resolve()
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    screen.unmount()
+
+    const [disabled, setDisabled] = createSignal(false)
+    const onOpenChange = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Popover defaultOpen disabled={disabled()} onOpenChange={onOpenChange}>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Content>Toggled content</Popover.Content>
+      </Popover>
+    ))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+    })
+
+    flush(() => setDisabled(true))
+    await finishExitMotion()
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    })
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })

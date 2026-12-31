@@ -1,11 +1,9 @@
+import { clamp } from '../../shared/utils'
 import type { Orientation } from '../../theme/style-types'
+
 export type SliderEdge = 'left' | 'right' | 'top' | 'bottom'
 
 export type SliderValue = number | Array<number>
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
 
 function getDecimalCount(value: number): number {
   return (String(value).split('.')[1] || '').length

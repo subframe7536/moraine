@@ -1,6 +1,6 @@
 import type { ComponentStyleConfig } from '../../theme/types'
-import type { BaseSelectStyleSlot } from '../base-select/base-select.style-types'
 import type {
+  SelectBaseStyleSlot,
   SelectControlStyleVariants,
   SelectItemStyleSlot,
 } from '../shared/form/select/style-types'
@@ -37,7 +37,7 @@ export interface MultiSelectControlStyleSlot<T = unknown> {
   tagOverflow?: T
 }
 export interface MultiSelectStyleSlot<T = unknown>
-  extends BaseSelectStyleSlot<T>, MultiSelectControlStyleSlot<T>, SelectItemStyleSlot<T> {}
+  extends SelectBaseStyleSlot<T>, MultiSelectControlStyleSlot<T>, SelectItemStyleSlot<T> {}
 export type MultiSelectStyleVariants = SelectControlStyleVariants
 
 export type MultiSelectStyleConfig = ComponentStyleConfig<

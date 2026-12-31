@@ -94,10 +94,11 @@ receives `{ loading }`; declare its parameter even when unused.
 `leading` and `trailing` accept icon names, elements, or components. Icon-only buttons use the
 square sizes `icon-xs` to `icon-xl` and need an `aria-label` or another accessible name.
 
-Polymorphic roots without native link semantics receive the button role and keyboard activation;
-anchors with `href` keep native link behavior. When `disabled` is set on a non-native root, it gets
-`aria-disabled` and leaves the tab order. When a custom component forwards its root ref, Moraine
-resolves native button semantics from the rendered DOM element.
+Only the string tag `button` is a native button. Every other root, including custom components,
+receives the button role and Enter/Space activation from brace-ui; anchors with `href` keep the link
+role. When `disabled` is set on a non-native root, it gets `aria-disabled` and leaves the tab order.
+A custom component that renders a `<button>` gets no default `type`, so pass `type="button"` when it
+sits inside a form.
 
 ```tsx
 <Button leading="i-lucide:plus">Create</Button>

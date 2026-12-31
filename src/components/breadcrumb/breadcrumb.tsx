@@ -1,12 +1,11 @@
 import type { JSX } from '@solidjs/web'
-import { dynamic } from '@solidjs/web'
+import { Breadcrumbs as UiBreadcrumbs } from 'brace-ui/breadcrumbs'
 import { For, Show, createMemo, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
 import { hasContent } from '../../shared/jsx-content'
 import { ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
-import { callHandler } from '../../shared/utils'
 import { Icon } from '../icon'
 
 import { defaultBreadcrumbMessages } from './breadcrumb.messages'
@@ -72,14 +71,14 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
   })
 
   return (
-    <nav
+    <UiBreadcrumbs.Root
       data-slot="breadcrumb"
       {...rootSlot}
       {...rest}
       ref={props.ref}
       aria-label={props['aria-label'] ?? messages().label}
     >
-      <ol data-slot="breadcrumb-list" {...listSlot}>
+      <UiBreadcrumbs.List data-slot="breadcrumb-list" {...listSlot}>
         <For each={items()}>
           {(item, index) => {
             const isCurrent = createMemo(() => index() === currentIndex())
@@ -93,29 +92,26 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
             const linkSlot = slotWith('link', {
               data: { disabled: isDisabledLink },
             })
-            const ItemTag = dynamic(() => (isInteractive() ? 'a' : 'span'))
 
             return (
               <>
-                <li data-slot="breadcrumb-item" {...itemSlot}>
+                <UiBreadcrumbs.Item data-slot="breadcrumb-item" {...itemSlot}>
                   <Show
                     when={props.itemRender}
                     keyed
                     fallback={
-                      <ItemTag
+                      <UiBreadcrumbs.Link
+                        current={isCurrent()}
+                        disabled={isDisabledLink()}
+                        render={
+                          isInteractive() ? undefined : (renderProps) => <span {...renderProps} />
+                        }
                         data-slot={isCurrent() ? 'breadcrumb-page' : 'breadcrumb-link'}
                         {...(isCurrent() ? pageSlot : linkSlot)}
-                        role={isDisabledLink() ? 'link' : undefined}
-                        aria-disabled={isDisabledLink() ? 'true' : undefined}
-                        aria-current={isCurrent() ? 'page' : undefined}
                         href={isInteractive() ? item.href : undefined}
                         target={isInteractive() ? item.target : undefined}
                         rel={isInteractive() ? item.rel : undefined}
-                        onClick={(event: MouseEvent) => {
-                          if (isInteractive()) {
-                            callHandler(event, item.onClick)
-                          }
-                        }}
+                        onClick={isInteractive() ? item.onClick : undefined}
                       >
                         <Show when={leading()}>
                           {(icon) => (
@@ -127,7 +123,7 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
                             {label()}
                           </span>
                         </Show>
-                      </ItemTag>
+                      </UiBreadcrumbs.Link>
                     }
                   >
                     {(ItemRender) => (
@@ -139,23 +135,18 @@ export function Breadcrumb(props: BreadcrumbProps): JSX.Element {
                       />
                     )}
                   </Show>
-                </li>
+                </UiBreadcrumbs.Item>
 
                 <Show when={index() < items().length - 1}>
-                  <li
-                    data-slot="breadcrumb-separator"
-                    role="presentation"
-                    aria-hidden="true"
-                    {...separatorSlot}
-                  >
+                  <UiBreadcrumbs.Separator data-slot="breadcrumb-separator" {...separatorSlot}>
                     <Icon name={separator()} />
-                  </li>
+                  </UiBreadcrumbs.Separator>
                 </Show>
               </>
             )
           }}
         </For>
-      </ol>
-    </nav>
+      </UiBreadcrumbs.List>
+    </UiBreadcrumbs.Root>
   )
 }

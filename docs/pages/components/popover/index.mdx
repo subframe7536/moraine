@@ -51,7 +51,6 @@ Use Popover for anchored interactive content that does not need a labeled modal 
 - [Tooltip](/components/tooltip): brief, non-interactive hint.
 - [DropdownMenu](/components/dropdown-menu): compact action list from a visible trigger.
 - [Dialog](/components/dialog) or [Sheet](/components/sheet): modal tasks that take over the page.
-- [BaseDialog](/components/base-dialog): headless primitive to compose backdrop and content yourself.
 
 ```tsx
 import { Button, Popover } from 'moraine'
@@ -68,14 +67,9 @@ export function Example() {
 
 ### Trigger modes and state
 
-Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility.
+Click toggles the popover by default. Use `open`, `defaultOpen`, and `onOpenChange` when the application coordinates visibility. `onOpenChange` receives `(open, { reason, event, cancel })`, where `reason` is one of `trigger-press`, `trigger-hover`, `escape-key`, `outside-press`, `focus-out`, or `close-press`. Call `details.cancel()` inside `onOpenChange` to keep the current state; this is brace-ui's own cancel, so `details` also carries `isCanceled` and `trigger`.
 
-Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger receives keyboard focus, and close `closeDelay` ms after the pointer or focus leaves both trigger and content (`openDelay` and `closeDelay` default to `100` ms). When `openOnHover` is enabled:
-
-- Clicking the trigger only opens the popover.
-- Touch hover is ignored.
-- Outside focus no longer dismisses the content.
-- Closing does not restore focus to the trigger unless `finalFocus` is set.
+Set `openOnHover` to also open when the pointer hovers the trigger. Hover timing, the pointer corridor from trigger to content, and the stay-open-on-click rule are brace-ui's: `openDelay` (default `300` ms) is the wait before opening, `closeDelay` (default `0`) the wait before closing after the pointer leaves, and clicking the trigger while it is open from hover keeps it open. Keyboard focus does not open the popover; the trigger still opens on click, <kbd>Enter</kbd> and <kbd>Space</kbd>, and focus stays in tab order around the content.
 
 ```tsx
 <Popover>
@@ -84,7 +78,7 @@ Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger
 </Popover>
 <Popover openOnHover openDelay={150} closeDelay={100}>
   <Popover.Trigger as={Button}>Profile</Popover.Trigger>
-  <Popover.Content>Hover or focus to preview.</Popover.Content>
+  <Popover.Content>Hover to preview.</Popover.Content>
 </Popover>
 ```
 
@@ -105,14 +99,21 @@ Set `openOnHover` to open when a mouse pointer enters the trigger or the trigger
 
 Escape and outside interaction close a popover. Closing restores focus to the trigger, except after an outside press or focus move where focus has already moved elsewhere. Give `Popover.Content` an accessible name with `aria-label` when it has no visible heading.
 
-`closeOnEscape` and `closeOnOutsideClick` control dismissal independently, and `preventScroll` locks body scroll while the popover is open.
+`preventScroll` locks body scroll through brace-ui while the popover is mounted; changing it while open applies at once. To block Escape or outside presses, call `details.cancel()` in `onOpenChange` for the `escape-key` or `outside-press` reason.
 
 ```tsx
 <Popover>
   <Popover.Trigger as={Button}>Filter</Popover.Trigger>
   <Popover.Content aria-label="Filter settings">Press Escape or click outside.</Popover.Content>
 </Popover>
-<Popover closeOnEscape={false} closeOnOutsideClick={false} onClosePrevented={onBlocked}>
+<Popover
+  onOpenChange={(open, details) => {
+    if (!open && (details.reason === 'escape-key' || details.reason === 'outside-press')) {
+      details.cancel()
+      onBlocked()
+    }
+  }}
+>
   <Popover.Trigger as={Button}>Keep open</Popover.Trigger>
   <Popover.Content>Outside click and Escape are blocked.</Popover.Content>
 </Popover>
@@ -120,14 +121,7 @@ Escape and outside interaction close a popover. Closing restores focus to the tr
 
 ### Keyboard interaction
 
-Keyboard activation follows the trigger element. Escape requests dismissal when `closeOnEscape` allows it, and focusable controls inside the content participate in normal document focus order.
-
-With `openOnHover`:
-
-- <kbd>Tab</kbd> from the trigger moves into the open content.
-- <kbd>Tab</kbd> from the last control inside the content moves to the next focusable element after
-  the trigger.
-- <kbd>Shift</kbd> + <kbd>Tab</kbd> from the first control returns to the trigger.
+Keyboard activation follows the trigger element. Escape requests dismissal with reason `escape-key`, and focusable controls inside the content participate in normal document focus order.
 
 ## Examples
 
@@ -147,14 +141,14 @@ popover.
 ### Hover trigger
 
 Use `openOnHover` instead of [HoverCard](/components/hover-card) when the preview holds controls
-the user must reach, such as the Follow button here: Tab from the trigger moves into the card.
+the user must reach, such as the Follow button here: the pointer can travel from the trigger into the card.
 `openDelay` and `closeDelay` prevent flicker as the pointer moves between trigger and content.
 
 <Preview path="./hover-mode" />
 
 ### Prevent dismissal
 
-`closeOnEscape={false}` and `closeOnOutsideClick={false}` block Escape and outside clicks.
-`onClosePrevented` counts blocked attempts.
+Calling `details.cancel()` in `onOpenChange` blocks Escape and outside clicks. The example counts the
+blocked attempts.
 
 <Preview path="./dismiss-control" />

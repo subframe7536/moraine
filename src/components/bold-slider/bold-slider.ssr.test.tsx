@@ -17,17 +17,17 @@ describe('boldSlider SSR hydration', () => {
     )
 
     const root = container.querySelector<HTMLElement>('#ssr-bold-slider-root')!
-    const thumb = root.querySelector<HTMLElement>('[data-slot="slider-thumb"]')!
+    const input = root.querySelector<HTMLInputElement>('input[type="range"]')!
     const values = Array.from(root.querySelectorAll('[data-slot="bold-slider-value"]'))
 
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0.5')
+    expect(input.getAttribute('aria-valuenow')).toBe('0.5')
     expect(root.querySelectorAll('[data-slot="bold-slider-label"]')).toHaveLength(2)
     expect(root.querySelectorAll('[data-slot="bold-slider-indicator"]')).toHaveLength(1)
     expect(values.map((value) => value.textContent)).toEqual(['0.5', '0.5'])
 
-    fireEvent.keyDown(thumb, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
 
-    expect(thumb.getAttribute('aria-valuenow')).toBe('0.6')
+    expect(input.getAttribute('aria-valuenow')).toBe('0.6')
     expect(values.map((value) => value.textContent)).toEqual(['0.6', '0.6'])
     expect(values.every((value) => root.contains(value))).toBe(true)
   })

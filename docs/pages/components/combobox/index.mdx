@@ -67,8 +67,7 @@ Combobox renders the portaled popup internally; the popup names are style slots,
 ## Usage
 
 Use Combobox when users should type to find one item in a collection. Use [Select](/components/select)
-for a non-editable choice, [MultiSelect](/components/multi-select) for several collection values, or
-[BaseSelect](/components/base-select) to compose the listbox yourself.
+for a non-editable choice or [MultiSelect](/components/multi-select) for several collection values.
 
 ```tsx
 import { Field, Combobox } from 'moraine'
@@ -163,7 +162,6 @@ Focus stays in the input; the highlighted option is exposed through `aria-active
 | Key                 | Behavior                                                                          |
 | ------------------- | --------------------------------------------------------------------------------- |
 | ArrowDown / ArrowUp | Open the popup and move the highlight through enabled options                     |
-| PageUp / PageDown   | Move the highlight by one page of options while open                              |
 | Enter               | Open the popup, or commit the highlighted option while open                       |
 | Escape              | Close the popup; with the popup closed and `clearable`, clear the value and query |
 | Backspace / Delete  | With an empty input and `clearable`, clear the value                              |

@@ -88,7 +88,7 @@ describe('checkbox', () => {
     expect(root.getAttribute('data-unchecked')).toBe('')
   })
 
-  it('toggles once from the native Space sequence and never from Enter', async () => {
+  it('toggles once from the native Space sequence and brace-ui prevents Enter', async () => {
     const onChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => <Checkbox label="Keyboard" onCheckedChange={onChange} />)
     const checkbox = screen.getByRole('checkbox', { name: 'Keyboard' })
@@ -110,7 +110,6 @@ describe('checkbox', () => {
       key: 'Enter',
     })
     checkbox.dispatchEvent(enterDown)
-    fireEvent.click(checkbox)
     fireEvent.keyUp(checkbox, { key: 'Enter' })
 
     expect(enterDown.defaultPrevented).toBe(true)
@@ -311,6 +310,9 @@ describe('checkbox', () => {
 
     expect(checkbox.getAttribute('id')).toBe('terms-checkbox')
     expect(input.getAttribute('id')).toBe('terms-checkbox-input')
+    expect(input.classList.contains('peer')).toBe(true)
+    expect(input.tabIndex).toBe(-1)
+    expect(input.getAttribute('aria-hidden')).toBe('true')
     expect(input.getAttribute('name')).toBe('terms')
     expect(input.getAttribute('value')).toBe('accepted')
     expect(input.getAttribute('required')).not.toBeNull()
@@ -533,7 +535,7 @@ describe('checkbox', () => {
     expect(onSubmit.mock.calls[1]?.[0]).toEqual({ terms: false })
   })
 
-  it('implicitly submits the form on Enter through the default submitter', () => {
+  it('submits the form on Enter by clicking the default submitter (brace-ui)', async () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <form
@@ -554,13 +556,14 @@ describe('checkbox', () => {
 
     expectCheckboxChecked(checkbox, false)
     fireEvent.keyDown(checkbox, { key: 'Enter' })
+    await Promise.resolve()
 
     expect(onSubmitterClick).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expectCheckboxChecked(checkbox, false)
   })
 
-  it('implicitly submits the form on Enter without a submit button', () => {
+  it('does not submit a form without a submit button on Enter (brace-ui)', async () => {
     const onSubmit = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <form
@@ -575,8 +578,9 @@ describe('checkbox', () => {
 
     const checkbox = screen.getByRole('checkbox', { name: 'Agree' })
     fireEvent.keyDown(checkbox, { key: 'Enter' })
+    await Promise.resolve()
 
-    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit).not.toHaveBeenCalled()
     expectCheckboxChecked(checkbox, false)
   })
 

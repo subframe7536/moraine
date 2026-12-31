@@ -23,11 +23,11 @@ it('renders record-driven panel sizes on the server without measurement', () => 
     '/src/components/resizable/resizable.ssr.fixture.tsx',
     'renderResizableFixture',
   )
-  const serverA = /style="([^"]*)"[^>]*id="a"/.exec(markup)
-  const serverB = /style="([^"]*)"[^>]*id="b"/.exec(markup)
-  expect(serverA?.[1]).toContain('flex-basis:30%')
-  expect(serverB?.[1]).toContain('flex-grow:1')
-  expect(serverB?.[1]).toContain('flex-basis:0%')
+  const serverA = /<div[^>]*id="a"[^>]*>/.exec(markup)?.[0] ?? ''
+  const serverB = /<div[^>]*id="b"[^>]*>/.exec(markup)?.[0] ?? ''
+  expect(serverA).toContain('flex-basis:30%')
+  expect(serverB).toContain('flex-grow:1')
+  expect(serverB).toContain('flex-basis:0%')
 
   const panels = container.querySelectorAll<HTMLElement>('[data-slot="resizable-panel"]')
   expect(panels).toHaveLength(2)

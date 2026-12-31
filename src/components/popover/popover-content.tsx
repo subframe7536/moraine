@@ -1,18 +1,19 @@
 import type { JSX } from '@solidjs/web'
-import { Show, merge, onSettled, omit } from 'solid-js'
+import { Popover as UIPopover } from 'brace-ui/popover'
+import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
+import { useLocale } from '../../provider/locale/locale-context'
 import { hasContent } from '../../shared/jsx-content'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import { CONTENT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { resolvePropsChildren } from '../../shared/utils'
-import { getFocusableElements } from '../shared/overlay/focus'
-import { parseFloatingPlacement } from '../shared/overlay/placement'
-import { PopperContent, mergePopperElementProps } from '../shared/overlay/popper'
+import { toDataAttributes } from '../../theme/style-contract'
+import { resolveCollisionAvoidance } from '../shared/overlay/placement'
 
 import { usePopoverContext } from './popover-context'
 import { popoverRecipe } from './popover.recipe'
 import type { PopoverT } from './popover.types'
+
 /**
  * Floating panel of the surrounding `Popover`, shown next to its `Popover.Trigger` while the
  * popover is open. It must be placed inside `Popover`. Renders a `div` with `role="dialog"`
@@ -21,7 +22,6 @@ import type { PopoverT } from './popover.types'
  * @example
  * ```tsx
  * import { Button, Popover } from 'moraine'
-
  *
  * <Popover>
  *   <Popover.Trigger as={Button}>Details</Popover.Trigger>
@@ -30,78 +30,59 @@ import type { PopoverT } from './popover.types'
  * ```
  */
 export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
-  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS)
-  let hasPreventedPointerAttempt = false
-  let resetTimeout: ReturnType<typeof setTimeout> | undefined
-  onSettled(() => () => clearTimeout(resetTimeout))
+  const rest = omit(props, ...CONTENT_STYLE_OMIT_KEYS, 'ref', 'children')
   const behavior = usePopoverContext()
-  const contentEvents: JSX.HTMLAttributes<HTMLDivElement> = {
-    onFocus: () => {
-      if (behavior.options.openOnHover) {
-        behavior.clearCloseTimer()
+  const { dir } = useLocale()
+
+  const [popupElement, setPopupElement] = createSignal<HTMLDivElement>()
+  const [positionerElement, setPositionerElement] = createSignal<HTMLDivElement>()
+  const [positioned, setPositioned] = createSignal(false)
+
+  createEffect(popupElement, (node) => {
+    behavior.setContentElement(node)
+    if (!node) {
+      return
+    }
+    return () => {
+      behavior.setContentElement(undefined)
+    }
+  })
+
+  createEffect(
+    () => ({ pos: positionerElement(), present: behavior.open() }),
+    ({ pos, present }) => {
+      if (!pos || !present) {
+        setPositioned(false)
+        return
+      }
+      const syncVars = () => {
+        const availW = pos.style.getPropertyValue('--available-width')
+        const availH = pos.style.getPropertyValue('--available-height')
+        const origin = pos.style.getPropertyValue('--transform-origin')
+        if (availW) {
+          pos.style.setProperty('--mo-popper-content-available-width', availW)
+        }
+        if (availH) {
+          pos.style.setProperty('--mo-popper-content-available-height', availH)
+        }
+        if (origin) {
+          pos.style.setProperty('--mo-popper-content-transform-origin', origin)
+        }
+        if (pos.style.transform || availW || availH) {
+          setPositioned(true)
+        }
+      }
+      syncVars()
+      const observer = new MutationObserver(syncVars)
+      observer.observe(pos, { attributes: true, attributeFilter: ['style'] })
+      const timer = setTimeout(() => setPositioned(true), 0)
+      return () => {
+        clearTimeout(timer)
+        observer.disconnect()
       }
     },
-    onBlur: behavior.scheduleClose,
-    onKeyDown: createKeyDownHandler<HTMLDivElement>({
-      disabled: () => !behavior.options.openOnHover,
-      keys: {
-        Tab: {
-          preventDefault: false,
-          handle: (event) => {
-            const content = behavior.popper.contentElement()
-            const focusable = content ? getFocusableElements(content) : []
-            const firstFocusable = focusable[0]
-            const lastFocusable = focusable.at(-1)
+  )
 
-            if (event.shiftKey) {
-              if (event.target !== content && event.target !== firstFocusable) {
-                return
-              }
-
-              event.preventDefault()
-              behavior.popper.triggerElement()?.focus()
-              behavior.clearCloseTimer()
-              return
-            }
-
-            if (event.target !== lastFocusable) {
-              return
-            }
-
-            const trigger = behavior.popper.triggerElement()
-            if (!trigger) {
-              return
-            }
-            const documentOrder = getFocusableElements(trigger.ownerDocument.body)
-            const triggerIndex = documentOrder.indexOf(trigger)
-            if (triggerIndex < 0) {
-              return
-            }
-            const nextFocusable = documentOrder
-              .slice(triggerIndex + 1)
-              .find((element) => !content?.contains(element))
-            if (!nextFocusable) {
-              return
-            }
-
-            event.preventDefault()
-            nextFocusable.focus()
-            behavior.scheduleClose()
-          },
-        },
-      },
-    }),
-    onPointerEnter: (event) => {
-      if (behavior.options.openOnHover && event.pointerType === 'mouse') {
-        behavior.clearCloseTimer()
-      }
-    },
-    onPointerLeave: (event) => {
-      if (event.pointerType === 'mouse') {
-        behavior.scheduleClose()
-      }
-    },
-  }
   const {
     slots: { body: bodySlot },
     slotWith,
@@ -110,70 +91,88 @@ export function PopoverContent(props: PopoverT.ContentProps): JSX.Element {
     context: () => behavior.slotOverrides,
   })
 
+  const contentSlot = slotWith('content', {
+    data: {
+      expanded: behavior.open,
+      closed: () => !behavior.open(),
+    },
+  })
+
+  const collisionAvoidance = () => resolveCollisionAvoidance(behavior.options)
+
+  const keepMounted = () => Boolean(behavior.options.forceMount)
+  const isHidden = () =>
+    Boolean(behavior.options.forceMount) && !behavior.open() ? true : undefined
+  const portalContainer = createMemo(
+    () =>
+      behavior.options.mount ??
+      behavior.ownerDocument()?.body ??
+      (typeof document !== 'undefined' ? document.body : undefined),
+  )
+
+  const resolveFinalFocus = (): HTMLElement | boolean | undefined => {
+    if (!behavior.shouldRestoreFocus()) {
+      return false
+    }
+    const configured = behavior.options.finalFocus
+    if (configured === false) {
+      return false
+    }
+    if (configured === undefined) {
+      return untrack(behavior.triggerElement) ?? true
+    }
+    if (typeof configured === 'function') {
+      const target = configured()
+      return target ?? false
+    }
+    return configured
+  }
+
   return (
-    <PopperContent
-      dir={rest.dir}
-      context={behavior.popper}
-      closeOnOutsideFocus={!behavior.options.openOnHover}
-      finalFocus={behavior.options.finalFocus ?? (behavior.options.openOnHover ? false : undefined)}
-      role="dialog"
-      onPointerDownOutside={(event) => {
-        if (behavior.options.closeOnOutsideClick ?? true) {
-          return
-        }
-
-        event.preventDefault()
-        hasPreventedPointerAttempt = true
-        clearTimeout(resetTimeout)
-        resetTimeout = setTimeout(() => {
-          hasPreventedPointerAttempt = false
-          resetTimeout = undefined
-        }, 0)
-        behavior.options.onClosePrevented?.()
-      }}
-      onInteractOutside={(event) => {
-        if ((behavior.options.closeOnOutsideClick ?? true) || event.defaultPrevented) {
-          return
-        }
-
-        event.preventDefault()
-
-        if (!hasPreventedPointerAttempt) {
-          behavior.options.onClosePrevented?.()
-        }
-      }}
-      onEscapeKeyDown={(event) => {
-        if (behavior.options.closeOnEscape ?? true) {
-          return
-        }
-
-        event.preventDefault()
-        behavior.options.onClosePrevented?.()
-      }}
-    >
-      {(context) => {
-        const contentProps = merge(context.contentProps, contentEvents)
-        const content = resolvePropsChildren(props)
-        const contentSlot = slotWith('content', {
-          data: {
-            side: () => parseFloatingPlacement(context.currentPlacement()).side,
-            align: () => parseFloatingPlacement(context.currentPlacement()).align,
-          },
-        })
-        return (
-          <div
-            data-slot="popover-content"
-            {...contentSlot}
-            {...mergePopperElementProps(contentProps, rest)}
-          >
-            <Show when={hasContent(content())}>
-              <div data-slot="popover-body" {...bodySlot}>
-                {content()}
-              </div>
-            </Show>
-          </div>
-        )
-      }}
-    </PopperContent>
+    <UIPopover.Portal container={portalContainer()} keepMounted={keepMounted()}>
+      <UIPopover.Positioner
+        anchor={behavior.triggerElement()}
+        dir={props.dir ?? dir()}
+        data-slot="popover-positioner"
+        // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- private positioner wrapper is not a recipe slot
+        {...toDataAttributes<'positioned'>({ positioned })}
+        side={behavior.options.placement ?? 'bottom'}
+        align={behavior.options.align ?? 'center'}
+        sideOffset={behavior.options.gutter ?? 4}
+        alignOffset={behavior.options.shift ?? 0}
+        collisionPadding={behavior.options.overflowPadding ?? 4}
+        collisionAvoidance={collisionAvoidance()}
+        hidden={isHidden()}
+        ref={(node) => {
+          setPositionerElement(node)
+        }}
+      >
+        <UIPopover.Popup
+          data-slot="popover-content"
+          {...(behavior.options.id ? { id: behavior.options.id } : {})}
+          hidden={isHidden()}
+          finalFocus={resolveFinalFocus}
+          {...contentSlot}
+          {...rest}
+          ref={(node) => {
+            setPopupElement(node)
+            if (typeof props.ref === 'function') {
+              props.ref(node)
+            }
+          }}
+        >
+          {(() => {
+            const content = resolvePropsChildren(props)
+            return (
+              <Show when={hasContent(content())}>
+                <div data-slot="popover-body" {...bodySlot}>
+                  {content()}
+                </div>
+              </Show>
+            )
+          })()}
+        </UIPopover.Popup>
+      </UIPopover.Positioner>
+    </UIPopover.Portal>
   )
 }

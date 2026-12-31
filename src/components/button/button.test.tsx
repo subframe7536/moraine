@@ -130,7 +130,7 @@ describe('button', () => {
     expect(screen.getByRole('button', { name: 'Submit' }).getAttribute('type')).toBe('submit')
   })
 
-  it('resolves native button semantics from a polymorphic component DOM root', () => {
+  it('treats a custom component root as non-native and disables it with aria-disabled', () => {
     const CustomButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
       <button {...props} />
     )
@@ -141,8 +141,8 @@ describe('button', () => {
     ))
     const button = screen.getByRole('button', { name: 'Custom native button' })
 
-    expect(button.hasAttribute('disabled')).toBe(true)
-    expect(button.hasAttribute('aria-disabled')).toBe(false)
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
   })
 
   it('preserves explicit tabIndex on native button and link roots', () => {
@@ -636,7 +636,7 @@ describe('button', () => {
       expect(onclick).toHaveBeenCalledTimes(1)
     })
 
-    it('does not activate Space keyup without an eligible keydown', async () => {
+    it('activates on Space keyup even without a preceding keydown (brace-ui)', async () => {
       const onclick = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <Button as="div" onClick={onclick}>
@@ -647,7 +647,7 @@ describe('button', () => {
 
       fireEvent.keyUp(button, { key: ' ' })
 
-      expect(onclick).not.toHaveBeenCalled()
+      expect(onclick).toHaveBeenCalledTimes(1)
     })
 
     it('preserves keyboard modifiers on the dispatched click', async () => {
@@ -793,7 +793,7 @@ describe('button', () => {
       expect(onclick).not.toHaveBeenCalled()
     })
 
-    it('prevents Space activation when keydown or keyup is canceled', async () => {
+    it('prevents Space activation when keyup is canceled but not when only keydown is (brace-ui)', async () => {
       const onClickFromKeyDown = vi.fn<(...args: Array<any>) => void>()
       const keyDownScreen = render(() => (
         <Button
@@ -808,7 +808,7 @@ describe('button', () => {
 
       fireEvent.keyDown(keyDownButton, { key: ' ' })
       fireEvent.keyUp(keyDownButton, { key: ' ' })
-      expect(onClickFromKeyDown).not.toHaveBeenCalled()
+      expect(onClickFromKeyDown).toHaveBeenCalledTimes(1)
 
       const onClickFromKeyUp = vi.fn<(...args: Array<any>) => void>()
       const keyUpScreen = render(() => (
@@ -894,7 +894,7 @@ describe('button', () => {
     expect(root.getAttribute('role')).toBe('button')
   })
 
-  it('keeps anchor href="" link semantics without Space activation', () => {
+  it('keeps anchor href="" link role and activates Space on keyup (brace-ui)', () => {
     const onClick = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
       <Button as="a" href="" onClick={onClick}>
@@ -908,8 +908,8 @@ describe('button', () => {
     root.dispatchEvent(keyDown)
     fireEvent.keyUp(root, { key: ' ' })
 
-    expect(keyDown.defaultPrevented).toBe(false)
-    expect(onClick).not.toHaveBeenCalled()
+    expect(keyDown.defaultPrevented).toBe(true)
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
 
   describe('anchor rendering compatibility', () => {
@@ -923,7 +923,8 @@ describe('button', () => {
       const anchor = screen.getByRole('link', { name: 'Link' })
       expect(anchor.hasAttribute('type')).toBe(false)
       expect(anchor.hasAttribute('role')).toBe(false)
-      expect(anchor.hasAttribute('tabindex')).toBe(false)
+      // brace-ui makes non-native roots focusable with tabindex 0.
+      expect(anchor.getAttribute('tabindex')).toBe('0')
     })
 
     it('does not emit disabled attribute on anchor', () => {

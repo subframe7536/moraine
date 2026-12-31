@@ -12,14 +12,18 @@ import type {
 import type { OverlayTriggerBase, OverlayTriggerComponentProps } from '../shared/overlay/trigger'
 import type {
   OverlayDisclosureProps,
-  OverlayDismissProps,
   OverlayPortalProps,
   OverlayPositionProps,
+  OverlayOpenChangeDetails,
 } from '../shared/overlay/types'
 
 import type { DropdownMenuStyleSlot, DropdownMenuStyleVariants } from './dropdown-menu.style-types'
+
 export namespace DropdownMenuT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = DropdownMenuStyleSlot<T>
   export type Variants = DropdownMenuStyleVariants
@@ -35,8 +39,7 @@ export namespace DropdownMenuT {
   /**
    * Base props for the DropdownMenu root component.
    */
-  export interface Base
-    extends OverlayDisclosureProps, OverlayDismissProps, OverlayPortalProps, OverlayPositionProps {
+  export interface Base extends OverlayDisclosureProps, OverlayPortalProps, OverlayPositionProps {
     /**
      * Base for the generated trigger and content ids; the content id is `<id>-content`. Generated
      * when omitted.
@@ -53,7 +56,9 @@ export namespace DropdownMenuT {
      */
     align?: OverlayAlign
     /**
-     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable.
+     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. brace-ui
+     * reads the value live, so changing it while open applies at once. It only controls scrolling: the menu never blocks the page, so
+     * an outside press closes it and still reaches the element below.
      * @default true
      */
     preventScroll?: boolean

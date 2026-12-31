@@ -1,6 +1,5 @@
 import { defineRecipe } from '../../theme/recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import type { BaseSelectDataAttributes } from '../base-select/base-select.recipe'
 import {
   FIELD_SIZES,
   PRIMARY_TRIGGER_CLASS,
@@ -8,12 +7,15 @@ import {
   SELECT_FAMILY_SLOTS,
   SELECT_TRIGGER_FIELD_VARIANTS,
 } from '../shared/form/select/select-field.recipe'
-import type { SelectItemDataAttributes } from '../shared/form/select/select-field.recipe'
+import type {
+  SelectBaseDataAttributes,
+  SelectItemDataAttributes,
+} from '../shared/form/select/select-field.recipe'
 
 import type { SelectStyleSlot, SelectStyleVariants } from './select.style-types'
 export type SelectDataAttributes = DefineDataAttributes<
   keyof SelectStyleSlot,
-  BaseSelectDataAttributes &
+  SelectBaseDataAttributes &
     SelectItemDataAttributes & {
       trailing: 'loading'
       value: 'placeholder'

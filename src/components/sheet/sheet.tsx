@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { merge, omit } from 'solid-js'
 
 import { pickSlotOverrides } from '../../provider'
-import { BaseDialog } from '../base-dialog/base-dialog'
-import { BASE_DIALOG_ROOT_KEYS } from '../base-dialog/base-dialog-context'
+import { DialogShellRoot } from '../shared/overlay/dialog-shell'
+import { DIALOG_SHELL_ROOT_KEYS } from '../shared/overlay/dialog-types'
 
 import { SheetBody } from './sheet-body'
 import { SheetClose } from './sheet-close'
@@ -16,30 +16,14 @@ import { SheetHeader } from './sheet-header'
 import { SheetTitle } from './sheet-title'
 import { SheetTrigger } from './sheet-trigger'
 import type { SheetProps } from './sheet.types'
+
 /**
  * Focused panel that slides in from a viewport edge, such as mobile navigation or an inspector. Use
  * `Drawer` when the surface needs swipe-to-dismiss gestures or snap points, `Dialog` for a centered
- * labeled task, `Popover` for anchored content that should not take over the page, and `BaseDialog` to
- * compose backdrop and content yourself. It renders no element of its own; open state is controlled
- * with `open`/`onOpenChange` or uncontrolled with `defaultOpen`.
- *
- * @example
- * ```tsx
- * import { Button, Sheet } from 'moraine'
- *
- * <Sheet>
- *   <Sheet.Trigger as={Button}>Open</Sheet.Trigger>
- *   <Sheet.Content title="Details">
- *     <Sheet.Body>Sheet content</Sheet.Body>
- *     <Sheet.Footer>
- *       <Sheet.Close as={Button}>Done</Sheet.Close>
- *     </Sheet.Footer>
- *   </Sheet.Content>
- * </Sheet>
- * ```
+ * labeled task, and `Popover` for anchored content that should not take over the page.
  */
 export function Sheet(props: SheetProps): JSX.Element {
-  const sheetProps = omit(props, ...BASE_DIALOG_ROOT_KEYS)
+  const sheetProps = omit(props, ...DIALOG_SHELL_ROOT_KEYS)
   const context: SheetContextValue = merge(sheetProps, {
     get slotOverrides() {
       return pickSlotOverrides(props)
@@ -47,16 +31,13 @@ export function Sheet(props: SheetProps): JSX.Element {
   })
   return (
     <SheetProvider value={context}>
-      <BaseDialog
-        id={props.id}
+      <DialogShellRoot
         open={props.open}
         defaultOpen={props.defaultOpen}
         onOpenChange={props.onOpenChange}
         onExitComplete={props.onExitComplete}
         transition={props.transition}
         closeOnOutsideClick={props.closeOnOutsideClick}
-        closeOnEscape={props.closeOnEscape}
-        onClosePrevented={props.onClosePrevented}
         preventScroll={props.preventScroll}
         modal={props.modal}
         mount={props.mount}
@@ -64,7 +45,7 @@ export function Sheet(props: SheetProps): JSX.Element {
         finalFocus={props.finalFocus}
       >
         {props.children}
-      </BaseDialog>
+      </DialogShellRoot>
     </SheetProvider>
   )
 }

@@ -67,10 +67,11 @@ The trigger and content parts can sit anywhere inside the root, so you can compo
 custom layout. `disabled` on `Collapsible` blocks every trigger and keeps the current open state;
 `disabled` on `Collapsible.Trigger` blocks only that trigger.
 
-`transition` (default `true`) animates the content height: the content stays mounted until the
-closing animation finishes, and the measured height is exposed as `--mo-collapsible-content-height`
-on the root. Set `transition={false}` to toggle instantly. Animation is skipped for
-`prefers-reduced-motion`.
+`transition` (default `true`) animates the content height with a CSS keyframe animation: brace-ui
+measures the content, exposes it as `--collapsible-panel-height` on the content wrapper, and keeps
+the content mounted until the closing animation finishes. The wrapper height is `auto` at rest, so
+content that grows while open is not clipped. Set `transition={false}` to toggle instantly. The
+animation is skipped for `prefers-reduced-motion`.
 
 ```tsx
 <Collapsible open={open()} onOpenChange={setOpen}>
@@ -81,12 +82,11 @@ on the root. Set `transition={false}` to toggle instantly. Animation is skipped 
 
 ### Content lifetime
 
-The content shell stays mounted so the trigger's `aria-controls` points to a real element even while
-closed. `forceMount` controls the content inside it: by default, content mounts on first open and
-unmounts after it closes.
+By default the content mounts on open and unmounts after it closes; the trigger sets
+`aria-controls` only while the content is mounted.
 
 Set `forceMount` when content holds state that should survive closing; it mounts the content even
-before the first open. Mounted closed content stays hidden and `inert`, and browser find-in-page can
+before the first open. Mounted closed content is `hidden="until-found"`, so browser find-in-page can
 reveal it, which opens the Collapsible and calls `onOpenChange`.
 
 ```tsx

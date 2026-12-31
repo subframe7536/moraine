@@ -1,13 +1,11 @@
 import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
-import { DEV, For, Show, createEffect, createMemo, createSignal, onFlush, omit } from 'solid-js'
+import { Accordion as UiAccordion } from 'brace-ui/accordion'
+import { DEV, For, Show, createMemo, omit } from 'solid-js'
 
 import { pickSlotOverrides, useRecipe } from '../../provider'
 import type { SlotOverrides } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
-import type { DisclosureState } from '../../shared/disclosure-state'
-import { createDisclosureState } from '../../shared/disclosure-state'
-import { createKeyDownHandler, createKeyUpHandler } from '../../shared/keyboard'
 import { CONTROLLABLE_VALUE_OMIT_KEYS, ROOT_STYLE_OMIT_KEYS } from '../../shared/omit-keys'
 import { renderWithProps } from '../../shared/render-with-props'
 import { createId, mergeDefinedProps } from '../../shared/utils'
@@ -17,7 +15,9 @@ import { accordionRecipe } from './accordion.recipe'
 import type { AccordionStyleSlot } from './accordion.style-types'
 import type { AccordionProps } from './accordion.types'
 function AccordionItemPanel(props: {
-  disclosure: DisclosureState
+  expanded: boolean
+  transition: boolean
+  forceMount: boolean
   contentId: string
   triggerId: string
   slotOverrides: SlotOverrides<Extract<keyof AccordionStyleSlot, string>>
@@ -32,51 +32,32 @@ function AccordionItemPanel(props: {
       varsSlot: 'content',
       data: {
         content: {
-          closed: () => props.disclosure.closed(),
-          expanded: () => props.disclosure.open(),
+          closed: () => !props.expanded,
+          expanded: () => props.expanded,
         },
       },
       context: () => props.slotOverrides,
-      own: {
-        content: () => ({
-          style: {
-            '--mo-collapsible-content-height': `${props.disclosure.contentHeight()}px`,
-          },
-        }),
-      },
       enforced: {
-        content: () => ({
-          style: {
-            animation: props.disclosure.initialOpen() ? 'none' : undefined,
-            height: props.disclosure.initialOpen() ? 'auto' : undefined,
-          },
-        }),
+        content: () => (props.transition ? undefined : { style: { animation: 'none' } }),
       },
     },
   )
 
-  const [element, setElement] = createSignal<HTMLDivElement>()
-  createEffect(element, (node) => {
-    if (!node) {
-      return
-    }
-    return props.disclosure.registerContentElement(node)
-  })
-
   return (
-    <div
-      ref={setElement}
+    <UiAccordion.Panel
+      keepMounted={props.forceMount}
+      hiddenUntilFound={props.forceMount}
       id={props.contentId}
-      role="region"
       aria-labelledby={props.triggerId}
-      aria-hidden={props.disclosure.ariaHidden()}
-      hidden={props.disclosure.hidden()}
-      inert={props.disclosure.inert()}
       data-slot="accordion-content"
+      render={(renderProps) => {
+        const cleanProps = omit(renderProps, 'data-disabled')
+        return <div {...cleanProps} />
+      }}
       {...contentSlot}
     >
       {props.children}
-    </div>
+    </UiAccordion.Panel>
   )
 }
 
@@ -113,7 +94,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
     'id',
     'multiple',
     'collapsible',
-    'loop',
     'items',
     'disabled',
     'transition',
@@ -143,7 +123,6 @@ export function Accordion(props: AccordionProps): JSX.Element {
     {
       multiple: false,
       collapsible: true,
-      loop: true,
       forceMount: false,
       expandIcon: 'icon-chevron-down',
       headingLevel: 3 as const,
@@ -173,122 +152,24 @@ export function Accordion(props: AccordionProps): JSX.Element {
     }
     return list
   })
-  const triggerRefs = new Map<string, HTMLButtonElement>()
-  let lastFocusedIndex = -1
-  let lastFocusedValue: string | undefined
-
-  function getEnabledItems(): Array<string> {
-    if (merged.disabled) {
-      return []
-    }
-    const result: Array<string> = []
-    for (const item of items()) {
-      if (!item.disabled && triggerRefs.has(item.value)) {
-        result.push(item.value)
-      }
-    }
-    return result
-  }
-
   function setValue(nextValue: Array<string>): void {
     setSelectedValues(nextValue)
     merged.onValueChange?.(nextValue)
   }
 
-  function toggleValue(itemValue: string): void {
-    const currentValue = selectedValues()
-    const isOpen = currentValue.includes(itemValue)
-
-    if (merged.multiple) {
-      setValue(
-        isOpen
-          ? currentValue.filter((valueItem) => valueItem !== itemValue)
-          : [...currentValue, itemValue],
-      )
-      return
-    }
-
-    if (isOpen) {
-      if (merged.collapsible) {
-        setValue([])
-      }
-      return
-    }
-
-    setValue([itemValue])
-  }
-
-  function focusTriggerByOffset(currentKey: string, offset: number): void {
-    const enabled = getEnabledItems()
-    const currentIndex = enabled.indexOf(currentKey)
-
-    if (currentIndex === -1) {
-      return
-    }
-
-    const nextIndex = currentIndex + offset
-
-    if (!merged.loop && (nextIndex < 0 || nextIndex >= enabled.length)) {
-      return
-    }
-
-    const target = enabled[(nextIndex + enabled.length) % enabled.length]
-    if (target !== undefined) {
-      triggerRefs.get(target)?.focus()
-    }
-  }
-
-  function focusTriggerBoundary(last = false): void {
-    const enabled = getEnabledItems()
-    const target = enabled[last ? enabled.length - 1 : 0]
-    if (target !== undefined) {
-      triggerRefs.get(target)?.focus()
-    }
-  }
-
-  const itemDisabledSnapshot = () => items().map((item) => item.disabled)
-
-  createEffect(
-    () => [itemDisabledSnapshot(), merged.disabled] as const,
-    ([disabledItems, disabled]) => {
-      const enabledItemCount = disabledItems.filter(
-        (itemDisabled) => !disabled && !itemDisabled,
-      ).length
-      let cancelled = false
-
-      onFlush(() => {
-        if (cancelled || !lastFocusedValue || enabledItemCount === 0) {
-          return
-        }
-
-        const currentTrigger = triggerRefs.get(lastFocusedValue)
-        const ownerDocument = currentTrigger?.ownerDocument ?? document
-        const activeElement = ownerDocument.activeElement
-        if (activeElement !== ownerDocument.body && activeElement !== currentTrigger) {
-          return
-        }
-
-        if (currentTrigger && !currentTrigger.disabled && currentTrigger.isConnected) {
-          currentTrigger.focus()
-          return
-        }
-
-        const enabled = getEnabledItems()
-        const targetIndex = Math.min(lastFocusedIndex, enabled.length - 1)
-        const target = enabled[Math.max(0, targetIndex)]
-        if (target !== undefined) {
-          triggerRefs.get(target)?.focus()
-        }
-      })
-
-      return () => {
-        cancelled = true
-      }
-    },
-  )
-
   return (
-    <div data-slot="accordion" {...rootSlot} {...rest} ref={props.ref} id={rootId()}>
+    <UiAccordion.Root
+      value={selectedValues()}
+      multiple={merged.multiple}
+      disabled={merged.disabled}
+      collapsible={merged.multiple || merged.collapsible}
+      onValueChange={setValue}
+      data-slot="accordion"
+      {...rootSlot}
+      {...rest}
+      ref={props.ref}
+      id={rootId()}
+    >
       <For each={items()}>
         {(item) => {
           const itemIdSegment = createId(undefined, 'accordion-item')
@@ -298,19 +179,8 @@ export function Accordion(props: AccordionProps): JSX.Element {
           const icon = createMemo(() => item.icon)
           const label = createMemo(() => item.label)
           const expanded = createMemo(() => selectedValues().includes(itemValue()))
-          const disclosure = createDisclosureState({
-            open: expanded,
-            disabled,
-            transition: () => merged.transition !== false,
-            forceMount: () => merged.forceMount,
-            onBeforeMatch: () => {
-              if (!disabled() && !expanded()) {
-                toggleValue(itemValue())
-              }
-            },
-          })
           const itemState = {
-            closed: disclosure.closed,
+            closed: () => !expanded(),
             disabled,
             expanded,
           }
@@ -327,122 +197,53 @@ export function Accordion(props: AccordionProps): JSX.Element {
 
           const triggerId = () => `${rootId()}-${itemIdSegment()}-trigger`
           const contentId = () => `${rootId()}-${itemIdSegment()}-content`
-          let spaceKeyDown = false
 
           function Content(): JSX.Element {
-            // Create this memo only after the expanded branch mounts so closed content is not evaluated and hydration creates nodes in the same order.
+            // brace-ui mounts the panel only while open (or with `forceMount`), so closed content is not evaluated.
             const content = createMemo(() => item.content)
 
             return (
               <Show when={content()}>
-                {(value) => {
-                  const [body, setBody] = createSignal<HTMLDivElement>()
-                  // Measure natural content, independently of the shell's animated height.
-                  createEffect(body, (node) => {
-                    if (!node) {
-                      return
-                    }
-                    return disclosure.registerMeasureElement(node)
-                  })
-                  return (
-                    <div ref={setBody} data-slot="accordion-body" {...bodySlot}>
-                      {renderWithProps(value(), {
-                        get expanded() {
-                          return expanded()
-                        },
-                        get disabled() {
-                          return disabled()
-                        },
-                        get value() {
-                          return itemValue()
-                        },
-                      })}
-                    </div>
-                  )
-                }}
+                {(value) => (
+                  <div data-slot="accordion-body" {...bodySlot}>
+                    {renderWithProps(value(), {
+                      get expanded() {
+                        return expanded()
+                      },
+                      get disabled() {
+                        return disabled()
+                      },
+                      get value() {
+                        return itemValue()
+                      },
+                    })}
+                  </div>
+                )}
               </Show>
             )
           }
 
-          function onTriggerClick(event: MouseEvent): void {
-            spaceKeyDown = false
-            if (!event.defaultPrevented && !disabled()) {
-              toggleValue(itemValue())
-            }
-          }
-
-          const onTriggerKeyDown = createKeyDownHandler<HTMLButtonElement>({
-            keys: {
-              Enter: (event) => {
-                if (!event.repeat && !disabled()) {
-                  toggleValue(itemValue())
-                }
-              },
-              ' ': (event) => {
-                if (!event.repeat) {
-                  spaceKeyDown = true
-                }
-              },
-              ArrowDown: () => focusTriggerByOffset(itemValue(), 1),
-              ArrowUp: () => focusTriggerByOffset(itemValue(), -1),
-              Home: () => focusTriggerBoundary(),
-              End: () => focusTriggerBoundary(true),
-            },
-          })
-
-          const onTriggerKeyUp = createKeyUpHandler<HTMLButtonElement>({
-            keys: {
-              ' ': () => {
-                const shouldToggle = spaceKeyDown && !disabled()
-                spaceKeyDown = false
-
-                if (shouldToggle) {
-                  toggleValue(itemValue())
-                }
-              },
-            },
-          })
-
-          const [triggerEl, setTriggerEl] = createSignal<HTMLButtonElement>()
-          createEffect(
-            () => [triggerEl(), itemValue()] as const,
-            ([element, key]) => {
-              if (!element) {
-                return
-              }
-              disclosure.setTriggerElement(element)
-              triggerRefs.set(key, element)
-              return () => {
-                if (triggerRefs.get(key) === element) {
-                  triggerRefs.delete(key)
-                }
-              }
-            },
-          )
-
           return (
-            <div data-slot="accordion-item" {...itemSlot}>
-              <Heading data-slot="accordion-header" {...headerSlot}>
-                <button
-                  ref={setTriggerEl}
+            <UiAccordion.Item
+              value={itemValue()}
+              disabled={disabled()}
+              data-slot="accordion-item"
+              {...itemSlot}
+            >
+              <UiAccordion.Header
+                data-slot="accordion-header"
+                render={(renderProps) => {
+                  const cleanProps = omit(renderProps, 'data-disabled')
+                  return <Heading {...cleanProps} />
+                }}
+                {...headerSlot}
+              >
+                <UiAccordion.Trigger
                   id={triggerId()}
-                  type="button"
-                  aria-controls={contentId()}
-                  aria-expanded={expanded() ? 'true' : 'false'}
                   aria-label={item.ariaLabel ?? (label() === undefined ? item.value : undefined)}
                   disabled={disabled()}
                   data-slot="accordion-trigger"
                   {...triggerSlot}
-                  onClick={onTriggerClick}
-                  onKeyDown={onTriggerKeyDown}
-                  onKeyUp={onTriggerKeyUp}
-                  onBlur={() => {
-                    spaceKeyDown = false
-                  }}
-                  onFocus={() => {
-                    lastFocusedIndex = items().indexOf(item)
-                    lastFocusedValue = itemValue()
-                  }}
                 >
                   <Show when={icon()}>
                     {(value) => (
@@ -463,23 +264,23 @@ export function Accordion(props: AccordionProps): JSX.Element {
                       <Icon name={name()} data-slot="accordion-trailing" {...trailingSlot} />
                     )}
                   </Show>
-                </button>
-              </Heading>
+                </UiAccordion.Trigger>
+              </UiAccordion.Header>
 
               <AccordionItemPanel
-                disclosure={disclosure}
+                expanded={expanded()}
+                transition={merged.transition !== false}
+                forceMount={merged.forceMount}
                 contentId={contentId()}
                 triggerId={triggerId()}
                 slotOverrides={pickSlotOverrides(props)}
               >
-                <Show when={disclosure.shouldMount()}>
-                  <Content />
-                </Show>
+                <Content />
               </AccordionItemPanel>
-            </div>
+            </UiAccordion.Item>
           )
         }}
       </For>
-    </div>
+    </UiAccordion.Root>
   )
 }

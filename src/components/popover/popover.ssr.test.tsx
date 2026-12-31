@@ -5,7 +5,7 @@ import { hydrateFixture } from '../../test-util/ssr-test'
 
 import { Popover } from './popover'
 describe('popover SSR Hydration', () => {
-  it('hydrates closed hover markup and opens it from keyboard focus', async () => {
+  it('hydrates closed hover markup and opens it on hover', async () => {
     vi.useFakeTimers()
     try {
       const { container } = hydrateFixture(
@@ -28,7 +28,7 @@ describe('popover SSR Hydration', () => {
       expect(trigger).not.toBeNull()
       expect(document.body.querySelector('[role="dialog"]')).toBeNull()
 
-      fireEvent.focus(trigger)
+      fireEvent.mouseEnter(trigger)
       await vi.advanceTimersByTimeAsync(50)
       expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
         'Hydrated content',

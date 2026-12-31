@@ -1,23 +1,30 @@
 import type { JSX } from '@solidjs/web'
+import { Switch as UiSwitch } from 'brace-ui/switch'
 import type { Ref } from 'solid-js'
-import { Show, createEffect, createMemo, merge, onFlush, untrack, omit } from 'solid-js'
+import {
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  merge,
+  onFlush,
+  untrack,
+  omit,
+} from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { createControllableValue } from '../../shared/controllable-value'
-import { HiddenInput } from '../../shared/hidden-input'
 import { hasContent } from '../../shared/jsx-content'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import {
   FOCUS_EVENT_OMIT_KEYS,
   FORM_CONTROL_OMIT_KEYS,
   ROOT_STYLE_OMIT_KEYS,
 } from '../../shared/omit-keys'
 import { callHandler, createId, mergeDefinedProps } from '../../shared/utils'
-import { PEER_CLASS } from '../../theme/recipe-common.recipe'
 import { useFormField, useFieldContext } from '../field/field-context'
 import type { IconT } from '../icon'
 import { Icon } from '../icon'
-import { submitFormDefault } from '../shared/form/submit-form-default'
+import { useHiddenInputAttributes } from '../shared/check-control/hidden-input-attributes'
 import { useFormReset } from '../shared/form/use-form-reset'
 
 import { switchRecipe } from './switch.recipe'
@@ -167,6 +174,11 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
   const descriptionId = () => `${field.id()}-description`
 
   let inputEl: HTMLInputElement | undefined
+  const [inputElement, setInputElement] = createSignal<HTMLInputElement>()
+  useHiddenInputAttributes(inputElement, () => ({
+    id: `${field.id()}-input`,
+    slot: 'switch-input',
+  }))
   const initialDefaultChecked = untrack(() => toCheckedState(merged.defaultChecked))
 
   function toCheckedState(value: unknown): boolean {
@@ -254,14 +266,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     return attrs
   }
 
-  function toggle(): void {
-    if (field.disabled() || field.readOnly()) {
-      return
-    }
-
-    handleCheckedChange(!checked())
-  }
-
   useFormReset(
     () => inputEl?.form,
     () => {
@@ -284,13 +288,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     },
   )
 
-  // Keeps focus on the hidden input when it is already focused, so the press does not blur it.
-  function onPointerDown(event: PointerEvent): void {
-    if (inputEl !== undefined && inputEl.ownerDocument.activeElement === inputEl) {
-      event.preventDefault()
-    }
-  }
-
   function onTrackFocus(event: FocusEvent): void {
     callHandler(event, local.onFocus)
     field.emit('focus', event)
@@ -301,14 +298,6 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     field.emit('blur', event)
   }
 
-  // Switches toggle with Space only; Enter implicitly submits the form instead of
-  // activating the button, matching a native checkbox.
-  const onTrackKeyDown = createKeyDownHandler<HTMLButtonElement>({
-    keys: {
-      Enter: (event) => submitFormDefault(event.currentTarget, inputEl),
-    },
-  })
-
   const resolvedIconName = createMemo<IconT.Name | undefined>(() => {
     if (merged.loading) {
       return merged.loadingIcon
@@ -317,79 +306,122 @@ export function Switch<TTrue = boolean, TFalse = boolean>(
     return checked() ? merged.checkedIcon : merged.uncheckedIcon
   })
 
-  const onRootClick: JSX.EventHandler<HTMLDivElement, MouseEvent> = (event) => {
-    const { defaultPrevented } = callHandler(event, local.onClick)
-    if (defaultPrevented || event.button !== 0) {
-      return
-    }
-
-    const target = event.target
-    if (target instanceof Element && target.closest('[data-slot="switch-track"]')) {
-      toggle()
-    }
-  }
-
   return (
-    <div data-slot="switch" {...rootSlot} {...rest} ref={local.ref} onClick={onRootClick}>
-      <HiddenInput
-        ref={[
-          (element) => {
-            inputEl = element
-          },
-          local.inputRef,
-        ]}
-        id={`${field.id()}-input`}
-        type="checkbox"
+    <div data-slot="switch" {...rootSlot} {...rest} ref={local.ref}>
+      <UiSwitch.Root
+        id={field.id()}
         name={field.name()}
         form={merged.form}
         value={nativeValue()}
         checked={checked()}
         required={field.required()}
         disabled={field.disabled()}
-        readonly={field.readOnly()}
-        tabindex={-1}
-        aria-hidden="true"
-        class={PEER_CLASS}
-        data-slot="switch-input"
-        onChange={(event) => {
-          event.stopPropagation()
-
+        readOnly={field.readOnly()}
+        nativeButton
+        onClick={local.onClick as never}
+        inputRef={[
+          (element: HTMLInputElement) => {
+            inputEl = element
+            setInputElement(element)
+          },
+          local.inputRef,
+        ]}
+        onCheckedChange={(nextChecked) => {
           if (field.disabled() || field.readOnly()) {
-            event.currentTarget.checked = checked()
             return
           }
-
-          handleCheckedChange(event.currentTarget.checked)
+          handleCheckedChange(nextChecked)
           onFlush(() => {
             if (inputEl) {
               inputEl.checked = checked()
             }
           })
         }}
+        render={(uiRootProps) => {
+          const uiRootRest = omit(
+            uiRootProps,
+            'children',
+            'class',
+            'style',
+            'ref',
+            'id',
+            'type',
+            'role',
+            'tabindex',
+            'disabled',
+            'aria-disabled',
+            'aria-invalid',
+            'aria-describedby',
+            'aria-labelledby',
+            'data-checked',
+            'data-unchecked',
+            'data-disabled',
+            'data-readonly',
+            'data-required',
+            'data-valid',
+            'data-invalid',
+            'data-touched',
+            'data-dirty',
+            'data-filled',
+            'data-focused',
+            'onFocus',
+            'onBlur',
+          )
+          return (
+            <button
+              data-slot="switch-track"
+              type="button"
+              role="switch"
+              {...switchAriaAttrs()}
+              {...trackSlot}
+              {...uiRootRest}
+              ref={field.setControlRef}
+              id={field.id()}
+              tabindex={local.tabindex}
+              disabled={field.disabled()}
+              onFocus={onTrackFocus}
+              onBlur={onTrackBlur}
+            >
+              <UiSwitch.Thumb
+                render={(uiThumbProps) => {
+                  const uiThumbRest = omit(
+                    uiThumbProps,
+                    'children',
+                    'class',
+                    'style',
+                    'ref',
+                    'data-checked',
+                    'data-unchecked',
+                    'data-disabled',
+                    'data-readonly',
+                    'data-required',
+                    'data-valid',
+                    'data-invalid',
+                    'data-touched',
+                    'data-dirty',
+                    'data-filled',
+                    'data-focused',
+                  )
+                  return (
+                    <span
+                      data-slot="switch-thumb"
+                      {...thumbSlot}
+                      {...uiThumbRest}
+                      ref={uiThumbProps.ref as Ref<HTMLSpanElement>}
+                    >
+                      <Show when={resolvedIconName()} keyed>
+                        {(iconName) => (
+                          <Icon data-slot="switch-icon" name={iconName} {...iconSlot} />
+                        )}
+                      </Show>
+                    </span>
+                  )
+                }}
+              />
+            </button>
+          )
+        }}
       />
-
-      <button
-        data-slot="switch-track"
-        type="button"
-        role="switch"
-        {...switchAriaAttrs()}
-        {...trackSlot}
-        ref={field.setControlRef}
-        id={field.id()}
-        tabindex={local.tabindex}
-        disabled={field.disabled()}
-        aria-checked={checked() ? 'true' : 'false'}
-        onPointerDown={onPointerDown}
-        onKeyDown={onTrackKeyDown}
-        onFocus={onTrackFocus}
-        onBlur={onTrackBlur}
-      >
-        <span data-slot="switch-thumb" {...thumbSlot}>
-          <Show when={resolvedIconName()} keyed>
-            {(iconName) => <Icon data-slot="switch-icon" name={iconName} {...iconSlot} />}
-          </Show>
-        </span>
-      </button>
 
       <Show when={showLabel() || showDescription()}>
         <span data-slot="switch-wrapper" {...wrapperSlot}>

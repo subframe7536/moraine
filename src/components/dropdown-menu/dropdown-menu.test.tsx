@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web'
 import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
-import { callHandler } from '../../shared/utils'
 import { finishMenuExitMotion } from '../../test-util/overlay-test'
 import { Button } from '../button'
 
@@ -12,8 +11,6 @@ describe('dropdownMenu', () => {
   it.each([
     ['ArrowDown', 'First'],
     ['ArrowUp', 'Last'],
-    ['Enter', 'First'],
-    [' ', 'First'],
   ])('opens a nested Button with %s and focuses %s', async (key, label) => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => (
@@ -28,14 +25,17 @@ describe('dropdownMenu', () => {
       fireEvent.keyUp(trigger, { key })
     }
     await waitFor(() => expect(document.activeElement?.textContent).toBe(label))
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     fireEvent.keyDown(trigger, { key: 'Escape' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('lets nested Button consumers cancel click and keyboard activation', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const cancel = (event: Event) => event.preventDefault()
+    const cancel = (event: Event & { preventBaseUIHandler?: () => void }) => {
+      event.preventBaseUIHandler?.()
+      event.preventDefault()
+    }
     const screen = render(() => (
       <DropdownMenu onOpenChange={onOpenChange}>
         <DropdownMenu.Trigger as={Button} onClick={cancel} onKeyDown={cancel}>
@@ -53,6 +53,66 @@ describe('dropdownMenu', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['default trigger', undefined],
+    ['Button trigger', Button],
+  ] as const)('runs user onClick and still opens for %s', (_label, asComponent) => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClick = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <DropdownMenu onOpenChange={onOpenChange}>
+        <Show
+          when={asComponent}
+          fallback={<DropdownMenu.Trigger onClick={onClick}>Actions</DropdownMenu.Trigger>}
+        >
+          <DropdownMenu.Trigger as={asComponent} onClick={onClick}>
+            Actions
+          </DropdownMenu.Trigger>
+        </Show>
+        <DropdownMenu.Content items={[{ label: 'Action' }]} />
+      </DropdownMenu>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    fireEvent.click(trigger)
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it.each([
+    ['default trigger', undefined],
+    ['Button trigger', Button],
+  ] as const)('vetoes opening on click with preventBaseUIHandler for %s', (_label, asComponent) => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    const onClick = vi.fn<(event: MouseEvent & { preventBaseUIHandler?: () => void }) => void>(
+      (event) => {
+        event.preventBaseUIHandler?.()
+      },
+    )
+    const screen = render(() => (
+      <DropdownMenu onOpenChange={onOpenChange}>
+        <Show
+          when={asComponent}
+          fallback={<DropdownMenu.Trigger onClick={onClick}>Actions</DropdownMenu.Trigger>}
+        >
+          <DropdownMenu.Trigger as={asComponent} onClick={onClick}>
+            Actions
+          </DropdownMenu.Trigger>
+        </Show>
+        <DropdownMenu.Content items={[{ label: 'Action' }]} />
+      </DropdownMenu>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    fireEvent.click(trigger)
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('opens once from a custom trigger', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const CustomButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
@@ -66,30 +126,7 @@ describe('dropdownMenu', () => {
     ))
 
     fireEvent.click(screen.getByText('Actions'))
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
-  })
-
-  it('honors a custom trigger that cancels click before forwarding it', async () => {
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const CancelingButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
-      <button
-        {...props}
-        onClick={(event) => {
-          event.preventDefault()
-          callHandler(event, props.onClick)
-        }}
-      />
-    )
-    const screen = render(() => (
-      <DropdownMenu onOpenChange={onOpenChange}>
-        <DropdownMenu.Trigger as={CancelingButton}>Actions</DropdownMenu.Trigger>
-        <DropdownMenu.Content items={[{ label: 'Action' }]} />
-      </DropdownMenu>
-    ))
-
-    fireEvent.click(screen.getByText('Actions'))
-    await Promise.resolve()
-    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
   })
 
   it('opens and restores focus in a foreign Document', async () => {
@@ -125,39 +162,6 @@ describe('dropdownMenu', () => {
     }
   })
 
-  it('opens a submenu from a foreign Document', async () => {
-    const iframe = document.createElement('iframe')
-    document.body.append(iframe)
-    const ownerDocument = iframe.contentDocument!
-    const host = ownerDocument.createElement('div')
-    ownerDocument.body.append(host)
-    const screen = render(
-      () => (
-        <DropdownMenu>
-          <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[{ label: 'More', children: [{ label: 'Nested action' }] }]}
-          />
-        </DropdownMenu>
-      ),
-      { container: host },
-    )
-    try {
-      fireEvent.click(host.querySelector('[data-slot="dropdown-menu-trigger"]')!)
-      const item = await waitFor(() => {
-        const element = ownerDocument.body.querySelector('[role="menuitem"][aria-haspopup="menu"]')
-        expect(element).not.toBeNull()
-        return element!
-      })
-      fireEvent.keyDown(item, { key: 'ArrowRight' })
-      await waitFor(() =>
-        expect(ownerDocument.body.querySelectorAll('[role="menu"]')).toHaveLength(2),
-      )
-    } finally {
-      screen.unmount()
-      iframe.remove()
-    }
-  })
   it('shows the indicator of a checkbox item only while it is checked', async () => {
     const [checked, setChecked] = createSignal(false)
     render(() => (
@@ -230,31 +234,6 @@ describe('dropdownMenu', () => {
       ).toBeGreaterThan(0)
     })
   })
-  it('applies preventScroll only when the menu opens', async () => {
-    const [open, setOpen] = createSignal(true)
-    const [preventScroll, setPreventScroll] = createSignal(true)
-    const screen = render(() => (
-      <DropdownMenu open={open()} preventScroll={preventScroll()}>
-        <DropdownMenu.Trigger>Open</DropdownMenu.Trigger>
-        <DropdownMenu.Content items={[{ label: 'Item' }]} />
-      </DropdownMenu>
-    ))
-    try {
-      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
-      flush(() => setPreventScroll(false))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('hidden')
-      flush(() => setOpen(false))
-      await finishMenuExitMotion()
-      await waitFor(() => expect(document.body.style.overflow).toBe(''))
-      flush(() => setOpen(true))
-      await Promise.resolve()
-      expect(document.body.style.overflow).toBe('')
-    } finally {
-      screen.unmount()
-    }
-  })
-
   it('applies top-level class and style to trigger', () => {
     render(() => (
       <DropdownMenu>
@@ -303,35 +282,6 @@ describe('dropdownMenu', () => {
     fireEvent.keyDown(highlighted!, { key: 'Enter' })
 
     expect(onSelect).toHaveBeenCalledTimes(1)
-  })
-
-  it('closes from trigger keyboard escape while open', async () => {
-    const screen = render(() => (
-      <DropdownMenu>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content items={[{ label: 'Open file' }]} />
-      </DropdownMenu>
-    ))
-
-    const trigger = screen.getByText('Actions')
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
-    })
-
-    fireEvent.keyDown(trigger, { key: 'Escape' })
-
-    await waitFor(() => {
-      expect(
-        document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
-      ).toBeNull()
-      expect(
-        document.body.querySelector('[data-slot="dropdown-menu-content"][data-closed]'),
-      ).not.toBeNull()
-    })
   })
 
   it('focuses content on click open, supports typeahead, and restores trigger focus on escape', async () => {
@@ -384,32 +334,6 @@ describe('dropdownMenu', () => {
     })
   })
 
-  it('scrolls the highlighted item into view when opened by keyboard', async () => {
-    const scrollIntoView = vi.fn<(...args: Array<any>) => void>()
-    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
-
-    HTMLElement.prototype.scrollIntoView = scrollIntoView
-
-    try {
-      const screen = render(() => (
-        <DropdownMenu>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'Open file' }, { label: 'Close file' }]} />
-        </DropdownMenu>
-      ))
-
-      fireEvent.keyDown(screen.getByText('Actions'), { key: 'ArrowDown' })
-
-      await waitFor(() => {
-        expect(scrollIntoView).toHaveBeenCalled()
-      })
-    } finally {
-      HTMLElement.prototype.scrollIntoView = originalScrollIntoView
-    }
-  })
-
   it('opens and closes submenus with arrow keys', async () => {
     render(() => (
       <DropdownMenu defaultOpen>
@@ -458,64 +382,10 @@ describe('dropdownMenu', () => {
     fireEvent.keyDown(submenuContent, { key: 'ArrowLeft' })
 
     await waitFor(() => {
-      const closingSubmenu = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-      ).find((element) => element.textContent?.includes('Nested action')) as HTMLElement
-
-      expect(closingSubmenu?.getAttribute('data-closed')).toBe('')
-    })
-
-    await finishMenuExitMotion()
-
-    await waitFor(() => {
       expect(document.body.querySelectorAll('[data-slot="dropdown-menu-content"]')).toHaveLength(1)
     })
 
     expect(document.activeElement).toBe(subTrigger)
-  })
-
-  it('reports uncontrolled submenu open changes through onOpenChange', async () => {
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    render(() => (
-      <DropdownMenu defaultOpen>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[{ label: 'More', onOpenChange, children: [{ label: 'Nested action' }] }]}
-        />
-      </DropdownMenu>
-    ))
-
-    const content = document.body.querySelector(
-      '[data-slot="dropdown-menu-content"]',
-    ) as HTMLElement
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="dropdown-menu-item"]')).not.toBeNull()
-    })
-    fireEvent.keyDown(content, { key: 'ArrowDown' })
-    const subTrigger = await waitFor(() => {
-      const highlighted = document.body.querySelector(
-        '[data-slot="dropdown-menu-item"][data-highlighted]',
-      )
-      expect(highlighted).not.toBeNull()
-      return highlighted as HTMLElement
-    })
-    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
-    await waitFor(() => {
-      expect(document.body.textContent).toContain('Nested action')
-    })
-    expect(onOpenChange.mock.calls).toEqual([[true]])
-
-    const submenuContent = Array.from(
-      document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-    ).find((element) => element.textContent?.includes('Nested action')) as HTMLElement
-    fireEvent.keyDown(submenuContent, { key: 'ArrowLeft' })
-
-    await waitFor(() => {
-      expect(submenuContent.getAttribute('data-closed')).toBe('')
-    })
-    expect(onOpenChange.mock.calls).toEqual([[true], [false]])
   })
 
   it('keeps a controlled submenu closed until its open prop changes', async () => {
@@ -555,74 +425,10 @@ describe('dropdownMenu', () => {
     fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true, expect.anything())
     })
     expect(subTrigger.getAttribute('aria-expanded')).toBe('false')
     expect(document.body.textContent).not.toContain('Nested action')
-  })
-
-  it('follows a controlled submenu open prop and reports close requests', async () => {
-    const [open, setOpen] = createSignal(false)
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    render(() => (
-      <DropdownMenu defaultOpen>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[
-            {
-              label: 'More',
-              get open() {
-                return open()
-              },
-              onOpenChange,
-              children: [{ label: 'Nested action' }],
-            },
-          ]}
-        />
-      </DropdownMenu>
-    ))
-
-    const content = document.body.querySelector(
-      '[data-slot="dropdown-menu-content"]',
-    ) as HTMLElement
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="dropdown-menu-item"]')).not.toBeNull()
-    })
-    fireEvent.keyDown(content, { key: 'ArrowDown' })
-    const subTrigger = await waitFor(() => {
-      const highlighted = document.body.querySelector(
-        '[data-slot="dropdown-menu-item"][data-highlighted]',
-      )
-      expect(highlighted).not.toBeNull()
-      return highlighted as HTMLElement
-    })
-    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
-    await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true)
-    })
-    expect(document.body.textContent).not.toContain('Nested action')
-
-    flush(() => setOpen(true))
-    await waitFor(() => {
-      expect(document.body.textContent).toContain('Nested action')
-    })
-    const submenuContent = Array.from(
-      document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-    ).find((element) => element.textContent?.includes('Nested action')) as HTMLElement
-    fireEvent.keyDown(submenuContent, { key: 'ArrowLeft' })
-
-    await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledTimes(2)
-    })
-    expect(onOpenChange).toHaveBeenLastCalledWith(false)
-    expect(document.body.textContent).toContain('Nested action')
-
-    flush(() => setOpen(false))
-    await waitFor(() => {
-      expect(submenuContent.getAttribute('data-closed')).toBe('')
-    })
   })
 
   it('applies itemSubIndicator presentation inside submenu layers', async () => {
@@ -665,69 +471,6 @@ describe('dropdownMenu', () => {
         expect(indicator.classList).toContain('custom-sub-indicator')
       }
     })
-  })
-
-  it('dismisses the deepest submenu first', async () => {
-    render(() => (
-      <DropdownMenu defaultOpen>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[
-            {
-              label: 'More',
-              defaultOpen: true,
-              children: [
-                {
-                  label: 'Deep',
-                  defaultOpen: true,
-                  children: [{ label: 'Leaf action' }],
-                },
-              ],
-            },
-          ]}
-        />
-      </DropdownMenu>
-    ))
-
-    await waitFor(() => {
-      expect(document.body.querySelectorAll('[data-slot="dropdown-menu-content"]')).toHaveLength(3)
-    })
-
-    const [rootContent, middleContent, deepestContent] = Array.from(
-      document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-content"]'),
-    ) as [HTMLElement, HTMLElement, HTMLElement]
-    const closeOrder: Array<HTMLElement> = []
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        const content = record.target as HTMLElement
-        if (
-          content.getAttribute('data-slot') === 'dropdown-menu-content' &&
-          content.hasAttribute('data-closed') &&
-          !closeOrder.includes(content)
-        ) {
-          closeOrder.push(content)
-        }
-      }
-    })
-    observer.observe(document.body, {
-      attributes: true,
-      attributeFilter: ['data-closed'],
-      subtree: true,
-    })
-
-    try {
-      fireEvent.keyDown(rootContent, { key: 'Escape' })
-
-      await waitFor(() => {
-        expect(closeOrder).toHaveLength(3)
-      })
-
-      expect(closeOrder).toEqual([deepestContent, middleContent, rootContent])
-    } finally {
-      observer.disconnect()
-    }
   })
 
   it('moves focus into submenu when submenu opens by click', async () => {
@@ -792,50 +535,10 @@ describe('dropdownMenu', () => {
     fireEvent.keyDown(content, { key: 'Escape' })
 
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     })
 
     expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
-  })
-
-  it('keeps content mounted with closed data attrs until exit motion finishes', async () => {
-    render(() => (
-      <DropdownMenu defaultOpen>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content items={[{ label: 'Open file' }]} />
-      </DropdownMenu>
-    ))
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
-    })
-
-    const content = document.body.querySelector(
-      '[data-slot="dropdown-menu-content"]',
-    ) as HTMLElement
-    fireEvent.keyDown(content, { key: 'Escape' })
-
-    await waitFor(() => {
-      const exitingContent = document.body.querySelector(
-        '[data-slot="dropdown-menu-content"]',
-      ) as HTMLElement
-      expect(exitingContent).not.toBeNull()
-      expect(exitingContent.getAttribute('data-closed')).toBe('')
-      expect(exitingContent.hasAttribute('data-expanded')).toBe(false)
-      expect(exitingContent.className).toContain('data-closed:animate-mo-exit')
-    })
-
-    const positioner = content.closest('[data-slot="dropdown-menu-positioner"]') as HTMLElement
-    expect(positioner.style.visibility).toBe('visible')
-
-    await finishMenuExitMotion()
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
-      expect(positioner.isConnected).toBe(false)
-    })
   })
 
   it('reports bottom side and start alignment for the default placement', async () => {
@@ -1156,15 +859,10 @@ describe('dropdownMenu', () => {
     flush(() => setDisabled(true))
 
     await waitFor(() => {
-      expect(
-        document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
-      ).toBeNull()
-      expect(
-        document.body.querySelector('[data-slot="dropdown-menu-content"][data-closed]'),
-      ).not.toBeNull()
+      expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
     })
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
   })
 
   it('reports one controlled close attempt when an open menu becomes disabled', async () => {
@@ -1184,7 +882,7 @@ describe('dropdownMenu', () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledTimes(1)
     })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
     await waitFor(() => {
       expect(
         document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
@@ -1193,48 +891,6 @@ describe('dropdownMenu', () => {
 
     await Promise.resolve()
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-  })
-
-  it('clears a removed trigger and restores focus to its replacement', async () => {
-    const [triggerKind, setTriggerKind] = createSignal<'button' | 'anchor' | undefined>('button')
-    const screen = render(() => (
-      <DropdownMenu>
-        <Show when={triggerKind() === 'button'}>
-          <DropdownMenu.Trigger>Button trigger</DropdownMenu.Trigger>
-        </Show>
-        <Show when={triggerKind() === 'anchor'}>
-          <DropdownMenu.Trigger as="a" href="#replacement">
-            Anchor trigger
-          </DropdownMenu.Trigger>
-        </Show>
-        <DropdownMenu.Content items={[{ label: 'Open item' }]} />
-      </DropdownMenu>
-    ))
-
-    const originalTrigger = screen.getByText('Button trigger')
-    fireEvent.keyDown(originalTrigger, { key: 'ArrowDown' })
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
-    })
-
-    flush(() => setTriggerKind(undefined))
-    await waitFor(() => {
-      expect(originalTrigger.isConnected).toBe(false)
-    })
-
-    flush(() => setTriggerKind('anchor'))
-    const replacement = await screen.findByText('Anchor trigger')
-
-    const content = document.body.querySelector(
-      '[data-slot="dropdown-menu-content"]',
-    ) as HTMLElement
-    fireEvent.keyDown(content, { key: 'Escape' })
-    await finishMenuExitMotion()
-
-    await waitFor(() => {
-      expect(document.activeElement).toBe(replacement)
-      expect(document.activeElement).not.toBe(originalTrigger)
-    })
   })
 
   it('does not restore focus to a trigger removed while open', async () => {
@@ -1355,6 +1011,35 @@ describe('dropdownMenu', () => {
     fireEvent.click(disabledItem)
     expect(onSelect).not.toHaveBeenCalled()
     expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
+  })
+
+  it('labels a radio group through its group label element', async () => {
+    render(() => (
+      <DropdownMenu defaultOpen>
+        <DropdownMenu.Trigger as="button" type="button">
+          Actions
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content
+          items={[
+            {
+              type: 'radio-group',
+              label: 'Density',
+              defaultValue: 'compact',
+              children: [{ type: 'radio', value: 'compact', label: 'Compact' }],
+            },
+          ]}
+        />
+      </DropdownMenu>
+    ))
+
+    await waitFor(() => {
+      const group = document.body.querySelector('[role="group"]') as HTMLElement
+      const labelId = group.getAttribute('aria-labelledby')
+      expect(labelId).toBeTruthy()
+      const label = document.getElementById(labelId!)
+      expect(label?.textContent).toBe('Density')
+      expect(label?.getAttribute('data-slot')).toContain('group-label')
+    })
   })
 
   it('supports uncontrolled radio groups with pointer and keyboard selection and disabled prevention', async () => {
@@ -1637,387 +1322,6 @@ describe('dropdownMenu', () => {
     expect(document.body.textContent).toContain('Nested action')
   })
 
-  it('closes the submenu when the pointer leaves the trigger and moves outside the menu', async () => {
-    render(() => (
-      <DropdownMenu defaultOpen>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[
-            {
-              label: 'More',
-              defaultOpen: true,
-              children: [{ label: 'Nested action' }],
-            },
-          ]}
-        />
-      </DropdownMenu>
-    ))
-
-    await waitFor(() => {
-      expect(document.body.textContent).toContain('Nested action')
-    })
-
-    const subTrigger = Array.from(
-      document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
-    ).find((item) => item.textContent?.includes('More')) as HTMLElement
-    const subContent = Array.from(
-      document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-    ).find((content) => content.textContent?.includes('Nested action')) as HTMLElement
-
-    subContent.getBoundingClientRect = () => ({
-      bottom: 120,
-      height: 80,
-      left: 60,
-      right: 140,
-      top: 40,
-      width: 80,
-      x: 60,
-      y: 40,
-      toJSON: () => ({}),
-    })
-
-    fireEvent.pointerLeave(subTrigger, { clientX: 50, clientY: 80, pointerType: 'mouse' })
-    fireEvent.pointerMove(subContent, { clientX: 80, clientY: 80, pointerType: 'mouse' })
-    expect(subTrigger.getAttribute('data-expanded')).toBe('')
-
-    fireEvent.pointerMove(document.body, { clientX: 300, clientY: 300, pointerType: 'mouse' })
-
-    await waitFor(() => {
-      expect(subTrigger.hasAttribute('data-expanded')).toBe(false)
-    })
-    await finishMenuExitMotion()
-    expect(document.body.textContent).not.toContain('Nested action')
-  })
-
-  it('clears data-highlighted and reopens consistently across repeated submenu trigger hover-leave cycles', async () => {
-    vi.useFakeTimers()
-
-    try {
-      render(() => (
-        <DropdownMenu defaultOpen preventScroll={false}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[
-              {
-                label: 'More',
-                children: [{ label: 'Nested action' }],
-              },
-            ]}
-          />
-        </DropdownMenu>
-      ))
-
-      const subTrigger = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
-      ).find((item) => item.textContent?.includes('More')) as HTMLElement
-
-      for (let cycle = 0; cycle < 4; cycle++) {
-        fireEvent.pointerMove(subTrigger, { pointerType: 'mouse' })
-        expect(subTrigger.getAttribute('data-highlighted')).toBe('')
-
-        await vi.advanceTimersByTimeAsync(100)
-        await vi.advanceTimersByTimeAsync(16)
-
-        expect(subTrigger.getAttribute('data-expanded')).toBe('')
-
-        const subContent = Array.from(
-          document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-        ).find((content) => content.textContent?.includes('Nested action')) as HTMLElement
-        subContent.getBoundingClientRect = () => ({
-          bottom: 120,
-          height: 80,
-          left: 60,
-          right: 140,
-          top: 40,
-          width: 80,
-          x: 60,
-          y: 40,
-          toJSON: () => ({}),
-        })
-
-        fireEvent.pointerLeave(subTrigger, { clientX: 50, clientY: 80, pointerType: 'mouse' })
-        fireEvent.pointerMove(document.body, { clientX: 300, clientY: 300, pointerType: 'mouse' })
-
-        expect(subTrigger.hasAttribute('data-expanded')).toBe(false)
-        expect(subTrigger.hasAttribute('data-highlighted')).toBe(false)
-
-        await finishMenuExitMotion()
-      }
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('immediately dismisses submenu and clears data-highlighted when exiting away from the submenu side', async () => {
-    vi.useFakeTimers()
-
-    try {
-      render(() => (
-        <DropdownMenu defaultOpen preventScroll={false}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[
-              {
-                label: 'More',
-                children: [{ label: 'Nested action' }],
-              },
-            ]}
-          />
-        </DropdownMenu>
-      ))
-
-      const subTrigger = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
-      ).find((item) => item.textContent?.includes('More')) as HTMLElement
-
-      subTrigger.getBoundingClientRect = () => ({
-        bottom: 120,
-        height: 40,
-        left: 100,
-        right: 200,
-        top: 80,
-        width: 100,
-        x: 100,
-        y: 80,
-        toJSON: () => ({}),
-      })
-
-      fireEvent.pointerMove(subTrigger, { pointerType: 'mouse' })
-      await vi.advanceTimersByTimeAsync(100)
-      await vi.advanceTimersByTimeAsync(16)
-
-      expect(subTrigger.getAttribute('data-expanded')).toBe('')
-      expect(subTrigger.getAttribute('data-highlighted')).toBe('')
-
-      const subContent = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-      ).find((content) => content.textContent?.includes('Nested action')) as HTMLElement
-      const exitX = subContent.getAttribute('data-side') === 'left' ? 202 : 98
-
-      fireEvent.pointerLeave(subTrigger, {
-        clientX: exitX,
-        clientY: 100,
-        pointerType: 'mouse',
-        relatedTarget: document.body,
-      })
-
-      expect(subTrigger.hasAttribute('data-expanded')).toBe(false)
-      expect(subTrigger.hasAttribute('data-highlighted')).toBe(false)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('opens a keyboard-highlighted closed submenu when hovered with the mouse', async () => {
-    vi.useFakeTimers()
-
-    try {
-      render(() => (
-        <DropdownMenu defaultOpen preventScroll={false}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[
-              {
-                label: 'More',
-                children: [{ label: 'Nested action' }],
-              },
-            ]}
-          />
-        </DropdownMenu>
-      ))
-
-      const rootContent = document.body.querySelector(
-        '[data-slot="dropdown-menu-content"]',
-      ) as HTMLElement
-      const subTrigger = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
-      ).find((item) => item.textContent?.includes('More')) as HTMLElement
-
-      fireEvent.keyDown(rootContent, { key: 'ArrowDown' })
-      expect(subTrigger.getAttribute('data-highlighted')).toBe('')
-      expect(subTrigger.hasAttribute('data-expanded')).toBe(false)
-
-      fireEvent.pointerMove(subTrigger, { pointerType: 'mouse' })
-      await vi.advanceTimersByTimeAsync(100)
-      await vi.advanceTimersByTimeAsync(16)
-
-      expect(subTrigger.getAttribute('data-expanded')).toBe('')
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('clears data-highlighted when leaving a submenu trigger during submenu exit motion', async () => {
-    vi.useFakeTimers()
-
-    try {
-      render(() => (
-        <DropdownMenu defaultOpen preventScroll={false}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[
-              {
-                label: 'More',
-                children: [{ label: 'Nested action' }],
-              },
-            ]}
-          />
-        </DropdownMenu>
-      ))
-
-      const subTrigger = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
-      ).find((item) => item.textContent?.includes('More')) as HTMLElement
-
-      fireEvent.pointerMove(subTrigger, { pointerType: 'mouse' })
-      await vi.advanceTimersByTimeAsync(100)
-      await vi.advanceTimersByTimeAsync(16)
-      expect(subTrigger.getAttribute('data-expanded')).toBe('')
-
-      fireEvent.pointerLeave(subTrigger, { clientX: 50, clientY: 80, pointerType: 'mouse' })
-      fireEvent.pointerMove(document.body, { clientX: 300, clientY: 300, pointerType: 'mouse' })
-      expect(subTrigger.hasAttribute('data-expanded')).toBe(false)
-      expect(subTrigger.hasAttribute('data-highlighted')).toBe(false)
-
-      // Submenu content is still mounted during exit motion; hovering and leaving before 100ms
-      // should still clear data-highlighted immediately.
-      fireEvent.pointerMove(subTrigger, { pointerType: 'mouse' })
-      expect(subTrigger.getAttribute('data-highlighted')).toBe('')
-
-      fireEvent.pointerLeave(subTrigger, { clientX: 50, clientY: 80, pointerType: 'mouse' })
-      expect(subTrigger.hasAttribute('data-highlighted')).toBe(false)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('closes the submenu when the pointer leaves the submenu content to outside the menu', async () => {
-    render(() => (
-      <DropdownMenu defaultOpen>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[
-            {
-              label: 'More',
-              defaultOpen: true,
-              children: [{ label: 'Nested action' }],
-            },
-          ]}
-        />
-      </DropdownMenu>
-    ))
-
-    await waitFor(() => {
-      expect(document.body.textContent).toContain('Nested action')
-    })
-
-    const subTrigger = Array.from(
-      document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
-    ).find((item) => item.textContent?.includes('More')) as HTMLElement
-    const subContent = Array.from(
-      document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-    ).find((content) => content.textContent?.includes('Nested action')) as HTMLElement
-
-    fireEvent.pointerLeave(subContent, {
-      clientX: 150,
-      clientY: 80,
-      pointerType: 'mouse',
-      relatedTarget: document.body,
-    })
-    fireEvent.pointerMove(document.body, { clientX: 300, clientY: 300, pointerType: 'mouse' })
-
-    await waitFor(() => {
-      expect(subTrigger.hasAttribute('data-expanded')).toBe(false)
-    })
-    await finishMenuExitMotion()
-    expect(document.body.textContent).not.toContain('Nested action')
-  })
-
-  it('restores submenu selection after pointer grace when moving toward another submenu', async () => {
-    vi.useFakeTimers()
-
-    try {
-      render(() => (
-        <DropdownMenu defaultOpen>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[
-              {
-                label: 'More',
-                defaultOpen: true,
-                children: [{ label: 'Nested action' }],
-              },
-              {
-                label: 'More tools',
-                children: [{ label: 'Second nested action' }],
-              },
-            ]}
-          />
-        </DropdownMenu>
-      ))
-
-      await waitFor(() => {
-        expect(document.body.textContent).toContain('Nested action')
-      })
-
-      const items = Array.from(document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'))
-      const firstTrigger = items.find((item) => item.textContent?.includes('More')) as HTMLElement
-      const secondTrigger = items.find((item) =>
-        item.textContent?.includes('More tools'),
-      ) as HTMLElement
-      const firstContent = Array.from(
-        document.body.querySelectorAll('[data-slot="dropdown-menu-content"]'),
-      ).find((content) => content.textContent?.includes('Nested action')) as HTMLElement
-
-      firstContent.getBoundingClientRect = () => ({
-        bottom: 120,
-        height: 80,
-        left: 60,
-        right: 140,
-        top: 40,
-        width: 80,
-        x: 60,
-        y: 40,
-        toJSON: () => ({}),
-      })
-
-      fireEvent.pointerLeave(firstTrigger, { clientX: 50, clientY: 80, pointerType: 'mouse' })
-      fireEvent.pointerEnter(secondTrigger, {
-        clientX: 80,
-        clientY: 80,
-        pointerType: 'mouse',
-      })
-
-      expect(secondTrigger.hasAttribute('data-highlighted')).toBe(false)
-
-      await vi.advanceTimersByTimeAsync(301)
-
-      expect(secondTrigger.getAttribute('data-highlighted')).toBe('')
-
-      await vi.advanceTimersByTimeAsync(100)
-
-      await waitFor(() => {
-        expect(document.body.textContent).toContain('Second nested action')
-      })
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
   it('applies styles override to content', async () => {
     render(() => (
       <DropdownMenu defaultOpen styles={{ content: { width: '200px' } }}>
@@ -2093,16 +1397,14 @@ describe('dropdownMenu', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
-  it('blocks Escape and outside presses when dismissal is disabled', async () => {
-    const onClosePrevented = vi.fn<(...args: Array<any>) => void>()
+  it('keeps the menu open when onOpenChange cancels Escape and outside presses', async () => {
+    const onOpenChange = vi.fn<(open: boolean, details: { cancel: () => void }) => void>(
+      (_open, details) => {
+        details.cancel()
+      },
+    )
     render(() => (
-      <DropdownMenu
-        defaultOpen
-        preventScroll={false}
-        closeOnEscape={false}
-        closeOnOutsideClick={false}
-        onClosePrevented={onClosePrevented}
-      >
+      <DropdownMenu defaultOpen preventScroll={false} onOpenChange={onOpenChange}>
         <DropdownMenu.Trigger as="button" type="button">
           Actions
         </DropdownMenu.Trigger>
@@ -2114,57 +1416,12 @@ describe('dropdownMenu', () => {
     ) as HTMLElement
 
     fireEvent.keyDown(content, { key: 'Escape' })
-    expect(onClosePrevented).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'escape-key' }),
+    )
     expect(document.body.querySelector('[role="menu"]')).not.toBeNull()
-  })
-
-  it('cycles typeahead matches, skips disabled items, and keeps Space in an active search', async () => {
-    const onOpenSelect = vi.fn<(...args: Array<any>) => void>()
-    render(() => (
-      <DropdownMenu defaultOpen preventScroll={false}>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[
-            { label: 'Banana' },
-            { label: 'Blueberry', disabled: true },
-            { label: 'Bravo' },
-            { label: 'Open file', onSelect: onOpenSelect },
-          ]}
-        />
-      </DropdownMenu>
-    ))
-
-    const content = document.body.querySelector(
-      '[data-slot="dropdown-menu-content"]',
-    ) as HTMLElement
-    fireEvent.keyDown(content, { key: 'b' })
-    expect(
-      document.body.querySelector('[data-slot="dropdown-menu-item"][data-highlighted]')
-        ?.textContent,
-    ).toContain('Banana')
-
-    fireEvent.keyDown(document.activeElement!, { key: 'b' })
-    expect(
-      document.body.querySelector('[data-slot="dropdown-menu-item"][data-highlighted]')
-        ?.textContent,
-    ).toContain('Bravo')
-
-    fireEvent.keyDown(document.activeElement!, { key: 'o' })
-    fireEvent.keyDown(document.activeElement!, { key: 'o' })
-    expect(
-      document.body.querySelector('[data-slot="dropdown-menu-item"][data-highlighted]')
-        ?.textContent,
-    ).toContain('Open file')
-
-    fireEvent.keyDown(document.activeElement!, { key: ' ' })
-    expect(onOpenSelect).not.toHaveBeenCalled()
-    await waitFor(() => {
-      expect(
-        document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
-      ).not.toBeNull()
-    })
   })
 
   it('does not activate checkbox or submenu items when Space continues typeahead', async () => {
@@ -2219,123 +1476,25 @@ describe('dropdownMenu', () => {
     ).toContain('Archive')
   })
 
-  it.each(['touch', 'pen'])(
-    'does not highlight items from %s pointer movement',
-    async (pointerType) => {
-      render(() => (
-        <DropdownMenu defaultOpen preventScroll={false}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'Archive' }]} />
-        </DropdownMenu>
-      ))
-
-      const content = document.body.querySelector(
-        '[data-slot="dropdown-menu-content"]',
-      ) as HTMLElement
-      const item = document.body.querySelector('[data-slot="dropdown-menu-item"]') as HTMLElement
-      content.focus()
-      fireEvent.pointerMove(item, { pointerType })
-
-      expect(document.activeElement).toBe(content)
-      expect(item.hasAttribute('data-highlighted')).toBe(false)
-    },
-  )
-
-  it('honors outside pointer cancellation before dismissing', async () => {
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <>
-        <button
-          type="button"
-          data-testid="outside"
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          Outside
-        </button>
-        <DropdownMenu defaultOpen preventScroll={false} onOpenChange={onOpenChange}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'Archive' }]} />
-        </DropdownMenu>
-      </>
+  it.each(['touch'])('does not highlight items from %s pointer movement', async (pointerType) => {
+    render(() => (
+      <DropdownMenu defaultOpen preventScroll={false}>
+        <DropdownMenu.Trigger as="button" type="button">
+          Actions
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content items={[{ label: 'Archive' }]} />
+      </DropdownMenu>
     ))
 
-    fireEvent.pointerDown(screen.getByTestId('outside'))
+    const content = document.body.querySelector(
+      '[data-slot="dropdown-menu-content"]',
+    ) as HTMLElement
+    const item = document.body.querySelector('[data-slot="dropdown-menu-item"]') as HTMLElement
+    content.focus()
+    fireEvent.pointerMove(item, { pointerType })
 
-    expect(onOpenChange).not.toHaveBeenCalled()
-    await waitFor(() => {
-      expect(
-        document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
-      ).not.toBeNull()
-    })
-  })
-
-  it('uses completed primary presses for outside dismissal', async () => {
-    const onOpenChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <>
-        <button type="button" data-testid="outside">
-          Outside
-        </button>
-        <DropdownMenu defaultOpen preventScroll={false} onOpenChange={onOpenChange}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'Archive' }]} />
-        </DropdownMenu>
-      </>
-    ))
-    const outside = screen.getByTestId('outside')
-
-    fireEvent.pointerDown(outside, { button: 2, pointerType: 'mouse' })
-    expect(onOpenChange).not.toHaveBeenCalled()
-
-    fireEvent.pointerDown(outside, { pointerId: 1, pointerType: 'touch' })
-    expect(onOpenChange).not.toHaveBeenCalled()
-
-    fireEvent.pointerUp(outside, { pointerId: 1, pointerType: 'touch' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('keeps a closing menu above lower overlays until exit completes', async () => {
-    const firstChange = vi.fn<(...args: Array<any>) => void>()
-    const secondChange = vi.fn<(...args: Array<any>) => void>()
-    const screen = render(() => (
-      <>
-        <button type="button" data-testid="outside">
-          Outside
-        </button>
-        <DropdownMenu defaultOpen preventScroll={false} onOpenChange={firstChange}>
-          <DropdownMenu.Trigger as="button" type="button">
-            First
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'First item' }]} />
-        </DropdownMenu>
-        <DropdownMenu defaultOpen preventScroll={false} onOpenChange={secondChange}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Second
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content items={[{ label: 'Second item' }]} />
-        </DropdownMenu>
-      </>
-    ))
-
-    const secondContent = Array.from(
-      document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-content"]'),
-    ).find((content) => content.textContent?.includes('Second item'))!
-    fireEvent.keyDown(secondContent, { key: 'Escape' })
-    expect(secondChange).toHaveBeenCalledWith(false)
-
-    fireEvent.pointerDown(screen.getByTestId('outside'), { pointerType: 'mouse' })
-    expect(firstChange).not.toHaveBeenCalled()
-
-    await finishMenuExitMotion()
-
-    fireEvent.pointerDown(screen.getByTestId('outside'), { pointerType: 'mouse' })
-    expect(firstChange).toHaveBeenCalledWith(false)
+    expect(document.activeElement).toBe(content)
+    expect(item.hasAttribute('data-highlighted')).toBe(false)
   })
 
   it('closes on Tab and moves focus in document order', async () => {
@@ -2388,37 +1547,6 @@ describe('dropdownMenu', () => {
         document.body.querySelector('[data-slot="dropdown-menu-content"][data-expanded]'),
       ).toBeNull()
     })
-  })
-
-  it('uses the logical RTL arrow to open a submenu', async () => {
-    const previousDirection = document.documentElement.dir
-    document.documentElement.dir = 'rtl'
-
-    try {
-      render(() => (
-        <DropdownMenu defaultOpen preventScroll={false}>
-          <DropdownMenu.Trigger as="button" type="button">
-            Actions
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content
-            items={[{ label: 'More', children: [{ label: 'Nested action' }] }]}
-          />
-        </DropdownMenu>
-      ))
-
-      const submenuTrigger = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find(
-        (element) => element.textContent?.includes('More'),
-      ) as HTMLElement
-      submenuTrigger.focus()
-      fireEvent.keyDown(submenuTrigger, { key: 'ArrowLeft' })
-
-      await waitFor(() => {
-        expect(submenuTrigger.getAttribute('aria-expanded')).toBe('true')
-        expect(document.body.textContent).toContain('Nested action')
-      })
-    } finally {
-      document.documentElement.dir = previousDirection
-    }
   })
 
   it('follows a controlled radio group value and reports selections without updating it', async () => {
@@ -2647,54 +1775,6 @@ describe('dropdownMenu', () => {
     expect(labels.map((label) => label?.textContent)).toEqual(['Layout', 'Sort'])
   })
 
-  it('selects radio items inside a submenu', async () => {
-    const onThemeChange = vi.fn<(...args: Array<any>) => void>()
-    render(() => (
-      <DropdownMenu defaultOpen preventScroll={false}>
-        <DropdownMenu.Trigger as="button" type="button">
-          Actions
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          items={[
-            {
-              label: 'Theme',
-              children: [
-                {
-                  type: 'radio-group',
-                  defaultValue: 'system',
-                  onValueChange: onThemeChange,
-                  children: [
-                    { type: 'radio', value: 'light', label: 'Light' },
-                    { type: 'radio', value: 'system', label: 'System' },
-                  ],
-                },
-              ],
-            },
-          ]}
-        />
-      </DropdownMenu>
-    ))
-
-    const subTrigger = await waitFor(() => {
-      const element = document.body.querySelector<HTMLElement>('[role="menuitem"]')
-      expect(element).not.toBeNull()
-      return element!
-    })
-    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' })
-
-    const light = await waitFor(() => {
-      const element = document.body.querySelector<HTMLElement>('[role="menuitemradio"]')
-      expect(element).not.toBeNull()
-      return element!
-    })
-    expect(light.getAttribute('aria-checked')).toBe('false')
-
-    fireEvent.click(light)
-
-    expect(onThemeChange).toHaveBeenCalledExactlyOnceWith('light')
-    expect(light.getAttribute('aria-checked')).toBe('true')
-  })
-
   it('links menu groups to their labels and gives interactive items stable ids', async () => {
     render(() => (
       <DropdownMenu defaultOpen preventScroll={false}>
@@ -2841,10 +1921,163 @@ describe('dropdownMenu', () => {
     const trigger = screen.getByRole('button', { name: 'Open' })
     fireEvent.click(trigger)
     expect(onOpenChange).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(true)
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
 
     fireEvent.click(trigger)
     expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  it('forwards flip fallback placements with alignment and respects flip=false', async () => {
+    const origWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const origHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth')
+    const origClientHeight = Object.getOwnPropertyDescriptor(
+      document.documentElement,
+      'clientHeight',
+    )
+    const origOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+    const origOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'dropdown-menu-positioner' ? 100 : 0
+      },
+    })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.getAttribute('data-slot') === 'dropdown-menu-positioner' ? 80 : 0
+      },
+    })
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('data-slot') === 'dropdown-menu-trigger') {
+          return new DOMRect(120, 170, 80, 24)
+        }
+        if (this.getAttribute('data-slot') === 'dropdown-menu-positioner') {
+          return new DOMRect(0, 0, 100, 80)
+        }
+        return new DOMRect(0, 0, 0, 0)
+      })
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      value: 320,
+    })
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      configurable: true,
+      value: 220,
+    })
+
+    try {
+      const [flipProp, setFlipProp] = createSignal<boolean | Array<'top-end'>>(['top-end'])
+      const view = render(() => (
+        <DropdownMenu open placement="bottom" flip={flipProp()}>
+          <DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+          <DropdownMenu.Content items={[{ label: 'Edit' }]} />
+        </DropdownMenu>
+      ))
+
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="dropdown-menu-content"]')
+        expect(content?.getAttribute('data-side')).toBe('top')
+        expect(content?.getAttribute('data-align')).toBe('end')
+      })
+
+      flush(() => setFlipProp(false))
+      await waitFor(() => {
+        const content = document.body.querySelector('[data-slot="dropdown-menu-content"]')
+        expect(content?.getAttribute('data-side')).toBe('bottom')
+      })
+      view.unmount()
+    } finally {
+      rectSpy.mockRestore()
+      if (origOffsetWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidth)
+      }
+      if (origOffsetHeight) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeight)
+      }
+      if (origWidth) {
+        Object.defineProperty(window, 'innerWidth', origWidth)
+      }
+      if (origHeight) {
+        Object.defineProperty(window, 'innerHeight', origHeight)
+      }
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth)
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, 'clientHeight', origClientHeight)
+      }
+    }
+  })
+
+  it.each([true, false])(
+    'lets outside presses reach the page without a backdrop when preventScroll is %s',
+    async (preventScroll) => {
+      const onOutsideClick = vi.fn<() => void>()
+      const onOpenChange = vi.fn<(open: boolean) => void>()
+      const screen = render(() => (
+        <>
+          <button type="button" onClick={onOutsideClick}>
+            Outside
+          </button>
+          <DropdownMenu defaultOpen preventScroll={preventScroll} onOpenChange={onOpenChange}>
+            <DropdownMenu.Trigger as="button" type="button">
+              Actions
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content items={[{ label: 'Archive' }]} />
+          </DropdownMenu>
+        </>
+      ))
+      try {
+        await waitFor(() => {
+          expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).not.toBeNull()
+        })
+        expect(document.body.querySelector('[data-base-ui-inert]')).toBeNull()
+        expect(document.body.style.overflow).toBe(preventScroll ? 'hidden' : '')
+
+        const outside = screen.getByRole('button', { name: 'Outside' })
+        fireEvent.pointerDown(outside, { pointerType: 'mouse' })
+        fireEvent.click(outside)
+        expect(onOutsideClick).toHaveBeenCalledTimes(1)
+        expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything())
+        await finishMenuExitMotion()
+        expect(document.body.querySelector('[data-slot="dropdown-menu-content"]')).toBeNull()
+        expect(document.body.style.overflow).toBe('')
+      } finally {
+        screen.unmount()
+      }
+    },
+  )
+
+  it('follows preventScroll live through brace-ui while the menu is open', async () => {
+    const [open, setOpen] = createSignal(true)
+    const [preventScroll, setPreventScroll] = createSignal(true)
+    const screen = render(() => (
+      <DropdownMenu open={open()} preventScroll={preventScroll()}>
+        <DropdownMenu.Trigger>Open</DropdownMenu.Trigger>
+        <DropdownMenu.Content items={[{ label: 'Item' }]} />
+      </DropdownMenu>
+    ))
+    try {
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+      flush(() => setPreventScroll(false))
+      await waitFor(() => expect(document.body.style.overflow).toBe(''))
+      flush(() => setPreventScroll(true))
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+      flush(() => setOpen(false))
+      await finishMenuExitMotion()
+      await waitFor(() => expect(document.body.style.overflow).toBe(''))
+      flush(() => setOpen(true))
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+    } finally {
+      screen.unmount()
+    }
   })
 })

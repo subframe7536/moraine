@@ -6,7 +6,6 @@ import {
   Drawer,
   DropdownMenu,
   HoverCard,
-  BaseDialog,
   Popover,
   Sheet,
   Table,
@@ -66,10 +65,6 @@ import { defineTheme } from 'moraine/theme'
   mount={document.body}
   closeIcon="icon-close"
 />
-;<BaseDialog modal={false} mount={document.body} />
-;<BaseDialog.Portal mount={document.body} />
-// @ts-expect-error Modal behavior belongs to the root.
-;<BaseDialog.Content modal={false} />
 // @ts-expect-error A headless root has no primary DOM element.
 ;<Sheet style={{ color: 'red' }} />
 ;<Sheet.Trigger class="trigger" />
@@ -148,16 +143,6 @@ import { defineTheme } from 'moraine/theme'
 ;<Drawer.Close class="close" />
 // @ts-expect-error Drawer.Close is behavior-only.
 ;<Drawer.Close styles={{ contentClose: { color: 'red' } }} />
-
-;<BaseDialog classes={{ overlay: 'overlay', content: 'content' }} />
-// @ts-expect-error A headless root has no primary DOM element.
-;<BaseDialog class="root" />
-;<BaseDialog.Overlay class="overlay" />
-// @ts-expect-error BaseDialog.Overlay is a one-slot part.
-;<BaseDialog.Overlay classes={{ overlay: 'overlay' }} />
-;<BaseDialog.Content class="content">Content</BaseDialog.Content>
-// @ts-expect-error BaseDialog.Content is a one-slot part.
-;<BaseDialog.Content classes={{ content: 'content' }}>Content</BaseDialog.Content>
 
 ;<Popover classes={{ trigger: 'trigger', body: 'body' }} />
 // @ts-expect-error A headless root has no primary DOM element.

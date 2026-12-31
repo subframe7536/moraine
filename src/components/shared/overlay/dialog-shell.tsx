@@ -1,0 +1,228 @@
+import type { JSX } from '@solidjs/web'
+import { dynamic, isServer } from '@solidjs/web'
+import { Dialog as UiDialog } from 'brace-ui/dialog'
+import type { DialogRootActions, DialogRootChangeEventDetails } from 'brace-ui/dialog'
+import type { Accessor, ComponentProps } from 'solid-js'
+import { createSignal, onCleanup, onSettled, omit, untrack } from 'solid-js'
+
+import { createContextProvider } from '../../../shared/create-context-provider'
+import { createPolymorphicRoot } from '../../../shared/create-polymorphic-root'
+import { omitUndefinedType } from '../../../shared/omit-undefined-type'
+import type { ValidComponent } from '../../../shared/types'
+import { invokeRef } from '../../../shared/utils'
+import { toDataAttributes } from '../../../theme/style-contract'
+
+import type { DialogShellBase, DialogShellCloseProps } from './dialog-types'
+import { createOverlayOwner, OverlayOwnerProvider, resolveOverlayInitialFocus } from './owner-mount'
+import type { ResolvedOverlayInitialFocus } from './owner-mount'
+import type { OverlayTriggerComponentProps } from './trigger'
+import { validateOverlayTrigger } from './trigger'
+import type { OverlayTriggerDataAttributes } from './trigger.recipe'
+
+interface DialogShellContext {
+  open: Accessor<boolean>
+  /** Closes the surface through brace-ui's imperative `close()` action. */
+  close: () => void
+  contentElement: Accessor<HTMLElement | undefined>
+  setContentElement: (element: HTMLElement | undefined) => void
+  /**
+   * Registers whether the mounted content scrolls inside its overlay, resolved from the content's
+   * theme-aware variants. The scroll lock then anchors on the overlay so the overlay itself is
+   * not locked.
+   */
+  setTriggerElement: (element: HTMLElement | undefined) => void
+  clearTriggerElement: (element: HTMLElement) => void
+  isModal: Accessor<boolean>
+  mount: Accessor<Element | ShadowRoot | undefined>
+  isSettled: Accessor<boolean>
+  transition: Accessor<boolean>
+  initialFocus: Accessor<ResolvedOverlayInitialFocus>
+  finalFocus: Accessor<DialogShellBase['finalFocus']>
+}
+
+export const [DialogShellProvider, useDialogShellContext] =
+  /* @__PURE__ */ createContextProvider<DialogShellContext>('DialogShell')
+
+export function DialogShellRoot(props: DialogShellBase): JSX.Element {
+  // brace-ui owns the open state. This mirror only feeds moraine's data attributes.
+  const [uncontrolledOpen, setUncontrolledOpen] = createSignal(
+    untrack(() => props.defaultOpen ?? false),
+  )
+  const open = () => props.open ?? uncontrolledOpen()
+  let actions: DialogRootActions | undefined
+  const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>()
+  const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>()
+  const isModal = () => props.modal !== false
+  const transition = () => props.transition !== false
+  let hadOpen = false
+
+  const owner = createOverlayOwner({
+    open,
+    takesInitialFocus: () => isModal() && props.initialFocus !== false,
+    explicitMount: () => props.mount,
+    triggerElement,
+  })
+
+  function handleUiOpenChange(nextOpen: boolean, details: DialogRootChangeEventDetails): void {
+    if (nextOpen) {
+      hadOpen = true
+    } else {
+      if (details.reason === 'focus-out') {
+        details.cancel()
+        return
+      }
+      if (details.reason === 'trigger-press' && isModal()) {
+        details.cancel()
+        return
+      }
+    }
+    props.onOpenChange?.(nextOpen, details)
+    if (!details.isCanceled && props.open === undefined) {
+      setUncontrolledOpen(nextOpen)
+    }
+  }
+
+  const context: DialogShellContext = {
+    open,
+    close: () => actions?.close(),
+    contentElement,
+    setContentElement: (element) => {
+      if (!isServer) {
+        setContentElement(element)
+      }
+    },
+    setTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement(element)
+      }
+    },
+    clearTriggerElement: (element) => {
+      if (!isServer) {
+        setTriggerElement((current) => (current === element ? undefined : current))
+      }
+    },
+    isModal,
+    mount: owner.mount,
+    isSettled: owner.isSettled,
+    transition,
+    initialFocus: () => resolveOverlayInitialFocus(props.initialFocus, owner.hasOpenDescendant),
+    finalFocus: () => props.finalFocus,
+  }
+
+  return (
+    <UiDialog.Root
+      open={props.open}
+      defaultOpen={props.defaultOpen}
+      modal={isModal()}
+      preventScroll={props.preventScroll}
+      trapFocus={isModal()}
+      disablePointerDismissal={props.closeOnOutsideClick === false}
+      actionsRef={(next) => {
+        actions = next
+      }}
+      onOpenChange={handleUiOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (isOpen) {
+          hadOpen = true
+        } else if (hadOpen || untrack(contentElement) === undefined) {
+          hadOpen = false
+          props.onExitComplete?.()
+        }
+      }}
+    >
+      <OverlayOwnerProvider value={owner.context}>
+        <DialogShellProvider value={context}>{props.children}</DialogShellProvider>
+      </OverlayOwnerProvider>
+    </UiDialog.Root>
+  )
+}
+
+export function DialogShellTrigger<T extends ValidComponent = 'button'>(
+  props: OverlayTriggerComponentProps<T> & { 'data-slot'?: string; componentName: string },
+): JSX.Element {
+  const local = props as OverlayTriggerComponentProps & {
+    'data-slot'?: string
+    componentName: string
+  }
+  const rest = omit(local, 'as', 'disabled', 'ref', 'data-slot', 'componentName')
+  const context = useDialogShellContext()
+  const tag = () => local.as ?? 'button'
+  let currentTrigger: HTMLElement | undefined
+  const root = createPolymorphicRoot({
+    tag,
+    ref: () => (el: HTMLElement) => {
+      currentTrigger = el
+      context.setTriggerElement(el)
+      invokeRef(local.ref, el)
+    },
+  })
+  onCleanup(() => {
+    if (currentTrigger) {
+      context.clearTriggerElement(currentTrigger)
+      currentTrigger = undefined
+    }
+  })
+  const disabled = () => Boolean(local.disabled)
+  const binding = root.bind(rest) as unknown as ComponentProps<typeof UiDialog.Trigger>
+
+  onSettled(() => {
+    let active = true
+    queueMicrotask(() => {
+      if (active) {
+        validateOverlayTrigger(root.element(), local.componentName)
+      }
+    })
+    return () => {
+      active = false
+    }
+  })
+
+  const Root = dynamic<ValidComponent>(tag)
+
+  return (
+    <UiDialog.Trigger
+      {...binding}
+      nativeButton={tag() === 'button'}
+      disabled={disabled()}
+      render={(uiProps) => {
+        const rootProps = omitUndefinedType(uiProps)
+        return (
+          <Root
+            data-slot={local['data-slot']}
+            // oxlint-disable-next-line moraine/data-attributes-in-slot-binding -- Trigger slot carries its own data attributes when bound via useRecipe.
+            {...toDataAttributes<OverlayTriggerDataAttributes>({
+              expanded: context.open,
+              closed: () => !context.open(),
+              disabled,
+            })}
+            {...rootProps}
+          />
+        )
+      }}
+    />
+  )
+}
+
+export function DialogShellClose<T extends ValidComponent = 'button'>(
+  props: DialogShellCloseProps<T> & { 'data-slot'?: string },
+): JSX.Element {
+  const local = props as DialogShellCloseProps & { 'data-slot'?: string }
+  const rest = omit(local, 'as', 'disabled', 'ref', 'data-slot')
+  const tag: Accessor<ValidComponent> = () => local.as ?? 'button'
+  const disabled = () => Boolean(local.disabled)
+  const root = createPolymorphicRoot({ tag, ref: () => local.ref })
+  const binding = root.bind(rest) as unknown as ComponentProps<typeof UiDialog.Close>
+  const Root = dynamic(tag)
+
+  return (
+    <UiDialog.Close
+      {...binding}
+      nativeButton={tag() === 'button'}
+      disabled={disabled()}
+      render={(uiProps) => {
+        const rootProps = omitUndefinedType(uiProps)
+        return <Root data-slot={local['data-slot']} {...rootProps} />
+      }}
+    />
+  )
+}

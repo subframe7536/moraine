@@ -174,7 +174,7 @@
           "name": "onValueInvalid",
           "optional": true,
           "type": "(details: ValueInvalidDetails) => void",
-          "description": "Called when entered text is refused: a typed, pasted, or autofilled batch containing\ncharacters dropped by `validationType` or `normalizeValue` (`reason: 'patternMismatch'`),\nor a paste with more valid characters than `length` (`reason: 'tooLong'`). Accepted\ncharacters from the same input are still applied and reported through `onValueChange`; a\npaste that breaks both rules calls it once per reason. Does not fire for whitespace and\ndashes, which are stripped silently. It cannot cancel the input and is unrelated to the\nnative `invalid` event.",
+          "description": "Called when entered text is refused: a typed, pasted, or autofilled batch containing\ncharacters dropped by `validationType` or `normalizeValue` (`reason: 'patternMismatch'`),\nor a paste with more valid characters than `length` (`reason: 'tooLong'`). Accepted\ncharacters from the same input are still applied and reported through `onValueChange`; a\npaste that breaks both rules calls it once per reason. Does not fire for whitespace, which\nis stripped silently. Dashes are refused like any other character the value rules drop\n(`validationType: 'text'` accepts them). It cannot cancel the input and is unrelated to the\nnative `invalid` event.",
           "examples": [
             "import { PinInput } from 'moraine'\n\n<PinInput\n  validationType=\"number\"\n  onValueInvalid={({ value, reason }) => console.warn(reason, value)}\n/>"
           ]
@@ -303,25 +303,13 @@
     {
       "target": "root",
       "attributes": [
-        "data-complete",
-        "data-disabled",
-        "data-filled",
-        "data-focused",
-        "data-invalid",
-        "data-readonly",
-        "data-required"
+        "data-invalid"
       ]
     },
     {
       "target": "input",
       "attributes": [
-        "data-complete",
-        "data-disabled",
-        "data-filled",
-        "data-focused",
-        "data-invalid",
-        "data-readonly",
-        "data-required"
+        "data-invalid"
       ]
     }
   ]

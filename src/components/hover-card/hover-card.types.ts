@@ -46,7 +46,7 @@ export namespace HoverCardT {
     /**
      * Delay in milliseconds between a mouse pointer entering the trigger and opening. Keyboard
      * focus on the trigger also opens it after this delay, but only for focus-visible (keyboard)
-     * focus. Touch hover is ignored.
+     * focus. Touch hover is ignored; pen hover behaves like a mouse.
      * @default 600
      */
     openDelay?: number

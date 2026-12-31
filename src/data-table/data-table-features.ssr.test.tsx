@@ -59,6 +59,7 @@ it('server-renders tree indentation, sort priorities, and the row count', () => 
 
 it('hydrates the new table features and keeps them reactive', () => {
   const errorSpy = vi.spyOn(console, 'error')
+  const warnSpy = vi.spyOn(console, 'warn')
   const [sorting, setSorting] = createSignal<SortingState>([
     { id: 'kind', desc: false },
     { id: 'size', desc: true },
@@ -74,6 +75,15 @@ it('hydrates the new table features and keeps them reactive', () => {
   expect(priorities(container)).toEqual(['1', '2'])
   expect(summary(container)).toBe('4 rows')
 
+  const pageSizeTrigger = container.querySelector<HTMLButtonElement>(
+    '[data-slot="data-table-pagination"] [data-slot="dropdown-menu-trigger"]',
+  )!
+  expect(pageSizeTrigger).not.toBeNull()
+  const pageSizeLabel = pageSizeTrigger.querySelector('[data-slot="button-label"]')
+  const pageSizeTrailing = pageSizeTrigger.querySelector('[data-slot="button-trailing"]')
+  expect(pageSizeLabel?.textContent).toBe('10 / page')
+  expect(pageSizeTrailing).not.toBeNull()
+
   // Hydrated nodes stay in place and keep reacting.
   flush(() => setSorting([{ id: 'size', desc: true }]))
   expect(priorities(container)).toEqual([])
@@ -83,11 +93,13 @@ it('hydrates the new table features and keeps them reactive', () => {
   flush(() => checkbox.click())
   expect(summary(container)).toBe('1 of 4 selected')
 
+  expect(warnSpy).not.toHaveBeenCalled()
   expect(errorSpy).not.toHaveBeenCalled()
 })
 
 it('hydrates an empty virtual shell, then renders windowed columns', async () => {
   const errorSpy = vi.spyOn(console, 'error')
+  const warnSpy = vi.spyOn(console, 'warn')
   const markup = renderSsrFixture(FIXTURE, 'renderVirtualColumnsDataTableFixture')
   // The server cannot measure the viewport, so it sends the header and an empty body shell.
   // The pinned column already fixes the layout, so the colgroup is in the server markup.
@@ -124,11 +136,13 @@ it('hydrates an empty virtual shell, then renders windowed columns', async () =>
   expect(table.getAttribute('aria-colcount')).toBe('13')
   expect(table.style.tableLayout).toBe('fixed')
 
+  expect(warnSpy).not.toHaveBeenCalled()
   expect(errorSpy).not.toHaveBeenCalled()
 })
 
 it('hydrates a rows-only virtual table without a colgroup', async () => {
   const errorSpy = vi.spyOn(console, 'error')
+  const warnSpy = vi.spyOn(console, 'warn')
   const { container } = hydrateFixture(FIXTURE, 'renderVirtualRowsDataTableFixture', () => (
     <VirtualRowsDataTableFixture />
   ))
@@ -146,5 +160,6 @@ it('hydrates a rows-only virtual table without a colgroup', async () => {
   expect(row.querySelector('[aria-colindex]')).toBeNull()
   expect(table.querySelector('colgroup')).toBeNull()
   expect(table.hasAttribute('aria-colcount')).toBe(false)
+  expect(warnSpy).not.toHaveBeenCalled()
   expect(errorSpy).not.toHaveBeenCalled()
 })

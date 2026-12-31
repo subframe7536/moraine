@@ -81,7 +81,7 @@ The card anchors to the line segment the pointer entered, so it stays attached w
 
 Escape and an outside pointer press close the card; hover or keyboard focus reopens it.
 
-- `open`, `defaultOpen`, and `onOpenChange`: control or initialize the open state.
+- `open`, `defaultOpen`, and `onOpenChange`: control or initialize the open state. `onOpenChange` receives `(open, { reason, event, cancel })`; call `details.cancel()` to keep the current state.
 - `disabled`: prevents the card from opening.
 - `forceMount`: keeps the content mounted in the DOM while closed.
 
@@ -89,7 +89,7 @@ Hover card content is supplementary: keyboard users cannot reach it and screen r
 
 ### Keyboard interaction
 
-Moving keyboard focus (`:focus-visible`) to the trigger opens the card after `openDelay`, and blurring the trigger closes it after `closeDelay`. Touch hover is ignored.
+Moving keyboard focus (`:focus-visible`) to the trigger opens the card after `openDelay`, and blurring the trigger closes it after `closeDelay`. Touch hover is ignored; pen hover opens the card like a mouse (brace-ui behavior).
 
 The card itself is not keyboard reachable; use [Popover](/components/popover) for interactive content.
 

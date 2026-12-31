@@ -204,7 +204,6 @@
       "target": "trigger",
       "attributes": [
         "data-disabled",
-        "data-highlighted",
         "data-selected"
       ]
     },

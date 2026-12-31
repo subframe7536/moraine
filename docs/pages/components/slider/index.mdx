@@ -130,6 +130,11 @@ Horizontal arrow keys swap in right-to-left layouts, and a `reversed` vertical s
 | <kbd>Home</kbd>                             | Moves the focused thumb to its minimum permitted value. |
 | <kbd>End</kbd>                              | Moves the focused thumb to its maximum permitted value. |
 
+### Known limitations
+
+- Pressing the track where two thumbs overlap moves the last of them, not the one that was focused last.
+- Pointer positions map onto the slider control, so a border or padding on the track is not excluded from the value range. `BoldSlider` offsets its inset visually, so a click can land slightly off the value it shows.
+
 ## Examples
 
 ### Controlled

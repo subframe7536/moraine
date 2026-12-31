@@ -69,3 +69,33 @@ export function expectNoPlacementMotion(element: HTMLElement | null | undefined)
   expect(element?.style.getPropertyValue('--mo-exit-translate-x')).toBe('')
   expect(element?.style.getPropertyValue('--mo-exit-translate-y')).toBe('')
 }
+
+/**
+ * Makes every HTMLElement report one running finite animation so brace-ui keeps an overlay
+ * mounted during its exit motion (jsdom has no `getAnimations`). Call `finish()` to settle the
+ * animation and let the overlay unmount. Returns `restore` to remove the stub.
+ */
+export function stubExitAnimations(): { finish: () => Promise<void>; restore: () => void } {
+  let resolve!: () => void
+  const finished = new Promise<void>((done) => {
+    resolve = done
+  })
+  const animation = { finished, effect: null } as unknown as Animation
+  const proto = HTMLElement.prototype as { getAnimations?: () => Array<Animation> }
+  const original = Object.getOwnPropertyDescriptor(proto, 'getAnimations')
+  proto.getAnimations = () => [animation]
+  return {
+    finish: async () => {
+      resolve()
+      await finished
+      await Promise.resolve()
+    },
+    restore: () => {
+      if (original) {
+        Object.defineProperty(proto, 'getAnimations', original)
+      } else {
+        Reflect.deleteProperty(proto, 'getAnimations')
+      }
+    },
+  }
+}

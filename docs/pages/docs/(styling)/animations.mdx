@@ -91,7 +91,9 @@ Moraine defines a default duration and easing curve for each animation type. Key
 
 ## Disclosure Height Token
 
-Collapsible, Accordion, and Tree measure their panel and set `--mo-collapsible-content-height`, in pixels, on the disclosure container (the Collapsible root, the Accordion item content, or the Tree item content). The `animate-accordion-down` and `animate-accordion-up` keyframes read this variable to animate between `0` and the panel's natural height.
+Collapsible, Accordion, and Tree use brace-ui's panels, which measure the content and write its height on the panel element: `--collapsible-panel-height` on the Collapsible content wrapper, `--accordion-panel-height` on the Accordion content, and `--tree-group-height` on the Tree group. Collapsible and Accordion animate with the `animate-accordion-down` and `animate-accordion-up` keyframes between `0` and that variable, and their height is `auto` at rest so content that grows while open is not clipped. Tree groups use a CSS height transition between `0` (`data-starting-style` / `data-ending-style`) and the variable.
+
+The keyframes read `--mo-collapsible-content-height`. Data table expanded rows measure their content and set it in pixels; the Collapsible and Accordion recipes alias it to brace-ui's panel height variable.
 
 ```css
 @keyframes accordion-down {

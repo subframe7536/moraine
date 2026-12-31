@@ -1,6 +1,5 @@
 import { defineRecipe } from '../../theme/recipe'
 import type { DefineDataAttributes } from '../../theme/style-contract'
-import type { BaseSelectDataAttributes } from '../base-select/base-select.recipe'
 import {
   SECONDARY_TRIGGER_CLASS,
   SELECT_FAMILY_SLOTS,
@@ -10,7 +9,10 @@ import {
   TAG_SIZES,
   TAG_SLOTS,
 } from '../shared/form/select/select-field.recipe'
-import type { SelectItemDataAttributes } from '../shared/form/select/select-field.recipe'
+import type {
+  SelectBaseDataAttributes,
+  SelectItemDataAttributes,
+} from '../shared/form/select/select-field.recipe'
 
 import type { MultiSelectStyleSlot, MultiSelectStyleVariants } from './multi-select.style-types'
 export const MULTI_SELECT_PLACEHOLDER_CLASS = 'text-muted-foreground/70 py-0.5 flex-1 min-w-12'
@@ -27,8 +29,8 @@ export type MultiSelectDataAttributes = DefineDataAttributes<
       | 'readonly'
       | 'required'
       | 'tags'
-    content: BaseSelectDataAttributes['content']
-    item: BaseSelectDataAttributes['item']
+    content: SelectBaseDataAttributes['content']
+    item: SelectBaseDataAttributes['item']
     input: 'duplicate'
     trigger: 'closed' | 'disabled' | 'expanded' | 'invalid' | 'loading'
   }
@@ -41,7 +43,6 @@ export const multiSelectRecipe = /* @__PURE__ */ defineRecipe<
 >('multiSelect', {
   base: {
     ...SELECT_FAMILY_SLOTS,
-    empty: '',
     control: TAG_FIELD_CONTROL_CLASS,
     input: TAG_FIELD_INPUT_CLASS,
     trigger: SECONDARY_TRIGGER_CLASS,

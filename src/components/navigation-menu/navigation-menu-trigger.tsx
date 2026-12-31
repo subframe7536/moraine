@@ -1,28 +1,31 @@
+import { Dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { onSettled, Show, omit } from 'solid-js'
+import { NavigationMenu as UiNavigationMenu } from 'brace-ui/navigation-menu'
+import { createEffect, omit } from 'solid-js'
 
 import { useRecipe } from '../../provider'
-import { useLocale } from '../../provider/locale/locale-context'
-import { createKeyDownHandler } from '../../shared/keyboard'
 import { POLYMORPHIC_CONTENT_OMIT_KEYS } from '../../shared/omit-keys'
 import type { ValidComponent } from '../../shared/types'
 import { createId } from '../../shared/utils'
 import { Icon } from '../icon'
-import { resolveDirection } from '../shared/overlay/direction'
-import { PopperTrigger, mergePopperElementProps } from '../shared/overlay/popper'
 
-import {
-  isMousePointer,
-  useNavigationMenuContext,
-  useNavigationMenuItemContext,
-} from './navigation-menu-context'
-import {
-  NAVIGATION_MENU_FOCUS_GUARD_CLASS,
-  navigationMenuControlData,
-  navigationMenuFocusGuardData,
-  navigationMenuRecipe,
-} from './navigation-menu.recipe'
+import { useNavigationMenuContext, useNavigationMenuItemContext } from './navigation-menu-context'
+import { navigationMenuRecipe } from './navigation-menu.recipe'
 import type { NavigationMenuT } from './navigation-menu.types'
+
+const TRIGGER_HANDLER_KEYS = [
+  'onClick',
+  'onKeyDown',
+  'onKeyUp',
+  'onPointerEnter',
+  'onPointerDown',
+  'onMouseEnter',
+  'onMouseLeave',
+  'onMouseMove',
+  'onFocus',
+  'onBlur',
+] as const
+
 /**
  * Button that opens the `NavigationMenu.Content` panel of the surrounding `NavigationMenu.Item`
  * on hover, click, or keyboard, and shows a chevron icon after its children. It must be placed
@@ -31,7 +34,6 @@ import type { NavigationMenuT } from './navigation-menu.types'
  * @example
  * ```tsx
  * import { NavigationMenu } from 'moraine'
-
  *
  * <NavigationMenu aria-label="Main navigation">
  *   <NavigationMenu.List>
@@ -49,118 +51,102 @@ export function NavigationMenuTrigger<T extends ValidComponent = 'button'>(
   props: NavigationMenuT.TriggerProps<T>,
 ): JSX.Element {
   const context = useNavigationMenuContext()
-  const direction = useLocale().dir
   const item = useNavigationMenuItemContext()
   if (!item) {
     throw new Error('NavigationMenu.Trigger must be used within NavigationMenu.Item')
   }
-  onSettled(() => {
-    item.setTriggerOptions(props)
-    return () => item.setTriggerOptions(undefined)
-  })
-  const local = props as NavigationMenuT.TriggerProps<T> & { id?: string }
+  const local = props as NavigationMenuT.TriggerProps & { id?: string }
   const rest = omit(
-    props as NavigationMenuT.TriggerProps<T> & { id?: string },
+    local,
     ...POLYMORPHIC_CONTENT_OMIT_KEYS,
     'id',
     'disabled',
+    ...TRIGGER_HANDLER_KEYS,
   )
-  const {
-    slots: { trigger: triggerSlot, triggerIcon: triggerIconSlot },
-  } = useRecipe(navigationMenuRecipe, local, {
-    slot: 'trigger',
-    data: {
-      triggerIcon: {
-        expanded: () => expanded(),
-      },
+  const triggerId = createId(() => local.id, 'navigation-menu-trigger')
+  createEffect(triggerId, (id) => {
+    item.setTriggerId(id)
+  })
+  const disabled = () => Boolean(item.disabled() || local.disabled)
+  const isNativeButton = () => !local.as || local.as === 'button'
+
+  createEffect(
+    () => disabled() && item.expanded(),
+    (shouldClose) => {
+      if (shouldClose) {
+        context.close()
+      }
     },
+  )
+
+  const { slotWith } = useRecipe(navigationMenuRecipe, local, {
+    slot: 'trigger',
     context: () => ({
       variants: { orientation: context.orientation() },
       classes: context.options.classes,
       styles: context.options.styles,
     }),
   })
-  const triggerId = createId(() => local.id, 'navigation-menu-trigger')
-  const disabled = item.disabled
-  const expanded = () => context.open() && context.activeItem() === item
-  const toggleExpandedFromKeyboard = () => {
-    if (expanded()) {
-      context.close()
-    } else {
-      context.openItem(item.value(), true)
-    }
-  }
-  const attributes = mergePopperElementProps<HTMLButtonElement>(
-    {
-      onPointerEnter: (event) => {
-        if (isMousePointer(event) && !disabled()) {
-          context.scheduleOpen(item.value())
-        }
-      },
-      onPointerLeave: (event) => {
-        if (isMousePointer(event)) {
-          context.scheduleClose(event)
-        }
-      },
-      onPointerDown: context.cancelTimers,
-      onKeyDown: createKeyDownHandler<HTMLButtonElement>({
-        disabled,
-        orientation: () => context.orientation(),
-        direction: (event) => resolveDirection(event.currentTarget, direction()),
-        keys: {
-          open: () => context.openItem(item.value(), true),
-          Enter: toggleExpandedFromKeyboard,
-          ' ': toggleExpandedFromKeyboard,
-        },
-        onUnhandled: (event) => context.onListKeyDown(event, event.currentTarget),
-      }),
-    },
-    rest,
-  )
+
   return (
-    <>
-      <PopperTrigger
-        as={local.as as ValidComponent}
-        {...attributes}
-        context={{
-          options: context.options,
-          slotName: (slot) => `navigation-menu-${slot}`,
-          contentId: () => `${context.id()}-${item.value()}-content`,
-          isOpen: expanded,
-          setOpen: (open) => {
-            if (open) {
-              context.openItem(item.value())
-            } else {
-              context.close()
-            }
+    <UiNavigationMenu.Trigger
+      disabled={disabled()}
+      onClick={local.onClick}
+      onKeyDown={local.onKeyDown}
+      onKeyUp={local.onKeyUp}
+      onPointerEnter={local.onPointerEnter}
+      onPointerDown={local.onPointerDown}
+      onMouseEnter={local.onMouseEnter}
+      onMouseLeave={local.onMouseLeave}
+      onMouseMove={local.onMouseMove}
+      onFocus={local.onFocus}
+      onBlur={local.onBlur}
+      nativeButton={isNativeButton()}
+      render={(uiProps, state) => {
+        const triggerSlot = slotWith('trigger', {
+          data: {
+            disabled,
+            expanded: () => state.open,
           },
-          triggerElement: item.trigger,
-          setTriggerElement: (element) => item.setTrigger(element as HTMLButtonElement | undefined),
-          contentPresence: { present: expanded },
-        }}
-        type="button"
-        id={triggerId()}
-        disabled={disabled()}
-        aria-haspopup={'false'}
-        {...navigationMenuControlData}
-        {...triggerSlot}
-      >
-        {local.children}
-        <Icon
-          name="icon-chevron-down"
-          data-slot="navigation-menu-trigger-icon"
-          {...triggerIconSlot}
-        />
-      </PopperTrigger>
-      <Show when={expanded()}>
-        <span
-          tabindex={0}
-          {...navigationMenuFocusGuardData}
-          aria-hidden="true"
-          class={NAVIGATION_MENU_FOCUS_GUARD_CLASS}
-          onFocus={context.onFocusGuard}
-        />
-      </Show>
-    </>
+        })
+        const triggerIconSlot = slotWith('triggerIcon', {
+          data: {
+            expanded: () => state.open,
+          },
+        })
+        const uiRest = omit(
+          uiProps,
+          'children',
+          'class',
+          'style',
+          'ref',
+          'data-popup-open',
+          'data-pressed',
+          'data-disabled',
+          'aria-controls',
+        )
+        return (
+          <Dynamic
+            component={local.as ?? 'button'}
+            data-slot="navigation-menu-trigger"
+            {...uiRest}
+            {...triggerSlot}
+            {...(rest as Record<string, unknown>)}
+            id={triggerId()}
+            disabled={isNativeButton() ? disabled() : undefined}
+            aria-haspopup="false"
+            aria-controls={state.open ? item.contentId() : undefined}
+            ref={[uiProps.ref, local.ref]}
+          >
+            {local.children}
+            <Icon
+              name="icon-chevron-down"
+              data-slot="navigation-menu-trigger-icon"
+              {...triggerIconSlot}
+            />
+          </Dynamic>
+        )
+      }}
+    />
   )
 }

@@ -17,14 +17,18 @@ import type {
 import type { OverlayTriggerBase } from '../shared/overlay/trigger'
 import type {
   OverlayDisclosureProps,
-  OverlayDismissProps,
   OverlayPortalProps,
   OverlayPositionProps,
+  OverlayOpenChangeDetails,
 } from '../shared/overlay/types'
 
 import type { ContextMenuStyleSlot, ContextMenuStyleVariants } from './context-menu.style-types'
+
 export namespace ContextMenuT {
   export type Kind = 'composite'
+
+  /** Second argument of `onOpenChange`: `{ reason, event, cancel }`. */
+  export type OpenChangeDetails = OverlayOpenChangeDetails
 
   export type Slot<T = unknown> = ContextMenuStyleSlot<T>
   export type Variants = ContextMenuStyleVariants
@@ -40,8 +44,7 @@ export namespace ContextMenuT {
   /**
    * Base props for the ContextMenu root component.
    */
-  export interface Base
-    extends OverlayDisclosureProps, OverlayDismissProps, OverlayPortalProps, OverlayPositionProps {
+  export interface Base extends OverlayDisclosureProps, OverlayPortalProps, OverlayPositionProps {
     /**
      * Base for the generated trigger and content ids; the content id is `<id>-content`. Generated
      * when omitted.
@@ -69,7 +72,9 @@ export namespace ContextMenuT {
      */
     shift?: number
     /**
-     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable.
+     * Locks body scroll while the menu is open. Set `false` to keep the page scrollable. brace-ui
+     * reads the value live, so changing it while open applies at once. It only controls scrolling: the menu is always modal, so an
+     * outside press closes it without reaching the element below.
      * @default true
      */
     preventScroll?: boolean
@@ -78,7 +83,10 @@ export namespace ContextMenuT {
   }
   export type Props = BaseProps<never, Base, Variants, Classes, Styles, never>
 
-  export type TriggerBase<T extends ValidComponent = 'div'> = OverlayTriggerBase<T>
+  export type TriggerBase<T extends ValidComponent = 'div'> = Omit<
+    OverlayTriggerBase<T>,
+    'disabled'
+  >
   export type TriggerProps<T extends ValidComponent = 'div'> = BaseProps<
     T,
     TriggerBase<T>,

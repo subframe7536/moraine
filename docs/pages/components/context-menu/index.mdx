@@ -89,10 +89,10 @@ export function Example() {
 ### Trigger
 
 Wrap the target with `ContextMenu.Trigger`. The menu opens at the pointer on right-click or a touch
-or pen long press (700 ms), and at the center of the trigger when opened from the keyboard.
+or pen long press (500 ms), and at the center of the trigger when opened from the keyboard.
 
 The trigger renders a `div`; pass `as` to render another element. With `disabled` on the root, the
-native browser menu shows instead.
+native browser menu shows instead; the trigger has no `disabled` prop of its own. Handlers you pass to the trigger (such as `onContextMenu` or `onPointerDown`) run first, and calling `event.preventBaseUIHandler()` in one skips brace-ui's own handling; `preventDefault()` no longer does.
 
 ```tsx
 <ContextMenu>
@@ -156,8 +156,9 @@ handling, and selection.
 
 ### Dismissal and scrolling
 
-Escape and outside presses close the menu. Set `closeOnEscape` or `closeOnOutsideClick` to `false` to
-block them, and use `onClosePrevented` to react to the blocked attempt. While the menu is open, body
+The menu is modal: an outside press closes it without activating the element beneath, and
+Escape closes it too. Call `details.cancel()` inside `onOpenChange` to keep the menu open for an
+attempt, for example when `details.reason` is `escape-key`. While the menu is open, body
 scroll is locked by default; set `preventScroll` to `false` to keep the page scrollable.
 
 ### Keyboard interaction
@@ -209,6 +210,6 @@ Pass nested `children` on an item to open a submenu.
 
 ### Long press
 
-Touch and hold for ~700 ms on touch devices, or right-click with a pointer, to open the menu.
+Touch and hold for ~500 ms on touch devices, or right-click with a pointer, to open the menu.
 
 <Preview path="./long-press" />

@@ -59,7 +59,7 @@ Group labels and items flatten into sibling rows when virtualized. With `descrip
 Use CommandPalette for searchable commands or navigation targets on an inline surface. The
 application decides when to open it and registers any global shortcut.
 
-Wrap it in a [Dialog](/components/dialog) or [BaseDialog](/components/base-dialog) when the palette
+Wrap it in a [Dialog](/components/dialog) when the palette
 should occupy a focused overlay; the wrapper also owns Escape dismissal. Use
 [NavigationMenu](/components/navigation-menu) for persistent site destinations.
 
@@ -97,7 +97,7 @@ an item to keep it visible for any query.
 ```
 
 By default, selecting an enabled item also calls `onCloseRequest`. The palette never hides itself:
-use `onCloseRequest` to close the surrounding Dialog or BaseDialog. Set `closable` to show a close
+use `onCloseRequest` to close the surrounding Dialog. Set `closable` to show a close
 button that calls `onCloseRequest`.
 
 The search input takes focus on mount unless the palette sits inside an element with
@@ -137,7 +137,7 @@ the branch stays open.
 | <kbd>Enter</kbd>     | Selects the highlighted command.         |
 
 Focus stays in the search input while the highlight moves. Navigation wraps from the last command to
-the first. Escape and other dismissal keys belong to the enclosing Dialog or BaseDialog, not the
+the first. Escape and other dismissal keys belong to the enclosing Dialog, not the
 palette.
 
 ## Examples

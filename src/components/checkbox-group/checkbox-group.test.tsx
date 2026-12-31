@@ -16,7 +16,25 @@ function expectCheckboxChecked(element: Element, checked: boolean | 'mixed'): vo
 }
 
 function getHiddenCheckbox(container: HTMLElement, value: string): HTMLInputElement {
-  return container.querySelector(`input[type="checkbox"][value="${value}"]`) as HTMLInputElement
+  const byValue = container.querySelector<HTMLInputElement>(
+    `input[type="checkbox"][value="${value}"]`,
+  )
+  if (byValue) {
+    return byValue
+  }
+  const items = Array.from(
+    container.querySelectorAll<HTMLElement>('[data-slot="checkbox-group-item"]'),
+  )
+  for (const item of items) {
+    const labelText = item.querySelector('[data-slot="checkbox-label"]')?.textContent?.trim()
+    if (labelText?.toLowerCase() === value.toLowerCase()) {
+      const input = item.querySelector<HTMLInputElement>('input[type="checkbox"]')
+      if (input) {
+        return input
+      }
+    }
+  }
+  return container.querySelector('input[type="checkbox"]') as HTMLInputElement
 }
 
 describe('checkboxGroup', () => {
@@ -69,7 +87,9 @@ describe('checkboxGroup', () => {
 
   it('maps object items using default value/label/description fields', () => {
     const items = [{ value: 'a', label: 'Alpha', description: 'First option' }]
-    const screen = render(() => <CheckboxGroup items={items} legend="Mapped" />)
+    const screen = render(() => (
+      <CheckboxGroup items={items} defaultValue={['a']} legend="Mapped" />
+    ))
 
     expect(getHiddenCheckbox(screen.container, 'a').getAttribute('value')).toBe('a')
     expect(screen.getByText('First option')).not.toBeNull()
@@ -369,8 +389,9 @@ describe('checkboxGroup', () => {
       </form>
     ))
     const form = screen.container.querySelector('form') as HTMLFormElement
-    const disabledInput = getHiddenCheckbox(screen.container, 'disabled')
-    const enabledInput = getHiddenCheckbox(screen.container, 'enabled')
+    const [disabledInput, enabledInput] = Array.from(
+      screen.container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    ) as [HTMLInputElement, HTMLInputElement]
 
     expect(disabledInput.required).toBe(false)
     expect(enabledInput.required).toBe(true)

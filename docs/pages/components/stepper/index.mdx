@@ -124,7 +124,8 @@ switches arrow-key navigation to <kbd>ArrowUp</kbd> and <kbd>ArrowDown</kbd>.
 `activationMode` controls whether arrow-key focus activates a step immediately (`automatic`, the
 default) or only moves focus until <kbd>Enter</kbd> or <kbd>Space</kbd> confirms it (`manual`).
 Disabled and navigation-locked steps are skipped. Navigation stops at the first and last step unless
-you set `loop`.
+you set `loop`. Arrow keys follow the `dir` of `MoraineProvider` (a `dir` attribute on an ancestor
+element is not read).
 
 | Key                                          | Description                                                           |
 | -------------------------------------------- | --------------------------------------------------------------------- |

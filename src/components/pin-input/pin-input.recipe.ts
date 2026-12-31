@@ -11,8 +11,8 @@ import type { PinInputStyleSlot, PinInputStyleVariants } from './pin-input.style
 export type PinInputDataAttributes = DefineDataAttributes<
   keyof PinInputStyleSlot,
   {
-    root: 'disabled' | 'invalid' | 'readonly' | 'required' | 'complete' | 'filled' | 'focused'
-    input: 'disabled' | 'invalid' | 'readonly' | 'required' | 'complete' | 'filled' | 'focused'
+    root: 'invalid'
+    input: 'invalid'
   }
 >
 

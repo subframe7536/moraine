@@ -67,8 +67,8 @@ export default function NavigationMenuPlayground() {
                     <For
                       each={[
                         {
-                          title: 'BaseDialog',
-                          href: '/components/base-dialog',
+                          title: 'Dialog',
+                          href: '/components/dialog',
                           description:
                             'Present a focused dialog with a title, content, and actions.',
                         },

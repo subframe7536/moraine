@@ -7,7 +7,7 @@ search:
   tags: [hooks, primitives, state, interaction, collection, headless, utils, helpers, moraine/utils]
 ---
 
-Moraine exports its headless interaction primitives and reactive utilities from the `moraine/utils` entry point. These hooks back Moraine's own components. Use them to build custom controls.
+Moraine exports its headless interaction primitives and reactive utilities from the `moraine/utils` entry point. Use them to build custom controls. Some of them, such as `createCopy` and `createSelectableCollectionNavigation`, also back Moraine components, while others, such as `createSlider`, are standalone.
 
 ## Import
 
@@ -15,7 +15,6 @@ Import hooks from the `moraine/utils` subpath:
 
 ```tsx
 import {
-  createBaseSelectSearchInput,
   createControllableValue,
   createCopy,
   createDisclosureState,

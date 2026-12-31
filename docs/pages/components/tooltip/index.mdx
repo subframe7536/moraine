@@ -86,7 +86,7 @@ colors.
 
 ### Triggering and shortcuts
 
-Tooltip opens from pointer hover and keyboard focus. `kbds` displays shortcut notation after the
+Tooltip opens from pointer hover and keyboard focus. Touch pointers do not open it. `kbds` displays shortcut notation after the
 hint; it does not register that shortcut. Names such as `command`, `ctrl`, `shift`, and `meta`
 render as symbols.
 
@@ -106,15 +106,12 @@ Set `kbdVariant` on `Tooltip` to `default`, `outline`, or `invert`. When omitted
 
 Configure timing and positioning on `Tooltip`:
 
-- `openDelay` (default `600` ms): waits before opening from hover or focus. Set to `0` for no delay.
-- `closeDelay` (default `200` ms): lets the pointer move from the trigger onto the content without
-  closing it. Set to `0` for no delay.
-- `skipDelay` (default `300` ms): after one tooltip closes, any tooltip in the same document opens
-  without `openDelay` during this window so moving across a toolbar does not wait on every button.
-  Set to `0` to disable.
+- `openDelay` (default `600` ms): waits before opening from pointer hover. Set to `0` for no delay. Keyboard focus opens the tooltip without a delay.
+- `closeDelay` (default `0` ms): waits before closing after the pointer leaves. Moving onto the content keeps the tooltip open.
+- Grouping: `MoraineProvider` wraps its children in brace-ui's tooltip group, so after one tooltip opens, the next tooltip in the same provider opens instantly (the previous one closes at once) until about 400 ms after the last one closed. Without a `MoraineProvider`, every tooltip keeps its own delay. The grace period is brace-ui's and cannot be changed per tooltip; the `skipDelay` prop was removed.
 - `placement` and `gutter`: default to `'top'` and `4` px.
 
-Control the open state with `open` and `onOpenChange`, or start open with `defaultOpen`. `disabled`
+Control the open state with `open` and `onOpenChange` (called with `(open, { reason, event, cancel })`; call `details.cancel()` to keep the current state), or start open with `defaultOpen`. `disabled`
 keeps the tooltip closed, and `forceMount` keeps its content in the DOM while closed.
 
 ### Keyboard interaction
