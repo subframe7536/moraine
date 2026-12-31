@@ -116,7 +116,7 @@ The `src` directory is organized by flattened components and shared infrastructu
 │   ├── select/             # Non-editable single collection selection.
 │   ├── separator/          # Visual separators.
 │   ├── sheet/              # Side or bottom sheet.
-│   ├── sidebar/            # Responsive sidebar layout with a resizable rail.
+│   ├── sidebar/            # Responsive sidebar layout with a toggle rail.
 │   ├── skeleton/           # Skeleton loading placeholder.
 │   ├── slider/             # Slider control and slider hooks.
 │   ├── stepper/            # Step-based navigation.
@@ -128,7 +128,7 @@ The `src` directory is organized by flattened components and shared infrastructu
 │   ├── toggle-button/      # Two-state toggle button.
 │   ├── tooltip/            # Tooltip overlay.
 │   ├── tree/               # createTree hierarchy with selection, checking, and lazy loading.
-│   └── shared/             # Sub-domain shared primitives (e.g. form/, overlay/, check-control/, splitter/).
+│   └── shared/             # Sub-domain shared primitives (e.g. form/, overlay/, check-control/).
 ├── data-table/             # `moraine/data-table` entry: createDataTable (returns the table instance with a bound `table.DataTable` presenter) and the standalone DataTable over TanStack Table.
 ├── dnd/                    # `moraine/dnd` entry: sortables over dnd kit, composed through render props.
 │   ├── sortable.types.ts   # Public sortable types.
@@ -175,7 +175,7 @@ Component directories normally contain implementation (`{component}.tsx` and any
   1. Declare defaults on `base` / `variants` / `compoundVariants` as `'--name': value`.
   2. Consume them in slot or colocated classes with `prop-(--name)`.
   3. `useRecipe()` applies recipe keys to `varsSlot` (default `root`, or `slot` when the recipe has no root). Pass instance values through `own` on that slot (`own: { root: () => ({ style: { '--name': value } }) }`) so the slot `style` binding already includes them. Do not rebuild that binding with `merge` or a later `style={{ ...slots.<slot>.style, '--name': value }}`.
-  4. Merge order on `varsSlot` is recipe keys, then `context`, `own`, caller `styles` / `style`, then `enforced`. Per-item hosts (Accordion content) call `useRecipe` for that host with `varsSlot` set to the host slot. Private wrappers may inherit a root `own` variable instead of adding a public slot. `element.style.setProperty` is only for imperative geometry on a node that is not updated through that binding (Floating UI).
+  4. Merge order on `varsSlot` is recipe keys, then `context`, `own`, caller `styles` / `style`, then `enforced`. Per-item hosts (Accordion content) call `useRecipe` for that host with `varsSlot` set to the host slot. Private wrappers may inherit a root `own` variable instead of adding a public slot. `element.style.setProperty` is only for imperative geometry on a node that is not updated through that binding.
      Theme engine variables (`--mo-enter-*`, `--mo-exit-*`, `--mo-anim-*`, `--mo-mix-*`, `--mo-*-ink`) stay in `src/theme`. Do not add a public recipe slot solely to hold a private wrapper variable.
 - Put truly reusable static class values in a `*.recipe.ts` file and export constants in `UPPER_SNAKE_CASE` (for example, `TEXT_CONTROL_CLASS`). Do not create a recipe for static-only styling.
 - Keep component-private visual class constants in the component's `*.recipe.ts` file alongside its recipe, using `UPPER_SNAKE_CASE`. Do not add public slots solely to relocate internal styles.
