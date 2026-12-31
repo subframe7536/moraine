@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { FileField as UiFileField } from 'brace-ui/file-field'
 import type { FileFieldRoot } from 'brace-ui/file-field'
-import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
@@ -35,6 +35,27 @@ function toFileArray(value: File | Array<File> | null | undefined): Array<File> 
     return []
   }
   return Array.isArray(value) ? value : [value]
+}
+
+/** Object URL of an image file for `itemRender`, revoked when the entry unmounts. */
+function createPreviewUrl(file: () => File): () => string | undefined {
+  return createMemo(() => {
+    const current = file()
+    if (
+      !current.type.startsWith('image/') ||
+      typeof URL === 'undefined' ||
+      typeof URL.createObjectURL !== 'function'
+    ) {
+      return undefined
+    }
+    const url = URL.createObjectURL(current)
+    onCleanup(() => {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(url)
+      }
+    })
+    return url
+  })
 }
 
 function mapRejectionReason(reason: FileFieldRoot.RejectionReason): FileUploadT.Reason | undefined {
@@ -407,14 +428,18 @@ export function FileUpload<TMultiple extends boolean = false>(
                     </UiFileField.Item>
                   }
                 >
-                  {(ItemRender) => (
-                    <ItemRender
-                      file={file}
-                      index={index()}
-                      remove={() => removeFileAt(index())}
-                      disabled={!interactive()}
-                    />
-                  )}
+                  {(ItemRender) => {
+                    const previewUrl = createPreviewUrl(() => file)
+                    return (
+                      <ItemRender
+                        file={file}
+                        index={index()}
+                        previewUrl={previewUrl()}
+                        remove={() => removeFileAt(index())}
+                        disabled={!interactive()}
+                      />
+                    )
+                  }}
                 </Show>
               )}
             </UiFileField.ItemList>

@@ -406,6 +406,44 @@ describe('fileUpload', () => {
     }
   })
 
+  it('passes previewUrl to itemRender for image files and revokes it on removal', async () => {
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation(() => 'blob:item-render')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+
+    try {
+      const screen = render(() => (
+        <FileUpload
+          multiple
+          itemRender={(item) => (
+            <div role="listitem" data-testid="entry" data-preview={item.previewUrl ?? 'none'}>
+              {item.file.name}
+              <button type="button" onClick={item.remove}>
+                remove
+              </button>
+            </div>
+          )}
+        />
+      ))
+      await setInputFiles(getFileInput(screen.container), [
+        createFile('image.png', 'image/png', 'img'),
+        createFile('note.txt', 'text/plain'),
+      ])
+
+      const entries = screen.getAllByTestId('entry')
+      expect(entries[0]!.getAttribute('data-preview')).toBe('blob:item-render')
+      expect(entries[1]!.getAttribute('data-preview')).toBe('none')
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+
+      fireEvent.click(entries[0]!.querySelector('button')!)
+      await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:item-render'))
+    } finally {
+      createObjectURL.mockRestore()
+      revokeObjectURL.mockRestore()
+    }
+  })
+
   it('fileList=false hides the file list but keeps the selected value', async () => {
     const onValueChange = vi.fn<(...args: Array<any>) => void>()
     const screen = render(() => <FileUpload fileList={false} onValueChange={onValueChange} />)

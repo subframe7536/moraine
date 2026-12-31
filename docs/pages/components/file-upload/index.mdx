@@ -89,7 +89,8 @@ The selected files appear in a list below the control, with an image thumbnail f
 yourself from `onValueChange`.
 
 The list is a `<div role="list">` whose entries are `<div role="listitem">`. Use `itemRender` to
-replace each entry. It receives `file`, `index`, `remove`, and `disabled`, and should return an
+replace each entry. It receives `file`, `index`, `previewUrl` (an object URL for image files, revoked when the entry
+unmounts), `remove`, and `disabled`, and should return an
 element with `role="listitem"`.
 
 ```tsx

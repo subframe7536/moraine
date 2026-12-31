@@ -128,7 +128,7 @@
           "name": "itemRender",
           "optional": true,
           "type": "Component<ItemRenderProps>",
-          "description": "Replaces the default entry for each selected file in the file list. Receives the `file`,\nits `index`, a `remove()` function, and `disabled` (`true` while disabled or read-only).\nEntries sit in a `<div role=\"list\">`, so render an element with `role=\"listitem\"`.",
+          "description": "Replaces the default entry for each selected file in the file list. Receives the `file`,\nits `index`, an image `previewUrl` when available, a `remove()` function, and `disabled`\n(`true` while disabled or read-only).\nEntries sit in a `<div role=\"list\">`, so render an element with `role=\"listitem\"`.",
           "examples": [
             "import { FileUpload } from 'moraine'\n\n<FileUpload\n  multiple\n  itemRender={(item) => (\n    <div role=\"listitem\">\n      {item.file.name}\n      <button type=\"button\" disabled={item.disabled} onClick={item.remove}>\n        Remove\n      </button>\n    </div>\n  )}\n/>"
           ]
