@@ -130,6 +130,10 @@ Backspace and Delete have no effect when the control is read-only. Pasted text f
 from the focused one. Characters the value rules refuse, such as a dash in a numeric code, are
 dropped and reported through `onValueInvalid`.
 
+### Known limitations
+
+The value is a contiguous string, so a slot cannot stay empty between filled ones. Pressing <kbd>Delete</kbd> in a middle slot shifts the following characters left instead of leaving a gap, and a controlled `value` or a `form.Field` value cannot express a gap either. To change one middle character, type over it, or clear from the end with <kbd>Backspace</kbd> and re-enter the rest.
+
 ## Examples
 
 ### OTP

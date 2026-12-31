@@ -106,6 +106,10 @@ has keyboard focus. Clicking the track focuses the thumb without the keyboard fo
 These states use `peer-*` selectors on the track and thumb, so each slider reacts only to its own
 interaction, even inside a parent with a `group` class.
 
+### Known limitations
+
+Pointer positions map onto the slider control, not the track's padding box. The inset border of the track is counted as part of the value range, so a click or drag near the start edge can land slightly off the value the fill shows.
+
 ## Examples
 
 ### Basic

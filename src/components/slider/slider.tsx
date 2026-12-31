@@ -46,6 +46,16 @@ function toArrayValue(value: number | ReadonlyArray<number>): Array<number> {
   return typeof value === 'number' ? [value] : [...value]
 }
 
+// Value-space direction of each key that can step a thumb into its neighbor.
+const KEY_DIRECTIONS: Record<string, 1 | -1 | undefined> = {
+  ArrowUp: 1,
+  ArrowRight: 1,
+  PageUp: 1,
+  ArrowDown: -1,
+  ArrowLeft: -1,
+  PageDown: -1,
+}
+
 function sameSliderValue(a: SliderT.Value | undefined, b: SliderT.Value | undefined): boolean {
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
@@ -343,6 +353,58 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
 
   const child = resolvePropsChildren(props as { children?: JSX.Element })
 
+  // brace clamps keyboard steps at the neighbor thumb and never hands focus over, so a blocked thumb
+  // feels stuck. Moraine keeps the previous behavior: with `thumbCollisionBehavior` `none` the
+  // focus moves to the neighbor, otherwise the key is forwarded so the neighbor takes the step.
+  const handleThumbKeyDown = (event: KeyboardEvent, index: number): void => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+      return
+    }
+    const direction = KEY_DIRECTIONS[event.key]
+    if (!direction || thumbCount() < 2) {
+      return
+    }
+    const horizontalFlip =
+      effectiveDir() === 'rtl' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+    const step = direction * (horizontalFlip ? -1 : 1) * (merged.reversed ? -1 : 1)
+    const values = currentValues()
+    const current = values[index]
+    const neighborIndex = index + step
+    const neighbor = values[neighborIndex]
+    if (current === undefined || neighbor === undefined) {
+      return
+    }
+    const gap = merged.minStepsBetweenThumbs * (definedStep() ?? 1)
+    const blocked = step > 0 ? current + gap >= neighbor : current - gap <= neighbor
+    if (!blocked) {
+      return
+    }
+    const inputs = rootEl?.querySelectorAll<HTMLInputElement>('input[type="range"]')
+    const neighborInput = inputs?.[neighborIndex]
+    if (!neighborInput) {
+      return
+    }
+    if (thumbCollisionBehavior() === 'none') {
+      event.preventDefault()
+      neighborInput.focus()
+      return
+    }
+    // Overlapping thumbs: the neighbor takes the step, so the pair moves apart one step at a time.
+    event.preventDefault()
+    neighborInput.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: event.key,
+        shiftKey: event.shiftKey,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    // brace re-focuses the thumb it steps, so hand focus back to the thumb that has the key.
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.focus()
+    }
+  }
+
   const handleThumbFocus = (event: FocusEvent): void => {
     const related = event.relatedTarget as Node | null
     if (related && rootEl?.contains(related)) {
@@ -506,6 +568,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
                         data-slot="slider-thumb"
                         {...thumbSlot}
                         onPointerDown={() => setPressedThumb(thumbIndex)}
+                        onKeyDown={(event) => handleThumbKeyDown(event, thumbIndex)}
                         inputRef={
                           thumbIndex === 0
                             ? (element) => {

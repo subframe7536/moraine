@@ -776,8 +776,7 @@ describe('slider', () => {
     expect(onChange).toHaveBeenLastCalledWith([21, 80])
   })
 
-  // KNOWN REGRESSION: brace clamps a keyboard step at an overlapping neighbor instead of moving the pair apart.
-  it.fails('moves overlapping thumbs in both directions', async () => {
+  it('moves overlapping thumbs in both directions', async () => {
     const rightChange = vi.fn<(...args: Array<any>) => void>()
     const rightScreen = render(() => <Slider defaultValue={[20, 20]} onValueChange={rightChange} />)
     const rightThumbs = getThumbs(rightScreen.container)
@@ -1319,8 +1318,7 @@ describe('slider', () => {
       })
     })
 
-    // KNOWN REGRESSION: brace does not hand keyboard focus to the neighbor when a thumb is blocked.
-    it.fails('arrow key at boundary switches focus to adjacent thumb when blocked', async () => {
+    it('arrow key at boundary switches focus to adjacent thumb when blocked', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <Slider
@@ -1346,8 +1344,7 @@ describe('slider', () => {
       expect(document.activeElement).toBe(thumbs[1])
     })
 
-    // KNOWN REGRESSION: brace does not hand keyboard focus to the neighbor when a thumb is blocked.
-    it.fails('arrow key switches to previous thumb when blocked going left', async () => {
+    it('arrow key switches to previous thumb when blocked going left', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <Slider defaultValue={[20, 50]} allowThumbCrossing={false} onValueChange={onValueChange} />
@@ -1368,8 +1365,7 @@ describe('slider', () => {
       expect(document.activeElement).toBe(thumbs[0])
     })
 
-    // KNOWN REGRESSION: brace clamps keyboard steps at the neighbor instead of pushing it when crossing is allowed.
-    it.fails('arrow key does not switch thumb when allowThumbCrossing is true', async () => {
+    it('arrow key does not switch thumb when allowThumbCrossing is true', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <Slider defaultValue={[20, 50]} allowThumbCrossing={true} onValueChange={onValueChange} />
@@ -1416,8 +1412,7 @@ describe('slider', () => {
       expect(document.activeElement).toBe(thumbs[0])
     })
 
-    // KNOWN REGRESSION: brace does not hand keyboard focus to the neighbor when a thumb is blocked.
-    it.fails('pageUp switches focus to adjacent thumb when blocked at thumb boundary', async () => {
+    it('pageUp switches focus to adjacent thumb when blocked at thumb boundary', async () => {
       const screen = render(() => <Slider defaultValue={[40, 50]} allowThumbCrossing={false} />)
       const thumbs = getThumbs(screen.container)
 
@@ -1433,8 +1428,7 @@ describe('slider', () => {
       expect(document.activeElement).toBe(thumbs[1])
     })
 
-    // KNOWN REGRESSION: brace does not hand keyboard focus to the neighbor when a thumb is blocked.
-    it.fails('pageDown switches focus to previous thumb when blocked at thumb boundary', async () => {
+    it('pageDown switches focus to previous thumb when blocked at thumb boundary', async () => {
       const screen = render(() => <Slider defaultValue={[40, 50]} allowThumbCrossing={false} />)
       const thumbs = getThumbs(screen.container)
 
@@ -1450,8 +1444,7 @@ describe('slider', () => {
       expect(document.activeElement).toBe(thumbs[0])
     })
 
-    // KNOWN REGRESSION: depends on the keyboard focus hand-off brace does not perform.
-    it.fails('blur during programmatic focus shift does not double-commit', async () => {
+    it('blur during programmatic focus shift does not double-commit', async () => {
       const onChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
         <Slider defaultValue={[20, 50]} allowThumbCrossing={false} onValueCommit={onChange} />
@@ -1473,8 +1466,7 @@ describe('slider', () => {
       expect(onChange).toHaveBeenCalledTimes(commitsBefore)
     })
 
-    // KNOWN REGRESSION: brace does not hand keyboard focus to the neighbor when a thumb is blocked.
-    it.fails('minStepsBetweenThumbs prevents move and switches focus', async () => {
+    it('minStepsBetweenThumbs prevents move and switches focus', async () => {
       const screen = render(() => (
         <Slider defaultValue={[20, 30]} minStepsBetweenThumbs={10} allowThumbCrossing={false} />
       ))
