@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
 import { Tooltip as UITooltip } from 'brace-ui/tooltip'
-import { Show, createMemo } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 import type { CnConfig } from '../theme/cn'
 import { cn as defaultCn, createCn } from '../theme/cn'
@@ -69,6 +69,23 @@ export interface MoraineProviderProps {
   children?: JSX.Element
 }
 
+function createDocumentDirection(): () => 'ltr' | 'rtl' {
+  const [direction, setDirection] = createSignal(readDocumentDirection())
+  createEffect(
+    () => {},
+    () => {
+      if (typeof MutationObserver === 'undefined') {
+        return
+      }
+      setDirection(readDocumentDirection())
+      const observer = new MutationObserver(() => setDirection(readDocumentDirection()))
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] })
+      return () => observer.disconnect()
+    },
+  )
+  return direction
+}
+
 function readDocumentDirection(): 'ltr' | 'rtl' {
   if (typeof document === 'undefined') {
     return 'ltr'
@@ -105,19 +122,14 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
     })
   })
 
-  // brace-ui treats any `DirectionProvider` as an explicit direction that wins over `<html dir>`
-  // and `[dir]` ancestors, so provide one only when this provider or an ancestor sets `dir`.
-  // `dir={null}` under a directional ancestor still needs a provider to shadow it; it then
-  // reports the document direction.
-  const providesDirection = createMemo(
-    () => locale().dir !== undefined || parent?.dir !== undefined,
-  )
-  const direction = (): 'ltr' | 'rtl' => locale().dir ?? readDocumentDirection()
+  // brace-ui treats any `DirectionProvider` as an explicit direction that wins over `<html dir>`,
+  // so the provider is always rendered (children keep one stable position and never remount when
+  // `dir` toggles) and falls back to the tracked document direction when no `dir` is set.
+  const documentDirection = createDocumentDirection()
+  const direction = (): 'ltr' | 'rtl' => locale().dir ?? documentDirection()
 
   const content = () => (
-    <Show when={providesDirection()} fallback={props.children}>
-      <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
-    </Show>
+    <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
   )
 
   return (

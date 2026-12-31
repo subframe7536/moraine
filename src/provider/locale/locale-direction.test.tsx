@@ -1,4 +1,6 @@
 import { fireEvent, render, waitFor } from '@solidjs/testing-library'
+import { useDirection } from 'brace-ui/direction-provider'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
 import { Dialog } from '../../components/dialog/dialog'
@@ -9,6 +11,65 @@ import { Slider } from '../../components/slider/slider'
 import { stubViewportSize } from '../../test-util/overlay-test'
 import { MoraineProvider } from '../moraine-provider'
 describe('moraine direction', () => {
+  it('keeps children mounted when dir toggles', () => {
+    const previousDirection = document.documentElement.getAttribute('dir')
+    document.documentElement.removeAttribute('dir')
+    const [dir, setDir] = createSignal<'rtl' | undefined>()
+    try {
+      const screen = render(() => (
+        <MoraineProvider dir={dir()}>
+          <input data-testid="field" />
+        </MoraineProvider>
+      ))
+      const field = screen.getByTestId<HTMLInputElement>('field')
+      field.focus()
+      field.value = 'typed'
+
+      setDir('rtl')
+      flush()
+      expect(screen.getByTestId('field')).toBe(field)
+      expect(field.value).toBe('typed')
+      expect(document.activeElement).toBe(field)
+
+      setDir(undefined)
+      flush()
+      expect(screen.getByTestId('field')).toBe(field)
+      expect(field.value).toBe('typed')
+    } finally {
+      if (previousDirection !== null) {
+        document.documentElement.setAttribute('dir', previousDirection)
+      }
+    }
+  })
+
+  it('follows html dir changes under a provider without dir', async () => {
+    const previousDirection = document.documentElement.getAttribute('dir')
+    document.documentElement.removeAttribute('dir')
+    function Probe() {
+      const direction = useDirection()
+      return <i data-testid="probe">{direction()}</i>
+    }
+    try {
+      const screen = render(() => (
+        <MoraineProvider>
+          <Probe />
+        </MoraineProvider>
+      ))
+      expect(screen.getByTestId('probe').textContent).toBe('ltr')
+      document.documentElement.setAttribute('dir', 'rtl')
+      await waitFor(() => {
+        flush()
+        expect(screen.getByTestId('probe').textContent).toBe('rtl')
+      })
+    } finally {
+      if (previousDirection === null) {
+        document.documentElement.removeAttribute('dir')
+      } else {
+        document.documentElement.setAttribute('dir', previousDirection)
+      }
+    }
+  })
+
   it('flips slider arrow keys from html dir without a provider', () => {
     const previousDirection = document.documentElement.getAttribute('dir')
     document.documentElement.setAttribute('dir', 'rtl')
