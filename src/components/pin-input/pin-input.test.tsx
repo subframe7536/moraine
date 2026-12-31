@@ -1010,6 +1010,23 @@ describe('pinInput', () => {
     expect(root.getAttribute('data-invalid')).toBe('')
   })
 
+  it('observes invalid on a hidden input that brace-ui re-rendered after mount', () => {
+    const screen = render(() => <PinInput length={4} required />)
+    const root = screen.container.querySelector('[data-slot="pin-input"]')!
+    const original = screen.container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+    // Replace the element the way a brace-ui re-render would. A listener bound to the first
+    // element at mount (the old `nextElementSibling` lookup) never sees events from the new one.
+    const replacement = original.cloneNode() as HTMLInputElement
+    original.replaceWith(replacement)
+
+    const invalidEvent = new Event('invalid', { cancelable: true })
+    replacement.dispatchEvent(invalidEvent)
+
+    flush()
+    expect(invalidEvent.defaultPrevented).toBe(true)
+    expect(root.getAttribute('data-invalid')).toBe('')
+  })
+
   it('handles native invalid event on hidden input and focuses visible input', () => {
     const screen = render(() => (
       <PinInput name="code" length={4} validationType="number" required />
