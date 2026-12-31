@@ -185,6 +185,12 @@ for setup, row measurement, stable keys, and keyboard navigation.
 <MultiSelect items={items} virtualizer={virtualizer} />
 ```
 
+Without `searchable`, ArrowDown and ArrowUp move only across rows that are mounted. A run of
+disabled rows taller than the rendered window stops the key at the edge of the window, because
+brace-ui's non-editable list does not navigate unmounted rows yet. The `searchable` input is not
+affected. Keep disabled runs shorter than the window, or add `searchable`, until brace-ui
+supports it.
+
 ## Examples
 
 ### Custom tags
