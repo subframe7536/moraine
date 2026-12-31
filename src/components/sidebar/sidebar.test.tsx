@@ -1468,6 +1468,24 @@ function RailFrame(props: RailFrameProps): JSX.Element {
 }
 
 describe('sidebar.Rail', () => {
+  it('takes the label from translations.toggle and lets aria-label win', () => {
+    const screen = render(() => (
+      <>
+        <Sidebar mobile={false} translations={{ toggle: 'Alternar barra' }}>
+          <Sidebar.Panel>Navigation</Sidebar.Panel>
+          <Sidebar.Rail data-testid="localized" />
+        </Sidebar>
+        <Sidebar mobile={false} translations={{ toggle: 'Alternar barra' }}>
+          <Sidebar.Panel>Navigation</Sidebar.Panel>
+          <Sidebar.Rail data-testid="explicit" aria-label="Collapse" />
+        </Sidebar>
+      </>
+    ))
+
+    expect(screen.getByTestId('localized').getAttribute('aria-label')).toBe('Alternar barra')
+    expect(screen.getByTestId('explicit').getAttribute('aria-label')).toBe('Collapse')
+  })
+
   it('exposes toggle button ARIA attributes and a localized label', () => {
     const screen = render(() => <RailFrame defaultWidth={240} />)
     const rail = railOf(screen.container)
@@ -1548,5 +1566,48 @@ describe('sidebar.Rail', () => {
     fireEvent.click(rail)
     fireEvent.keyDown(rail, { key: 'Enter' })
     expect(panel.hasAttribute('data-closed')).toBe(false)
+  })
+})
+
+describe('sidebar.Trigger accessible name', () => {
+  function Frame(props: { translations?: { toggle: string }; children: JSX.Element }) {
+    return (
+      <Sidebar mobile={false} translations={props.translations}>
+        <Sidebar.Panel>Navigation</Sidebar.Panel>
+        <Sidebar.Inset>{props.children}</Sidebar.Inset>
+      </Sidebar>
+    )
+  }
+
+  it('falls back to the toggle message when it has no children or label', () => {
+    const screen = render(() => (
+      <Frame>
+        <Sidebar.Trigger data-testid="trigger" />
+      </Frame>
+    ))
+    expect(screen.getByTestId('trigger').getAttribute('aria-label')).toBe('Toggle sidebar')
+  })
+
+  it('uses translations.toggle', () => {
+    const screen = render(() => (
+      <Frame translations={{ toggle: 'Alternar barra' }}>
+        <Sidebar.Trigger data-testid="trigger" />
+      </Frame>
+    ))
+    expect(screen.getByTestId('trigger').getAttribute('aria-label')).toBe('Alternar barra')
+  })
+
+  it('keeps an explicit aria-label, aria-labelledby, or children as the name', () => {
+    const screen = render(() => (
+      <Frame>
+        <Sidebar.Trigger data-testid="label" aria-label="Menu" />
+        <span id="heading">Navigation</span>
+        <Sidebar.Trigger data-testid="labelledby" aria-labelledby="heading" />
+        <Sidebar.Trigger data-testid="children">Open</Sidebar.Trigger>
+      </Frame>
+    ))
+    expect(screen.getByTestId('label').getAttribute('aria-label')).toBe('Menu')
+    expect(screen.getByTestId('labelledby').hasAttribute('aria-label')).toBe(false)
+    expect(screen.getByTestId('children').hasAttribute('aria-label')).toBe(false)
   })
 })

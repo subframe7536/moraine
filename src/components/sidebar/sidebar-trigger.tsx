@@ -4,6 +4,7 @@ import { Button as UiButton } from 'brace-ui/button'
 import type { ComponentProps } from 'solid-js'
 import { merge, omit } from 'solid-js'
 
+import { useMessages } from '../../provider/locale/locale-context'
 import { createPolymorphicRoot } from '../../shared/create-polymorphic-root'
 import { omitUndefinedType } from '../../shared/omit-undefined-type'
 import type { ValidComponent } from '../../shared/types'
@@ -11,12 +12,15 @@ import { callHandler } from '../../shared/utils'
 import { toDataAttributes } from '../../theme/style-contract'
 
 import { useSidebarContext } from './sidebar-context'
+import { defaultSidebarMessages } from './sidebar.messages'
 import type { SidebarDataAttributes } from './sidebar.recipe'
 import type { SidebarT } from './sidebar.types'
 /**
  * Button that toggles the surrounding `Sidebar` between expanded and collapsed, or opens and closes
  * the mobile drawer. It can be placed anywhere inside `Sidebar`, and reports through the root
- * `onOpenChange`. Renders a `button`; pass `as` to render another component such as `Button`.
+ * `onOpenChange`. Renders a `button`; pass `as` to render another component such as `Button`. An
+ * icon-only trigger without children, `aria-label`, or `aria-labelledby` is named from the
+ * `toggle` message (`translations.toggle` or `messages.sidebar.toggle`).
  *
  * @example
  * ```tsx
@@ -42,6 +46,11 @@ export function SidebarTrigger<T extends ValidComponent = 'button'>(
   const tag = () => props.as ?? 'button'
   const root = createPolymorphicRoot({ tag, ref: () => props.ref })
   const disabled = () => Boolean(props.disabled)
+  const messages = useMessages('sidebar', defaultSidebarMessages, () => context.translations?.())
+  const named = () =>
+    'children' in props ||
+    (rest as { 'aria-label'?: string })['aria-label'] ||
+    (rest as { 'aria-labelledby'?: string })['aria-labelledby']
   const defaultAriaControls = () =>
     context.mobile() && !context.open() ? undefined : context.panelId()
 
@@ -85,6 +94,7 @@ export function SidebarTrigger<T extends ValidComponent = 'button'>(
       aria-controls={defaultAriaControls()}
       {...triggerData}
       {...binding}
+      aria-label={named() ? (rest as { 'aria-label'?: string })['aria-label'] : messages().toggle}
     />
   )
 }

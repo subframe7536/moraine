@@ -125,7 +125,7 @@
           "name": "translations",
           "optional": true,
           "type": "Translations",
-          "description": "Localized labels for this sidebar (`label` for the mobile drawer and `toggle` for the rail\nbutton). Merged per key over the provider messages and English defaults.",
+          "description": "Localized labels for this sidebar (`label` for the mobile drawer and `toggle` for the rail\nand for a `Sidebar.Trigger` without children or label). Merged per key over the provider messages and English defaults.",
           "examples": [
             "import { Sidebar } from 'moraine'\n\n<Sidebar translations={{ label: 'Navegación', toggle: 'Alternar barra lateral' }}>\n  <Sidebar.Panel />\n  <Sidebar.Rail />\n</Sidebar>"
           ]
