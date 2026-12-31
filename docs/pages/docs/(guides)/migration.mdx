@@ -132,7 +132,7 @@ with `Resizable`, which supports arrow keys, `Home`, and `End` on its handles.
 
 `MoraineProvider` always supplies brace-ui's direction context, using `dir` when set and the
 `<html dir>` value otherwise, and wraps its children in brace-ui's tooltip provider. Tooltip delay
-grouping applies only under a `MoraineProvider`.
+grouping applies only under a `MoraineProvider`. Only `<html dir>` is detected: a subtree with its own `dir` attribute needs `dir` on a nested `MoraineProvider`, because brace-ui's per-component `[dir]` ancestor lookup no longer applies under the provider.
 
 ## Component behavior notes
 

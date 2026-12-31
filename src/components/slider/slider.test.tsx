@@ -796,6 +796,22 @@ describe('slider', () => {
     expect(leftChange).toHaveBeenLastCalledWith([19, 20])
   })
 
+  it('steps exactly once when a blocked thumb forwards the key to its overlapping neighbor', () => {
+    // Guards the handler order: Moraine's keydown runs first and its preventDefault must stop
+    // brace-ui from also stepping the original thumb, so one key press makes exactly one change.
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => <Slider defaultValue={[20, 20]} onValueChange={onValueChange} />)
+    const thumbs = getThumbs(screen.container)
+
+    fireEvent.focus(thumbs[0] as HTMLElement)
+    fireEvent.keyDown(thumbs[0] as HTMLElement, { key: 'ArrowRight' })
+
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenLastCalledWith([20, 21])
+    expect(thumbs[0]?.getAttribute('aria-valuenow')).toBe('20')
+    expect(thumbs[1]?.getAttribute('aria-valuenow')).toBe('21')
+  })
+
   it('dragging past another thumb moves the dragged value across the range when minStepsBetweenThumbs is 0', async () => {
     const screen = render(() => <Slider defaultValue={[20, 50]} />)
     const thumbs = getThumbs(screen.container)

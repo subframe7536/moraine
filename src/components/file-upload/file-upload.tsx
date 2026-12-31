@@ -39,6 +39,12 @@ function toFileArray(value: File | Array<File> | null | undefined): Array<File> 
 
 /** Object URL of an image file for `itemRender`, revoked when the entry unmounts. */
 function createPreviewUrl(file: () => File): () => string | undefined {
+  // Created on first read, so entries whose `itemRender` ignores `previewUrl` allocate no URL.
+  let memo: (() => string | undefined) | undefined
+  return () => (memo ??= createLazyPreviewUrl(file))()
+}
+
+function createLazyPreviewUrl(file: () => File): () => string | undefined {
   return createMemo(() => {
     const current = file()
     if (

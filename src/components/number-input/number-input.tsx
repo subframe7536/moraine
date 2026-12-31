@@ -308,7 +308,9 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       }
       pendingTypedValue = undefined
       // brace may clamp the value while re-formatting. Its callback is dropped (not canceled,
-      // which would skip the text update) because this is not a user change.
+      // which would skip the text update) because this is not a user change. A clamped external
+      // value is therefore not reported back: the parent owns its value, and emitting here would
+      // make a programmatic set look like user input (and could loop with a parent that re-sets it).
       syncingText = true
       try {
         commitThroughHiddenInput(value)
@@ -531,7 +533,15 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           commitThroughHiddenInput(stepValue)
           return
         }
-        lastEmitted = { value: nextValue }
+        const emitted = { value: nextValue }
+        lastEmitted = emitted
+        // The echo effect normally clears this. If the parent ignores the value no effect runs,
+        // so drop the record afterwards or a later external set to the same number looks like an echo.
+        setTimeout(() => {
+          if (lastEmitted === emitted) {
+            lastEmitted = undefined
+          }
+        })
         if (merged.value === undefined) {
           field.setFormValue(nextValue)
         }

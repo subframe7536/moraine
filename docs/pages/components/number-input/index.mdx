@@ -49,7 +49,7 @@ export function Example() {
 - **Formatting**: display text is formatted with `locale` (default: provider locale, then `'en-US'`) and `formatOptions`, while the committed value stays a plain number.
 - **Commit timing**: clearing the input emits `null`. Typing commits as soon as the text is a complete number. Text that ends with the locale's decimal separator (`12.`, or `12,` in `de-DE`) waits for blur or Enter, which then format it. Text without digits, such as `-` or `.`, is replaced by the last value on blur. `onValueChange` does not fire when the numeric value is unchanged.
 - **External updates**: a new controlled `value` (including `null`), an external Formisch `setInput`, or a form reset replaces any typed text that has not been committed yet.
-- **Clamping and precision**: committed, stepped, and controlled values are clamped to `min` and `max`. While typing, the reported value is clamped but the typed text stays as entered until blur or Enter. Decimal steps avoid typical floating-point display noise.
+- **Clamping and precision**: committed, stepped, and controlled values are clamped to `min` and `max` in the display. A controlled value outside the range shows the clamped text, but `onValueChange` is not called for it, so the parent keeps its own value until the user changes the field. While typing, the reported value is clamped but the typed text stays as entered until blur or Enter. Decimal steps avoid typical floating-point display noise.
 
 ```tsx
 <NumberInput value={value()} onValueChange={setValue} min={0} max={10} locale="de-DE" />
