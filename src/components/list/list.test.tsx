@@ -380,4 +380,35 @@ describe('list', () => {
     fireEvent.scroll(list)
     expect(onBottomReached).toHaveBeenCalledTimes(2)
   })
+
+  it('measures scrolling only while an edge callback is set', async () => {
+    const [onBottomReached, setOnBottomReached] = createSignal<(() => void) | undefined>()
+    const screen = render(() => (
+      <List
+        items={['A', 'B', 'C']}
+        onBottomReached={onBottomReached()}
+        itemRender={(context) => <li>{context.item}</li>}
+      />
+    ))
+    const list = screen.getByRole('list')
+    for (const [name, value] of Object.entries({ clientHeight: 100, scrollHeight: 300 })) {
+      Object.defineProperty(list, name, { configurable: true, value })
+    }
+    const computed = vi.spyOn(window, 'getComputedStyle')
+    await Promise.resolve()
+    list.scrollTop = 200
+    fireEvent.scroll(list)
+    expect(computed.mock.calls.some(([element]) => element === list)).toBe(false)
+
+    const reached = vi.fn<() => void>()
+    flush(() => setOnBottomReached(() => reached))
+    await Promise.resolve()
+    list.scrollTop = 0
+    fireEvent.scroll(list)
+    list.scrollTop = 200
+    fireEvent.scroll(list)
+    expect(computed.mock.calls.some(([element]) => element === list)).toBe(true)
+    expect(reached).toHaveBeenCalledTimes(1)
+    computed.mockRestore()
+  })
 })

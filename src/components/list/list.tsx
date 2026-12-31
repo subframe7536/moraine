@@ -55,7 +55,11 @@ export function List<TItem, T extends ValidComponent = 'ul'>(
     slots: { root: rootSlot },
   } = useRecipe(listRecipe, local)
   const [scrollElement, setScrollElement] = createSignal<HTMLElement>()
-  const metrics = createScrollMetrics(scrollElement, () => {})
+  // Measuring reads layout on every scroll, so it runs only while an edge callback needs it.
+  const metrics = createScrollMetrics(
+    () => (local.onTopReached || local.onBottomReached ? scrollElement() : undefined),
+    () => {},
+  )
 
   const edges = createMemo(
     () => {
