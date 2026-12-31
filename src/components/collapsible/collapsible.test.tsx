@@ -293,6 +293,10 @@ describe('collapsible', () => {
 
     expect(wrapper.style.getPropertyValue('--collapsible-panel-height')).toBe('auto')
     expect(wrapper.style.animation).toBe('')
+    expect(wrapper.style.getPropertyValue('--mo-collapsible-content-height')).toBe(
+      'var(--collapsible-panel-height)',
+    )
+    expect(wrapper.classList.contains('data-transition:overflow-hidden')).toBe(false)
   })
 
   it('forwards root, trigger, and content class and style props to their own elements', () => {

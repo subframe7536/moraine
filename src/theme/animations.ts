@@ -71,12 +71,12 @@ export const MORAINE_KEYFRAMES: Record<string, KeyframeFrames> = {
     },
   },
   'accordion-down': {
-    from: { height: '0', opacity: '0' },
-    to: { height: 'var(--mo-collapsible-content-height)', opacity: '1' },
+    from: { height: '0', opacity: '0', overflow: 'hidden' },
+    to: { height: 'var(--mo-collapsible-content-height)', opacity: '1', overflow: 'hidden' },
   },
   'accordion-up': {
-    from: { height: 'var(--mo-collapsible-content-height)', opacity: '1' },
-    to: { height: '0', opacity: '0' },
+    from: { height: 'var(--mo-collapsible-content-height)', opacity: '1', overflow: 'hidden' },
+    to: { height: '0', opacity: '0', overflow: 'hidden' },
   },
   spin: {
     to: { transform: 'rotate(360deg)' },

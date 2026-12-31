@@ -145,7 +145,7 @@ export namespace AccordionT {
 
     /**
      * Whether every item is disabled, regardless of each item's own `disabled`. No trigger can be
-     * toggled or reached with arrow keys.
+     * toggled.
      * @default false
      */
     disabled?: boolean

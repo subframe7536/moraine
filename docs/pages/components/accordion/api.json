@@ -51,7 +51,7 @@
           "name": "disabled",
           "optional": true,
           "type": "boolean",
-          "description": "Whether every item is disabled, regardless of each item's own `disabled`. No trigger can be\ntoggled or reached with arrow keys.",
+          "description": "Whether every item is disabled, regardless of each item's own `disabled`. No trigger can be\ntoggled.",
           "default": {
             "kind": "literal",
             "value": false
