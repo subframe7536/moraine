@@ -2,10 +2,12 @@ import { getInput, setInput } from '@formisch/solid/v2'
 import { fireEvent, render, within } from '@solidjs/testing-library'
 import { For, createSignal, flush, untrack } from 'solid-js'
 import * as v from 'valibot'
-import { describe, expect, vi, it } from 'vitest'
+import { describe, expect, onTestFinished, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider/index'
 import { renderWithOwner } from '../../test-util/owner-render'
+import { scrollViewport } from '../../test-util/virtualizer-layout'
+import { createListVirtualizer } from '../../virtualizer'
 import { Field } from '../field/field'
 import { createForm } from '../index'
 
@@ -1126,4 +1128,185 @@ describe('multiSelect form and keyboard regressions', () => {
       expect(document.body.style.getPropertyValue('overflow')).toBe('')
     },
   )
+
+  it.each([false, true])('closes on Tab, searchable=%s', async (searchable) => {
+    const screen = render(() => (
+      <>
+        <MultiSelect items={ITEMS} searchable={searchable} />
+        <button type="button">Next</button>
+      </>
+    ))
+    const owner = screen.getByRole('combobox')
+    owner.focus()
+    fireEvent.keyDown(owner, { key: 'ArrowDown' })
+    await vi.waitFor(() => expect(owner.getAttribute('aria-expanded')).toBe('true'))
+    const target = searchable ? owner : within(document.body).getByRole('listbox', { hidden: true })
+    fireEvent.keyDown(target, { key: 'Tab' })
+    screen.getByRole('button', { name: 'Next' }).focus()
+    await vi.waitFor(() => expect(owner.getAttribute('aria-expanded')).toBe('false'))
+  })
+
+  it('lets a read-only searchable control open and browse like Combobox', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <MultiSelect
+        items={ITEMS}
+        searchable
+        readOnly
+        defaultValue={['apple']}
+        onValueChange={onChange}
+      />
+    ))
+    const input = screen.getByRole('combobox')
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    flush()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('announces the tag overflow summary through an img role', () => {
+    const screen = render(() => (
+      <MultiSelect items={ITEMS} defaultValue={['apple', 'banana']} maxVisible={1} />
+    ))
+    const overflow = screen.getByRole('img', { name: '1 additional selections' })
+    expect(overflow.textContent).toBe('+1')
+  })
+
+  it('keeps commas in the search text of a plain searchable list', () => {
+    const onChange = vi.fn<(...args: Array<any>) => void>()
+    const screen = render(() => (
+      <MultiSelect items={ITEMS} searchable defaultOpen onValueChange={onChange} />
+    ))
+    const input = screen.getByRole<HTMLInputElement>('combobox')
+    fireEvent.input(input, { target: { value: 'Smith, John' } })
+    expect(input.value).toBe('Smith, John')
+    fireEvent.input(input, { target: { value: 'Apple,' } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input.value).toBe('Apple,')
+  })
+
+  it('splits on commas by default when createItem is set or on explicit separators', () => {
+    const onCreate = vi.fn<(...args: Array<any>) => void>()
+    const created = render(() => (
+      <MultiSelect
+        createItem={(input) => ({ value: input, label: input })}
+        onValueChange={onCreate}
+      />
+    ))
+    fireEvent.input(created.getByRole('combobox'), { target: { value: 'a,b' } })
+    expect(onCreate).toHaveBeenLastCalledWith(['a'])
+
+    const onSelect = vi.fn<(...args: Array<any>) => void>()
+    const explicit = render(() => (
+      <MultiSelect items={ITEMS} searchable tokenSeparators={[',']} onValueChange={onSelect} />
+    ))
+    fireEvent.input(explicit.getAllByRole('combobox').at(-1)!, { target: { value: 'Apple,' } })
+    expect(onSelect).toHaveBeenLastCalledWith(['apple'])
+  })
+
+  describe('right-to-left', () => {
+    it('moves from the input into the tags with ArrowRight', () => {
+      const screen = render(() => (
+        <MoraineProvider dir="rtl">
+          <MultiSelect items={ITEMS} searchable defaultValue={['apple', 'banana']} />
+        </MoraineProvider>
+      ))
+      const input = screen.getByRole<HTMLInputElement>('combobox')
+      input.focus()
+      input.setSelectionRange(0, 0)
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(input)
+      fireEvent.keyDown(input, { key: 'ArrowRight' })
+      const banana = screen.getByRole('button', { name: 'Remove Banana' })
+      expect(document.activeElement).toBe(banana)
+      fireEvent.keyDown(banana, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Apple' }))
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(banana)
+    })
+
+    it('keeps vertical list navigation unchanged', () => {
+      const screen = render(() => (
+        <MoraineProvider dir="rtl">
+          <MultiSelect items={ITEMS} searchable defaultOpen />
+        </MoraineProvider>
+      ))
+      const input = screen.getByRole('combobox')
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      const id = input.getAttribute('aria-activedescendant')
+      expect(id && document.getElementById(id)?.textContent).toBe('Apple')
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      const next = input.getAttribute('aria-activedescendant')
+      expect(next && document.getElementById(next)?.textContent).toBe('Banana')
+    })
+  })
+
+  describe('virtualized keyboard navigation', () => {
+    // 300 rows of 32 px in a 160 px viewport: only the first rows mount, and rows 1-120 are
+    // disabled, so the next enabled row after row 0 is far outside the mounted window.
+    function setup(searchable: boolean) {
+      const items: Array<MultiSelectT.Item<string>> = Array.from({ length: 300 }, (_, index) => ({
+        label: `Item ${index}`,
+        value: `item-${index}`,
+        disabled: index >= 1 && index <= 120,
+      }))
+      const scrollHeight = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(300 * 32)
+      const clientHeight = vi
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockReturnValue(160)
+      onTestFinished(() => {
+        scrollHeight.mockRestore()
+        clientHeight.mockRestore()
+      })
+      // jsdom has no `Element.scrollTo`; the virtualizer scrolls the highlighted row through it.
+      const scrollTo = vi.fn<(...args: Array<any>) => void>()
+      Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: scrollTo })
+      onTestFinished(() => {
+        Reflect.deleteProperty(Element.prototype, 'scrollTo')
+      })
+      const virtualizer = createListVirtualizer<MultiSelectT.Row<MultiSelectT.Item<string>>>({
+        estimateSize: () => 32,
+        ...scrollViewport(200, 160),
+      })
+      const screen = render(() => (
+        <MultiSelect items={items} searchable={searchable} defaultOpen virtualizer={virtualizer} />
+      ))
+      const owner = screen.getByRole('combobox')
+      const target = searchable
+        ? owner
+        : within(document.body).getByRole('listbox', { hidden: true })
+      const press = (key: string) => {
+        fireEvent.keyDown(target, { key })
+        flush()
+      }
+      return { press, scrollTo, rowTop: (index: number) => index * 32 + 32 - 160 }
+    }
+
+    it('moves past a disabled run that is not mounted in the searchable input', async () => {
+      const { press, scrollTo, rowTop } = setup(true)
+      await Promise.resolve()
+      press('ArrowDown')
+      press('ArrowDown')
+      expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(121) }))
+    })
+
+    // brace-ui 0.6.6 Select has no `virtualized` mode: its list navigation walks only the mounted
+    // items (SelectRoot registers rows on mount), so ArrowDown from row 0 cannot reach row 121.
+    // Remove `.fails` once brace-ui Select can navigate an unmounted logical collection.
+    it.fails('moves past a disabled run that is not mounted in the non-editable list', async () => {
+      const { press, scrollTo, rowTop } = setup(false)
+      await Promise.resolve()
+      press('ArrowDown')
+      press('ArrowDown')
+      expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: rowTop(121) }))
+    })
+  })
 })

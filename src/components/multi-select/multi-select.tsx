@@ -50,6 +50,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
 ): JSX.Element {
   type Item = MultiSelectT.NormalizedItem<T>
   type Value = Item['value']
+  type UiItem = { value: Value; label: string; disabled: boolean }
   const rootProps = omit(props, ...MULTI_SELECT_LOCAL_PROP_KEYS, ...SELECT_ROOT_FORWARD_PROP_KEYS)
   const cn = useCn()
   const field = useFieldContext()
@@ -225,7 +226,9 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     setQuery: search.setValue,
     commitInput,
     commitInputs,
-    tokenSeparators: () => props.tokenSeparators,
+    // Splitting only helps when tokens can become tags; in a plain searchable list it would drop
+    // the text before a `,` that matches no item.
+    tokenSeparators: () => props.tokenSeparators ?? (props.createItem ? [','] : []),
     locked: state.locked,
     slot: (slot) => slots[slot],
     slotName: state.slotName,
@@ -413,6 +416,8 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                 fallback={
                   <span
                     data-slot="multi-select-tag-overflow"
+                    // A generic `span` drops `aria-label`; `img` makes screen readers announce it.
+                    role="img"
                     aria-label={messages().overflow({ count: tags.overflow() })}
                     {...tagOverflowSlot}
                   >
@@ -487,14 +492,21 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
     )
   }
 
-  const uiSelectItems = createMemo(() =>
-    source().items.map((item) => ({
-      value: item.value,
-      label: labelString(item, props.getItemLabel),
-    })),
+  // Objects carry `disabled`, which brace-ui reads to skip disabled rows: in the Combobox tree
+  // also rows that a virtualizer has not mounted, and in the Select tree during typeahead.
+  const toUiItem = (item: Item): UiItem => ({
+    value: item.value,
+    label: labelString(item, props.getItemLabel),
+    disabled: state.itemDisabled(item),
+  })
+  const uiSelectItems = createMemo(() => source().items.map(toUiItem))
+  const uiComboboxItems = createMemo(() =>
+    UiCombobox.createItems(source().items.map(toUiItem), {
+      getValue: (item) => item.value,
+      getLabel: (item) => item.label,
+    }),
   )
-
-  const uiComboboxItemValues = createMemo(() => search.view().items.map((item) => item.value))
+  const uiComboboxFilteredItems = createMemo(() => search.view().items.map(toUiItem))
 
   return (
     <Show
@@ -625,7 +637,7 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
         </UiSelect.Root>
       }
     >
-      <UiCombobox.Root<Value, true>
+      <UiCombobox.Root<Value, true, UiItem>
         id={state.id()}
         multiple
         value={state.value()}
@@ -661,8 +673,10 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
           }
         }}
         onItemHighlighted={(val) => state.setHighlightedValue(val)}
-        items={uiComboboxItemValues()}
+        items={uiComboboxItems()}
+        filteredItems={uiComboboxFilteredItems()}
         filter={null}
+        virtualized={props.virtualizer !== undefined}
         autoHighlight
         openOnInputClick={props.openOnControlClick ?? false}
         modal={false}
@@ -727,13 +741,14 @@ export function MultiSelect<T extends string | MultiSelectT.Item = string | Mult
                       callHandler(event, uiProps.onKeyDown)
                       return
                     }
-                    if (state.locked()) {
-                      return
+                    // Like Combobox and the non-editable tree, a read-only control still lets
+                    // brace-ui open the popup and move the highlight; only editing is blocked.
+                    if (!state.locked()) {
+                      if (tags.onFocusOwnerKeyDown(event, search.value())) {
+                        return
+                      }
+                      dispatchEditableInputKeyDown(event)
                     }
-                    if (tags.onFocusOwnerKeyDown(event, search.value())) {
-                      return
-                    }
-                    dispatchEditableInputKeyDown(event)
                     if (!event.defaultPrevented) {
                       callHandler(event, uiProps.onKeyDown)
                     }

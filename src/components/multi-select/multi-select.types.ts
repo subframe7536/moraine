@@ -212,8 +212,10 @@ export namespace MultiSelectT {
     /**
      * Strings that commit completed input tokens through `createItem` or an exact source match,
      * while typing or pasting into the editable input. Duplicate separators are ignored and
-     * overlapping separators prefer the longest match.
-     * @default [',']
+     * overlapping separators prefer the longest match. Defaults to `[',']` when `createItem` is
+     * set and to no separators otherwise, so a plain `searchable` list keeps commas in the search
+     * text.
+     * @default createItem ? [','] : []
      */
     tokenSeparators?: Array<string>
     /**

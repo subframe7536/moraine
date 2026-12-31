@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { useDirection } from 'brace-ui/direction-provider'
 import { createEffect, createMemo, createSignal, onFlush } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
@@ -81,7 +82,7 @@ export function createTagsField<TValue>(options: TagsFieldOptions<TValue>) {
     return next
   })
   const separators = createMemo(() =>
-    [...new Set(options.tokenSeparators() ?? [','])]
+    [...new Set(options.tokenSeparators() ?? [])]
       .filter(Boolean)
       .sort((left, right) => right.length - left.length),
   )
@@ -109,7 +110,11 @@ export function createTagsField<TValue>(options: TagsFieldOptions<TValue>) {
     options.getFocusOwner()?.focus()
   }
 
+  // The same direction brace-ui's Combobox reads for its chips: in RTL the tags sit to the right
+  // of the input, so ArrowRight moves to them.
+  const direction = useDirection()
   const dispatchFocusOwnerKeyDown = createKeyDownHandler<HTMLElement, [string]>({
+    direction,
     keys: {
       Backspace: {
         preventDefault: false,
@@ -123,7 +128,7 @@ export function createTagsField<TValue>(options: TagsFieldOptions<TValue>) {
           }
         },
       },
-      ArrowLeft: {
+      previous: {
         preventDefault: false,
         handle: (event) => {
           const target = event.currentTarget
@@ -157,9 +162,10 @@ export function createTagsField<TValue>(options: TagsFieldOptions<TValue>) {
   }
 
   const onRemoveKeyDown = createKeyDownHandler<HTMLElement, [number]>({
+    direction,
     keys: {
-      ArrowLeft: (_event, index) => focusNearest(index, -1),
-      ArrowRight: (_event, index) => focusNearest(index, 1),
+      previous: (_event, index) => focusNearest(index, -1),
+      next: (_event, index) => focusNearest(index, 1),
       Backspace: (_event, index) => removeTag(index, -1),
       Delete: (_event, index) => removeTag(index, 1),
     },
