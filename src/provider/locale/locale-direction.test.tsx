@@ -70,6 +70,58 @@ describe('moraine direction', () => {
     }
   })
 
+  it('observes <html dir> once for nested providers and not under an explicit dir', async () => {
+    const previousDirection = document.documentElement.getAttribute('dir')
+    document.documentElement.removeAttribute('dir')
+    const observed: Array<MutationObserver> = []
+    const NativeObserver = globalThis.MutationObserver
+    vi.stubGlobal(
+      'MutationObserver',
+      class extends NativeObserver {
+        constructor(callback: MutationCallback) {
+          super(callback)
+          observed.push(this)
+        }
+      },
+    )
+    function Probe(props: { id: string }) {
+      const direction = useDirection()
+      return <i data-testid={props.id}>{direction()}</i>
+    }
+    try {
+      const screen = render(() => (
+        <MoraineProvider>
+          <MoraineProvider>
+            <Probe id="inherits" />
+            <MoraineProvider dir="rtl">
+              <Probe id="explicit" />
+            </MoraineProvider>
+            <MoraineProvider dir={null}>
+              <Probe id="cleared" />
+            </MoraineProvider>
+          </MoraineProvider>
+        </MoraineProvider>
+      ))
+      flush()
+      // The root provider and the one that clears `dir` read the document; the others do not.
+      expect(observed).toHaveLength(2)
+      expect(screen.getByTestId('explicit').textContent).toBe('rtl')
+
+      document.documentElement.setAttribute('dir', 'rtl')
+      await waitFor(() => {
+        expect(screen.getByTestId('inherits').textContent).toBe('rtl')
+        expect(screen.getByTestId('cleared').textContent).toBe('rtl')
+      })
+    } finally {
+      vi.unstubAllGlobals()
+      if (previousDirection === null) {
+        document.documentElement.removeAttribute('dir')
+      } else {
+        document.documentElement.setAttribute('dir', previousDirection)
+      }
+    }
+  })
+
   it('flips slider arrow keys from html dir without a provider', () => {
     const previousDirection = document.documentElement.getAttribute('dir')
     document.documentElement.setAttribute('dir', 'rtl')

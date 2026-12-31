@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { DirectionProvider } from 'brace-ui/direction-provider'
+import { DirectionProvider, useDirection } from 'brace-ui/direction-provider'
 import { Tooltip as UITooltip } from 'brace-ui/tooltip'
 import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
@@ -69,22 +69,20 @@ export interface MoraineProviderProps {
   children?: JSX.Element
 }
 
-function createDocumentDirection(): () => 'ltr' | 'rtl' {
+function createDocumentDirection(enabled: () => boolean): () => 'ltr' | 'rtl' {
   // Starts as `ltr` (what the server renders) and reads the document inside the effect, so an RTL
-  // document never hydrates with a different direction than the server markup.
+  // document never hydrates with a different direction than the server markup. The observer runs
+  // only while `enabled`, so providers that get their direction elsewhere watch nothing.
   const [direction, setDirection] = createSignal<'ltr' | 'rtl'>('ltr')
-  createEffect(
-    () => {},
-    () => {
-      if (typeof MutationObserver === 'undefined') {
-        return
-      }
-      setDirection(readDocumentDirection())
-      const observer = new MutationObserver(() => setDirection(readDocumentDirection()))
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] })
-      return () => observer.disconnect()
-    },
-  )
+  createEffect(enabled, (active) => {
+    if (!active || typeof MutationObserver === 'undefined') {
+      return
+    }
+    setDirection(readDocumentDirection())
+    const observer = new MutationObserver(() => setDirection(readDocumentDirection()))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] })
+    return () => observer.disconnect()
+  })
   return direction
 }
 
@@ -126,12 +124,17 @@ export function MoraineProvider(props: MoraineProviderProps): JSX.Element {
 
   // brace-ui treats any `DirectionProvider` as an explicit direction that wins over `<html dir>`,
   // so the provider is always rendered (children keep one stable position and never remount when
-  // `dir` toggles) and falls back to the tracked document direction when no `dir` is set.
+  // `dir` toggles) and falls back to a document direction when no `dir` is set. A nested provider
+  // that does not clear `dir` reuses the direction brace-ui's context already carries from its
+  // parent, so only the root provider (and one that sets `dir={null}`) observes `<html dir>`.
   // Only `<html dir>` is tracked: a provider renders no element, so it has no host to look up the
   // nearest `[dir]` ancestor from. A subtree that differs from the document needs `dir` on the
   // provider (the old per-component `closest("[dir]")` fallback no longer applies under it).
-  const documentDirection = createDocumentDirection()
-  const direction = (): 'ltr' | 'rtl' => locale().dir ?? documentDirection()
+  const inheritedDirection = useDirection()
+  const readsDocument = (): boolean => locale().dir === undefined && (!parent || props.dir === null)
+  const documentDirection = createDocumentDirection(readsDocument)
+  const direction = (): 'ltr' | 'rtl' =>
+    locale().dir ?? (readsDocument() ? documentDirection() : inheritedDirection())
 
   const content = () => (
     <DirectionProvider direction={direction()}>{props.children}</DirectionProvider>
