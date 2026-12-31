@@ -4,6 +4,7 @@ import { describe, expect, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
 import { finishExitMotion } from '../../test-util/overlay-test'
+import { collectSolidDiagnostics } from '../../test-util/solid-diagnostics'
 import { Button } from '../button'
 
 import { AlertDialog } from './alert-dialog'
@@ -704,6 +705,19 @@ describe('alertDialog', () => {
 
     flush(() => setMounted(false))
     await expect(handle.result()).resolves.toBe('api')
+  })
+
+  it('registers a renamed host without untracked reads', async () => {
+    const diagnostics = collectSolidDiagnostics()
+    try {
+      const [id, setId] = createSignal('diag-a')
+      render(() => <AlertDialog id={id()} />)
+      flush(() => setId('diag-b'))
+      await Promise.resolve()
+      expect(diagnostics.codes()).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      diagnostics.restore()
+    }
   })
 
   it('warns in development when a duplicate host id is mounted', () => {

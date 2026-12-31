@@ -4,6 +4,7 @@ import { createRoot, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, onTestFinished, vi, it } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
+import { collectSolidDiagnostics } from '../../test-util/solid-diagnostics'
 import { defineTheme } from '../../theme'
 
 import { ScrollArea } from './scroll-area'
@@ -265,6 +266,30 @@ describe('scrollArea', () => {
     // The end edge is the left edge in RTL.
     expect(onLeftReached).toHaveBeenCalledTimes(1)
     expect(onRightReached).not.toHaveBeenCalled()
+  })
+
+  it('reads the provider direction untracked when a horizontal edge is reached', async () => {
+    const diagnostics = collectSolidDiagnostics()
+    try {
+      const screen = render(() => (
+        <MoraineProvider dir="rtl">
+          <ScrollArea orientation="horizontal" onLeftReached={() => undefined} />
+        </MoraineProvider>
+      ))
+      const { root, viewport } = parts(screen.container)
+      flush(() => setDimensions(viewport, { clientWidth: 100, scrollWidth: 300 }))
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([false, true]))
+      viewport.scrollLeft = -100
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([true, true]))
+      viewport.scrollLeft = -200
+      fireEvent.scroll(viewport)
+      await waitFor(() => expect(edges(root, 'x')).toEqual([true, false]))
+      expect(diagnostics.codes()).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      diagnostics.restore()
+    }
   })
 
   it('renders two scrollbars and a corner while both axes overflow', async () => {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MoraineProvider } from '../../provider'
 import { finishExitMotion } from '../../test-util/overlay-test'
+import { collectSolidDiagnostics } from '../../test-util/solid-diagnostics'
 
 import { Toast } from './index'
 import type { ToastT } from './index'
@@ -1475,6 +1476,19 @@ describe('toast', () => {
     expect(() => Toast.show({ title: 'Old id', hostId: 'rename-a' })).toThrow(
       'Mount <Toast id="rename-a"> before calling Toast.',
     )
+  })
+
+  it('registers a renamed host without untracked reads', async () => {
+    const diagnostics = collectSolidDiagnostics()
+    try {
+      const [id, setId] = createSignal('diag-a')
+      render(() => <Toast id={id()} />)
+      flush(() => setId('diag-b'))
+      await Promise.resolve()
+      expect(diagnostics.codes()).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      diagnostics.restore()
+    }
   })
 
   it('settles the toasts of a host that unmounts', async () => {

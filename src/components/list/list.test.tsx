@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { For, createEffect, createSignal, flush, onCleanup } from 'solid-js'
 import { describe, expect, vi, it } from 'vitest'
 
+import { collectSolidDiagnostics } from '../../test-util/solid-diagnostics'
 import { measuredRows, scrollViewport } from '../../test-util/virtualizer-layout'
 import { createListVirtualizer } from '../../virtualizer'
 import type { VirtualRenderProps } from '../../virtualizer/virtualizer.types'
@@ -379,6 +380,46 @@ describe('list', () => {
     list.scrollTop = 200
     fireEvent.scroll(list)
     expect(onBottomReached).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the edge callbacks untracked when an edge is reached', async () => {
+    const diagnostics = collectSolidDiagnostics()
+    try {
+      const onBottomReached = vi.fn<() => void>()
+      const onTopReached = vi.fn<() => void>()
+      // Signal-backed props compile to getters, which is what makes an untracked read observable.
+      const [bottomCallback, setBottomCallback] = createSignal<(() => void) | undefined>()
+      const [topCallback, setTopCallback] = createSignal<(() => void) | undefined>()
+      const screen = render(() => (
+        <List
+          items={['A', 'B', 'C']}
+          onBottomReached={bottomCallback()}
+          onTopReached={topCallback()}
+          itemRender={(context) => <li>{context.item}</li>}
+        />
+      ))
+      const list = screen.getByRole('list')
+      for (const [name, value] of Object.entries({ clientHeight: 100, scrollHeight: 300 })) {
+        Object.defineProperty(list, name, { configurable: true, value })
+      }
+      flush(() => {
+        setBottomCallback(() => onBottomReached)
+        setTopCallback(() => onTopReached)
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      list.scrollTop = 200
+      fireEvent.scroll(list)
+      list.scrollTop = 100
+      fireEvent.scroll(list)
+      list.scrollTop = 0
+      fireEvent.scroll(list)
+      expect(onBottomReached).toHaveBeenCalled()
+      expect(onTopReached).toHaveBeenCalled()
+      expect(diagnostics.codes()).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      diagnostics.restore()
+    }
   })
 
   it('measures scrolling only while an edge callback is set', async () => {
