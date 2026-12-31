@@ -398,6 +398,7 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
       return
     }
     // Overlapping thumbs: the neighbor takes the step, so the pair moves apart one step at a time.
+    // Kept as a synthetic dispatch because brace-ui 0.6.6 has no neighbor-thumb step prop.
     event.preventDefault()
     const forwarded = new KeyboardEvent('keydown', {
       key: event.key,
