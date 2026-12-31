@@ -5,6 +5,7 @@ import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack 
 
 import { useRecipe } from '../../provider'
 import { useMessages } from '../../provider/locale/locale-context'
+import { createLazyMemo } from '../../shared/create-lazy-memo'
 import {
   CONTROLLABLE_VALUE_OMIT_KEYS,
   FOCUS_EVENT_OMIT_KEYS,
@@ -37,15 +38,13 @@ function toFileArray(value: File | Array<File> | null | undefined): Array<File> 
   return Array.isArray(value) ? value : [value]
 }
 
-/** Object URL of an image file for `itemRender`, revoked when the entry unmounts. */
+/**
+ * Object URL of an image file for `itemRender`, revoked when the entry unmounts. The memo is
+ * created on first read, so entries whose `itemRender` ignores `previewUrl` allocate no URL, and
+ * it is owned by the entry rather than by the computation that happens to read it first.
+ */
 function createPreviewUrl(file: () => File): () => string | undefined {
-  // Created on first read, so entries whose `itemRender` ignores `previewUrl` allocate no URL.
-  let memo: (() => string | undefined) | undefined
-  return () => (memo ??= createLazyPreviewUrl(file))()
-}
-
-function createLazyPreviewUrl(file: () => File): () => string | undefined {
-  return createMemo(() => {
+  return createLazyMemo(() => {
     const current = file()
     if (
       !current.type.startsWith('image/') ||
