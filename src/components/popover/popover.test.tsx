@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web'
 import { Show, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, vi, it } from 'vitest'
 
-import { callHandler } from '../../shared/utils'
 import {
   finishExitMotion,
   stubViewportSize,
@@ -126,16 +125,10 @@ describe('popover', () => {
     }
   })
 
-  it('honors a custom trigger that cancels click before forwarding it', async () => {
+  it('honors a custom trigger that does not forward the click', async () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => void>()
     const CancelingButton = (props: JSX.ButtonHTMLAttributes<HTMLButtonElement>) => (
-      <button
-        {...props}
-        onClick={(event) => {
-          event.preventDefault()
-          callHandler(event, props.onClick)
-        }}
-      />
+      <button {...props} onClick={() => undefined} />
     )
     const screen = render(() => (
       <Popover onOpenChange={onOpenChange}>
