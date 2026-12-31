@@ -356,7 +356,15 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
   // brace clamps keyboard steps at the neighbor thumb and never hands focus over, so a blocked thumb
   // feels stuck. Moraine keeps the previous behavior: with `thumbCollisionBehavior` `none` the
   // focus moves to the neighbor, otherwise the key is forwarded so the neighbor takes the step.
+  // brace-ui has no prop to step a neighbor thumb, so the hand-off re-dispatches the key on the
+  // neighbor's input. The event must bubble because Solid delegates `keydown` to the document; the
+  // neighbor's handler stops it there, so ancestors see the original key press only once.
+  const forwardedKeyDowns = new WeakSet<Event>()
   const handleThumbKeyDown = (event: KeyboardEvent, index: number): void => {
+    if (forwardedKeyDowns.has(event)) {
+      event.stopPropagation()
+      return
+    }
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
       return
     }
@@ -391,14 +399,14 @@ export function Slider<TValue extends SliderT.Value = SliderT.Value>(
     }
     // Overlapping thumbs: the neighbor takes the step, so the pair moves apart one step at a time.
     event.preventDefault()
-    neighborInput.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: event.key,
-        shiftKey: event.shiftKey,
-        bubbles: true,
-        cancelable: true,
-      }),
-    )
+    const forwarded = new KeyboardEvent('keydown', {
+      key: event.key,
+      shiftKey: event.shiftKey,
+      bubbles: true,
+      cancelable: true,
+    })
+    forwardedKeyDowns.add(forwarded)
+    neighborInput.dispatchEvent(forwarded)
     // brace re-focuses the thumb it steps, so hand focus back to the thumb that has the key.
     if (event.currentTarget instanceof HTMLElement) {
       event.currentTarget.focus()

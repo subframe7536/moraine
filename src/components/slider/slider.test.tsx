@@ -1334,6 +1334,25 @@ describe('slider', () => {
       })
     })
 
+    it('hands an overlapping thumb key to its neighbor without a second keydown reaching ancestors', async () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+      const onAncestorKeyDown = vi.fn<(...args: Array<any>) => void>()
+      const screen = render(() => (
+        <div onKeyDown={onAncestorKeyDown}>
+          <Slider defaultValue={[50, 50]} onValueChange={onValueChange} />
+        </div>
+      ))
+      const thumbs = getThumbs(screen.container)
+      ;(thumbs[0] as HTMLElement).focus()
+
+      // brace stops arrow keys itself; PageUp and PageDown are the keys it lets bubble.
+      fireEvent.keyDown(thumbs[0] as HTMLElement, { key: 'PageUp' })
+
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange).toHaveBeenLastCalledWith([50, 60])
+      expect(onAncestorKeyDown).toHaveBeenCalledTimes(1)
+    })
+
     it('arrow key at boundary switches focus to adjacent thumb when blocked', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const screen = render(() => (
