@@ -29,7 +29,7 @@ export const DIALOG_CONTENT_FULLSCREEN_CLASS = `${DIALOG_CONTENT_BASE_CLASS} bor
 export const DIALOG_HEADER_CLASS = 'p-6 shrink-0 gap-2 grid auto-rows-min'
 export const DIALOG_TITLE_CLASS = 'text-lg text-foreground leading-tight font-semibold'
 export const DIALOG_DESCRIPTION_CLASS = 'text-sm text-muted-foreground'
-export const DIALOG_CONTENT_CLOSE_CLASS = 'right-4 top-4 absolute'
+export const DIALOG_CONTENT_CLOSE_CLASS = 'end-4 top-4 absolute'
 export const DIALOG_BODY_CLASS = 'text-sm text-foreground px-6 flex-1 min-h-0'
 export const DIALOG_FOOTER_CLASS =
   'p-6 pt-2 flex shrink-0 flex-col-reverse gap-2 sm:(flex-row items-center justify-end)'
