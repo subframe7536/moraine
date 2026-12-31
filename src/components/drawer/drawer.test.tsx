@@ -508,6 +508,21 @@ describe('drawer', () => {
     await waitFor(() => expect(dialog.getAttribute('data-swipe-direction')).toBe('right'))
   })
 
+  it('does not report an exit for a closed drawer that never opened', async () => {
+    const onExitComplete = vi.fn<() => void>()
+    render(() => (
+      <Drawer onExitComplete={onExitComplete}>
+        <Drawer.Trigger>Open</Drawer.Trigger>
+        <Drawer.Content title="Never opened">Body</Drawer.Content>
+      </Drawer>
+    ))
+    await Promise.resolve()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 20)
+    })
+    expect(onExitComplete).not.toHaveBeenCalled()
+  })
+
   it("reports brace-ui's snap point reset only after a dismissed drawer finishes closing", async () => {
     const exit = stubPendingExitAnimation()
     const onSnapPointChange = vi.fn<(snapPoint: DrawerT.SnapPoint | null) => void>()
